@@ -2,6 +2,8 @@
 
 Oh no, the CEO has handed you a slop prototype. Can you make it better?
 
+🏌️ Here's the prompt I used:
+
 ```
 Ok Claude, I want you to create an app where I can upload an svg or png of a customer's logo and you will
 create a looping 8 second video that I can paste on social media. I want two views: a dashboard view, where 
