@@ -1,0 +1,70 @@
+export const LOOP_SECONDS = 8
+export const FPS = 30
+export const FRAME_COUNT = LOOP_SECONDS * FPS
+
+export type CaptionSize = 'small' | 'medium' | 'large'
+
+export interface Settings {
+  /** Logo size relative to the short side of the frame, 0.2 – 0.6 */
+  logoScale: number
+  /** Background colours are picked automatically from the logo. */
+  bgColor: string
+  bgColor2: string
+  accentColor: string
+  captionText: string
+  captionSize: CaptionSize
+  formats: string[]
+  previewFormat: string
+}
+
+export interface Format {
+  id: string
+  label: string
+  ratio: string
+  width: number
+  height: number
+  use: string
+}
+
+export const FORMATS: Format[] = [
+  { id: 'square', label: 'Square', ratio: '1:1', width: 1080, height: 1080, use: 'Instagram, LinkedIn, X feed' },
+  { id: 'portrait', label: 'Portrait', ratio: '4:5', width: 1080, height: 1350, use: 'Instagram & LinkedIn feed' },
+  { id: 'vertical', label: 'Vertical', ratio: '9:16', width: 1080, height: 1920, use: 'Stories, Reels, TikTok, Shorts' },
+  { id: 'landscape', label: 'Landscape', ratio: '16:9', width: 1920, height: 1080, use: 'YouTube, X, LinkedIn' },
+  { id: 'landscape-hd', label: 'Landscape (small)', ratio: '16:9', width: 1280, height: 720, use: 'Smaller file for quick sharing' },
+  { id: 'link', label: 'Link post', ratio: '1.91:1', width: 1200, height: 628, use: 'LinkedIn & Facebook link posts' },
+  { id: 'classic', label: 'Classic', ratio: '4:3', width: 1440, height: 1080, use: 'Slides, web embeds' },
+]
+
+export function getFormat(id: string): Format {
+  return FORMATS.find((f) => f.id === id) ?? FORMATS[0]
+}
+
+export interface Palette {
+  name: string
+  /** Background colours are picked automatically from the logo. */
+  bgColor: string
+  bgColor2: string
+  accentColor: string
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  logoScale: 0.34,
+  bgColor: '#f7f7f5',
+  bgColor2: '#e6e6e1',
+  accentColor: '#3a3a3c',
+  captionText: '',
+  captionSize: 'medium',
+  formats: ['square', 'vertical', 'landscape'],
+  previewFormat: 'square',
+}
+
+export interface ProjectRecord {
+  id: string
+  name: string
+  createdAt: number
+  updatedAt: number
+  settings: Settings
+  logoName: string | null
+  thumbnail: Blob | null
+}
