@@ -24,7 +24,7 @@ Don't worry about auth at this point.
 
 ## Task
 
-A big part of our marketing strategy is announcing and celebrating each new customer. We've found that posting logos is good but a little bit of motion goes a long way. The team wants to post ~8 seconds looping videos for each customer announcement that reveals or displays the customer's logo in some interesting way. The tldraw brand is minimal, crisply designed, with a touch of personality—but not too much! You can view our past announcements and tweets at https://x.com/tldraw.
+A big part of our marketing strategy is announcing and celebrating each new customer. We've found that posting logos is good but a little bit of motion goes a long way. The team wants to post looping videos for each customer announcement that reveal or display the customer's logo in some interesting way. You can view our past announcements and tweets at https://x.com/tldraw.
 
 Your task is to create the **visual design** for our announcement media assets, as expressed by **an application** that our marketing team can use to generate the assets.
 
