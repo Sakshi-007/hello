@@ -60,6 +60,3 @@ so it needs a recent Chrome, Edge or Safari.
 
 Rendering lives in `src/lib/render.ts`. All sizes are relative to the frame's short side and every animation
 completes a whole number of cycles per loop, so each export is seamless and looks the same at every aspect ratio.
-
-### Original prompt
-
