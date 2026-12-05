@@ -536,7 +536,7 @@ function handle(ctx: Ctx, x: number, y: number, u: number, a: number, s = 1, r =
 const pop = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : ease.outBack(t))
 
 /** macOS's open and closed hand, which tldraw shows for its hand tool. Hotspot in the palm. */
-function handCursor(ctx: Ctx, x: number, y: number, u: number, closed: boolean) {
+export function handCursor(ctx: Ctx, x: number, y: number, u: number, closed: boolean) {
   const s = u * 0.95
   ctx.save()
   ctx.translate(x - 15 * s, y - 15 * s)

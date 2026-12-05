@@ -58,7 +58,7 @@ function loadFonts(): Promise<{ neue: boolean }> {
     }
   })
   const google = sheet.then(() =>
-    Promise.all(["600 20px 'Shantell Sans'", '400 20px Inter', '500 20px Inter', '600 20px Inter'].map((f) => document.fonts.load(f).catch(() => null))),
+    Promise.all(["600 20px 'Shantell Sans'", '400 20px Inter', '500 20px Inter', '600 20px Inter', "400 20px 'IBM Plex Mono'", "500 20px 'IBM Plex Mono'"].map((f) => document.fonts.load(f).catch(() => null))),
   )
   const neue = Promise.all(
     NEUE_HAAS.map(async ([file, weight]) => {
