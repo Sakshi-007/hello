@@ -4,6 +4,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { Dashboard } from './pages/Dashboard'
 import { Editor } from './pages/Editor'
 import { LabPage } from './lab/LabPage'
+import { StickersPage } from './stickers/StickersPage'
 import './styles.css'
 
 createRoot(document.getElementById('root')!).render(
@@ -13,6 +14,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/" element={<Dashboard />} />
         <Route path="/p/:id" element={<Editor />} />
         <Route path="/lab" element={<LabPage />} />
+        <Route path="/stickers" element={<StickersPage />} />
       </Routes>
     </BrowserRouter>
   </StrictMode>,
