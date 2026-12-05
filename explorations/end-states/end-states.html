@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Shantell+Sans:wght@400;600;700&family=Inter:wght@400;500;600;700&family=Special+Elite&family=Caveat:wght@600;700&display=block" rel="stylesheet">
+<style>
+  html,body{margin:0;width:1920px;height:1080px;overflow:hidden}
+  #stage{position:relative;width:1920px;height:1080px;overflow:hidden;font-family:Inter,sans-serif}
+  .canvas{background-color:#f9fafb;background-image:radial-gradient(#d4d4d8 1.6px,transparent 1.8px);background-size:36px 36px;background-position:18px 18px}
+  .abs{position:absolute}
+  svg.full{position:absolute;inset:0;width:1920px;height:1080px}
+  .badge{position:absolute;right:36px;bottom:32px;display:flex;align-items:center;gap:8px;border:1.5px solid #d4d4d8;border-radius:6px;padding:7px 10px;background:#fff}
+  .badge .t{font:700 11px/1.05 Inter;letter-spacing:.06em;color:#71717a}
+  .badge .t b{display:block;color:#18181b;font-size:13px}
+  .tag{position:absolute;font:600 22px Inter;color:#fff;padding:5px 11px;border-radius:5px;white-space:nowrap}
+  .hand{font-family:'Shantell Sans',cursive}
+  .photo{position:absolute;background:#fbf8f1;padding:18px 18px 54px;box-shadow:0 2px 2px rgba(60,40,20,.18),0 14px 30px rgba(60,40,20,.22)}
+  .photo .img{width:100%;height:100%;position:relative;overflow:hidden}
+  .photo .img::after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(0,0,0,.22) 1px,transparent 1.4px);background-size:5px 5px;mix-blend-mode:multiply}
+  .photo .cap{position:absolute;left:20px;bottom:12px;font:600 26px Caveat;color:#5b4a3a}
+  .tape{position:absolute;width:120px;height:36px;background:rgba(240,228,190,.75);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script type="module">
+import { getStroke } from 'https://esm.sh/perfect-freehand@1.2.3';
+const LOGO = '../../sample-logos/replit.svg';
+const LOGO_AR = 1133.22/321.18;
+const d = +(new URLSearchParams(location.search).get('d') || 1);
+const stage = document.getElementById('stage');
+const NS = 'http://www.w3.org/2000/svg';
+
+// seeded random so every render is the same
+let s = 7 + d*101; const rnd = () => (s = (s*16807) % 2147483647) / 2147483647;
+
+function pathFromStroke(pts){
+  if(!pts.length) return '';
+  const d = pts.reduce((acc,[x0,y0],i,arr)=>{const [x1,y1]=arr[(i+1)%arr.length];acc.push(x0,y0,(x0+x1)/2,(y0+y1)/2);return acc},['M',...pts[0],'Q']);
+  d.push('Z'); return d.join(' ');
+}
+function ink(svg, points, opts={}){
+  const p = document.createElementNS(NS,'path');
+  p.setAttribute('d', pathFromStroke(getStroke(points,{size:opts.size||12,thinning:opts.thinning??.6,smoothing:.6,streamline:.45,simulatePressure:true,last:true,start:{taper:opts.taper??20},end:{taper:opts.taper??30}})));
+  p.setAttribute('fill', opts.color||'#1d1d1d'); if(opts.opacity) p.setAttribute('opacity',opts.opacity);
+  svg.appendChild(p); return p;
+}
+function svgLayer(){const v=document.createElementNS(NS,'svg');v.setAttribute('class','full');v.setAttribute('viewBox','0 0 1920 1080');stage.appendChild(v);return v}
+function logo(cx, cy, w, extra=''){
+  const h = w/LOGO_AR; const img = document.createElement('img'); img.src = LOGO;
+  img.className='abs'; img.style.cssText=`left:${cx-w/2}px;top:${cy-h/2}px;width:${w}px;${extra}`; stage.appendChild(img); return {x:cx-w/2,y:cy-h/2,w,h};
+}
+function badge(){
+  const b=document.createElement('div'); b.className='badge';
+  b.innerHTML=`<svg width="26" height="26" viewBox="0 0 26 26"><rect width="26" height="26" rx="6" fill="#18181b"/><circle cx="13" cy="8.5" r="3" fill="#fff"/><path d="M10.6 14.2h4.6c0 3.4-1.3 6-4.1 7.6l-1.1-1.4c1.4-1 2-2.1 2.1-3.4h-1.5z" fill="#fff"/></svg><div class="t">MADE WITH<b>TLDRAW</b></div>`;
+  stage.appendChild(b);
+}
+function cursor(x,y,color,name,scale=1){
+  const c=document.createElement('div'); c.className='abs'; c.style.cssText=`left:${x}px;top:${y}px;transform:scale(${scale});transform-origin:0 0`;
+  c.innerHTML=`<svg width="34" height="40" viewBox="0 0 34 40" style="filter:drop-shadow(0 2px 3px rgba(0,0,0,.25))"><path d="M3 2 L3 32 L11 25 L16.5 37 L22 34.5 L16.5 23 L27 23 Z" fill="${color}" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/></svg>`+(name?`<div class="tag" style="left:26px;top:32px;background:${color}">${name}</div>`:'');
+  stage.appendChild(c);
+}
+function pen(x,y){ // pen nib resting at x,y
+  const c=document.createElement('div'); c.className='abs'; c.style.cssText=`left:${x}px;top:${y-58}px`;
+  c.innerHTML=`<svg width="64" height="64" viewBox="0 0 64 64" style="filter:drop-shadow(0 3px 4px rgba(0,0,0,.25))"><path d="M2 62 L8 44 L46 6 Q52 1 58 6 Q63 12 58 18 L20 56 Z" fill="#1d1d1d" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path d="M2 62 L8 44 L20 56 Z" fill="#fff"/><path d="M2 62 L5 53 L11 59 Z" fill="#1d1d1d"/></svg>`;
+  stage.appendChild(c);
+}
+function loopPts(cx,cy,rx,ry,turns=1.12,start=-2.2,wob=.05){
+  const pts=[];const n=140;
+  for(let i=0;i<=n;i++){const t=i/n;const a=start+t*turns*Math.PI*2;const k=1+wob*Math.sin(a*3+1.3)+wob*.6*Math.sin(a*5+.4)+(t>0.85?(t-.85)*0.35:0);
+    pts.push([cx+Math.cos(a)*rx*k, cy+Math.sin(a)*ry*k*(1+(t-.5)*.06)]);}
+  return pts;
+}
+function curve(p0,p1,p2,n=60){const out=[];for(let i=0;i<=n;i++){const t=i/n;out.push([(1-t)**2*p0[0]+2*(1-t)*t*p1[0]+t*t*p2[0],(1-t)**2*p0[1]+2*(1-t)*t*p1[1]+t*t*p2[1]])}return out}
+function arrow(svg,p0,p1,p2,opts={}){
+  const pts=curve(p0,p1,p2).map(([x,y],i)=>[x+(rnd()-.5)*1.5,y+(rnd()-.5)*1.5]);
+  ink(svg,pts,{size:opts.size||10,color:opts.color,thinning:.35,taper:4});
+  const [ax,ay]=pts[pts.length-1],[bx,by]=pts[pts.length-6];const ang=Math.atan2(ay-by,ax-bx);const L=opts.head||34;
+  for(const s of [-1,1]){const a=ang+Math.PI+s*.5;ink(svg,[[ax+Math.cos(a)*L,ay+Math.sin(a)*L],[ax,ay]],{size:opts.size||10,color:opts.color,thinning:.3,taper:3});}
+}
+function text(x,y,str,css){const t=document.createElement('div');t.className='abs';t.style.cssText=`left:${x}px;top:${y}px;white-space:nowrap;${css}`;t.textContent=str;stage.appendChild(t);return t}
+
+/* ---------- 1 · INK ---------- */
+if(d===1){
+  stage.classList.add('canvas'); const v=svgLayer();
+  logo(960,470,640);
+  const lp=loopPts(960,478,470,215,1.1,-2.5,.045); ink(v,lp,{size:13}); const [ex,ey]=lp[lp.length-1];
+  text(0,690,'Welcome, Replit!','width:1920px;text-align:center;font:600 84px "Shantell Sans";color:#1d1d1d;transform:rotate(-2deg)');
+  // underline flick
+  ink(v,curve([720,815],[960,836],[1210,806]),{size:9,thinning:.5});
+  pen(ex-4,ey+4); badge();
+}
+
+/* ---------- 2 · ARROWS ---------- */
+if(d===2){
+  stage.classList.add('canvas'); const v=svgLayer();
+  const L=logo(960,500,560);
+  const sideArrows=[
+    [[150,140],[420,170],[640,360],'#1d1d1d'],[[1760,120],[1560,180],[1300,380],'#1d1d1d'],
+    [[1800,640],[1600,560],[1330,540],'#1d1d1d'],[[1500,980],[1420,780],[1180,640],'#1d1d1d'],
+    [[620,1000],[640,800],[790,640],'#1d1d1d'],[[110,560],[330,470],[580,500],'#1d1d1d']];
+  // main arrow: long lazy curve from bottom-left, with the tldraw cursor at its tail
+  const mp0=[180,900],mp1=[300,560],mp2=[640,560];
+  for(const [a,c,b,col] of sideArrows) arrow(v,a,c,b,{color:col,size:7,head:26});
+  // text riding the main arrow
+  const tp=document.createElementNS(NS,'path');tp.setAttribute('id','mp');tp.setAttribute('d',`M${mp0[0]-10},${mp0[1]-26} Q${mp1[0]-26},${mp1[1]-26} ${mp2[0]-40},${mp2[1]-26}`);tp.setAttribute('fill','none');v.appendChild(tp);
+  const t=document.createElementNS(NS,'text');t.setAttribute('font-family','Shantell Sans');t.setAttribute('font-weight','600');t.setAttribute('font-size','44');t.setAttribute('fill','#1d1d1d');
+  const tpp=document.createElementNS(NS,'textPath');tpp.setAttribute('href','#mp');tpp.setAttribute('startOffset','14%');tpp.textContent='Welcome, Replit!';t.appendChild(tpp);v.appendChild(t);
+  arrow(v,mp0,mp1,mp2,{size:12,color:'#4465e9',head:40});
+  cursor(150,912,'#4465e9','tldraw'); badge();
+}
+
+/* ---------- 3 · MULTIPLAYER ---------- */
+if(d===3){
+  stage.classList.add('canvas'); const v=svgLayer();
+  const L=logo(900,470,600);
+  // selection box around logo (one person has it selected)
+  const sel=document.createElement('div');sel.className='abs';const pad=26;
+  sel.style.cssText=`left:${L.x-pad}px;top:${L.y-pad}px;width:${L.w+pad*2}px;height:${L.h+pad*2}px;border:2px solid #e8590c`;
+  for(const [x,y] of [[0,0],[1,0],[0,1],[1,1]]){const h=document.createElement('div');h.style.cssText=`position:absolute;width:14px;height:14px;background:#fff;border:2px solid #e8590c;left:${x*(L.w+pad*2)-9}px;top:${y*(L.h+pad*2)-9}px`;sel.appendChild(h)}
+  stage.appendChild(sel);
+  // sticky note
+  const n=document.createElement('div');n.className='abs';n.style.cssText='left:1300px;top:600px;width:340px;height:300px;background:#ffd44d;box-shadow:0 2px 3px rgba(0,0,0,.12),0 12px 24px rgba(0,0,0,.12);transform:rotate(4deg);display:flex;align-items:center;justify-content:center;text-align:center;font:600 56px/1.15 "Shantell Sans";color:#1d1d1d';n.textContent='Welcome, Replit!';stage.appendChild(n);
+  // a small hand-drawn shape + arrow that "helped"
+  arrow(v,[1290,660],[1240,610],[1230,590],{size:7,head:22});
+  ink(v,loopPts(470,820,70,70,1.05,-1.6,.03),{size:8,color:'#4465e9'});
+  arrow(v,[540,770],[620,700],[640,640],{size:7,color:'#4465e9',head:22});
+  // cursors
+  cursor(1240,300,'#e8590c','Ana');
+  cursor(1580,560,'#7048e8','Kai');
+  cursor(400,860,'#4465e9','Sam');
+  badge();
+}
+
+/* ---------- 4 · AGENTS ---------- */
+if(d===4){
+  stage.classList.add('canvas'); const v=svgLayer();
+  // ghost of the human's rough scribble
+  const r=[[600,340],[1330,350],[1320,610],[590,600],[606,330]];const pts=[];for(let i=0;i<r.length-1;i++){for(let k=0;k<20;k++){const t=k/20;pts.push([r[i][0]+(r[i+1][0]-r[i][0])*t+(rnd()-.5)*6,r[i][1]+(r[i+1][1]-r[i][1])*t+(rnd()-.5)*6])}}
+  ink(v,pts,{size:7,color:'#a1a1aa',opacity:.55});
+  const L=logo(960,470,600);
+  // the human's prompt, typed on the canvas
+  text(612,260,'make this Replit','font:500 30px Inter;color:#a1a1aa');
+  // agents: tiny cursors parked on the letters, each finishing a stroke
+  const ag=[[700,395],[905,520],[1040,430],[1150,520],[1235,400],[990,365]];
+  for(const [x,y] of ag){
+    const c=document.createElement('div');c.className='abs';c.style.cssText=`left:${x}px;top:${y}px`;
+    c.innerHTML=`<svg width="22" height="26" viewBox="0 0 34 40"><path d="M3 2 L3 32 L11 25 L16.5 37 L22 34.5 L16.5 23 L27 23 Z" fill="#7048e8" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg><div style="position:absolute;left:18px;top:20px;width:9px;height:9px;border-radius:50%;background:#7048e8;box-shadow:0 0 0 3px rgba(112,72,232,.18)"></div>`;
+    stage.appendChild(c);
+  }
+  text(0,700,'Welcome, Replit!','width:1920px;text-align:center;font:600 64px Inter;letter-spacing:-.02em;color:#18181b');
+  cursor(1370,640,'#18181b','You'); badge();
+}
+
+/* ---------- 5 · RETRO COLLAGE ---------- */
+if(d===5){
+  stage.style.background='#ede3d1';
+  const grain=document.createElement('div');grain.className='abs';grain.style.cssText='inset:0;opacity:.35;mix-blend-mode:multiply;background-image:url("data:image/svg+xml;utf8,<svg xmlns=%27http://www.w3.org/2000/svg%27 width=%27300%27 height=%27300%27><filter id=%27n%27><feTurbulence type=%27fractalNoise%27 baseFrequency=%27.85%27 numOctaves=%273%27/><feColorMatrix values=%270 0 0 0 .45 0 0 0 0 .35 0 0 0 0 .25 0 0 0 .55 0%27/></filter><rect width=%27100%25%27 height=%27100%25%27 filter=%27url(%23n)%27/></svg>")';
+  // placeholder "photos": duotone scenes standing in for the AI-generated set
+  const scenes=[
+    {l:90,t:90,w:420,h:330,r:-7,bg:'linear-gradient(180deg,#9fb7c4 0%,#d9c9a3 58%,#7a6a4f 59%,#5d4f3a 100%)',cap:'summer \'61'},
+    {l:1380,t:70,w:440,h:340,r:6,bg:'radial-gradient(circle at 70% 35%,#f3d9a0 0 70px,transparent 72px),linear-gradient(180deg,#e3a86b,#b86a4b 60%,#3f3a3a 61%)',cap:'the workshop'},
+    {l:60,t:600,w:400,h:300,r:5,bg:'repeating-linear-gradient(90deg,#4f6b5c 0 34px,#5d7b6a 34px 60px),linear-gradient(#4f6b5c,#2e3d35)',cap:'first desk'},
+    {l:1470,t:610,w:380,h:300,r:-5,bg:'linear-gradient(160deg,#d8c3a5 0%,#a68f73 50%,#6e5a48 100%)',cap:'demo day'},
+    {l:470,t:30,w:300,h:240,r:3,bg:'linear-gradient(200deg,#c9b8d4,#8a7a9b)',cap:''},
+    {l:1160,t:760,w:320,h:250,r:-3,bg:'linear-gradient(20deg,#b7c7a3,#e8dfb8)',cap:''},
+  ];
+  for(const p of scenes){const e=document.createElement('div');e.className='photo';e.style.cssText+=`;left:${p.l}px;top:${p.t}px;width:${p.w}px;height:${p.h}px;transform:rotate(${p.r}deg)`;
+    e.innerHTML=`<div class="img" style="background:${p.bg};filter:sepia(.45) contrast(1.05)"></div>`+(p.cap?`<div class="cap">${p.cap}</div>`:'');stage.appendChild(e)}
+  // the logo on its own paper card, slapped on top in the middle
+  const card=document.createElement('div');card.className='abs';card.style.cssText='left:560px;top:330px;width:800px;height:420px;background:#fffdf7;transform:rotate(-1.5deg);box-shadow:0 3px 3px rgba(60,40,20,.2),0 24px 50px rgba(60,40,20,.28)';stage.appendChild(card);
+  logo(960,540,560,'transform:rotate(-1.5deg)');
+  const t1=document.createElement('div');t1.className='tape';t1.style.cssText+=';left:900px;top:310px;transform:rotate(-4deg)';stage.appendChild(t1);
+  // stamped welcome across the corner
+  const st=document.createElement('div');st.className='abs';st.style.cssText='left:1060px;top:660px;transform:rotate(-9deg);border:5px solid #c0392b;color:#c0392b;padding:10px 22px;font:400 54px "Special Elite";letter-spacing:.04em;opacity:.88;mix-blend-mode:multiply;border-radius:6px';st.textContent='WELCOME, REPLIT!';stage.appendChild(st);
+  stage.appendChild(grain);
+  badge();
+}
+document.fonts.ready.then(()=>{document.body.dataset.ready=1});
+</script>
+</body>
+</html>
