@@ -11,6 +11,15 @@
         ],
         "createdAt": "2026-12-05T16:50:05.501Z",
         "reason": "Claude: the lab draws copies of tldraw's own interface (Made with tldraw badge, page menu), which is set in Inter; Hello's existing styles.css already uses Inter"
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "files": [
+          "taste/tldraw/index.html"
+        ],
+        "createdAt": "2026-12-05T17:56:35.883Z",
+        "reason": "Claude: the taste canvas documents tldraw's own interface font (--tl-font-sans is Inter in @tldraw/editor 5.7.0); same reason as Hello commit ffe7db6 for the lab"
       }
     ]
   }
