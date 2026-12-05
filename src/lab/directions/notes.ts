@@ -26,22 +26,22 @@ export const notes: Direction = {
 
 /* ------------------------------------------------------------ tldraw values */
 
-const NOTE = 200 // note side, canvas units
+export const NOTE = 200 // note side, canvas units
 const GAP = 10 // tldraw's adjacentShapeMargin: the gap clone handles leave
 const PAD = 16 // LABEL_PADDING
 const LABEL = 32 // note label size xl: 16 × 2
 const LEADING = 1.35
-const DEFAULT_NOTE = '#FCE19C' // the yellow every tldraw note starts as
+export const DEFAULT_NOTE = '#FCE19C' // the yellow every tldraw note starts as
 // The other note fills of tldraw's light theme, by hue (yellow #FED49A left out: too close to the default).
-const NOTE_FILLS = ['#FC8282', '#FAA475', '#98D08A', '#6FC896', '#9BC4FD', '#8AA3FF', '#DFB0F9', '#DB91FD', '#F7A5A1']
+export const NOTE_FILLS = ['#FC8282', '#FAA475', '#98D08A', '#6FC896', '#9BC4FD', '#8AA3FF', '#DFB0F9', '#DB91FD', '#F7A5A1']
 // tldraw's 12 collaborator colours (USER_COLORS).
-const PEOPLE = ['#FF802B', '#EC5E41', '#F2555A', '#F04F88', '#E34BA9', '#BD54C6', '#9D5BD2', '#7B66DC', '#02B1CC', '#11B3A3', '#39B178', '#55B467']
-const NAMES = ['Ana', 'Kofi', 'Mei', 'Jonas', 'Priya', 'Teo', 'Sam', 'Lena', 'Ravi', 'Noor', 'Ines', 'Max']
+export const PEOPLE = ['#FF802B', '#EC5E41', '#F2555A', '#F04F88', '#E34BA9', '#BD54C6', '#9D5BD2', '#7B66DC', '#02B1CC', '#11B3A3', '#39B178', '#55B467']
+export const NAMES = ['Ana', 'Kofi', 'Mei', 'Jonas', 'Priya', 'Teo', 'Sam', 'Lena', 'Ravi', 'Noor', 'Ines', 'Max']
 
 /* ------------------------------------------------------------ motion values */
 
 /** CSS-style cubic-bezier timing function. */
-function bezier(x1: number, y1: number, x2: number, y2: number) {
+export function bezier(x1: number, y1: number, x2: number, y2: number) {
   const bx = (s: number) => 3 * (1 - s) * (1 - s) * s * x1 + 3 * (1 - s) * s * s * x2 + s * s * s
   const by = (s: number) => 3 * (1 - s) * (1 - s) * s * y1 + 3 * (1 - s) * s * s * y2 + s * s * s
   return (t: number) => {
@@ -61,8 +61,8 @@ function bezier(x1: number, y1: number, x2: number, y2: number) {
   }
 }
 // The animate skill's strong curves: arrivals ease out, moves on screen ease in-out. No ease-in anywhere.
-const OUT = bezier(0.23, 1, 0.32, 1)
-const MOVE = bezier(0.77, 0, 0.175, 1)
+export const OUT = bezier(0.23, 1, 0.32, 1)
+export const MOVE = bezier(0.77, 0, 0.175, 1)
 
 const LOOP = 8000 // ms
 const win = (ms: number, start: number, dur: number) => clamp((ms - start) / dur)
@@ -90,7 +90,7 @@ const PAN_DUR = 750
 
 /* ------------------------------------------------------------------ layout */
 
-interface Person {
+export interface Person {
   color: string
   name: string
   fill: string
@@ -168,7 +168,7 @@ function label(ctx: Ctx, full: string, shown: string, z: number) {
   return { lines, size }
 }
 
-function drawNote(ctx: Ctx, cx: number, cy: number, z: number, p: Person, shown: string, land: number, alpha: number) {
+export function drawNote(ctx: Ctx, cx: number, cy: number, z: number, p: Person, shown: string, land: number, alpha: number) {
   // Landing: it arrives a touch big with more lift, and settles onto the canvas.
   const s = lerp(1.03, 1, land)
   const lift = p.lift + (1 - land) * 1.6
