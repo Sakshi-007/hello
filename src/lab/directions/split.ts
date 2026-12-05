@@ -32,16 +32,18 @@ import { DEFAULT_NOTE, drawNote, MOVE, NAMES, NOTE_FILLS, OUT, PEOPLE, type Pers
  * Their half is plain white and holds only their logo, crisp, in its own
  * colours: no tldraw interface ever crosses into it. Our half is a tldraw
  * canvas (page menu, toolbar, collaborators' cursors), and it is where the
- * making happens. Three ways for our half to make, so she can feel each one:
+ * making happens. Two ways for our half to make, so she can feel each one:
  *
- *   0 Makes their logo  a collaborator traces the logo in ink on our half; the
- *                       moment the last stroke lands, the finished logo is there
- *                       on theirs. Workshop and gallery.
- *   1 Hands it across   the ink sketch is picked up and carried over the line;
+ *   0 Hands it across   the ink sketch is picked up and carried over the line;
  *                       whatever has crossed is the real logo, whatever hasn't
  *                       is still ink. The line is where sketch becomes product.
- *   2 Busy building     our half is a team at work (shapes, arrows, notes, ink),
+ *   1 Busy building     our half is a team at work (shapes, arrows, notes, ink),
  *                       moving past in steps; their logo stays still beside it.
+ *
+ * A third, "Makes their logo" (a collaborator traced the logo in ink and the
+ * finished logo appeared on their half), was removed on 5 Dec at Sakshi's
+ * request: the traced logo didn't hold up and the tracing ran at an inhuman speed.
+ * It's in the history (Hello 091c5cd).
  *
  * Everything on our side is tldraw's own vocabulary at tldraw's values, shared
  * with the welcome wall (notes.ts): its notes, cursors, curves and colours.
@@ -50,9 +52,9 @@ export const split: Direction = {
   id: 'split',
   title: 'Split screen: their half, our half',
   note: 'split-pattern screen (from your voice note)',
-  idea: 'Their half is plain white with their logo and nothing else. Our half is a tldraw canvas where the making happens: the logo traced in ink, handed across the line, or a team building beside it.',
+  idea: 'Their half is plain white with their logo and nothing else. Our half is a tldraw canvas where the making happens: a sketch handed across the line, or a team building beside it.',
   combines: 'ink (tldraw’s own reveal), multiplayer cursors, sticky notes',
-  variants: ['Makes their logo', 'Hands it across', 'Busy building'],
+  variants: ['Hands it across', 'Busy building'],
   shortlisted: true, // Sakshi, 5 Dec: one of the final three
   draw,
 }
@@ -362,61 +364,7 @@ function drawSketch(ctx: Ctx, env: Env, ink: Ink, done: number[], x: number, y: 
 /** Pen speed: steady, with a little run-up and a little slowing at the end. */
 const penEase = (t: number) => 0.8 * t + 0.2 * (t * t * (3 - 2 * t))
 
-/* ---------------------------------------------------- 0: makes their logo */
-
-/*
- * Lead: their logo. Support: the ink that causes it. Static: tldraw's UI.
- *    100   a collaborator's cursor arrives from the far edge of our half (450 OUT)
- *    550   pen down: the logo is traced, outline by outline, left to right (1800)
- *   2350   last stroke lands → their logo is there (300 OUT: opacity, 0.97 → 1)
- *   2350   the cursor steps aside (500 OUT) and rests; the sketch stays
- *   6200   our camera pans away from the line (750 MOVE), carrying the sketch and the
- *          cursor off; their logo leaves with it (250 OUT, 1 → 0.98)
- *   6950 – 8000   both halves empty = the first frame
- */
-function makes(ctx: Ctx, ms: number, env: Env, L: Layout) {
-  const { S, ours } = L
-  const who = crew(env)[0]
-  const sk = L.sketch!
-  const ink = inkAt(env, sk.w, sk.h)
-  const PEN = 550
-  const TRACE = 1800
-  const DONE = PEN + TRACE
-  const PAN = 6200
-  const far: [number, number] = [-L.across[0], -L.across[1]]
-  const panDist = L.land ? ours.x + ours.w - sk.x + 220 * S : ours.y + ours.h - sk.y + 120 * S
-  const pan = MOVE(win(ms, PAN, 750)) * panDist
-
-  ctx.save()
-  clipTo(ctx, ours)
-  ctx.translate(far[0] * pan, far[1] * pan)
-  const pen = penAt(ink, penEase(win(ms, PEN, TRACE)))
-  if (ms >= PEN) drawSketch(ctx, env, ink, pen.done, sk.x, sk.y, 3.5 * S * 0.8)
-
-  const start: [number, number] = [sk.x + ink.loops[0][0][0], sk.y + ink.loops[0][0][1]]
-  const enter: [number, number] = L.land ? [ours.x + ours.w + 40 * S, start[1] + 140 * S] : [start[0] + 160 * S, ours.y + ours.h + 40 * S]
-  const end: [number, number] = [sk.x + pen.pos[0], sk.y + pen.pos[1]]
-  const rest: [number, number] = [sk.x + sk.w + 18 * S, sk.y + sk.h + 10 * S]
-  let c: [number, number]
-  if (ms < PEN) {
-    const t = OUT(win(ms, 100, PEN - 100))
-    c = [lerp(enter[0], start[0], t), lerp(enter[1], start[1], t)]
-  } else if (ms < DONE) c = end
-  else {
-    const t = OUT(win(ms, DONE, 500))
-    const b = breathe(ms, 1, 2 * S)
-    const k = win(ms, DONE + 500, 600)
-    c = [lerp(end[0], rest[0], t) + b[0] * k, lerp(end[1], rest[1], t) + b[1] * k]
-  }
-  cursor(ctx, c[0], c[1], S, who.color, who.name)
-  ctx.restore()
-
-  const appear = OUT(win(ms, DONE, 300))
-  const leave = OUT(win(ms, PAN, 250))
-  theirLogo(ctx, L, env, appear * (1 - leave), lerp(0.97, 1, appear) - 0.02 * leave)
-}
-
-/* ---------------------------------------------------- 1: hands it across */
+/* ---------------------------------------------------- 0: hands it across */
 
 /*
  * Lead: the logo crossing the line. Support: the cursor that carries it.
@@ -526,7 +474,7 @@ function hands(ctx: Ctx, ms: number, env: Env, L: Layout) {
   }
 }
 
-/* ------------------------------------------------------ 2: busy building */
+/* ------------------------------------------------------ 1: busy building */
 
 /*
  * A team at work on our half, seen through a camera that moves on in four steps
@@ -833,12 +781,11 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
   const L = layout(W, H, env)
   background(ctx, L)
   const traced = env.logo && L.sketch && inkAt(env, L.sketch.w, L.sketch.h).loops.length > 0
-  if (env.variant !== 2 && !traced) theirLogo(ctx, L, env, 1)
-  if (traced) {
-    if (env.variant === 0) makes(ctx, ms, env, L)
-    else if (env.variant === 1) hands(ctx, ms, env, L)
+  if (env.variant === 0) {
+    if (traced) hands(ctx, ms, env, L)
+    else theirLogo(ctx, L, env, 1)
   }
-  if (env.variant === 2) {
+  if (env.variant === 1) {
     busy(ctx, ms, env, L)
     theirLogo(ctx, L, env, 1)
   }
