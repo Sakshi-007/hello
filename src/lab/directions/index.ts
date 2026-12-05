@@ -10,6 +10,8 @@ import { split } from './split'
 
 /**
  * In the order of Sakshi's notes on the board (top to bottom, then the two on
- * the right), then her split-screen idea.
+ * the right), then her split-screen idea. Whatever she has shortlisted goes
+ * first, so the lab opens on it.
  */
-export const DIRECTIONS: Direction[] = [emboss, dots, cutout, cyanotype, riso, notes, builder, split]
+const BOARD_ORDER: Direction[] = [emboss, dots, cutout, cyanotype, riso, notes, builder, split]
+export const DIRECTIONS: Direction[] = [...BOARD_ORDER.filter((d) => d.shortlisted), ...BOARD_ORDER.filter((d) => !d.shortlisted)]

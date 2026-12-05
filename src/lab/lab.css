@@ -50,6 +50,17 @@
   background: #1a1a1a;
   color: #fff;
 }
+.lab-group {
+  margin: 14px 10px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #9a9893;
+}
+.lab-list li:first-child .lab-group {
+  margin-top: 4px;
+}
 .lab-list .num {
   font: 500 11px/18px var(--mono);
   color: #9a9893;

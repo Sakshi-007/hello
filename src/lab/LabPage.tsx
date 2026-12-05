@@ -166,6 +166,8 @@ export function LabPage() {
         <ol className="lab-list">
           {DIRECTIONS.map((d, i) => (
             <li key={d.id}>
+              {i === 0 && d.shortlisted && <h2 className="lab-group">Shortlist</h2>}
+              {i > 0 && !d.shortlisted && DIRECTIONS[i - 1].shortlisted && <h2 className="lab-group">Everything else</h2>}
               <button
                 className={d.id === dir.id ? 'on' : ''}
                 onClick={() => {
