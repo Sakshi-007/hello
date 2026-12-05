@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { prepareLogo, type PreparedLogo } from '../lib/logo'
 import { SAMPLE_LOGOS } from '../lib/samples'
 import { FPS } from '../lib/types'
+import { canvasful } from './canvasful'
 import { guides } from './guides'
-import { LOOP, knobDefaults, type Idea, type IdeaEnv, type KnobValues } from './idea'
+import { LOOP, knobDefaults, multiValue, type Idea, type IdeaEnv, type Knob, type KnobValues } from './idea'
 import '../lab/lab.css'
 import './ideas.css'
 
@@ -15,7 +16,7 @@ import './ideas.css'
  * sets `body[data-ready]` once fonts and the logo are in, for headless Chrome.
  */
 
-const IDEAS: Idea[] = [guides]
+const IDEAS: Idea[] = [guides, canvasful]
 
 const FORMATS = [
   { id: 'landscape', label: '16:9', w: 1920, h: 1080 },
@@ -117,7 +118,11 @@ function readParams() {
   const knobs = knobDefaults(idea)
   for (const k of idea.knobs) {
     const v = q.get(k.id)
-    if (v && k.options.some((o) => o.id === v)) knobs[k.id] = v
+    if (!v) continue
+    if (k.multi) {
+      const on = k.options.filter((o) => multiValue(v).includes(o.id)).map((o) => o.id)
+      if (on.length) knobs[k.id] = on.join('+')
+    } else if (k.options.some((o) => o.id === v)) knobs[k.id] = v
   }
   const t = q.has('t') ? Number(q.get('t')) : null
   return {
@@ -155,7 +160,8 @@ export function IdeasPage() {
     if (initial.bare) return
     const q = new URLSearchParams()
     q.set('i', idea.id)
-    for (const k of idea.knobs) if (knobs[k.id] !== k.options[0].id) q.set(k.id, knobs[k.id])
+    const defaults = knobDefaults(idea)
+    for (const k of idea.knobs) if (knobs[k.id] !== defaults[k.id]) q.set(k.id, knobs[k.id])
     q.set('logo', logoName)
     q.set('f', formatId)
     history.replaceState(null, '', `${location.pathname}?${q}`)
@@ -263,16 +269,19 @@ export function IdeasPage() {
               <div key={k.id} className="ideas-knob">
                 <span className="ideas-knob-label">{k.label}</span>
                 <div className="seg" role="group" aria-label={k.label}>
-                  {k.options.map((o) => (
-                    <button
-                      key={o.id}
-                      className={knobs[k.id] === o.id ? 'on' : ''}
-                      aria-pressed={knobs[k.id] === o.id}
-                      onClick={() => setKnobs((v) => ({ ...v, [k.id]: o.id }))}
-                    >
-                      {o.label}
-                    </button>
-                  ))}
+                  {k.options.map((o) => {
+                    const on = isOn(k, knobs[k.id], o.id)
+                    return (
+                      <button
+                        key={o.id}
+                        className={on ? 'on' : ''}
+                        aria-pressed={on}
+                        onClick={() => setKnobs((v) => ({ ...v, [k.id]: flip(k, v[k.id], o.id) }))}
+                      >
+                        {o.label}
+                      </button>
+                    )
+                  })}
                 </div>
               </div>
             ))}
@@ -285,6 +294,25 @@ export function IdeasPage() {
       </main>
     </div>
   )
+}
+
+/* ---------------------------------------------------------------- switches */
+
+function isOn(k: Knob, value: string, option: string): boolean {
+  return k.multi ? multiValue(value).includes(option) : value === option
+}
+
+/** A plain switch picks one option; a multi switch toggles it, keeping at least one on. */
+function flip(k: Knob, value: string, option: string): string {
+  if (!k.multi) return option
+  const on = new Set(multiValue(value))
+  if (on.has(option)) {
+    if (on.size > 1) on.delete(option)
+  } else on.add(option)
+  return k.options
+    .map((o) => o.id)
+    .filter((id) => on.has(id))
+    .join('+')
 }
 
 /* ---------------------------------------------------------------- player */

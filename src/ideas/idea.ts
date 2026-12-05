@@ -12,6 +12,8 @@ export interface Knob {
   id: string
   label: string
   options: { id: string; label: string }[]
+  /** Several options can be on at once ("add this, add that"); the value joins their ids with `+`. */
+  multi?: boolean
 }
 
 export type KnobValues = Record<string, string>
@@ -34,7 +36,12 @@ export interface Idea {
 }
 
 export function knobDefaults(idea: Idea): KnobValues {
-  return Object.fromEntries(idea.knobs.map((k) => [k.id, k.options[0].id]))
+  return Object.fromEntries(idea.knobs.map((k) => [k.id, k.multi ? k.options.map((o) => o.id).join('+') : k.options[0].id]))
+}
+
+/** The options switched on in a multi knob's value. */
+export function multiValue(value: string | undefined): string[] {
+  return (value ?? '').split('+').filter(Boolean)
 }
 
 /* ---------------------------------------------------------------- human motion */
