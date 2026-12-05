@@ -12,8 +12,10 @@
  * sample logos; the count is in sakshi-assets/hello/idea-2-canvas-research.md).
  * In order: an AI prompt or chat (17 companies), a document or notes (13), a
  * picture (13), a plan or technical drawing (8), a video (6), an app screen (5),
- * a chart (4). Drawn on (8) and comments (3) are tldraw's own, not fake UI:
- * comments are drawn by `drawComment` below.
+ * a chart (4), then tasks, slides and connected boxes (3 each) and a table (2).
+ * Sakshi kept the last four for breadth: marketing can match the canvas to the
+ * kind of customer it's welcoming. Drawn on (8) and comments (3) are tldraw's
+ * own, not fake UI: comments are drawn by `drawComment` below.
  *
  * The look: white cards, grey bars where words would be, and one accent, the
  * customer's colour (darkened when it's too light to read on white). Each card is
@@ -23,7 +25,7 @@
 import { TAU, mixHex, roundRect, type Ctx } from '../lab/kit'
 
 export type Category = 'images' | 'text' | 'graphs'
-export type Kind = 'picture' | 'video' | 'screen' | 'plan' | 'chat' | 'doc' | 'chart'
+export type Kind = 'picture' | 'video' | 'screen' | 'plan' | 'chat' | 'doc' | 'chart' | 'tasks' | 'slides' | 'flow' | 'table'
 
 export interface Card {
   kind: Kind
@@ -46,17 +48,21 @@ const CARDS: Record<Category, Card[]> = {
     c('images', 'screen', 'phone', [[1, 2]], 0.5),
     c('images', 'picture', 'caption', [[1, 2], [1, 1]], 0.78),
     c('images', 'screen', 'web', [[2, 1]], 1.6),
+    c('images', 'slides', 'deck', [[2, 1]], 2.1),
   ],
   text: [
     c('text', 'chat', 'ask', [[1, 2], [1, 1]], 0.7),
     c('text', 'doc', 'note', [[1, 1], [1, 2]], 0.8),
     c('text', 'doc', 'article', [[1, 2], [1, 1]], 0.7),
     c('text', 'chat', 'picture', [[1, 2]], 0.62),
+    c('text', 'tasks', 'list', [[1, 1], [1, 2]], 0.8),
   ],
   graphs: [
     c('graphs', 'chart', 'line', [[2, 1], [1, 1]], 1.5),
     c('graphs', 'chart', 'bars', [[1, 1], [2, 1]], 1.15),
     c('graphs', 'chart', 'donut', [[1, 1]], 1.2),
+    c('graphs', 'flow', 'nodes', [[2, 1], [2, 2]], 1.6),
+    c('graphs', 'table', 'rows', [[2, 1], [2, 2]], 1.5),
   ],
 }
 
@@ -248,7 +254,7 @@ export function drawCard(ctx: Ctx, card: Card, x: number, y: number, w: number, 
 
 type Drawer = (ctx: Ctx, w: number, h: number, look: Look, v: string, t: number) => void
 
-const DRAW: Record<Kind, Drawer> = { picture: pictureCard, video, screen, plan, chat, doc, chart }
+const DRAW: Record<Kind, Drawer> = { picture: pictureCard, video, screen, plan, chat, doc, chart, tasks, slides, flow, table }
 
 const PAD = 18
 
@@ -585,6 +591,166 @@ function donut(ctx: Ctx, w: number, h: number, look: Look) {
     dot(ctx, lx + 5, y, 5, col)
     bar(ctx, lx + 16, y - 3.5, lw - 16 - (i === 1 ? 14 : 0))
   })
+}
+
+/* --- tasks: a list with checkboxes, some done */
+
+function check(ctx: Ctx, x: number, y: number, r: number, look: Look, done: boolean) {
+  if (!done) {
+    ctx.strokeStyle = TITLE
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.arc(x, y, r - 0.75, 0, TAU)
+    ctx.stroke()
+    return
+  }
+  dot(ctx, x, y, r, look.accent)
+  ctx.strokeStyle = '#ffffff'
+  ctx.lineWidth = r * 0.22
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.beginPath()
+  ctx.moveTo(x - r * 0.42, y + r * 0.02)
+  ctx.lineTo(x - r * 0.1, y + r * 0.34)
+  ctx.lineTo(x + r * 0.45, y - r * 0.3)
+  ctx.stroke()
+}
+
+function tasks(ctx: Ctx, w: number, h: number, look: Look) {
+  panel(ctx, w, h, look)
+  bar(ctx, PAD, PAD + 2, w * 0.42, 11, TITLE)
+  block(ctx, w - PAD - 28, PAD, 28, 15, 7.5, look.tint)
+  const DONE = [true, true, false, true, false, false, true, false]
+  const W = [0.86, 0.64, 0.92, 0.55, 0.78, 0.7, 0.6, 0.84]
+  for (let i = 0, y = PAD + 40; y + 18 <= h - PAD + 4; i++, y += 34) {
+    const done = DONE[i % DONE.length]
+    check(ctx, PAD + 9, y + 9, 9, look, done)
+    bar(ctx, PAD + 28, y + 5, (w - 2 * PAD - 28) * W[i % W.length], 8, done ? LINE : TITLE)
+    if (i > 0) block(ctx, PAD + 28, y - 8.5, w - 2 * PAD - 28, 1, 0, SOFT)
+  }
+}
+
+/* --- slides: a deck, its pages down the side when there's room */
+
+function slideFace(ctx: Ctx, x: number, y: number, w: number, h: number, look: Look, full: boolean) {
+  block(ctx, x, y, w, h, Math.max(3, w * 0.02), SOFT)
+  const p = w * 0.07
+  if (!full) {
+    bar(ctx, x + p, y + p, w * 0.4, Math.max(3, h * 0.1), TITLE)
+    block(ctx, x + w * 0.55, y + p, w * 0.45 - p, h - 2 * p, 3, look.tint2)
+    return
+  }
+  const th = h * 0.085
+  bar(ctx, x + p, y + p, w * 0.36, th, TITLE)
+  bar(ctx, x + p, y + p + th * 1.5, w * 0.24, th, TITLE)
+  for (let i = 0; i < 3; i++) bar(ctx, x + p, y + p + th * 3.6 + i * h * 0.075, w * [0.34, 0.3, 0.22][i], Math.max(4, h * 0.03))
+  picture(ctx, x + w * 0.52, y + p, w * 0.48 - p, h - 2 * p, 6, look)
+}
+
+function slides(ctx: Ctx, w: number, h: number, look: Look) {
+  panel(ctx, w, h, look)
+  const ih = h - 16
+  let sw = ih * (16 / 9)
+  const room = w - 16 - sw - 8
+  const tw = Math.min(room, ((ih - 12) / 3) * (16 / 9))
+  if (tw >= 70) {
+    const th = tw * (9 / 16)
+    for (let i = 0; i < 3; i++) {
+      const ty = 8 + i * (th + 6)
+      slideFace(ctx, 8, ty, tw, th, look, false)
+      if (i === 0) {
+        ctx.strokeStyle = look.accent
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        roundRect(ctx, 7, ty - 1, tw + 2, th + 2, 4)
+        ctx.stroke()
+      }
+    }
+    slideFace(ctx, w - 8 - sw, 8, sw, ih, look, true)
+    return
+  }
+  sw = w - 16
+  const sh = Math.min(ih - 16, sw * (9 / 16))
+  slideFace(ctx, 8, 8, sw, sh, look, true)
+  for (let i = 0; i < 4; i++) dot(ctx, w / 2 - 18 + i * 12, h - 14, 3, i === 0 ? look.accent : TITLE)
+}
+
+/* --- connected boxes: a few nodes and the arrows between them, one picked out */
+
+function flow(ctx: Ctx, w: number, h: number, look: Look) {
+  panel(ctx, w, h, look)
+  const nw = Math.min(w * 0.22, 120)
+  const nh = Math.min(h * 0.2, 46)
+  const m = PAD + 4
+  // Four nodes: one in, two in the middle, one out.
+  const N: [number, number][] = [
+    [m, h / 2 - nh / 2],
+    [w / 2 - nw / 2, h * 0.27 - nh / 2],
+    [w / 2 - nw / 2, h * 0.73 - nh / 2],
+    [w - m - nw, h / 2 - nh / 2],
+  ]
+  const E: [number, number][] = [
+    [0, 1],
+    [0, 2],
+    [1, 3],
+    [2, 3],
+  ]
+  ctx.strokeStyle = '#bcc1c8'
+  ctx.fillStyle = '#bcc1c8'
+  ctx.lineWidth = 1.5
+  ctx.lineCap = 'round'
+  for (const [a, b] of E) {
+    const x0 = N[a][0] + nw
+    const y0 = N[a][1] + nh / 2
+    const x1 = N[b][0] - 6
+    const y1 = N[b][1] + nh / 2
+    const mx = (x0 + x1) / 2
+    ctx.beginPath()
+    ctx.moveTo(x0, y0)
+    ctx.bezierCurveTo(mx, y0, mx, y1, x1, y1)
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(x1 + 6, y1)
+    ctx.lineTo(x1 - 1, y1 - 4.5)
+    ctx.lineTo(x1 - 1, y1 + 4.5)
+    ctx.closePath()
+    ctx.fill()
+  }
+  N.forEach(([x, y], i) => {
+    const out = i === 3
+    block(ctx, x, y, nw, nh, 9, out ? look.tint : '#ffffff')
+    ctx.strokeStyle = out ? look.accent : TITLE
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    roundRect(ctx, x + 0.75, y + 0.75, nw - 1.5, nh - 1.5, 9)
+    ctx.stroke()
+    dot(ctx, x + 14, y + nh / 2, 5, out ? look.accent : look.tint2)
+    bar(ctx, x + 26, y + nh / 2 - 3.5, nw - 40, 7, out ? look.tint2 : TITLE)
+  })
+}
+
+/* --- a table: a header, rows, a status column */
+
+function table(ctx: Ctx, w: number, h: number, look: Look) {
+  panel(ctx, w, h, look)
+  bar(ctx, PAD, PAD + 2, 90, 11, TITLE)
+  const x0 = PAD
+  const x1 = w - PAD
+  const cols = w > 360 ? [0.36, 0.22, 0.2, 0.22] : [0.5, 0.25, 0.25]
+  const xs = cols.map((_, i) => x0 + cols.slice(0, i).reduce((a, b) => a + b, 0) * (x1 - x0))
+  const hy = PAD + 30
+  block(ctx, x0 - 6, hy, x1 - x0 + 12, 24, 6, SOFT)
+  xs.forEach((x, i) => bar(ctx, x + (i === 0 ? 4 : 0), hy + 8.5, (x1 - x0) * cols[i] * 0.45, 7, TITLE))
+  const STATUS = [true, false, true, true, false, true, false, true]
+  for (let r = 0, y = hy + 34; y + 20 <= h - PAD + 4; r++, y += 30) {
+    if (r > 0) block(ctx, x0, y - 7, x1 - x0, 1, 0, SOFT)
+    dot(ctx, x0 + 12, y + 8, 7, r % 3 === 0 ? look.tint2 : SOFT)
+    bar(ctx, x0 + 26, y + 4.5, (x1 - x0) * cols[0] * [0.62, 0.5, 0.7, 0.45][r % 4], 7, TITLE)
+    for (let c = 1; c < cols.length - 1; c++) bar(ctx, xs[c], y + 4.5, (x1 - x0) * cols[c] * [0.6, 0.45, 0.7][(r + c) % 3])
+    const last = xs[xs.length - 1]
+    const on = STATUS[r % STATUS.length]
+    block(ctx, last, y + 1, Math.min(56, (x1 - x0) * cols[cols.length - 1] * 0.8), 14, 7, on ? look.tint : SOFT)
+  }
 }
 
 /* ---------------------------------------------------------------- tldraw's comments */
