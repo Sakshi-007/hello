@@ -632,6 +632,7 @@ function drawPaths(ctx: Ctx, paths: IconPath[], x: number, y: number, k: number,
     if (!path) iconPaths.set(p.d, (path = new Path2D(p.d)))
     ctx.save()
     if (p.mirror) ctx.transform(-1, 0, 0, 1, box, 0)
+    if (p.alpha !== undefined) ctx.globalAlpha *= p.alpha
     if (p.fill) ctx.fill(path, p.evenodd ? 'evenodd' : 'nonzero')
     if (p.stroke) {
       ctx.lineWidth = p.stroke
@@ -668,8 +669,8 @@ export function madeWith(ctx: Ctx, right: number, bottom: number, u: number, alp
   ctx.restore()
 }
 
-/** A tldraw panel: radius 11, --tl-shadow-2, its 1px inner edge. */
-function panel(ctx: Ctx, x: number, y: number, w: number, h: number, u: number, dark = false) {
+/** A tldraw panel: radius 11 (the toolbar's; the style panel's is 9), --tl-shadow-2, its 1px inner edge. */
+function panel(ctx: Ctx, x: number, y: number, w: number, h: number, u: number, dark = false, r = 11) {
   const T = dark ? UI.dark : UI.light
   ctx.save()
   for (const [dy, blur, a] of T.shadow) {
@@ -678,16 +679,16 @@ function panel(ctx: Ctx, x: number, y: number, w: number, h: number, u: number, 
     ctx.shadowBlur = blur * u
     ctx.shadowOffsetY = dy * u
     ctx.fillStyle = T.panel
-    roundRect(ctx, x, y, w, h, 11 * u)
+    roundRect(ctx, x, y, w, h, r * u)
     ctx.fill()
     ctx.restore()
   }
   ctx.fillStyle = T.panel
-  roundRect(ctx, x, y, w, h, 11 * u)
+  roundRect(ctx, x, y, w, h, r * u)
   ctx.fill()
   ctx.strokeStyle = T.panelContrast
   ctx.lineWidth = u
-  roundRect(ctx, x + 0.5 * u, y + 0.5 * u, w - u, h - u, 10.5 * u)
+  roundRect(ctx, x + 0.5 * u, y + 0.5 * u, w - u, h - u, (r - 0.5) * u)
   ctx.stroke()
   ctx.restore()
 }
@@ -934,4 +935,76 @@ export function spacedText(ctx: Ctx, text: string, x: number, y: number, spacing
   c.letterSpacing = `${spacingPx}px`
   ctx.fillText(text, x, y)
   c.letterSpacing = prev ?? '0px'
+}
+
+/* ------------------------------------------------------------ style panel */
+
+/* tldraw's style panel as desktop tldraw shows it with nothing selected (useRelevantStyles:
+   colour, dash, fill, size, plus opacity), from DefaultStylePanelContent and tldraw.css 5.7.0,
+   checked against Sakshi's screenshot of tldraw.dev (5 Dec). 148px wide. Section 1: a 4-wide
+   grid of 40px buttons on a 36px pitch (2px grid padding), then the opacity slider (44px
+   track). A 1px divider, 7px, then three 40px rows: fill (none, semi, solid, and the extra
+   fills' dropdown showing pattern), dash, size. Active buttons get the hint fill, 4px in. */
+export const STYLE_PANEL_W = 148
+export const STYLE_PANEL_H = 2 + 36 * 3 + 2 + 44 + 1 + 7 + 40 * 3 + 1
+/** The style panel's 12 colours, in its order (light theme, solid). */
+const PANEL_COLOURS = [TL.black, TL.grey, TL.lightViolet, TL.violet, TL.blue, TL.lightBlue, TL.yellow, TL.orange, TL.green, TL.lightGreen, TL.lightRed, TL.red]
+
+export interface StylePanelState {
+  color?: number // index into the panel's colours
+  fill?: number
+  dash?: number
+  size?: number
+  /** 0..1, the opacity slider. */
+  opacity?: number
+}
+
+/** tldraw's style panel, its top-left corner at (x, y). */
+export function stylePanel(ctx: Ctx, x: number, y: number, u: number, st: StylePanelState = {}, alpha = 1) {
+  const T = UI.light
+  const { color = 0, fill = 0, dash = 0, size = 1, opacity = 1 } = st
+  const hint = 'hsla(0, 0%, 0%, 0.055)'
+  ctx.save()
+  ctx.globalAlpha *= alpha
+  panel(ctx, x, y, STYLE_PANEL_W * u, STYLE_PANEL_H * u, u, false, 9)
+  const button = (cx: number, cy: number, icon: TlIcon, col: string, on: boolean) => {
+    if (on) {
+      ctx.fillStyle = hint
+      roundRect(ctx, cx - 16 * u, cy - 16 * u, 32 * u, 32 * u, 6 * u)
+      ctx.fill()
+    }
+    tlIcon(ctx, icon, cx, cy, 18 * u, col)
+  }
+  const col = (i: number) => x + (20 + i * 36) * u
+  PANEL_COLOURS.forEach((c, i) => button(col(i % 4), y + (20 + Math.floor(i / 4) * 36) * u, 'color', c, i === color))
+  // Opacity: a 3px track in muted-1, its range in the selection blue, an 18px thumb with a 2px ring.
+  const sy = y + (112 + 22) * u
+  const tx0 = x + 12 * u
+  const tx1 = x + (STYLE_PANEL_W - 12) * u
+  const thumb = lerp(tx0 + 9 * u, tx1 - 9 * u, opacity)
+  ctx.fillStyle = 'hsla(0, 0%, 0%, 0.1)'
+  roundRect(ctx, tx0, sy - 1.5 * u, tx1 - tx0, 3 * u, 1.5 * u)
+  ctx.fill()
+  ctx.fillStyle = T.selected
+  roundRect(ctx, tx0, sy - 1.5 * u, thumb - tx0, 3 * u, 1.5 * u)
+  ctx.fill()
+  ctx.fillStyle = T.panel
+  ctx.beginPath()
+  ctx.arc(thumb, sy - u, 9 * u, 0, TAU)
+  ctx.fill()
+  ctx.strokeStyle = T.text1
+  ctx.lineWidth = 2 * u
+  ctx.beginPath()
+  ctx.arc(thumb, sy - u, 8 * u, 0, TAU)
+  ctx.stroke()
+  // Divider, then fill, dash and size.
+  ctx.fillStyle = 'hsl(0, 0%, 91%)'
+  ctx.fillRect(x, y + 156 * u, STYLE_PANEL_W * u, u)
+  const rows: [TlIcon[], number][] = [
+    [['fill-none', 'fill-semi', 'fill-solid', 'fill-pattern'], fill],
+    [['dash-draw', 'dash-dashed', 'dash-dotted', 'dash-solid'], dash],
+    [['size-s', 'size-m', 'size-l', 'size-xl'], size],
+  ]
+  rows.forEach(([icons, on], r) => icons.forEach((icon, i) => button(col(i), y + (164 + 20 + r * 40) * u, icon, T.text1, i === on)))
+  ctx.restore()
 }
