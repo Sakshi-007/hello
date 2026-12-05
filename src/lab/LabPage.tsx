@@ -90,6 +90,9 @@ function readParams() {
     sheet: q.get('sheet') === '1',
     t: q.has('t') ? Number(q.get('t')) : null,
     bare: q.get('bare') === '1',
+    /** Bare only: draw just these layers (comma-separated), at k× the format, and print the PNG for --dump-dom. */
+    layers: q.get('layers')?.split(',') ?? null,
+    k: Number(q.get('k') ?? 1),
   }
 }
 
@@ -153,7 +156,17 @@ export function LabPage() {
   if (initial.bare) {
     // One frame at full output size, for screenshots and stills (headless Chrome).
     const ready = fontsReady && !!logo && (photo !== null || !dir.id.match(/split|builder/))
-    return <Bare dir={dir} env={{ ...env, variant: v }} format={format} phase={initial.t ?? 0.6} ready={ready} />
+    const k = initial.k
+    return (
+      <Bare
+        dir={dir}
+        env={{ ...env, variant: v, layers: initial.layers ?? undefined }}
+        format={{ w: format.w * k, h: format.h * k }}
+        phase={initial.t ?? 0.6}
+        ready={ready}
+        dump={initial.layers !== null}
+      />
+    )
   }
 
   return (
@@ -348,17 +361,27 @@ function Player({
   )
 }
 
-function Bare({ dir, env, format, phase, ready }: { dir: Direction; env: Env; format: { w: number; h: number }; phase: number; ready: boolean }) {
+function Bare({ dir, env, format, phase, ready, dump = false }: { dir: Direction; env: Env; format: { w: number; h: number }; phase: number; ready: boolean; dump?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
+  const out = useRef<HTMLPreElement>(null)
   useEffect(() => {
     if (!ready || !ref.current) return
     const ctx = ref.current.getContext('2d')!
     // Draw twice: some directions build textures lazily on the first pass.
+    ctx.clearRect(0, 0, format.w, format.h)
     dir.draw(ctx, format.w, format.h, phase, env)
+    ctx.clearRect(0, 0, format.w, format.h)
     dir.draw(ctx, format.w, format.h, phase, env)
+    // Layer export: the frame as a transparent PNG, for headless Chrome's --dump-dom.
+    if (dump && out.current) out.current.textContent = ref.current.toDataURL('image/png')
     document.body.dataset.ready = '1'
   })
-  return <canvas ref={ref} width={format.w} height={format.h} style={{ display: 'block' }} />
+  return (
+    <>
+      <canvas ref={ref} width={format.w} height={format.h} style={{ display: 'block' }} />
+      {dump && <pre id="png" ref={out} style={{ display: 'none' }} />}
+    </>
+  )
 }
 
 /** Every direction and variant at once, each tile redrawn in turn to keep the page responsive. */

@@ -339,15 +339,19 @@ export function pullItIn(ctx: Ctx, ms: number, env: Env, L: Layout, welcome: Wel
   const G = plan(ctx, L, env, welcome)
   const { ui, z, lw, lh, P1, grab } = G
   const [puller, welcomer, waver] = crew(env)
+  // Layers, for exporting the pieces one by one (lab ?layers=bg,ui,logo,welcome,people:0,people:1,people:2).
+  const want = (id: string) => !env.layers || env.layers.includes(id)
 
   // The two worlds: theirs black, tldraw's window wherever its edge is.
   const e = G.edgeAt(ms)
   const view: Box = land ? { x: e, y: 0, w: W - e, h: H } : { x: 0, y: e, w: W, h: H - e }
   const outside: Box = land ? { x: 0, y: 0, w: e, h: H } : { x: 0, y: 0, w: W, h: e }
-  ctx.fillStyle = THEIRS
-  ctx.fillRect(0, 0, W, H)
-  ctx.fillStyle = TL.canvas // tldraw's default canvas: no grid
-  ctx.fillRect(view.x, view.y, view.w, view.h)
+  if (want('bg')) {
+    ctx.fillStyle = THEIRS
+    ctx.fillRect(0, 0, W, H)
+    ctx.fillStyle = TL.canvas // tldraw's default canvas: no grid
+    ctx.fillRect(view.x, view.y, view.w, view.h)
+  }
 
   const d = G.shiftAt(ms)
   const sh = (p: P): P => [p[0] + d, p[1]]
@@ -358,6 +362,7 @@ export function pullItIn(ctx: Ctx, ms: number, env: Env, L: Layout, welcome: Wel
   }
   /** Their logo at c: in its colours inside tldraw's window, white outside it. */
   const drawLogo = (c: P, alpha = 1, scale = 1) => {
+    if (!want('logo')) return
     const dl = (img: HTMLCanvasElement, b: Box) => {
       if (b.w <= 0 || b.h <= 0) return
       ctx.save()
@@ -412,12 +417,12 @@ export function pullItIn(ctx: Ctx, ms: number, env: Env, L: Layout, welcome: Wel
 
   if (ms >= OUT_START) drawLogo(sh(P1))
   // The puller's selection, from the moment they're a collaborator until they click away.
-  if (ms >= G.cross && ms < G.DESELECT) {
+  if (want('people:0') && ms >= G.cross && ms < G.DESELECT) {
     const c = G.logoAtT(Math.min(ms, G.RELEASE))
     theirSelection(ctx, { x: c[0] - lw / 2, y: c[1] - lh / 2, w: lw, h: lh }, S, puller.color)
   }
 
-  if (welcome === 'typed' && ms >= G.pressAt1) {
+  if (want('welcome') && welcome === 'typed' && ms >= G.pressAt1) {
     // "Welcome to tldraw", typed by a person, letter by letter.
     const n = G.keys.filter((t) => ms >= t).length
     const shown = WELCOME.slice(0, n)
@@ -434,21 +439,21 @@ export function pullItIn(ctx: Ctx, ms: number, env: Env, L: Layout, welcome: Wel
     ctx.restore()
     if (ms < G.deselect1) theirSelection(ctx, { x: tx, y: ty - G.textH / 2, w: Math.max(w, 4 * ui), h: G.textH }, S, welcomer.color)
   }
-  if (welcome === 'note' && thing) {
+  if (want('welcome') && welcome === 'note' && thing) {
     // A tldraw note: under the toolbar as it comes out of it, as shapes are.
     const n = G.keys.filter((t) => ms >= t).length
     const p: Person = { color: welcomer.color, name: welcomer.name, fill: DEFAULT_NOTE, text: NOTE_TEXT, lift: 0.8, from: [0, 0], rest: [0, 0], bend: 0 }
     drawNote(ctx, thing[0], thing[1], z, p, NOTE_TEXT.slice(0, n), 1 - lift, 1)
     if (thingSelected) theirSelection(ctx, { x: thing[0] - (NOTE * z) / 2, y: thing[1] - (NOTE * z) / 2, w: NOTE * z, h: NOTE * z }, S, welcomer.color)
   }
-  if (welcome === 'sticker' && thing && !dragging) {
+  if (want('welcome') && welcome === 'sticker' && thing && !dragging) {
     sticker(ctx, thing[0], thing[1], z * lerp(1, 1.035, lift), lift)
     if (thingSelected) theirSelection(ctx, { x: thing[0] - (G.objW - 0) / 2, y: thing[1] - (stickerSize(ctx).h * z) / 2, w: G.objW, h: stickerSize(ctx).h * z }, S, welcomer.color, ST.tilt)
   }
 
   // The newcomers on the canvas.
-  if (welcome === 'typed' && wc) cursor(ctx, wc[0], wc[1], S, welcomer.color, welcomer.name, welcomerPress)
-  if (ms >= G.wave.t0) {
+  if (want('people:1') && welcome === 'typed' && wc) cursor(ctx, wc[0], wc[1], S, welcomer.color, welcomer.name, welcomerPress)
+  if (want('people:2') && ms >= G.wave.t0) {
     let p = at(G.wave, ms)
     // Hello: the quick side-to-side shake people give a cursor, dying away.
     const f = win(ms, G.wave.t1 + 80, 700)
@@ -461,7 +466,7 @@ export function pullItIn(ctx: Ctx, ms: number, env: Env, L: Layout, welcome: Wel
     cursor(ctx, p[0], p[1], S, waver.color, waver.name)
   }
   // Once it's in the canvas, the puller is a collaborator: drawn with the others, under the interface.
-  if (pc && become > 0) becoming(ctx, pc[0], pc[1], S, puller.color, puller.name, become, pullerPress)
+  if (want('people:0') && pc && become > 0) becoming(ctx, pc[0], pc[1], S, puller.color, puller.name, become, pullerPress)
   ctx.restore()
 
   // Their logo: in their world, in the hand, or back in their world for the next loop.
@@ -481,12 +486,14 @@ export function pullItIn(ctx: Ctx, ms: number, env: Env, L: Layout, welcome: Wel
       pressed = ms >= G.pressAt1 && ms < G.released1
     }
   }
-  pageMenu(ctx, view.x + 12 * ui, view.y + 12 * ui, ui)
-  toolbar(ctx, view.x + view.w / 2, H - 8 * ui, ui, TOOL.select, 1, false, { hover, pressed })
-  madeWith(ctx, W, H, ui)
+  if (want('ui')) {
+    pageMenu(ctx, view.x + 12 * ui, view.y + 12 * ui, ui)
+    toolbar(ctx, view.x + view.w / 2, H - 8 * ui, ui, TOOL.select, 1, false, { hover, pressed })
+    madeWith(ctx, W, H, ui)
+  }
 
   // A sticker in the hand comes up out of the toolbar, over it, growing from the button's size.
-  if (welcome === 'sticker' && thing && dragging) {
+  if (want('welcome') && welcome === 'sticker' && thing && dragging) {
     const grow = OUT(win(ms, G.dropAt, 200))
     const h = at(G.drop!, ms)
     // While it grows, it grows from the hand, so the hand stays on the same spot of it.
@@ -495,8 +502,8 @@ export function pullItIn(ctx: Ctx, ms: number, env: Env, L: Layout, welcome: Wel
     sticker(ctx, c[0], c[1], z * 1.035 * k, lift)
   }
   // The welcomer works the toolbar, so their pointer shows over it.
-  if (welcome !== 'typed' && wc) cursor(ctx, wc[0], wc[1], S, welcomer.color, welcomer.name, welcomerPress)
+  if (want('people:1') && welcome !== 'typed' && wc) cursor(ctx, wc[0], wc[1], S, welcomer.color, welcomer.name, welcomerPress)
 
   // Your own pointer is the system's: above everything, until it joins the canvas.
-  if (pc && become <= 0) becoming(ctx, pc[0], pc[1], S, puller.color, puller.name, 0, pullerPress)
+  if (want('people:0') && pc && become <= 0) becoming(ctx, pc[0], pc[1], S, puller.color, puller.name, 0, pullerPress)
 }

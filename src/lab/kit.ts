@@ -24,6 +24,8 @@ export interface Env {
   variant: number
   /** Stand-in photograph for directions that use one (may still be loading). */
   photo: HTMLImageElement | null
+  /** Draw only these layers, on a transparent frame (a direction that supports it): for exporting pieces. */
+  layers?: string[]
 }
 
 export interface Direction {
