@@ -1,5 +1,6 @@
-import { brandOf, clamp, ctx2d, cursor, idOf, lerp, logoAt, logoTinted, madeWith, makeCanvas, memo, mixHex, pageMenu, rng, roundRect, TL, tldrawMark, toolbar, toolCentre, TOOL, uiScale, type Box, type Ctx, type Env } from '../kit'
+import { clamp, ctx2d, cursor, hexToRgb, idOf, lerp, logoTinted, madeWith, makeCanvas, memo, mixHex, pageMenu, rng, roundRect, TL, tldrawMark, toolbar, toolCentre, TOOL, uiScale, type Box, type Ctx, type Env } from '../kit'
 import { aim, at, drift, press, type Move, type P } from '../hand'
+import { brandColour } from '../brands'
 import { geoShape, nearestTl } from '../tl-shapes'
 import { DEFAULT_NOTE, drawNote, MOVE, NOTE, OUT, type Person } from './notes'
 import { crew, type Layout } from './split'
@@ -10,8 +11,8 @@ import { crew, type Layout } from './split'
  *
  * Their half is the outside world: black, their logo in white, not a canvas. Our half
  * is a tldraw window, white. A pointer reaches out, grabs their logo and pulls it in;
- * the part of the logo inside tldraw's window is in its own colours, so the colour
- * crosses the line with it: tldraw brings the colour. As the logo reaches the line,
+ * the part of the logo inside tldraw's window is black (her rule, 6 Dec: the logo is one
+ * colour, white on black, black on white). As the logo reaches the line,
  * the window grows to take the whole screen. The pointer turns into a multiplayer
  * cursor once it's back inside, and two more people come in as the canvas fills: one
  * waves hello by the logo, one welcomes them, one of three ways (her idea: options
@@ -22,8 +23,9 @@ import { crew, type Layout } from './split'
  *   note      a sticky note dragged out of the toolbar's note button (real tldraw:
  *             notes, text, shapes and arrows drag out), then the welcome typed on it
  *   rect      her board (6 Dec): once the logo is in, the puller draws a rectangle round
- *             it in the logo's colour (the nearest in tldraw's style panel, pattern fill,
- *             as she styled it), sends it behind the logo, and the sticker goes on its
+ *             it in the brand's colour (../brands.ts, the nearest in tldraw's style panel,
+ *             pattern fill, as she styled it; black for a black brand), behind the logo
+ *             from the start (her note), the logo centred in it; the sticker goes on its
  *             bottom-right corner
  *
  * Every hand moves the way people move a mouse (../hand.ts): a quick stroke that falls a
@@ -65,13 +67,15 @@ const win = (ms: number, start: number, dur: number) => clamp((ms - start) / dur
 export const textFont = (size: number) => `400 ${size}px 'Shantell Sans', sans-serif`
 
 /**
- * The logo in white for their black world. Parts of the logo that are white (a letter
- * knocked out of a badge) become see-through, so a badge stays a badge, reversed.
+ * The logo in one colour (her rule, 6 Dec: white on black, full black on white). Parts of
+ * the logo that are white (a letter knocked out of a badge) become see-through, so a badge
+ * stays a badge, reversed. A logo drawn all in white (a version for dark backgrounds, as the
+ * Snaptrude and Aries files are) would vanish that way, so there the whole shape is the ink.
  */
-export function logoWhite(logo: NonNullable<Env['logo']>, w: number, h: number): HTMLCanvasElement {
+export function logoOne(logo: NonNullable<Env['logo']>, w: number, h: number, color: string): HTMLCanvasElement {
   w = Math.max(1, Math.round(w))
   h = Math.max(1, Math.round(h))
-  return memo(`white:${idOf(logo)}:${w}:${h}`, () => {
+  return memo(`one:${idOf(logo)}:${w}:${h}:${color}`, () => {
     const c = makeCanvas(w, h)
     const x = ctx2d(c)
     x.imageSmoothingQuality = 'high'
@@ -79,18 +83,31 @@ export function logoWhite(logo: NonNullable<Env['logo']>, w: number, h: number):
     try {
       const d = x.getImageData(0, 0, w, h)
       const px = d.data
+      const white = (i: number) => clamp((Math.min(px[i], px[i + 1], px[i + 2]) - 215) / 30)
+      let ink = 0
+      let lightInk = 0
       for (let i = 0; i < px.length; i += 4) {
-        const m = Math.min(px[i], px[i + 1], px[i + 2])
-        px[i + 3] = Math.round(px[i + 3] * (1 - clamp((m - 215) / 30)))
-        px[i] = px[i + 1] = px[i + 2] = 255
+        ink += px[i + 3]
+        lightInk += px[i + 3] * white(i)
+      }
+      const allWhite = lightInk > ink * 0.9
+      const [r, g, b] = hexToRgb(color)
+      for (let i = 0; i < px.length; i += 4) {
+        if (!allWhite) px[i + 3] = Math.round(px[i + 3] * (1 - white(i)))
+        px[i] = r
+        px[i + 1] = g
+        px[i + 2] = b
       }
       x.putImageData(d, 0, 0)
       return c
     } catch {
-      return logoTinted(logo, w, h, '#ffffff')
+      return logoTinted(logo, w, h, color)
     }
   })
 }
+
+/** The logo in white for their black world (see logoOne). */
+export const logoWhite = (logo: NonNullable<Env['logo']>, w: number, h: number) => logoOne(logo, w, h, '#ffffff')
 
 /* ---------------------------------------------------------------- the sticker */
 
@@ -169,13 +186,14 @@ function plan(ctx: Ctx, L: Layout, env: Env, welcome: Welcome) {
   let objX = W / 2
   let box: Box | null = null // the rectangle drawn round the logo
   if (welcome === 'rect') {
-    // Her board (6 Dec, at 1080): the rectangle runs 190 left of the logo, 240 right, 234 above,
-    // 222 below; a person's drag, not a centred box. The logo sits in the middle of the screen.
+    // Her board (6 Dec, at 1080) had the rectangle 190 left of the logo, 240 right, 234 above,
+    // 222 below; her note: centre the logo in it. So the same box, evened out: 215 each side,
+    // 228 above and below. The logo sits in the middle of the screen.
     const m = Math.min(W, H)
-    let pl = 0.176 * m
-    let pr = 0.222 * m
-    let pt = 0.217 * m
-    let pb = 0.206 * m
+    let pl = 0.199 * m
+    let pr = pl
+    let pt = 0.2115 * m
+    let pb = pt
     const room = W * 0.86 - lw // keeps the far corner, and the hand drawing it, off the frame's edge
     if (pl + pr > room) {
       const k = Math.max(0.15, room / (pl + pr))
@@ -254,9 +272,10 @@ function plan(ctx: Ctx, L: Layout, env: Env, welcome: Welcome) {
   // The puller's hand after letting go: one move, or (rect) a chain of them.
   let after: Move[] = [away]
   // Or draws the rectangle: R (the rectangle tool), a press at its top-left corner, a careful
-  // drag to the bottom-right, let go; tldraw selects the new shape. "[" sends it back behind
-  // the logo (a new shape always lands on top, and its pattern fill is opaque); Escape.
-  let rect: { press: number; drag: Move; release: number; back: number; esc: number } | null = null
+  // drag to the bottom-right, let go; tldraw selects the new shape; Escape. It sits behind the
+  // logo the whole time (her note, 6 Dec: drawn on top it looked wrong; real tldraw would put
+  // a new shape on top, so this is her liberty, as the sticker's button is).
+  let rect: { press: number; drag: Move; release: number; esc: number } | null = null
   if (box) {
     const rs: P = [box.x, box.y]
     const re: P = [box.x + box.w, box.y + box.h]
@@ -265,10 +284,9 @@ function plan(ctx: Ctx, L: Layout, env: Env, welcome: Welcome) {
     // A rough box, not a precise target: a quick, confident drag (Fitts's width = a third of its height).
     const drag = aim(rs, re, rp + HOLD, { width: box.h / 3, drag: true, short: -0.025, side: 0.012, bow: 0.05 })
     const release = drag.t1 + 70
-    const back = release + 220 // "[" straight after letting go: the logo is only covered while the drag is on
     // Then rests inside it, under the left of the logo (her board).
     const rest = aim(re, [end.x + lw * 0.18, end.y + lh + (box.y + box.h - end.y - lh) * 0.3], release + 520, { width: 40 * S, short: 0.05, bow: -0.06 })
-    rect = { press: rp, drag, release, back, esc: back + 650 }
+    rect = { press: rp, drag, release, esc: release + 870 }
     after = [toStart, drag, rest]
     DESELECT = rp // the logo's selection goes when the new shape starts
   }
@@ -305,8 +323,8 @@ function plan(ctx: Ctx, L: Layout, env: Env, welcome: Welcome) {
       return drop.t1 + HOLD
     }
     let released = go(touch + 450)
-    // With the rectangle, the sticker lands just after it has gone behind the logo.
-    if (rect) released = go(Math.max(touch + 450, rect.back + 260 - (released - touch - 450)))
+    // With the rectangle, the sticker lands about half a second after it's drawn.
+    if (rect) released = go(Math.max(touch + 450, rect.release + 480 - (released - touch - 450)))
     // Step off to the right of it, so the name tag covers nothing; with the rectangle (her
     // board), onto the sticker's lower edge, two thirds along.
     const restTo: P = welcome === 'rect' ? [objX - objW / 2 + objW * 0.68, objMid + objH / 2 + 2 * S] : [objX + objW / 2 + 22 * S, objMid + objH * 0.18]
@@ -422,7 +440,7 @@ export function pullItIn(ctx: Ctx, ms: number, env: Env, L: Layout, welcome: Wel
     ctx.rect(b.x, b.y, b.w, b.h)
     ctx.clip()
   }
-  /** Their logo at c: in its colours inside tldraw's window, white outside it. */
+  /** Their logo at c: black inside tldraw's window, white outside it. */
   const drawLogo = (c: P, alpha = 1, scale = 1) => {
     if (!want('logo')) return
     const dl = (img: HTMLCanvasElement, b: Box) => {
@@ -435,7 +453,7 @@ export function pullItIn(ctx: Ctx, ms: number, env: Env, L: Layout, welcome: Wel
       ctx.drawImage(img, -lw / 2, -lh / 2)
       ctx.restore()
     }
-    dl(logoAt(env.logo!, lw, lh), view)
+    dl(logoOne(env.logo!, lw, lh, '#000000'), view)
     dl(logoWhite(env.logo!, lw, lh), outside)
   }
 
@@ -479,7 +497,7 @@ export function pullItIn(ctx: Ctx, ms: number, env: Env, L: Layout, welcome: Wel
 
   // The rectangle round the logo, from its first corner to the hand, as tldraw draws it while
   // the drag is on; in the puller's colour as everyone else sees their selection.
-  const rectCol = nearestTl(brandOf(env.logo, ''))
+  const rectCol = nearestTl(brandColour(env))
   const drawRect = () => {
     if (!G.rect || !G.box || ms < G.rect.press || !want('welcome')) return
     const h = at(G.rect.drag, ms)
@@ -489,13 +507,12 @@ export function pullItIn(ctx: Ctx, ms: number, env: Env, L: Layout, welcome: Wel
     geoShape(ctx, b.x, b.y, b.w, b.h, z, { geo: 'rectangle', dash: 'solid', fill: 'pattern', size: 's', color: rectCol, seed: 7 })
     if (ms < G.rect.esc && b.w > 1 && b.h > 1) theirSelection(ctx, b, S, puller.color)
   }
-  const rectBehind = G.rect !== null && ms >= G.rect.back
 
   // Canvas content, inside tldraw's window.
   ctx.save()
   clip(view)
 
-  if (rectBehind) drawRect()
+  drawRect() // behind the logo, from the start
   if (ms >= OUT_START) drawLogo(sh(P1))
   // The puller's selection, from the moment they're a collaborator until they click away.
   if (want('people:0') && ms >= G.cross && ms < G.DESELECT) {
@@ -541,11 +558,10 @@ export function pullItIn(ctx: Ctx, ms: number, env: Env, L: Layout, welcome: Wel
     drawLogo(G.P0, t, lerp(0.97, 1, t))
   }
 
-  // Over the logo, inside tldraw's window: the rectangle while it's still on top, then the
-  // people (tldraw draws collaborators' cursors over every shape).
+  // Over the logo, inside tldraw's window: the people (tldraw draws collaborators' cursors
+  // over every shape).
   ctx.save()
   clip(view)
-  if (!rectBehind) drawRect()
   // The newcomers on the canvas.
   if (want('people:1') && welcome === 'typed' && wc) cursor(ctx, wc[0], wc[1], S, welcomer.color, welcomer.name, welcomerPress)
   if (want('people:2') && ms >= G.wave.t0) {
