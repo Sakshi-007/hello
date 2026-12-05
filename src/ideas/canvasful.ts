@@ -50,6 +50,8 @@ export const canvasful: Idea = {
       ],
     },
     { id: 'canvas', label: 'Canvas', options: [{ id: 'logo', label: 'Logo’s colour' }, { id: 'grey', label: 'Grey' }] },
+    // Hers (round 3): "an option where I can remove the background … plus thing".
+    { id: 'marks', label: 'Plus marks', options: [{ id: 'on', label: 'Show' }, { id: 'off', label: 'Remove' }] },
     {
       id: 'welcome',
       label: 'Welcome to tldraw',
@@ -484,7 +486,7 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: IdeaEnv) {
   ctx.lineWidth = Math.max(1, 1.5 * u)
   ctx.lineCap = 'butt'
   ctx.strokeStyle = onBrand ? withAlpha(ink, ink === '#ffffff' ? 0.3 : 0.18) : 'rgba(29,29,29,0.16)'
-  ctx.stroke(marks)
+  if (knobs.marks !== 'off') ctx.stroke(marks)
 
   // The things, and their copies one tile away, wherever the frame can see them.
   const look = lookFor(brand, onBrand)
