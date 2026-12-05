@@ -35,6 +35,8 @@ export interface Direction {
   /** Other notes it mixes in, if any. */
   combines?: string
   variants: string[]
+  /** Sakshi kept it: listed first, in the lab's shortlist. */
+  shortlisted?: boolean
   draw(ctx: Ctx, W: number, H: number, p: number, env: Env): void
 }
 

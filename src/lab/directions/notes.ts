@@ -20,6 +20,7 @@ export const notes: Direction = {
   idea: 'The customer’s logo file is dropped on a tldraw canvas. Three people join, each puts a sticky note under it and types a welcome, then steps aside. It holds, then the canvas pans on to a clean stretch for the next customer.',
   combines: 'multiplayer cursors, sticky notes',
   variants: ['Welcome wall'],
+  shortlisted: true, // Sakshi, 5 Dec night: promising, to be improved
   draw,
 }
 
