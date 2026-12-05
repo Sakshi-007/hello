@@ -63,7 +63,7 @@ const textFont = (size: number) => `400 ${size}px 'Shantell Sans', sans-serif`
  * The logo in white for their black world. Parts of the logo that are white (a letter
  * knocked out of a badge) become see-through, so a badge stays a badge, reversed.
  */
-function logoWhite(logo: NonNullable<Env['logo']>, w: number, h: number): HTMLCanvasElement {
+export function logoWhite(logo: NonNullable<Env['logo']>, w: number, h: number): HTMLCanvasElement {
   w = Math.max(1, Math.round(w))
   h = Math.max(1, Math.round(h))
   return memo(`white:${idOf(logo)}:${w}:${h}`, () => {

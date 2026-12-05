@@ -3,14 +3,11 @@ import {
   cursor,
   drawInk,
   fitLogo,
-  idOf,
   inkArrow,
   lerp,
   logoAt,
   loopAround,
   madeWith,
-  makeCanvas,
-  memo,
   pageMenu,
   rng,
   strokePath,
@@ -25,6 +22,7 @@ import {
   type Pt,
 } from '../kit'
 import { DEFAULT_NOTE, drawNote, MOVE, NAMES, NOTE_FILLS, OUT, PEOPLE, type Person } from './notes'
+import { busyReal } from './split-busy'
 import { pullItIn } from './split-pull'
 
 /**
@@ -33,21 +31,22 @@ import { pullItIn } from './split-pull'
  * Their half is plain white and holds only their logo, crisp, in its own
  * colours: no tldraw interface ever crosses into it. Our half is a tldraw
  * canvas (page menu, toolbar, collaborators' cursors), and it is where the
- * making happens. Two ways for our half to make, so she can feel each one:
+ * making happens:
  *
- *   0 Hands it across   the ink sketch is picked up and carried over the line;
- *                       whatever has crossed is the real logo, whatever hasn't
- *                       is still ink. The line is where sketch becomes product.
- *   1 Busy building     our half is a team at work (shapes, arrows, notes, ink),
+ *   0 Busy building     our half is a team at work (shapes, arrows, notes, ink),
  *                       moving past in steps; their logo stays still beside it.
+ *   1 Busy building,    Sakshi's notes on it (5 Dec, night): every shape drawn the way tldraw
+ *     real tldraw       draws it, after her screen recording, plus tldraw's laser; their
+ *                       half starts black and turns out to be a tldraw rectangle, which
+ *                       is selected and shrinks round their logo (split-busy.ts).
  *   2 Pull it in        Sakshi's idea (5 Dec, night): a pointer reaches out of tldraw,
  *                       pulls their logo in, and tldraw's window grows to fill the
  *                       screen as more people join (split-pull.ts).
  *
- * A third, "Makes their logo" (a collaborator traced the logo in ink and the
- * finished logo appeared on their half), was removed on 5 Dec at Sakshi's
- * request: the traced logo didn't hold up and the tracing ran at an inhuman speed.
- * It's in the history (Hello 091c5cd).
+ * Removed at Sakshi's request, both in the history: "Makes their logo" (5 Dec; a
+ * collaborator traced the logo in ink at an inhuman speed, Hello 091c5cd), and
+ * "Hands it across" (5 Dec; the ink sketch carried over the line: Pull it in does
+ * that job better).
  *
  * Everything on our side is tldraw's own vocabulary at tldraw's values, shared
  * with the welcome wall (notes.ts): its notes, cursors, curves and colours.
@@ -56,9 +55,9 @@ export const split: Direction = {
   id: 'split',
   title: 'Split screen: their half, our half',
   note: 'split-pattern screen (from your voice note)',
-  idea: 'Their half is plain white with their logo and nothing else. Our half is a tldraw canvas where the making happens: a sketch handed across the line, or a team building beside it.',
+  idea: 'Their half holds only their logo. Our half is a tldraw canvas where the making happens: a team building beside it, or a pointer that pulls their logo in.',
   combines: 'ink (tldraw’s own reveal), multiplayer cursors, sticky notes',
-  variants: ['Hands it across', 'Busy building', 'Pull it in: typed', 'Pull it in: sticker', 'Pull it in: sticky note'],
+  variants: ['Busy building', 'Busy building: real tldraw', 'Pull it in: typed', 'Pull it in: sticker', 'Pull it in: sticky note'],
   shortlisted: true, // Sakshi, 5 Dec: one of the final three
   draw,
 }
@@ -89,8 +88,6 @@ export interface Layout {
   ours: Box
   /** Their logo, centred in their half. */
   logo: Box | null
-  /** The same box, centred in our half. */
-  sketch: Box | null
   /** Unit vector from our half towards theirs. */
   across: [number, number]
 }
@@ -102,13 +99,11 @@ function layout(W: number, H: number, env: Env): Layout {
   const ours: Box = land ? { x: W / 2, y: 0, w: W / 2, h: H } : { x: 0, y: H / 2, w: W, h: H / 2 }
   const S = Math.min((land ? 1.7 : 2) * u, (ours.w * 0.88) / SCENE_UNITS)
   let logo: Box | null = null
-  let sketch: Box | null = null
   if (env.logo) {
     const { w, h } = fitLogo(env.logo, theirs.w, theirs.h, 0.46, 0.66, 0.4)
     logo = { x: theirs.x + (theirs.w - w) / 2, y: theirs.y + (theirs.h - h) / 2, w, h }
-    sketch = { x: ours.x + (ours.w - w) / 2, y: ours.y + (ours.h - h) / 2, w, h }
   }
-  return { W, H, u, land, S, theirs, ours, logo, sketch, across: land ? [-1, 0] : [0, -1] }
+  return { W, H, u, land, S, theirs, ours, logo, across: land ? [-1, 0] : [0, -1] }
 }
 
 function clipTo(ctx: Ctx, b: Box) {
@@ -160,325 +155,7 @@ export function crew(env: Env) {
   return [0, 1, 2].map((i) => ({ color: PEOPLE[(k + i * 5) % PEOPLE.length], name: names[i] }))
 }
 
-/* ------------------------------------------------------- tracing the logo */
-
-/**
- * The logo's outlines, read from its pixels (marching squares on the alpha, or
- * on darkness for a logo on an opaque box), in 0 – 1 logo coordinates, ordered
- * left to right the way a hand would trace a wordmark.
- */
-function trace(env: Env): [number, number][][] {
-  const logo = env.logo!
-  return memo(`split-trace:${idOf(logo)}`, () => {
-    const a = logo.width / logo.height
-    const M = 260
-    const iw = Math.max(8, Math.round(a >= 1 ? M : M * a))
-    const ih = Math.max(8, Math.round(a >= 1 ? M / a : M))
-    const gw = iw + 2
-    const gh = ih + 2
-    const c = makeCanvas(gw, gh)
-    const x = c.getContext('2d', { willReadFrequently: true })!
-    x.imageSmoothingQuality = 'high'
-    x.drawImage(logo.image, 1, 1, iw, ih)
-    const d = x.getImageData(0, 0, gw, gh).data
-    const v = new Float32Array(gw * gh)
-    for (let i = 0; i < gw * gh; i++) {
-      const al = d[i * 4 + 3] / 255
-      if (logo.isOpaque) {
-        const lum = (0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2]) / 255
-        v[i] = (1 - lum) * al
-      } else v[i] = al
-    }
-    const T = 0.5
-    const inside = (i: number) => (v[i] >= T ? 1 : 0)
-    // Edge ids: 2·cell for the horizontal edge to the right of a pixel, +1 for the vertical one below.
-    const hE = (cx: number, cy: number) => (cy * gw + cx) * 2
-    const vE = (cx: number, cy: number) => (cy * gw + cx) * 2 + 1
-    const point = (e: number): [number, number] => {
-      const cell = e >> 1
-      const px = cell % gw
-      const py = Math.floor(cell / gw)
-      const va = v[cell]
-      const vb = e & 1 ? v[cell + gw] : v[cell + 1]
-      const t = vb === va ? 0.5 : clamp((T - va) / (vb - va))
-      return e & 1 ? [px, py + t] : [px + t, py]
-    }
-    const segs: [number, number][] = []
-    for (let cy = 0; cy < gh - 1; cy++) {
-      for (let cx = 0; cx < gw - 1; cx++) {
-        const i = cy * gw + cx
-        const code = (inside(i) << 3) | (inside(i + 1) << 2) | (inside(i + gw + 1) << 1) | inside(i + gw)
-        if (code === 0 || code === 15) continue
-        const Tp = hE(cx, cy)
-        const B = hE(cx, cy + 1)
-        const Lf = vE(cx, cy)
-        const R = vE(cx + 1, cy)
-        switch (code) {
-          case 1: case 14: segs.push([Lf, B]); break
-          case 2: case 13: segs.push([B, R]); break
-          case 3: case 12: segs.push([Lf, R]); break
-          case 4: case 11: segs.push([Tp, R]); break
-          case 6: case 9: segs.push([Tp, B]); break
-          case 7: case 8: segs.push([Tp, Lf]); break
-          case 5: segs.push([Tp, R], [Lf, B]); break
-          case 10: segs.push([Tp, Lf], [B, R]); break
-        }
-      }
-    }
-    const adj = new Map<number, number[]>()
-    segs.forEach(([e1, e2], i) => {
-      for (const e of [e1, e2]) {
-        const l = adj.get(e)
-        if (l) l.push(i)
-        else adj.set(e, [i])
-      }
-    })
-    const used = new Uint8Array(segs.length)
-    const loops: [number, number][][] = []
-    for (let s0 = 0; s0 < segs.length; s0++) {
-      if (used[s0]) continue
-      const loop: [number, number][] = []
-      let s = s0
-      let e = segs[s0][0]
-      for (;;) {
-        used[s] = 1
-        loop.push(point(e))
-        e = segs[s][0] === e ? segs[s][1] : segs[s][0]
-        const nb = adj.get(e)?.find((k) => k !== s && !used[k])
-        if (nb === undefined) break
-        s = nb
-      }
-      if (loop.length > 6) loops.push(loop)
-    }
-    const len = (l: [number, number][]) => l.reduce((acc, p, i) => acc + (i ? Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) : 0), 0)
-    const minLen = Math.max(14, M * 0.05)
-    return loops
-      .filter((l) => len(l) >= minLen)
-      .map((l) => {
-        // Soften the pixel steps: two passes of a 5-point circular average.
-        let p = l
-        for (let pass = 0; pass < 2; pass++) {
-          p = p.map((_, i) => {
-            let sx = 0
-            let sy = 0
-            for (let k = -2; k <= 2; k++) {
-              const q = p[(i + k + p.length) % p.length]
-              sx += q[0]
-              sy += q[1]
-            }
-            return [sx / 5, sy / 5] as [number, number]
-          })
-        }
-        // Start where a hand would: the top-left of the shape.
-        let best = 0
-        p.forEach((q, i) => {
-          if (q[0] + q[1] < p[best][0] + p[best][1]) best = i
-        })
-        p = [...p.slice(best), ...p.slice(0, best)]
-        p.push(p[0])
-        return p.map(([px, py]) => [(px - 0.5) / iw, (py - 0.5) / ih] as [number, number])
-      })
-      .sort((p, q) => Math.min(...p.map((t) => t[0])) - Math.min(...q.map((t) => t[0])))
-  })
-}
-
-interface Ink {
-  loops: [number, number][][]
-  cum: number[][]
-  lens: number[]
-  hops: number[]
-  total: number
-}
-
-/** The traced outlines at a size in pixels, with the lengths the pen schedule needs. */
-function inkAt(env: Env, w: number, h: number): Ink {
-  return memo(`split-ink:${idOf(env.logo!)}:${Math.round(w)}:${Math.round(h)}`, () => {
-    const loops = trace(env).map((l) => l.map(([x, y]) => [x * w, y * h] as [number, number]))
-    const cum = loops.map((l) => {
-      const c = [0]
-      for (let i = 1; i < l.length; i++) c.push(c[i - 1] + Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]))
-      return c
-    })
-    const lens = cum.map((c) => c[c.length - 1])
-    const hops = loops.map((l, i) => {
-      if (!i) return 0
-      const a = loops[i - 1][loops[i - 1].length - 1]
-      return Math.hypot(l[0][0] - a[0], l[0][1] - a[1])
-    })
-    // A lifted pen travels about twice as fast as a drawing one.
-    const total = lens.reduce((a, b) => a + b, 0) + hops.reduce((a, b) => a + b, 0) * 0.5
-    return { loops, cum, lens, hops, total }
-  })
-}
-
-/** Where the pen is after `f` (0 – 1) of the whole tracing, and how much of each outline is drawn. */
-function penAt(ink: Ink, f: number) {
-  let s = clamp(f) * ink.total
-  const done = ink.loops.map(() => 0)
-  let pos: [number, number] = ink.loops[0]?.[0] ?? [0, 0]
-  for (let i = 0; i < ink.loops.length; i++) {
-    const hop = ink.hops[i] * 0.5
-    if (s < hop) {
-      const a = ink.loops[i - 1][ink.loops[i - 1].length - 1]
-      const b = ink.loops[i][0]
-      const t = MOVE(s / hop)
-      return { done, pos: [lerp(a[0], b[0], t), lerp(a[1], b[1], t)] as [number, number] }
-    }
-    s -= hop
-    if (s < ink.lens[i]) {
-      done[i] = s
-      const c = ink.cum[i]
-      let k = 1
-      while (k < c.length - 1 && c[k] < s) k++
-      const t = (s - c[k - 1]) / Math.max(1e-6, c[k] - c[k - 1])
-      const p0 = ink.loops[i][k - 1]
-      const p1 = ink.loops[i][k]
-      pos = [lerp(p0[0], p1[0], t), lerp(p0[1], p1[1], t)]
-      return { done, pos }
-    }
-    s -= ink.lens[i]
-    done[i] = ink.lens[i]
-    pos = ink.loops[i][ink.loops[i].length - 1]
-  }
-  return { done, pos }
-}
-
-/** Draw the traced outlines (in tldraw's black, size m) as far as `done` says, at an offset. */
-function drawSketch(ctx: Ctx, env: Env, ink: Ink, done: number[], x: number, y: number, size: number) {
-  ctx.save()
-  ctx.translate(x, y)
-  ctx.fillStyle = INK
-  ink.loops.forEach((l, i) => {
-    const d = done[i]
-    if (d <= 0) return
-    const full = d >= ink.lens[i] - 1e-3
-    const path = full
-      ? memo(`split-path:${idOf(env.logo!)}:${ink.total.toFixed(1)}:${i}:${size.toFixed(2)}`, () => strokePath(l as Pt[], size, { thinning: 0.35, taper: size * 1.5 }))
-      : (() => {
-          const c = ink.cum[i]
-          let n = 1
-          while (n < c.length - 1 && c[n] < d) n++
-          return strokePath(l.slice(0, n + 1) as Pt[], size, { thinning: 0.35, taper: size * 1.5, last: false })
-        })()
-    ctx.fill(path)
-  })
-  ctx.restore()
-}
-
-/** Pen speed: steady, with a little run-up and a little slowing at the end. */
-const penEase = (t: number) => 0.8 * t + 0.2 * (t * t * (3 - 2 * t))
-
-/* ---------------------------------------------------- 0: hands it across */
-
-/*
- * Lead: the logo crossing the line. Support: the cursor that carries it.
- *      0   first frame: the ink sketch on our half, its maker resting beside it
- *    150   the cursor goes to it (400 MOVE) and clicks (560): their colour outlines it
- *    600   drag towards their half, speeding up (minimum-jerk start), let go as the
- *          hand reaches the line; it glides on with tldraw's camera friction and
- *          settles in the middle of their half. Whatever has crossed the line is
- *          the real logo; whatever hasn't is still ink. No tldraw UI crosses.
- *   ~2000 – 6000   hold
- *   6000   pen down for the next one (1650); their logo leaves as it starts (250 OUT)
- *   7650   the cursor steps back to where it rested (300 OUT) = the first frame
- */
-function hands(ctx: Ctx, ms: number, env: Env, L: Layout) {
-  const { S, ours, theirs } = L
-  const who = crew(env)[0]
-  const sk = L.sketch!
-  const lg = L.logo!
-  const ink = inkAt(env, sk.w, sk.h)
-  const size = 3.5 * S * 0.8
-  const dir = L.across
-  const D = L.land ? sk.x - lg.x : sk.y - lg.y // distance to travel
-  // Grab on the far side of the sketch, let go as the hand reaches the line.
-  const grab: [number, number] = L.land ? [sk.x + sk.w * 0.74, sk.y + sk.h * 0.55] : [sk.x + sk.w * 0.55, sk.y + sk.h * 0.74]
-  const line = L.land ? ours.x : ours.y
-  const d1 = clamp((L.land ? grab[0] : grab[1]) - line - 24 * S, D * 0.4, D * 0.85)
-  const K = -Math.log(0.91) / (1000 / 60) // tldraw's cameraSlideFriction, per ms
-  const GLIDE = 900
-  const norm = 1 - Math.exp(-K * GLIDE)
-  const v0 = (K * (D - d1)) / norm
-  const TD = clamp((2.2 * d1) / v0, 420, 900)
-  const m = clamp((v0 * TD) / d1, 0, 2.9)
-  const PICK = 560
-  const DRAG = 600
-  const REL = DRAG + TD
-  const PEN = 6000
-  const TRACE = 1650
-  const BACK = PEN + TRACE
-
-  let d = 0
-  if (ms >= DRAG && ms < REL) {
-    const s = (ms - DRAG) / TD
-    d = d1 * ((m - 2) * s * s * s + (3 - m) * s * s)
-  } else if (ms >= REL && ms < PEN) {
-    d = d1 + ((D - d1) * (1 - Math.exp(-K * Math.min(GLIDE, ms - REL)))) / norm
-  }
-  const ox = dir[0] * d
-  const oy = dir[1] * d
-
-  const rest0: [number, number] = [sk.x + sk.w + 18 * S, sk.y + sk.h + 10 * S]
-  const rest1: [number, number] = L.land ? [ours.x + ours.w * 0.62, sk.y + sk.h + 70 * S] : [sk.x + sk.w * 0.7, ours.y + ours.h * 0.8]
-  const tracing = ms >= PEN
-  const pen = penAt(ink, penEase(win(ms, PEN, TRACE)))
-  const penStart: [number, number] = [sk.x + ink.loops[0][0][0], sk.y + ink.loops[0][0][1]]
-
-  // Our half: the sketch wherever it is (and the new one being traced), its outline, the cursor.
-  ctx.save()
-  clipTo(ctx, ours)
-  if (!tracing) {
-    drawSketch(ctx, env, ink, ink.lens, sk.x + ox, sk.y + oy, size)
-    if (ms >= PICK) {
-      ctx.save()
-      ctx.globalAlpha = 0.7
-      ctx.strokeStyle = who.color
-      ctx.lineWidth = 1.5 * S
-      const pad = 6 * S
-      ctx.strokeRect(sk.x + ox - pad, sk.y + oy - pad, sk.w + pad * 2, sk.h + pad * 2)
-      ctx.restore()
-    }
-  } else drawSketch(ctx, env, ink, pen.done, sk.x, sk.y, size)
-
-  let c: [number, number]
-  if (ms < DRAG) {
-    const t = MOVE(win(ms, 150, 400))
-    c = [lerp(rest0[0], grab[0], t), lerp(rest0[1], grab[1], t)]
-  } else if (ms < REL) c = [grab[0] + ox, grab[1] + oy]
-  else if (ms < PEN - 320) {
-    // The hand stops at the line, then wanders back to rest.
-    const let_go: [number, number] = [grab[0] + dir[0] * d1, grab[1] + dir[1] * d1]
-    const t = OUT(win(ms, REL + 120, 600))
-    const b = breathe(ms, 2, 2 * S)
-    const k = win(ms, REL + 720, 600)
-    c = [lerp(let_go[0], rest1[0], t) + b[0] * k, lerp(let_go[1], rest1[1], t) + b[1] * k]
-  } else if (ms < PEN) {
-    const b = breathe(PEN - 320, 2, 2 * S)
-    const from: [number, number] = [rest1[0] + b[0], rest1[1] + b[1]]
-    const t = MOVE(win(ms, PEN - 320, 320))
-    c = [lerp(from[0], penStart[0], t), lerp(from[1], penStart[1], t)]
-  } else if (ms < BACK) c = [sk.x + pen.pos[0], sk.y + pen.pos[1]]
-  else {
-    const last = ink.loops[ink.loops.length - 1]
-    const e: [number, number] = [sk.x + last[last.length - 1][0], sk.y + last[last.length - 1][1]]
-    const t = OUT(win(ms, BACK, 300))
-    c = [lerp(e[0], rest0[0], t), lerp(e[1], rest0[1], t)]
-  }
-  cursor(ctx, c[0], c[1], S, who.color, who.name, pressAt(ms, PICK - 40))
-  ctx.restore()
-
-  // Their half: the real logo, wherever the sketch has crossed.
-  if (env.logo && ms >= DRAG) {
-    const leave = OUT(win(ms, PEN, 250))
-    ctx.save()
-    clipTo(ctx, theirs)
-    if (ms < PEN) ctx.drawImage(logoAt(env.logo, sk.w, sk.h), sk.x + ox, sk.y + oy)
-    ctx.restore()
-    if (ms >= PEN) theirLogo(ctx, L, env, 1 - leave, 1 - 0.02 * leave)
-  }
-}
-
-/* ------------------------------------------------------ 1: busy building */
+/* ------------------------------------------------------ 0: busy building */
 
 /*
  * A team at work on our half, seen through a camera that moves on in four steps
@@ -786,12 +463,8 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
   // Pull it in draws its own worlds and interface (tldraw's window moves); three ways to say welcome.
   if (env.variant >= 2) return pullItIn(ctx, ms, env, L, (['typed', 'sticker', 'note'] as const)[env.variant - 2])
   background(ctx, L)
-  const traced = env.logo && L.sketch && inkAt(env, L.sketch.w, L.sketch.h).loops.length > 0
-  if (env.variant === 0) {
-    if (traced) hands(ctx, ms, env, L)
-    else theirLogo(ctx, L, env, 1)
-  }
-  if (env.variant === 1) {
+  if (env.variant === 1) busyReal(ctx, ms, env, L)
+  else {
     busy(ctx, ms, env, L)
     theirLogo(ctx, L, env, 1)
   }
