@@ -77,8 +77,11 @@ function clip(ctx: Ctx, b: Box) {
 export function busyReal(ctx: Ctx, ms: number, env: Env, L: Layout) {
   const Z = L.S * 0.62 // canvas zoom, as in busy building
   theirSide(ctx, ms, env, L, Z)
-  ourSide(ctx, ms, env, L, Z)
+  if (want(env, 'bg')) ourSide(ctx, ms, env, L, Z)
 }
+
+/** Layers, for exporting the end state piece by piece: bg (everything else), card, logo, welcome, selection. */
+const want = (env: Env, id: string) => !env.layers || env.layers.includes(id)
 
 /* ------------------------------------------------------------- their half */
 
@@ -86,8 +89,10 @@ function theirSide(ctx: Ctx, ms: number, env: Env, L: Layout, Z: number) {
   const T = L.theirs
   ctx.save()
   clip(ctx, T)
-  ctx.fillStyle = TLC.background
-  ctx.fillRect(T.x, T.y, T.w, T.h)
+  if (want(env, 'bg')) {
+    ctx.fillStyle = TLC.background
+    ctx.fillRect(T.x, T.y, T.w, T.h)
+  }
 
   // The card it settles into: the logo with an even margin round it.
   const lg = L.logo
@@ -103,10 +108,10 @@ function theirSide(ctx: Ctx, ms: number, env: Env, L: Layout, Z: number) {
     h: lerp(T.h, card.h, k),
   }
   // A tldraw rectangle: black, solid fill, solid line.
-  geoShape(ctx, box.x, box.y, box.w, box.h, Z, { geo: 'rectangle', dash: 'solid', fill: 'fill', size: 'm', seed: 1 })
-  if (env.logo && lg) ctx.drawImage(logoWhite(env.logo, lg.w, lg.h), lg.x, lg.y, lg.w, lg.h)
+  if (want(env, 'card')) geoShape(ctx, box.x, box.y, box.w, box.h, Z, { geo: 'rectangle', dash: 'solid', fill: 'fill', size: 'm', seed: 1 })
+  if (env.logo && lg && want(env, 'logo')) ctx.drawImage(logoWhite(env.logo, lg.w, lg.h), lg.x, lg.y, lg.w, lg.h)
 
-  if (ms >= WORDS_ON && ms < WORDS_OFF) {
+  if (ms >= WORDS_ON && ms < WORDS_OFF && want(env, 'welcome')) {
     // A tldraw text shape, size xl, centred under the card.
     const size = TEXT.xl * Z
     ctx.fillStyle = INK
@@ -116,7 +121,7 @@ function theirSide(ctx: Ctx, ms: number, env: Env, L: Layout, Z: number) {
     const below = card.y + card.h + Math.max(28 * Z, 0.05 * Math.min(T.w, T.h)) + size * 0.68
     ctx.fillText(WELCOME, T.x + T.w / 2, Math.min(below, T.y + T.h - size))
   }
-  if (ms >= SELECT && ms < DESELECT) selectionBox(ctx, box.x, box.y, box.w, box.h, L.S)
+  if (ms >= SELECT && ms < DESELECT && want(env, 'selection')) selectionBox(ctx, box.x, box.y, box.w, box.h, L.S)
   ctx.restore()
 }
 

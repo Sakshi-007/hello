@@ -462,11 +462,13 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
   const L = layout(W, H, env)
   // Pull it in draws its own worlds and interface (tldraw's window moves); three ways to say welcome.
   if (env.variant >= 2) return pullItIn(ctx, ms, env, L, (['typed', 'sticker', 'note'] as const)[env.variant - 2])
-  background(ctx, L)
+  // Layers, for exporting the end state piece by piece (lab ?layers=bg,card,logo,welcome,selection; variant 1).
+  const bg = !env.layers || env.layers.includes('bg')
+  if (bg) background(ctx, L)
   if (env.variant === 1) busyReal(ctx, ms, env, L)
   else {
     busy(ctx, ms, env, L)
     theirLogo(ctx, L, env, 1)
   }
-  chrome(ctx, L)
+  if (bg) chrome(ctx, L)
 }
