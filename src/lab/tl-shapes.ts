@@ -36,6 +36,55 @@ export const TLC = {
   blue: { solid: '#4465e9', semi: '#dce1f8', pattern: '#6681ee', fill: '#4465e9' } as TlColour,
 }
 
+/** Every colour in tldraw's style panel but black, grey and white (light theme, defaultThemes.ts 5.7.0). */
+export const TLC_BRAND: TlColour[] = [
+  { solid: '#e085f4', semi: '#f5eafa', pattern: '#e9acf8', fill: '#e085f4' }, // light-violet
+  { solid: '#ae3ec9', semi: '#ecdcf2', pattern: '#bd63d3', fill: '#ae3ec9' }, // violet
+  TLC.blue,
+  { solid: '#4ba1f1', semi: '#ddedfa', pattern: '#6fbbf8', fill: '#4ba1f1' }, // light-blue
+  { solid: '#f1ac4b', semi: '#f9f0e6', pattern: '#fecb92', fill: '#f1ac4b' }, // yellow
+  { solid: '#e16919', semi: '#f8e2d4', pattern: '#f78438', fill: '#e16919' }, // orange
+  TLC.green,
+  { solid: '#4cb05e', semi: '#dbf0e0', pattern: '#65cb78', fill: '#4cb05e' }, // light-green
+  { solid: '#f87777', semi: '#f4dadb', pattern: '#fe9e9e', fill: '#f87777' }, // light-red
+  TLC.red,
+]
+
+/** sRGB hex → CIELAB, to compare colours the way eyes do. */
+function lab(hex: string): [number, number, number] {
+  const n = parseInt(hex.slice(1), 16)
+  const lin = (v: number) => {
+    v /= 255
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+  }
+  const [r, g, b] = [lin((n >> 16) & 255), lin((n >> 8) & 255), lin(n & 255)]
+  const f = (t: number) => (t > 216 / 24389 ? Math.cbrt(t) : (t * 24389) / 27 / 116 + 16 / 116)
+  const x = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047)
+  const y = f(0.2126 * r + 0.7152 * g + 0.0722 * b)
+  const z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883)
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)]
+}
+
+/**
+ * The tldraw colour a person would pick for a brand colour: the nearest one in tldraw's
+ * style panel (Replit's orange → tldraw's orange). No brand colour → tldraw's black.
+ */
+export function nearestTl(hex: string | undefined | null): TlColour {
+  if (!hex) return TLC.black
+  const a = lab(hex)
+  let best = TLC.black
+  let d = Infinity
+  for (const c of TLC_BRAND) {
+    const b = lab(c.solid)
+    const e = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2
+    if (e < d) {
+      d = e
+      best = c
+    }
+  }
+  return best
+}
+
 /** Stroke width per size, in page units (theme.strokeWidth 2 × STROKE_SIZES). */
 export const STROKE = { s: 2, m: 3.5, l: 5, xl: 10 }
 /** Geo label font size per size (16 × LABEL_FONT_SIZES). */
