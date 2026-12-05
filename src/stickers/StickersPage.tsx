@@ -5,7 +5,7 @@ import { drawSheet, hitTest, layoutSheet, W, type SheetItem } from './scene'
 import './stickers.css'
 
 /**
- * The sticker lab, round 2: one sheet of stickers made from tldraw itself, for three
+ * The sticker lab, round 3: one sheet of stickers made from tldraw itself, for three
  * words. Change the words, the material and the type; double-click a sticker to
  * change its words in place.
  */

@@ -8,6 +8,13 @@
  * the selection and its handles, ink, a collaborator's cursor, the tools) and its
  * SDK (a React component). Nothing is taken from the reference packs. Colours are
  * tldraw's own light theme (@tldraw/editor 5.7.0), and on blue everything is white.
+ *
+ * Round 3 (her ask: more shapes, less rectangular, and a better sticky note): tldraw's
+ * own geo shapes (star, heart, right arrow) with the words in them, drawn in its
+ * hand-drawn "draw" line; the words as an arrow's label, as letters on their own, and
+ * gone over with its highlighter; the note redone as two notes, the front one curling.
+ * Extras: the semicolon alone, a star drawn with the draw tool, three collaborators'
+ * cursors, and two shapes bound by an arrow. Geometry from tldraw 5.7.0's source.
  */
 import { getStroke } from 'perfect-freehand'
 import { TL_ICONS } from '../lab/tldraw-ui'
@@ -30,6 +37,8 @@ export interface Colours {
   stock: string
   /** tldraw's sticky note (the default colour's note fill). */
   note: string
+  /** tldraw's blue sticky note. */
+  noteBlue: string
   /** tldraw's light blue fill (blue, "solid" fill). */
   semi: string
   /** tldraw's selection blue. */
@@ -44,6 +53,7 @@ export function colours(look: Look): Colours {
     ink: '#1d1d1d',
     stock: look.material === 'paper' ? '#f3efe5' : '#ffffff',
     note: '#fce19c',
+    noteBlue: '#8aa3ff',
     semi: '#dce1f8',
     selection: '#3182ed',
     grey: '#9fa8b2',
@@ -222,6 +232,21 @@ function roundHandle(ctx: Ctx, x: number, y: number, c: Colours, r = 7.5, lw = 2
   ctx.stroke()
 }
 
+/** tldraw's open arrowhead at `b`, along the arc from `a` through `mid` (or the line from `a`). */
+function arrowHead(ctx: Ctx, a: P, mid: P | null, b: P, len: number) {
+  const o = mid ? circleThrough(a, mid, b) : null
+  const ang = o
+    ? Math.atan2(b[1] - o[1], b[0] - o[0]) + ((mid![0] - a[0]) * (b[1] - a[1]) - (mid![1] - a[1]) * (b[0] - a[0]) > 0 ? Math.PI / 2 : -Math.PI / 2)
+    : Math.atan2(b[1] - a[1], b[0] - a[0])
+  ctx.beginPath()
+  for (const s of [-1, 1]) {
+    const th = ang + Math.PI + s * 0.5
+    ctx.moveTo(b[0] + Math.cos(th) * len, b[1] + Math.sin(th) * len)
+    ctx.lineTo(b[0], b[1])
+  }
+  ctx.stroke()
+}
+
 const easeOutSine = (t: number) => Math.sin((t * Math.PI) / 2)
 const modulate = (v: number, [a, b]: P, [c, d]: P) => c + (d - c) * Math.min(1, Math.max(0, (v - a) / (b - a)))
 
@@ -388,6 +413,157 @@ function cloudArcs(width: number, height: number, seed: number, bump = 70): { a:
   return arcs
 }
 
+/* tldraw's geo shapes (getGeoShapePath.ts, tldraw 5.7.0) and its "draw" dash, the
+   hand-drawn line every new shape gets by default (PathBuilder.toDrawD). */
+
+/**
+ * A closed shape in tldraw's draw style: every corner nudged up to `amount` off the
+ * true line (tldraw uses a third of the stroke), corners rounded by twice the stroke.
+ * tldraw strokes two such passes, and fills one with no nudge at all.
+ */
+function inkyPolygon(pts: P[], sw: number, seed: number, amount = sw / 3): Path2D {
+  const r = rng(seed)
+  const rand = () => r() * 2 - 1
+  const off = pts.map(([x, y]): P => {
+    const dx = rand()
+    const dy = rand()
+    const l = Math.hypot(dx, dy) || 1
+    const m = Math.sqrt(Math.abs(rand())) * amount
+    return [x + (dx / l) * m, y + (dy / l) * m]
+  })
+  const n = off.length
+  const path = new Path2D()
+  path.moveTo((off[n - 1][0] + off[0][0]) / 2, (off[n - 1][1] + off[0][1]) / 2)
+  for (let i = 0; i < n; i++) {
+    const p = off[i]
+    const q = off[(i + 1) % n]
+    const o = off[(i - 1 + n) % n]
+    const rad = Math.min(sw * 2, Math.hypot(q[0] - p[0], q[1] - p[1]) * 0.3, Math.hypot(o[0] - p[0], o[1] - p[1]) * 0.3)
+    path.arcTo(p[0], p[1], q[0], q[1], rad)
+  }
+  path.closePath()
+  return path
+}
+
+/** Fill a geo shape and stroke it twice in the draw style, as tldraw does. */
+function geoInk(ctx: Ctx, pts: P[], sw: number, seed: number, fill: string | null, stroke: string) {
+  if (fill) {
+    ctx.fillStyle = fill
+    ctx.fill(inkyPolygon(pts, sw, seed, 0))
+  }
+  ctx.strokeStyle = stroke
+  ctx.lineWidth = sw
+  ctx.lineJoin = 'round'
+  ctx.lineCap = 'round'
+  for (let pass = 0; pass < 2; pass++) ctx.stroke(inkyPolygon(pts, sw, seed + pass))
+}
+
+/** tldraw's star: five points, the inner ones half as far out, nudged so it fills its box. */
+function starPoints(w: number, h: number): P[] {
+  const sides = 5
+  const step = TAU / sides / 2
+  const half = Math.PI / 2
+  const maxX = (Math.cos(-half + 2 * step) * w) / 2
+  const minX = (Math.cos(-half + 8 * step) * w) / 2
+  const minY = (Math.sin(-half) * h) / 2
+  const maxY = (Math.sin(-half + 4 * step) * h) / 2
+  const diffX = w - Math.abs(maxX - minX)
+  const diffY = h - Math.abs(maxY - minY)
+  const offsetX = w / 2 + minX - (w / 2 - maxX)
+  const offsetY = h / 2 + minY - (h / 2 - maxY)
+  const cx = (w - offsetX) / 2
+  const cy = (h - offsetY) / 2
+  const ox = (w + diffX) / 2
+  const oy = (h + diffY) / 2
+  return Array.from({ length: sides * 2 }, (_, i): P => {
+    const th = -half + i * step
+    return [cx + (i % 2 ? ox / 2 : ox) * Math.cos(th), cy + (i % 2 ? oy / 2 : oy) * Math.sin(th)]
+  })
+}
+
+/**
+ * tldraw's heart: four curves from the bottom point round both lobes. In the draw style
+ * each curve is nudged as one (its end and both its controls by the same amount).
+ */
+function heartPath(w: number, h: number, seed = 0, amount = 0): Path2D {
+  const cx = w / 2
+  const o = w / 4
+  const k = h / 4
+  const r = rng(seed)
+  const rand = () => r() * 2 - 1
+  const nudge = (): P => {
+    const dx = rand()
+    const dy = rand()
+    const l = Math.hypot(dx, dy) || 1
+    const m = Math.sqrt(Math.abs(rand())) * amount
+    return [(dx / l) * m, (dy / l) * m]
+  }
+  const segs: [P, P, P][] = [
+    // [end, control 1, control 2], as tldraw's cubicBezierTo takes them
+    [[0, k * 1.2], [o * 1.5, k * 3], [0, k * 2.5]],
+    [[cx, k * 0.9], [0, -k * 0.32], [o * 1.85, -k * 0.32]],
+    [[w, k * 1.2], [o * 2.15, -k * 0.32], [w, -k * 0.32]],
+    [[cx, h], [w, k * 2.5], [o * 2.5, k * 3]],
+  ]
+  const p = new Path2D()
+  const s0 = nudge()
+  p.moveTo(cx + s0[0], h + s0[1])
+  for (const [e, c1, c2] of segs) {
+    const [dx, dy] = nudge()
+    p.bezierCurveTo(c1[0] + dx, c1[1] + dy, c2[0] + dx, c2[1] + dy, e[0] + dx, e[1] + dy)
+  }
+  p.closePath()
+  return p
+}
+
+/** tldraw's right arrow: a shaft two thirds as tall as the shape, and a head. */
+function blockArrowPoints(w: number, h: number): P[] {
+  const ox = Math.min(w, h) * 0.38
+  const oy = h * 0.16
+  return [
+    [0, oy],
+    [w - ox, oy],
+    [w - ox, 0],
+    [w, h / 2],
+    [w - ox, h],
+    [w - ox, h - oy],
+    [0, h - oy],
+  ]
+}
+
+/** Does `path` hold every corner of the box (and the middle of each side)? */
+function holds(path: Path2D, x: number, y: number, w: number, h: number): boolean {
+  const c = mctx()
+  c.setTransform(1, 0, 0, 1, 0, 0)
+  for (const [px, py] of [
+    [x, y],
+    [x + w, y],
+    [x, y + h],
+    [x + w, y + h],
+    [x + w / 2, y],
+    [x + w / 2, y + h],
+    [x, y + h / 2],
+    [x + w, y + h / 2],
+  ])
+    if (!c.isPointInPath(path, px, py)) return false
+  return true
+}
+
+/** A highlighter stroke as tldraw makes one: an even width, no pressure (getHighlightFreehandSettings). */
+function highlighterStroke(points: P[], sw: number): Path2D {
+  const outline = getStroke(points, { size: 1 + sw, thinning: 0, streamline: 0.5, smoothing: 0.5, simulatePressure: false, easing: easeOutSine, last: true })
+  const path = new Path2D()
+  if (!outline.length) return path
+  path.moveTo(outline[0][0], outline[0][1])
+  for (let i = 1; i < outline.length; i++) {
+    const [x0, y0] = outline[i]
+    const [x1, y1] = outline[(i + 1) % outline.length]
+    path.quadraticCurveTo(x0, y0, (x0 + x1) / 2, (y0 + y1) / 2)
+  }
+  path.closePath()
+  return path
+}
+
 /** React's name for the words: "Build on top" → "BuildOnTop". */
 function componentName(text: string): string {
   const name = text
@@ -437,18 +613,39 @@ export interface Art {
   draw(ctx: Ctx): void
 }
 
-export type DesignId = 'badge' | 'arrow' | 'note' | 'cloud' | 'select' | 'circled' | 'component' | 'cursor'
-export type IconId = 'mark' | 'pointer' | 'ink' | 'scribble' | 'handles' | 'pen' | 'hand' | 'sdk'
+export type DesignId =
+  | 'badge'
+  | 'arrow'
+  | 'note'
+  | 'cloud'
+  | 'select'
+  | 'circled'
+  | 'component'
+  | 'cursor'
+  | 'star'
+  | 'heart'
+  | 'pointing'
+  | 'labelled'
+  | 'letters'
+  | 'highlight'
+export type IconId = 'mark' | 'pointer' | 'ink' | 'scribble' | 'handles' | 'pen' | 'hand' | 'sdk' | 'semicolon' | 'doodle' | 'cursors' | 'bound'
 
+/** Round 3 adds the shapes after `cursor`: tldraw's star, heart and right arrow, an arrow's label, letters, the highlighter. */
 export const DESIGNS: { id: DesignId; label: string }[] = [
   { id: 'badge', label: 'Badge' },
   { id: 'arrow', label: 'Arrow' },
-  { id: 'note', label: 'Sticky note' },
+  { id: 'note', label: 'Sticky notes' },
   { id: 'cloud', label: 'Cloud' },
   { id: 'select', label: 'Selected' },
   { id: 'circled', label: 'Circled' },
   { id: 'component', label: 'Component' },
   { id: 'cursor', label: 'Cursor' },
+  { id: 'star', label: 'Star' },
+  { id: 'heart', label: 'Heart' },
+  { id: 'pointing', label: 'Right arrow' },
+  { id: 'labelled', label: 'Arrow label' },
+  { id: 'letters', label: 'Letters' },
+  { id: 'highlight', label: 'Highlighter' },
 ]
 
 export const ICONS: { id: IconId; label: string }[] = [
@@ -460,6 +657,10 @@ export const ICONS: { id: IconId; label: string }[] = [
   { id: 'pen', label: 'Pen' },
   { id: 'hand', label: 'Hand' },
   { id: 'sdk', label: 'SDK' },
+  { id: 'semicolon', label: 'Semicolon' },
+  { id: 'doodle', label: 'Drawn star' },
+  { id: 'cursors', label: 'Collaborators' },
+  { id: 'bound', label: 'Bound by an arrow' },
 ]
 
 export function design(id: DesignId, text: string, t: Type, c: Colours): Art {
@@ -530,41 +731,143 @@ export function design(id: DesignId, text: string, t: Type, c: Colours): Art {
       }
     }
     case 'note': {
-      // tldraw's sticky note with the words written on it: its default yellow, square
-      // (200 units, nearly sharp corners), growing taller for long words, with its own
-      // shadow printed under its bottom edge (getNoteShadow, lifted a little).
-      // Like tldraw, the text shrinks to fit a long word rather than the note growing wide.
-      // A sticker has to stay readable, so it only shrinks so far, then the note widens.
+      // Round 3: two of tldraw's sticky notes, one laid on the other. Its blue note
+      // behind; its default yellow in front, with the words on it and its bottom corner
+      // curling up off the canvas; the words underlined once in blue ink.
+      // Long words shrink as tldraw's do (to 25 units at least, then the note widens),
+      // and the lines break as evenly as they can ("Welcome / to tldraw").
       const shown = t.caps ? text.toUpperCase() : text
       const longest = Math.max(1, ...shown.split(/\s+/).map((wd) => width(t, wd, 36)))
       const size = Math.max(25, Math.min(36, (36 * 170) / longest))
       const inner = Math.max(132, (longest * size) / 36)
       const b = block(t, text, size, inner, 3)
-      const s = Math.max(172, b.w + 40)
-      const nh = Math.max(s, b.h + descent(b) + 72)
-      const m = 8
+      const s = Math.max(180, b.w + 52)
+      const nh = Math.max(s, b.h + descent(b) + 96)
+      const R = s / 2
+      const B = nh / 2
+      const rf = -0.055 // the front note, turned a little left
+      const rb = 0.075 // the one behind, a little right
+      const back: P = [14, 12]
+      const quad = (cx: number, cy: number, r: number): P[] =>
+        [
+          [-R, -B],
+          [R, -B],
+          [R, B],
+          [-R, B],
+        ].map(([x, y]): P => [cx + x * Math.cos(r) - y * Math.sin(r), cy + x * Math.sin(r) + y * Math.cos(r)])
+      const bb = bounds([...quad(0, 0, rf), ...quad(back[0], back[1], rb)])
+      const m = 3
+      const ox = -bb.x0 + m
+      const oy = -bb.y0 + m
+      const cs = Math.min(s, nh) * 0.25 // how much of the corner curls
+      // The front note without its curled corner: the edge where the paper lifts bows
+      // gently toward the corner.
+      const body = new Path2D()
+      body.moveTo(-R, -B)
+      body.lineTo(R, -B)
+      body.lineTo(R, B - cs)
+      body.quadraticCurveTo(R - cs * 0.38, B - cs * 0.38, R - cs, B)
+      body.lineTo(-R, B)
+      body.closePath()
+      // The curl: the corner's underside, rolled back over the note. Its tip falls short
+      // of where a flat fold would put it, because the paper is still curving.
+      const tip: P = [R - cs * 0.86, B - cs * 0.84]
+      const flap = new Path2D()
+      flap.moveTo(R, B - cs)
+      flap.quadraticCurveTo(R - cs * 0.42, B - cs * 1.02, tip[0], tip[1])
+      flap.quadraticCurveTo(R - cs * 1.02, B - cs * 0.42, R - cs, B)
+      flap.quadraticCurveTo(R - cs * 0.38, B - cs * 0.38, R, B - cs)
+      flap.closePath()
       return {
-        w: s + m * 2,
-        h: nh + m * 2 + 8,
-        edge: 9,
+        w: bb.x1 - bb.x0 + m * 2,
+        h: bb.y1 - bb.y0 + m * 2,
+        edge: 10,
         draw(ctx) {
           const px = ctx.getTransform().a // canvas shadows ignore the transform
-          const k = s / 200
+          // The blue note behind.
           ctx.save()
-          ctx.fillStyle = c.note
-          ctx.shadowColor = 'rgba(15,23,31,0.38)'
-          ctx.shadowBlur = 13 * k * px
-          ctx.shadowOffsetY = 10 * k * px
-          ctx.fillRect(m + 10 * k, m + 10 * k, s - 20 * k, nh - 20 * k)
-          ctx.shadowColor = 'rgba(15,23,31,0.5)'
-          ctx.shadowBlur = 5 * k * px
-          ctx.shadowOffsetY = 4 * k * px
-          ctx.fillRect(m + 5 * k, m + 5 * k, s - 10 * k, nh - 10 * k)
+          ctx.translate(ox + back[0], oy + back[1])
+          ctx.rotate(rb)
+          const backRect = new Path2D()
+          backRect.roundRect(-R, -B, s, nh, 2)
+          ctx.fillStyle = c.noteBlue
+          ctx.fill(backRect)
           ctx.restore()
-          ctx.fillStyle = c.note
-          round(ctx, m, m, s, nh, 1.5 * k)
+
+          // The front note's shadow, only where it falls on the note behind: soft and
+          // close along its edges, longer under the corner that has lifted.
+          ctx.save()
+          ctx.translate(ox + back[0], oy + back[1])
+          ctx.rotate(rb)
+          ctx.clip(backRect)
+          ctx.rotate(-rb)
+          ctx.translate(-back[0], -back[1])
+          ctx.rotate(rf)
+          ctx.fillStyle = 'rgba(20,24,60,1)'
+          ctx.shadowColor = 'rgba(20,24,60,0.32)'
+          ctx.shadowBlur = 9 * px
+          ctx.shadowOffsetX = 2 * px
+          ctx.shadowOffsetY = 4 * px
+          ctx.translate(-4000, 0)
+          ctx.shadowOffsetX += 4000 * px * Math.cos(rf)
+          ctx.shadowOffsetY += 4000 * px * Math.sin(rf)
+          ctx.fill(body)
+          ctx.shadowColor = 'rgba(20,24,60,0.22)'
+          ctx.shadowBlur = 16 * px
+          ctx.shadowOffsetX += 3 * px
+          ctx.shadowOffsetY += 6 * px
+          ctx.beginPath()
+          ctx.ellipse(R - cs * 0.55, B - cs * 0.5, cs * 0.5, cs * 0.42, -0.8, 0, TAU)
           ctx.fill()
-          drawBlock(ctx, t, b, m + s / 2, m + (nh - b.h) / 2, '#000000', 'center')
+          ctx.restore()
+
+          // The front note: tldraw's yellow, a shade warmer toward the corner that lifts.
+          ctx.save()
+          ctx.translate(ox, oy)
+          ctx.rotate(rf)
+          const g = ctx.createLinearGradient(-R, -B, R, B)
+          g.addColorStop(0, '#fde5a6')
+          g.addColorStop(0.55, c.note)
+          g.addColorStop(1, '#f7d585')
+          ctx.fillStyle = g
+          ctx.fill(body)
+
+          // The curl's underside: lit where it faces the light, a crease where it bends.
+          const f = ctx.createLinearGradient(R - cs / 2, B - cs / 2, tip[0], tip[1])
+          f.addColorStop(0, '#e2bd62')
+          f.addColorStop(0.22, '#f6dc97')
+          f.addColorStop(0.7, '#fff4d2')
+          f.addColorStop(1, '#fbe8b2')
+          ctx.save()
+          ctx.shadowColor = 'rgba(80,60,10,0.28)'
+          ctx.shadowBlur = 5 * px
+          ctx.shadowOffsetX = -1.5 * px
+          ctx.shadowOffsetY = -1.5 * px
+          ctx.fillStyle = f
+          ctx.fill(flap)
+          ctx.restore()
+
+          // The words, a little above the middle (the curl takes the bottom corner).
+          const top = -(b.h + descent(b) * 0.4) / 2 - nh * 0.04
+          drawBlock(ctx, t, b, 0, top, c.ink, 'center')
+
+          // Underlined once, in blue ink: a quick stroke that rises at its end.
+          setType(ctx, t, b.size)
+          const lw = ctx.measureText(b.lines[b.lines.length - 1]).width
+          const uy = top + b.h + descent(b) * (t.caps ? 0.5 : 1) + 11
+          const ux = Math.min(lw / 2 + 8, R - 14)
+          const line = smooth(
+            [
+              [-ux, uy + 1],
+              [-ux * 0.3, uy + 2],
+              [ux * 0.4, uy + 1],
+              [ux, uy - 3],
+            ],
+            2,
+          )
+          ctx.fillStyle = c.blue
+          ctx.fill(ink(line, 6.5))
+          ctx.restore()
         },
       }
     }
@@ -701,6 +1004,201 @@ export function design(id: DesignId, text: string, t: Type, c: Colours): Art {
           round(ctx, tagX, tagY, tw, th, 12)
           ctx.fill()
           drawBlock(ctx, t, b, tagX + padX, tagY + padY, c.onBlue)
+        },
+      }
+    }
+
+    /* Round 3: more shapes, all tldraw's own. */
+
+    case 'star': {
+      // The words in tldraw's star, solid blue in its hand-drawn line, the words white.
+      // The star grows (keeping tldraw's 200 × 190) until the words sit inside it.
+      const b = block(t, text, 30, 230, 3)
+      const tb = b.h + (t.caps ? 0 : descent(b) * 0.6)
+      const sw = 7
+      const pad = 5
+      let fit = { w: 200, h: 190, y: 95 }
+      search: for (let k = 0.8; k < 8; k += 0.025) {
+        const w = 200 * k
+        const h = 190 * k
+        const path = inkyPolygon(starPoints(w, h), sw, 0, 0)
+        for (const f of [0.5, 0.48, 0.52, 0.46, 0.54, 0.44, 0.56]) {
+          const y = h * f - tb / 2
+          if (holds(path, (w - b.w) / 2 - pad, y - pad, b.w + pad * 2, tb + pad * 2)) {
+            fit = { w, h, y }
+            break search
+          }
+        }
+      }
+      const m = sw
+      return {
+        w: fit.w + m * 2,
+        h: fit.h + m * 2,
+        edge: 11,
+        draw(ctx) {
+          const pts = starPoints(fit.w, fit.h).map(([x, y]): P => [x + m, y + m])
+          geoInk(ctx, pts, sw, 3 + text.length, c.blue, c.blue)
+          drawBlock(ctx, t, b, m + fit.w / 2, m + fit.y, c.onBlue, 'center')
+        },
+      }
+    }
+    case 'heart': {
+      // The words in tldraw's heart, solid blue in its hand-drawn line, the words white.
+      const b = block(t, text, 30, 230, 3)
+      const tb = b.h + (t.caps ? 0 : descent(b) * 0.6)
+      const sw = 7
+      const pad = 6
+      let fit = { w: 180, h: 166, y: 60 }
+      search: for (let k = 0.8; k < 8; k += 0.025) {
+        const w = 180 * k
+        const h = 166 * k
+        const path = heartPath(w, h)
+        for (const f of [0.4, 0.37, 0.43, 0.34, 0.46]) {
+          const y = h * f - tb / 2
+          if (holds(path, (w - b.w) / 2 - pad, y - pad, b.w + pad * 2, tb + pad * 2)) {
+            fit = { w, h, y }
+            break search
+          }
+        }
+      }
+      // The lobes rise a little above the shape's box (tldraw's controls reach above 0).
+      const top = fit.h * 0.06 + sw
+      const m = sw
+      return {
+        w: fit.w + m * 2,
+        h: fit.h + top + m,
+        edge: 11,
+        draw(ctx) {
+          ctx.save()
+          ctx.translate(m, top)
+          ctx.fillStyle = c.blue
+          ctx.fill(heartPath(fit.w, fit.h))
+          ctx.strokeStyle = c.blue
+          ctx.lineWidth = sw
+          ctx.lineJoin = 'round'
+          for (let pass = 0; pass < 2; pass++) ctx.stroke(heartPath(fit.w, fit.h, 5 + text.length + pass, sw / 3))
+          drawBlock(ctx, t, b, fit.w / 2, fit.y, c.onBlue, 'center')
+          ctx.restore()
+        },
+      }
+    }
+    case 'pointing': {
+      // The words in tldraw's right arrow (its geo shape, not the arrow tool): solid blue,
+      // hand-drawn, the words white along the shaft, the head pointing on.
+      const b = block(t, text, 34, 360, 2)
+      const tb = b.h + (t.caps ? 0 : descent(b) * 0.6)
+      const padX = 26
+      const padY = 22
+      const h = (tb + padY * 2) / 0.68
+      const w = Math.max(h * 1.3, padX + b.w + 12 + 0.38 * h)
+      const sw = 7
+      const m = sw
+      return {
+        w: w + m * 2,
+        h: h + m * 2,
+        edge: 11,
+        draw(ctx) {
+          const pts = blockArrowPoints(w, h).map(([x, y]): P => [x + m, y + m])
+          geoInk(ctx, pts, sw, 9 + text.length, c.blue, c.blue)
+          const textW = w - 0.38 * h - padX
+          drawBlock(ctx, t, b, m + padX + Math.max(0, (textW - b.w) / 2), m + (h - tb) / 2, c.onBlue)
+        },
+      }
+    }
+    case 'labelled': {
+      // A tldraw arrow carrying the words as its label: the label sits on the arrow's
+      // middle and the line breaks round it, as tldraw draws it. Blue arrow, black words.
+      const b = block(t, text, 32, 300, 2)
+      const tb = b.h + (t.caps ? 0 : descent(b) * 0.6)
+      const lp = 10
+      const lw = b.w + lp * 2
+      const lh = tb + lp * 2
+      const sw = 8
+      const arm = 124
+      const sag = 78 + b.lines.length * 8
+      const W = lw + arm * 2
+      const ym = lh / 2 + 2
+      const a: P = [sw, ym + sag]
+      const mid: P = [W / 2, ym]
+      const e: P = [W - sw, ym + sag - 8]
+      return {
+        w: W,
+        h: ym + sag + 20,
+        edge: 12,
+        draw(ctx) {
+          ctx.save()
+          const keep = new Path2D()
+          keep.rect(-50, -50, W + 100, ym + sag + 120)
+          keep.rect(mid[0] - lw / 2 - 6, mid[1] - lh / 2 - 4, lw + 12, lh + 8)
+          ctx.clip(keep, 'evenodd')
+          ctx.strokeStyle = c.blue
+          ctx.lineWidth = sw
+          ctx.lineCap = 'round'
+          ctx.lineJoin = 'round'
+          ctx.beginPath()
+          ctx.moveTo(a[0], a[1])
+          arcThrough(ctx, a, mid, e)
+          ctx.stroke()
+          ctx.restore()
+          ctx.strokeStyle = c.blue
+          ctx.lineWidth = sw
+          ctx.lineCap = 'round'
+          arrowHead(ctx, a, mid, e, 28)
+          drawBlock(ctx, t, b, mid[0], mid[1] - tb / 2, c.ink, 'center')
+        },
+      }
+    }
+    case 'letters': {
+      // Just the words, as a big blue tldraw text shape, the sticker cut round the letters.
+      const b = block(t, text, 70, 560, 2)
+      const tb = b.h + descent(b) * (t.caps ? 0.3 : 1)
+      return {
+        w: b.w + 8,
+        h: tb + 8,
+        edge: 12,
+        draw(ctx) {
+          drawBlock(ctx, t, b, (b.w + 8) / 2, 4, c.blue, 'center')
+        },
+      }
+    }
+    case 'highlight': {
+      // The words gone over with tldraw's highlighter in blue: one quick swipe per line,
+      // laid under the text as tldraw lays it. A hand swipes, so each one starts a little
+      // late, runs low across the letters (their tops show above it), climbs as it goes
+      // and flicks up past the last letter. Where two swipes cross, the colour doubles.
+      const b = block(t, text, 46, 420, 2)
+      const hw = b.size * 1.0
+      const lead = 10
+      const flick = 30
+      const mx = hw / 2 + Math.max(lead, flick) + 6
+      const w = b.w + mx * 2
+      const h = b.h + hw + 22
+      const top = (h - b.h) / 2 - 4
+      return {
+        w,
+        h,
+        edge: 10,
+        draw(ctx) {
+          setType(ctx, t, b.size)
+          const r = rng(17 + text.length)
+          b.lines.forEach((line, i) => {
+            const lw = ctx.measureText(line).width
+            const y = top + i * b.lead + b.capH * 0.72
+            const x0 = w / 2 - lw / 2 + lead * (0.4 + r() * 0.6)
+            const x1 = w / 2 + lw / 2 + flick * (0.7 + r() * 0.3)
+            const pts: P[] = []
+            for (let j = 0; j <= 30; j++) {
+              const u = j / 30
+              // climbs a little across, then lifts at the very end as the hand flicks off
+              pts.push([x0 + (x1 - x0) * u, y + 4 - u * 7 - Math.pow(Math.max(0, u - 0.82) / 0.18, 2) * 9])
+            }
+            ctx.save()
+            ctx.globalAlpha = 0.82
+            ctx.fillStyle = '#10acff'
+            ctx.fill(highlighterStroke(pts, hw))
+            ctx.restore()
+          })
+          drawBlock(ctx, t, b, w / 2, top, c.ink, 'center')
         },
       }
     }
@@ -897,6 +1395,129 @@ export function icon(id: IconId, c: Colours): Art {
         28,
       )
       return { w: chip.w, h: chip.h, edge: 9, draw: (ctx) => chip.draw(ctx, 0, 0) }
+    }
+
+    /* Round 3: more shapes. */
+
+    case 'semicolon': {
+      // tldraw's round semicolon on its own, in blue, the sticker cut round it.
+      const h = 150
+      const w = h * 0.31
+      return { w, h, edge: 14, draw: (ctx) => semicolon(ctx, w / 2, h / 2, h, c.blue) }
+    }
+    case 'doodle': {
+      // A star drawn with tldraw's draw tool in one stroke, the way a hand draws one:
+      // point to point, the tips not quite meeting, the last line running past the first.
+      const r = rng(41)
+      const R = 74
+      const tips: P[] = Array.from({ length: 6 }, (_, i): P => {
+        const a = -Math.PI / 2 + ((i % 5) * 4 * Math.PI) / 5
+        return [Math.cos(a) * R + (r() - 0.5) * 12, Math.sin(a) * R + (r() - 0.5) * 12]
+      })
+      const last = tips[5]
+      const prev = tips[4]
+      tips[5] = [last[0] + (last[0] - prev[0]) * 0.1, last[1] + (last[1] - prev[1]) * 0.1]
+      const raw: P[] = []
+      for (let i = 0; i < 5; i++) {
+        const [x0, y0] = tips[i]
+        const [x1, y1] = tips[i + 1]
+        const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 4)
+        const bow = (r() - 0.5) * 8
+        for (let j = 0; j < n; j++) {
+          const u = j / n
+          raw.push([x0 + (x1 - x0) * u - (y1 - y0) * 0.02 * Math.sin(u * Math.PI) * bow, y0 + (y1 - y0) * u + (x1 - x0) * 0.02 * Math.sin(u * Math.PI) * bow])
+        }
+      }
+      raw.push(tips[5])
+      const sw = 12
+      const bb = bounds(raw)
+      const m = sw
+      const pts = raw.map(([x, y]): P => [x - bb.x0 + m, y - bb.y0 + m])
+      return {
+        w: bb.x1 - bb.x0 + m * 2,
+        h: bb.y1 - bb.y0 + m * 2,
+        edge: 12,
+        draw(ctx) {
+          ctx.fillStyle = c.blue
+          ctx.fill(ink(pts, sw))
+        },
+      }
+    }
+    case 'cursors': {
+      // Three people on one canvas: tldraw's cursors, in blue, black and light blue.
+      const u = 3.5
+      const at: [number, number, string][] = [
+        [58, 4, c.ink],
+        [6, 30, c.blue],
+        [44, 72, '#4ba1f1'],
+      ]
+      return {
+        w: 58 + 16 * u,
+        h: 72 + 22 * u,
+        edge: 12,
+        draw(ctx) {
+          for (const [x, y, col] of at) tlCursor(ctx, x, y, u, col)
+        },
+      }
+    }
+    case 'bound': {
+      // Two tldraw shapes joined by an arrow bound to both: an ellipse (light fill,
+      // blue line) and a solid blue star, the arrow stopping just short of each, as
+      // tldraw leaves a gap where an arrow meets the shape it is bound to.
+      const sw = 6
+      const ew = 104
+      const eh = 76
+      const sw2 = 92
+      const sh2 = 88
+      const gap = 128
+      const m = sw + 2
+      const ex = m
+      const ey = m + 26
+      const sx = ex + ew + gap
+      const sy = m + 14
+      const ellipse: P[] = Array.from({ length: 40 }, (_, i): P => {
+        const a = (i / 40) * TAU
+        return [ex + ew / 2 + (Math.cos(a) * ew) / 2, ey + eh / 2 + (Math.sin(a) * eh) / 2]
+      })
+      return {
+        w: sx + sw2 + m,
+        h: Math.max(ey + eh, sy + sh2) + m,
+        edge: 11,
+        draw(ctx) {
+          // The ellipse, in the draw style (tldraw strokes an ellipse as two loose passes).
+          ctx.fillStyle = c.semi
+          ctx.beginPath()
+          ctx.ellipse(ex + ew / 2, ey + eh / 2, ew / 2, eh / 2, 0, 0, TAU)
+          ctx.fill()
+          const r = rng(61)
+          ctx.strokeStyle = c.blue
+          ctx.lineWidth = sw
+          ctx.lineCap = 'round'
+          for (let pass = 0; pass < 2; pass++) {
+            const pts = ellipse.map(([x, y]): P => [x + (r() - 0.5) * (sw / 2), y + (r() - 0.5) * (sw / 2)])
+            const path = smooth([...pts, pts[0]], 4)
+            ctx.beginPath()
+            path.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
+            ctx.closePath()
+            ctx.stroke()
+          }
+          const star = starPoints(sw2, sh2).map(([x, y]): P => [x + sx, y + sy])
+          geoInk(ctx, star, sw, 71, c.blue, c.blue)
+          // The arrow, curving up between them.
+          const a: P = [ex + ew + 9, ey + eh * 0.42]
+          const e: P = [sx - 6, sy + sh2 * 0.4]
+          const mid: P = [(a[0] + e[0]) / 2, Math.min(a[1], e[1]) - 26]
+          ctx.strokeStyle = c.ink
+          ctx.lineWidth = sw
+          ctx.lineCap = 'round'
+          ctx.lineJoin = 'round'
+          ctx.beginPath()
+          ctx.moveTo(a[0], a[1])
+          arcThrough(ctx, a, mid, e)
+          ctx.stroke()
+          arrowHead(ctx, a, mid, e, 20)
+        },
+      }
     }
   }
 }
