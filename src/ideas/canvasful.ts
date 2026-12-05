@@ -3,7 +3,7 @@
  *
  * tldraw's canvas, with plus-shaped marks instead of dots (Sakshi: "although
  * tldraw doesn't have that, it's fine"), in the customer's colour or grey, filled
- * with what this customer would really put on it (`fakeui.ts`). The canvas moves
+ * with skeleton cards of what tldraw's customers put on it (`fakeui.ts`). The canvas moves
  * for 2 s, rests on the welcome for 4 s with the things around it peeking in at the
  * edges, and moves on for 2 s. The last frame is the first.
  *
@@ -14,6 +14,13 @@
  * and gliding to a stop, as in her stamps reference, instead of quick eased hops;
  * and the welcome as the logo, big, with "Welcome to tldraw" smaller underneath.
  *
+ * Round 3, from her notes on round 2: no company's own screens ("we can't create
+ * our own and present it as Google's UI"), only skeleton fake UI, the kinds of
+ * content that repeat most across tldraw's customers; "many" on a clean grid
+ * ("a company like Google … they don't like dirty canvases"), not scattered; and
+ * more of the cards peeking in round the welcome ("that is not what breathing
+ * space means").
+ *
  * The canvas repeats exactly once per loop: it is periodic along the camera's
  * path, so after 8 s the camera has moved one period and the view is the first
  * frame again. World units: 1 = one `u` (u = short side / 1080); zoom stays 1.
@@ -21,7 +28,7 @@
 import type { PreparedLogo } from '../lib/logo'
 import { TL, TOOL, idOf, logoAt, logoTinted, madeWith, memo, rgbToHex, rng, hash, toolbar, type Ctx } from '../lab/kit'
 import { LOOP, multiValue, pointerMove, throwPan, throwRelease, type Idea, type IdeaEnv, type KnobValues } from './idea'
-import { NATURAL, cardsFor, drawCard, drawComment, lookFor, profileFor, readableOn, type Card, type Category } from './fakeui'
+import { COMMENTS, cardsFor, contrast, drawCard, drawComment, lookFor, readableOn, type Card, type Category } from './fakeui'
 import { handCursor } from './guides'
 
 export const canvasful: Idea = {
@@ -29,7 +36,7 @@ export const canvasful: Idea = {
   title: 'A canvas full of their work',
   note: 'what is it that this company is going to put in the canvas? … images, text, graphs … it’ll start moving on tldraw’s canvas',
   summary:
-    'tldraw’s canvas with plus marks, full of what this customer would put on it: Replit’s apps, prompts, code and traffic; Google’s app screens and design notes; BlackRock’s outlook, portfolio and charts, with a few tldraw comments on them. tldraw’s hand drags the canvas and lets it glide, it rests 4 s on their logo with “Welcome to tldraw” underneath, then it’s dragged on; the last frame is the first.',
+    'tldraw’s canvas with plus marks, full of skeleton cards of what tldraw’s customers put on their canvases (AI chats, documents, pictures, plans, videos, app screens, charts), in the customer’s colour, with a few tldraw comments on them. Many: a clean grid. tldraw’s hand drags the canvas and lets it glide, it rests 4 s on their logo with “Welcome to tldraw” underneath and the cards peeking in round it, then it’s dragged on; the last frame is the first.',
   knobs: [
     { id: 'layout', label: 'Layout', options: [{ id: 'one', label: 'One at a time' }, { id: 'many', label: 'Many, all over' }] },
     {
@@ -59,8 +66,7 @@ export const canvasful: Idea = {
 
 /** Her timing: 2 s in, 4 s on the welcome, 2 s out. */
 const HOLD: [number, number] = [2, 6]
-/** The canvas grid: plus marks every G. */
-const G = 90
+/** The plus marks' arm. */
 const PLUS = 7
 /**
  * The drags, as [hand presses, canvas comes to rest], in seconds from the loop's
@@ -89,7 +95,9 @@ interface Item {
   w: number
   h: number
   card: Card
-  /** A tldraw comment on it: which of the company's three, and whether its preview is open. */
+  /** Card units per world unit: 1 on the grid; larger when one thing fills the frame. */
+  scale: number
+  /** A tldraw comment on it: which of the three, and whether its preview is open. */
   comment: number
   open: boolean
 }
@@ -106,8 +114,11 @@ interface Lockup {
 interface World {
   /** Camera travel per loop (world units); the content moves the other way. */
   P: [number, number]
-  /** The second period, far off the path, so the canvas is a finite tile. */
-  Q: [number, number]
+  /** The canvas repeats by these two vectors: its tile. */
+  L1: [number, number]
+  L2: [number, number]
+  /** The plus marks' spacing. */
+  mark: number
   items: Item[]
   lock: Lockup
 }
@@ -150,108 +161,142 @@ function lattice(P: [number, number], Q: [number, number]) {
   }
 }
 
-function world(logo: PreparedLogo, W: number, H: number, knobs: KnobValues, name: string): World {
-  const key = `canvas:${idOf(logo)}:${W}x${H}:${knobs.layout}:${knobs.content}:${knobs.welcome}:${name}`
+function world(logo: PreparedLogo, W: number, H: number, knobs: KnobValues): World {
+  const key = `canvas:${idOf(logo)}:${W}x${H}:${knobs.layout}:${knobs.content}:${knobs.welcome}`
   return memo(key, () => {
     const u = Math.min(W, H) / 1080
     const Wu = W / u
     const Hu = H / u
     const lock = lockup(logo, Wu, Hu, knobs.welcome !== 'haas')
     const cats = multiValue(knobs.content).filter((c) => ['images', 'text', 'graphs'].includes(c)) as Category[]
-    const cards = cardsFor(name, cats)
-    const r = rng(hash(`${name}:${knobs.layout}:${knobs.content}`))
+    const cards = cardsFor(cats)
+    const r = rng(hash(`${knobs.layout}:${knobs.content}`))
     return knobs.layout === 'many' ? many(Wu, Hu, lock, cards, r) : one(Wu, Hu, lock, cards)
   })
 }
 
+/** The grid for "many": square modules, cards one gutter apart, plus marks where the gutters cross. */
+const MODULE = 300
+const GUTTER = 60
+/** How much of the frame the clearing round the welcome takes, at most; the cards round it peek in. */
+const CLEAR: [number, number] = [0.63, 0.58]
+
 /**
- * Many, all over: things in three sizes on the grid, never closer than one cell,
- * with gaps left now and then; a clearing where the welcome sits.
+ * Many, on a clean grid: square modules, every card one, two or four of them,
+ * one gutter apart, edges lined up across the whole canvas. The welcome sits in a
+ * clearing of a few modules, so the cards round it peek in. The canvas is a
+ * rectangular tile that repeats; the camera crosses one tile diagonally per loop,
+ * roughly along the frame's own diagonal.
  */
 function many(Wu: number, Hu: number, lock: Lockup, cards: Card[], r: () => number): World {
-  // The path runs at 30°: long enough that the welcome is out of frame halfway.
-  const th = Math.PI / 6
-  const need = Math.min((Wu / 2 + lock.w / 2 + G) / Math.cos(th), (Hu / 2 + lock.h / 2 + G) / Math.sin(th)) * 2
-  const Pc: [number, number] = [Math.round((need * Math.cos(th)) / G), Math.round((need * Math.sin(th)) / G)]
-  const Qc: [number, number] = [2 * Pc[1], -2 * Pc[0]]
-  const canon = lattice(Pc, Qc)
-  const used = new Set<string>()
-  const k = (i: number, j: number) => canon(i, j).join(',')
+  const p = MODULE
+  const cw = Math.max(Math.ceil((lock.w + 160) / p), Math.floor((Wu * CLEAR[0]) / p))
+  const ch = Math.max(Math.ceil((lock.h + 90) / p), Math.floor((Hu * CLEAR[1]) / p))
 
-  // The clearing: the welcome, with the things round it peeking in at the frame's edges.
-  const cx = Math.max(lock.w / 2 + G, Wu * 0.36)
-  const cy = Math.max(lock.h / 2 + G, Hu * 0.32)
-  for (let j = Math.floor(-cy / G); j < Math.ceil(cy / G); j++) for (let i = Math.floor(-cx / G); i < Math.ceil(cx / G); i++) used.add(k(i, j))
-
-  // Three sizes, in UI px to world units: one big thing, then small and middling ones round it.
-  const TIERS = [0.78, 0.44, 0.58, 0.44, 0.44, 0.58]
-  const corners = [
-    [0, 0],
-    [Pc[0], Pc[1]],
-    [Qc[0], Qc[1]],
-    [Pc[0] + Qc[0], Pc[1] + Qc[1]],
-  ]
-  const [i0, i1] = [Math.min(...corners.map((c) => c[0])), Math.max(...corners.map((c) => c[0]))]
-  const [j0, j1] = [Math.min(...corners.map((c) => c[1])), Math.max(...corners.map((c) => c[1]))]
-  const items: Item[] = []
-  const at: [number, number, Card][] = []
-  let placed = 0
-  // The same thing never sits near itself: pick the one whose nearest twin (on this tile or a copy of it) is farthest.
-  const farthest = (i: number, j: number): Card[] => {
-    const far = (card: Card) => {
-      let d = Infinity
-      for (const [pi, pj, c] of at) {
-        if (c !== card) continue
-        for (let pa = -1; pa <= 1; pa++) for (let qb = -1; qb <= 1; qb++) d = Math.min(d, Math.hypot(i - pi - pa * Pc[0] - qb * Qc[0], j - pj - pa * Pc[1] - qb * Qc[1]))
-      }
-      return d
+  // The tile: the smallest whose path runs close to the frame's diagonal and never
+  // shows a second welcome (a copy beside the one we leave or reach).
+  const A = Wu / 2 + lock.w / 2 + 40
+  const B = Hu / 2 + lock.h / 2 + 40
+  const diag = Math.atan2(Hu, Wu)
+  let NX = 0
+  let NY = 0
+  let best = Infinity
+  for (let nx = cw + 2; nx <= 24; nx++) {
+    for (let ny = ch + 2; ny <= 20; ny++) {
+      if (A / (nx * p) + B / (ny * p) > 1) continue
+      const th = Math.atan2(ny, nx)
+      if (th < diag - 0.14 || th > diag + 0.07) continue
+      const d = nx * nx + ny * ny
+      if (d < best) [best, NX, NY] = [d, nx, ny]
     }
-    return cards.map((c, n) => [c, far(c) - n * 1e-6] as const).sort((a, b) => b[1] - a[1]).map(([c]) => c)
   }
-  for (let j = j0; j <= j1; j++) {
-    for (let i = i0; i <= i1; i++) {
-      const [ci, cj] = canon(i, j)
-      if (ci !== i || cj !== j || used.has(`${i},${j}`)) continue
-      if (r() < 0.3) continue // air, now and then
-      let done = false
-      const order = farthest(i, j)
-      for (let n = 0; n < order.length && !done; n++) {
-        const card = order[n]
-        const [nw, nh] = NATURAL[card.kind]
-        for (const sc of [TIERS[placed % TIERS.length], 0.44]) {
-          const cw = Math.ceil((nw * sc) / G)
-          const ch = Math.ceil((nh * sc) / G)
-          // Free, with a cell of air on every side.
-          let free = true
-          for (let b = -1; b <= ch && free; b++) for (let a = -1; a <= cw && free; a++) if (used.has(k(i + a, j + b))) free = false
-          if (!free) continue
-          for (let b = 0; b < ch; b++) for (let a = 0; a < cw; a++) used.add(k(i + a, j + b))
-          const c = placed % 4 === 1 ? Math.floor(placed / 4) % 3 : -1
-          items.push({ x: i * G, y: j * G, w: nw * sc, h: nh * sc, card, comment: c, open: c >= 0 && placed % 8 === 1 })
-          at.push([i, j, card])
-          placed++
-          done = true
+  if (!NX) [NX, NY] = [Math.ceil((2 * A) / p) + 1, Math.ceil((2 * B) / p) + 1]
+
+  const used = new Uint8Array(NX * NY)
+  const id = (i: number, j: number) => (((j % NY) + NY) % NY) * NX + (((i % NX) + NX) % NX)
+  for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) used[id(i, j)] = 1
+  const fits = (i: number, j: number, sw: number, sh: number) => {
+    for (let b = 0; b < sh; b++) for (let a = 0; a < sw; a++) if (used[id(i + a, j + b)]) return false
+    return true
+  }
+
+  // The same card never sits near its twin, across the tile's edges too.
+  const at: [number, number, Card][] = []
+  const torus = (di: number, dj: number) => {
+    const x = Math.abs(di) % NX
+    const y = Math.abs(dj) % NY
+    return Math.hypot(Math.min(x, NX - x), Math.min(y, NY - y))
+  }
+  // Best first: twins at least four modules apart, then the cards used least, then her switch's order.
+  const farthest = (i: number, j: number): Card[] => {
+    const far = (card: Card) => at.reduce((d, [pi, pj, c]) => (c === card ? Math.min(d, torus(i - pi, j - pj)) : d), Infinity)
+    const used = (card: Card) => at.filter(([, , c]) => c === card).length
+    const score = (c: Card, n: number) => Math.min(4, far(c)) * 1000 - used(c) * 10 - n * 0.01
+    return cards.map((c, n) => [c, score(c, n)] as const).sort((a, b) => b[1] - a[1]).map(([c]) => c)
+  }
+
+  // One big card (four modules) for about every fifteen, so something leads.
+  const maxBig = Math.max(1, Math.round((NX * NY - cw * ch) / 15))
+  let bigs = 0
+  const X0 = (-cw * p) / 2
+  const Y0 = (-ch * p) / 2
+  const items: Item[] = []
+  for (let j = 0; j < NY; j++) {
+    for (let i = 0; i < NX; i++) {
+      if (used[id(i, j)]) continue
+      let placed: [Card, number, number] | null = null
+      for (const card of farthest(i, j)) {
+        for (const [sw, sh] of card.spans) {
+          const big = sw * sh > 2
+          if (big && (bigs >= maxBig || r() < 0.4)) continue
+          if (!fits(i, j, sw, sh)) continue
+          placed = [card, sw, sh]
+          if (big) bigs++
           break
         }
+        if (placed) break
       }
+      if (!placed) continue
+      const [card, sw, sh] = placed
+      for (let b = 0; b < sh; b++) for (let a = 0; a < sw; a++) used[id(i + a, j + b)] = 1
+      at.push([i, j, card])
+      const n = items.length
+      const comment = n % 5 === 2 ? Math.floor(n / 5) % 3 : -1
+      items.push({
+        x: X0 + i * p + GUTTER / 2,
+        y: Y0 + j * p + GUTTER / 2,
+        w: sw * p - GUTTER,
+        h: sh * p - GUTTER,
+        card,
+        scale: 1,
+        comment,
+        open: comment >= 0 && n % 10 === 2,
+      })
     }
   }
   // The camera moves up and to the left, so the things move down and to the right, as in her references.
-  return { P: [-Pc[0] * G, -Pc[1] * G], Q: [Qc[0] * G, Qc[1] * G], items, lock }
+  return { P: [-NX * p, -NY * p], L1: [NX * p, 0], L2: [0, NY * p], mark: p / 2, items, lock }
 }
+
+/** The plus marks for one at a time. */
+const G = 90
 
 /**
  * One at a time: one big thing per slot on a wide grid of slots; the camera is
  * dragged diagonally from the welcome to a thing and on to the next welcome. The
- * neighbours peek in at the edges.
+ * neighbours peek in at the edges, a fifth of the frame or so.
  */
 function one(Wu: number, Hu: number, lock: Lockup, cards: Card[]): World {
   // As in her Near reference, the one thing fills most of the frame's height.
   let n = 2 * Math.round((0.62 * Hu) / G / 2)
   while (n * G > 0.7 * Wu && n > 2) n -= 2
   const S = n * G
-  const sx = Math.max(n + 2, Math.round((Wu / 2 + S / 2 - 0.12 * Wu) / G))
-  const sy = Math.max(n + 2, Math.round((Hu / 2 + S / 2 - 0.12 * Hu) / G))
+  let sx = Math.max(n + 2, Math.round((Wu / 2 + S / 2 - 0.2 * Wu) / G))
+  let sy = Math.max(n + 2, Math.round((Hu / 2 + S / 2 - 0.2 * Hu) / G))
+  // A neighbour either peeks in properly or stays out, shadow and all: never a sliver at the edge.
+  const out = (half: number, s: number) => (half - (s * G - S / 2) > -60 && half - (s * G - S / 2) < 80 ? Math.ceil((half + S / 2 + 60) / G) : s)
+  sx = out(Wu / 2, sx)
+  sy = out(Hu / 2, sy)
   const besideFree = sx * G - S / 2 < lock.w / 2 + G * 0.6
   // Slots repeat every 2 along the diagonal (welcome, thing, welcome) and every 5 along the other.
   const Ps: [number, number] = [2, 2]
@@ -291,12 +336,16 @@ function one(Wu: number, Hu: number, lock: Lockup, cards: Card[]): World {
       const ci = pickFor(ca, cb)
       given.set(key, ci)
       const card = cards[ci]
+      // Its own shape, as big as the slot allows.
+      const w = card.aspect >= 1 ? S : S * card.aspect
+      const h = card.aspect >= 1 ? S / card.aspect : S
       // The thing the camera rests on gets the open comment.
       const main = ca === 1 && cb === 1
-      items.push({ x: ca * sx * G - S / 2, y: cb * sy * G - S / 2, w: S, h: S, card, comment: main ? 0 : -1, open: main })
+      items.push({ x: ca * sx * G - w / 2, y: cb * sy * G - h / 2, w, h, card, scale: Math.min(w, h) / 260, comment: main ? 0 : -1, open: main })
     }
   }
-  return { P: [-2 * sx * G, -2 * sy * G], Q: [Qs[0] * sx * G, Qs[1] * sy * G], items, lock }
+  const P: [number, number] = [-2 * sx * G, -2 * sy * G]
+  return { P, L1: P, L2: [Qs[0] * sx * G, Qs[1] * sy * G], mark: G, items, lock }
 }
 
 /* ---------------------------------------------------------------- the drag */
@@ -397,7 +446,9 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: IdeaEnv) {
   const logo = env.logo
   const brand = logo ? logoColour(logo) : TL.black
   const onBrand = knobs.canvas !== 'grey'
-  const bg = onBrand ? brand : TL.canvas
+  // A white logo is made for a dark ground: on its own colour the canvas would be
+  // white and the white cards would vanish, so it gets tldraw's black instead.
+  const bg = onBrand ? (contrast(brand, '#ffffff') < 1.3 ? TL.black : brand) : TL.canvas
   const ink = onBrand ? readableOn(bg) : TL.black
 
   ctx.fillStyle = bg
@@ -407,7 +458,7 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: IdeaEnv) {
     return
   }
 
-  const wd = world(logo, W, H, knobs, env.name)
+  const wd = world(logo, W, H, knobs)
   const f = travel(t, knobs.layout)
   const camX = wd.P[0] * f
   const camY = wd.P[1] * f
@@ -419,10 +470,11 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: IdeaEnv) {
   // The canvas's marks: plus-shaped, on every grid point, in the canvas's own ink.
   const marks = new Path2D()
   const a = PLUS * u
-  for (let j = Math.floor((camY - Hu / 2) / G); j <= Math.ceil((camY + Hu / 2) / G); j++) {
-    for (let i = Math.floor((camX - Wu / 2) / G); i <= Math.ceil((camX + Wu / 2) / G); i++) {
-      const x = sx(i * G)
-      const y = sy(j * G)
+  const M = wd.mark
+  for (let j = Math.floor((camY - Hu / 2) / M); j <= Math.ceil((camY + Hu / 2) / M); j++) {
+    for (let i = Math.floor((camX - Wu / 2) / M); i <= Math.ceil((camX + Wu / 2) / M); i++) {
+      const x = sx(i * M)
+      const y = sy(j * M)
       marks.moveTo(x - a, y)
       marks.lineTo(x + a, y)
       marks.moveTo(x, y - a)
@@ -434,18 +486,18 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: IdeaEnv) {
   ctx.strokeStyle = onBrand ? withAlpha(ink, ink === '#ffffff' ? 0.3 : 0.18) : 'rgba(29,29,29,0.16)'
   ctx.stroke(marks)
 
-  // The things, and their copies one period away, wherever the frame can see them.
+  // The things, and their copies one tile away, wherever the frame can see them.
   const look = lookFor(brand, onBrand)
   const comments: [number, number, Item][] = []
-  for (let pa = -3; pa <= 2; pa++) {
-    for (let qb = -2; qb <= 2; qb++) {
-      const ox = pa * wd.P[0] + qb * wd.Q[0]
-      const oy = pa * wd.P[1] + qb * wd.Q[1]
+  for (let pa = -4; pa <= 4; pa++) {
+    for (let qb = -4; qb <= 4; qb++) {
+      const ox = pa * wd.L1[0] + qb * wd.L2[0]
+      const oy = pa * wd.L1[1] + qb * wd.L2[1]
       for (const it of wd.items) {
         const x = it.x + ox
         const y = it.y + oy
         if (x > camX + Wu / 2 + 40 || x + it.w < camX - Wu / 2 - 40 || y > camY + Hu / 2 + 40 || y + it.h < camY - Hu / 2 - 40) continue
-        drawCard(ctx, it.card, sx(x), sy(y), it.w * u, it.h * u, look, t)
+        drawCard(ctx, it.card, sx(x), sy(y), it.w * u, it.h * u, u * it.scale, look, t)
         if (it.comment >= 0) comments.push([x, y, it])
       }
       const L = wd.lock
@@ -454,16 +506,9 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: IdeaEnv) {
   }
 
   // tldraw's comments sit above the shapes, as its overlay does.
-  const said = profileFor(env.name).comments
   for (const [x, y, it] of comments) {
-    const [nw, nh] = NATURAL[it.card.kind]
-    const s = Math.min(it.w / nw, it.h / nh)
-    const cw = nw * s
-    const ch = nh * s
-    const left = x + (it.w - cw) / 2
-    const top = y + (it.h - ch) / 2
-    const [who, words, when] = said[it.comment % said.length]
-    drawComment(ctx, sx(left + cw * 0.86), sy(top + Math.min(ch * 0.22, 70)), u, who, words, when, COMMENTERS[it.comment % COMMENTERS.length], it.open)
+    const [who, words, when] = COMMENTS[it.comment % COMMENTS.length]
+    drawComment(ctx, sx(x + it.w * 0.86), sy(y + Math.min(it.h * 0.22, 70)), u, who, words, when, COMMENTERS[it.comment % COMMENTERS.length], it.open)
   }
 
   const h = hand(t, W, H, u, wd.P, knobs.layout)
