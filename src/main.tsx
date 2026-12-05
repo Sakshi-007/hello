@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { Dashboard } from './pages/Dashboard'
 import { Editor } from './pages/Editor'
+import { LabPage } from './lab/LabPage'
 import './styles.css'
 
 createRoot(document.getElementById('root')!).render(
@@ -11,6 +12,7 @@ createRoot(document.getElementById('root')!).render(
       <Routes>
         <Route path="/" element={<Dashboard />} />
         <Route path="/p/:id" element={<Editor />} />
+        <Route path="/lab" element={<LabPage />} />
       </Routes>
     </BrowserRouter>
   </StrictMode>,

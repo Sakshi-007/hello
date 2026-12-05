@@ -1,0 +1,443 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { prepareLogo, type PreparedLogo } from '../lib/logo'
+import { SAMPLE_LOGOS } from '../lib/samples'
+import { LOOP_SECONDS } from '../lib/types'
+import { DIRECTIONS } from './directions'
+import { hash, type Direction, type Env } from './kit'
+import './lab.css'
+
+/**
+ * The lab: every video direction from the ideas board, running live on Hello's own
+ * canvas renderer. Pick a direction, a variant, a test logo and a format; or open
+ * the contact sheet to see them all at once. Not part of the shipped tool.
+ */
+
+const FORMATS = [
+  { id: 'landscape', label: '16:9', w: 1920, h: 1080 },
+  { id: 'square', label: '1:1', w: 1080, h: 1080 },
+  { id: 'vertical', label: '9:16', w: 1080, h: 1920 },
+] as const
+type FormatId = (typeof FORMATS)[number]['id']
+
+const FONTS_URL =
+  'https://fonts.googleapis.com/css2?family=Shantell+Sans:wght@400;600;700&family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif&family=Archivo+Black&display=block'
+
+function useFonts() {
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    // Wait for the stylesheet first: before its @font-face rules exist,
+    // document.fonts.load resolves at once with nothing loaded.
+    const sheetLoaded = new Promise<void>((resolve) => {
+      const existing = document.querySelector<HTMLLinkElement>('link[data-lab-fonts]')
+      if (existing?.sheet) return resolve()
+      const link = existing ?? document.createElement('link')
+      link.addEventListener('load', () => resolve(), { once: true })
+      link.addEventListener('error', () => resolve(), { once: true })
+      if (!existing) {
+        link.rel = 'stylesheet'
+        link.href = FONTS_URL
+        link.dataset.labFonts = '1'
+        document.head.appendChild(link)
+      }
+    })
+    const want = ["600 20px 'Shantell Sans'", '700 20px Inter', '800 20px Inter', "500 20px 'IBM Plex Mono'", "20px 'Instrument Serif'", "20px 'Archivo Black'"]
+    sheetLoaded
+      .then(() => Promise.all(want.map((f) => document.fonts.load(f).catch(() => null))))
+      .then(() => document.fonts.ready)
+      .then(() => setReady(true))
+  }, [])
+  return ready
+}
+
+function useLogos() {
+  const [logos, setLogos] = useState<Record<string, PreparedLogo>>({})
+  useEffect(() => {
+    let alive = true
+    SAMPLE_LOGOS.forEach(async (s) => {
+      try {
+        const blob = await (await fetch(s.url)).blob()
+        const prepared = await prepareLogo(blob)
+        if (alive) setLogos((m) => ({ ...m, [s.fileName]: prepared }))
+      } catch {
+        // A broken sample just doesn't appear in the list.
+      }
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
+  return logos
+}
+
+function usePhoto(url: string) {
+  const [img, setImg] = useState<HTMLImageElement | null>(null)
+  useEffect(() => {
+    const i = new Image()
+    i.onload = () => setImg(i)
+    i.onerror = () => setImg(null)
+    i.src = url
+  }, [url])
+  return img
+}
+
+function readParams() {
+  const q = new URLSearchParams(location.search)
+  return {
+    d: q.get('d') ?? DIRECTIONS[0].id,
+    v: Number(q.get('v') ?? 0),
+    logo: q.get('logo') ?? 'replit.svg',
+    f: (q.get('f') as FormatId) ?? 'landscape',
+    sheet: q.get('sheet') === '1',
+    t: q.has('t') ? Number(q.get('t')) : null,
+    bare: q.get('bare') === '1',
+  }
+}
+
+export function LabPage() {
+  const initial = useMemo(readParams, [])
+  const fontsReady = useFonts()
+  const logos = useLogos()
+  const photo = usePhoto('/lab-local/builder-standin.jpg')
+  const [dirId, setDirId] = useState(initial.d)
+  const [variant, setVariant] = useState(initial.v)
+  const [logoName, setLogoName] = useState(initial.logo)
+  const [formatId, setFormatId] = useState<FormatId>(initial.f)
+  const [sheet, setSheet] = useState(initial.sheet)
+  const [playing, setPlaying] = useState(initial.t === null)
+  const [phase, setPhase] = useState(initial.t ?? 0)
+
+  const dir = DIRECTIONS.find((d) => d.id === dirId) ?? DIRECTIONS[0]
+  const v = Math.min(variant, dir.variants.length - 1)
+  const format = FORMATS.find((f) => f.id === formatId) ?? FORMATS[0]
+  const logo = logos[logoName] ?? null
+  const name = (SAMPLE_LOGOS.find((s) => s.fileName === logoName)?.name ?? 'Acme').replace(/ AI$/, '')
+
+  useEffect(() => {
+    const q = new URLSearchParams()
+    q.set('d', dir.id)
+    if (v) q.set('v', String(v))
+    q.set('logo', logoName)
+    q.set('f', formatId)
+    if (sheet) q.set('sheet', '1')
+    history.replaceState(null, '', `${location.pathname}?${q}`)
+  }, [dir.id, v, logoName, formatId, sheet])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).tagName === 'SELECT' || (e.target as HTMLElement).tagName === 'INPUT') return
+      const i = DIRECTIONS.findIndex((d) => d.id === dir.id)
+      if (e.key === 'ArrowDown' || e.key === 'j') {
+        setDirId(DIRECTIONS[(i + 1) % DIRECTIONS.length].id)
+        setVariant(0)
+      } else if (e.key === 'ArrowUp' || e.key === 'k') {
+        setDirId(DIRECTIONS[(i - 1 + DIRECTIONS.length) % DIRECTIONS.length].id)
+        setVariant(0)
+      } else if (e.key === 'ArrowRight') setVariant((x) => (x + 1) % dir.variants.length)
+      else if (e.key === 'ArrowLeft') setVariant((x) => (x - 1 + dir.variants.length) % dir.variants.length)
+      else if (e.key === ' ') {
+        e.preventDefault()
+        setPlaying((x) => !x)
+      } else if (e.key === 's') setSheet((x) => !x)
+      else if (e.key === 'e') {
+        setPlaying(false)
+        setPhase(0.72)
+      }
+      else return
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [dir])
+
+  const env: Omit<Env, 'variant'> = { logo, name, seed: hash(name), photo }
+
+  if (initial.bare) {
+    // One frame at full output size, for screenshots and stills (headless Chrome).
+    const ready = fontsReady && !!logo && (photo !== null || !dir.id.match(/split|builder/))
+    return <Bare dir={dir} env={{ ...env, variant: v }} format={format} phase={initial.t ?? 0.6} ready={ready} />
+  }
+
+  return (
+    <div className="lab">
+      <aside className="lab-side">
+        <header className="lab-head">
+          <h1>Hello lab</h1>
+          <p>Video directions from the ideas board, live. ↑↓ direction · ←→ variant · space pause · S all at once · E jump to the end state</p>
+        </header>
+        <ol className="lab-list">
+          {DIRECTIONS.map((d, i) => (
+            <li key={d.id}>
+              <button
+                className={d.id === dir.id ? 'on' : ''}
+                onClick={() => {
+                  setDirId(d.id)
+                  setVariant(0)
+                  setSheet(false)
+                }}
+              >
+                <span className="num">{String(i + 1).padStart(2, '0')}</span>
+                <span className="txt">
+                  <span className="title">{d.title}</span>
+                  <span className="note">“{d.note}”</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </aside>
+
+      <main className="lab-main">
+        <div className="lab-bar">
+          <label>
+            Logo
+            <select value={logoName} onChange={(e) => setLogoName(e.target.value)}>
+              {SAMPLE_LOGOS.map((s) => (
+                <option key={s.fileName} value={s.fileName} disabled={!logos[s.fileName]}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="seg" role="group" aria-label="Format">
+            {FORMATS.map((f) => (
+              <button key={f.id} className={f.id === formatId ? 'on' : ''} onClick={() => setFormatId(f.id)}>
+                {f.label}
+              </button>
+            ))}
+          </div>
+          <div className="seg" role="group" aria-label="View">
+            <button className={!sheet ? 'on' : ''} onClick={() => setSheet(false)}>
+              One
+            </button>
+            <button
+              className={sheet ? 'on' : ''}
+              onClick={() => {
+                setSheet(true)
+                setPlaying(false)
+                setPhase(0.72)
+              }}
+            >
+              All
+            </button>
+          </div>
+          {(
+            <div className="lab-time">
+              <button className="play" onClick={() => setPlaying((x) => !x)} aria-label={playing ? 'Pause' : 'Play'}>
+                {playing ? '❚❚' : '▶'}
+              </button>
+              <input
+                type="range"
+                min={0}
+                max={1000}
+                value={Math.round(phase * 1000)}
+                onChange={(e) => {
+                  setPlaying(false)
+                  setPhase(Number(e.target.value) / 1000)
+                }}
+              />
+              <span className="sec">{(phase * LOOP_SECONDS).toFixed(1)}s</span>
+            </div>
+          )}
+        </div>
+
+        {fontsReady && !sheet && (
+          <>
+            <Player dir={dir} env={{ ...env, variant: v }} format={format} playing={playing} phase={phase} onPhase={setPhase} />
+            <section className="lab-info">
+              <div className="lab-variants">
+                {dir.variants.map((name, i) => (
+                  <button key={name} className={i === v ? 'on' : ''} onClick={() => setVariant(i)}>
+                    {name}
+                  </button>
+                ))}
+              </div>
+              <p className="idea">{dir.idea}</p>
+              {dir.combines && <p className="combines">{dir.combines}</p>}
+            </section>
+          </>
+        )}
+        {fontsReady && sheet && (
+          <Sheet
+            env={env}
+            format={format}
+            playing={playing}
+            phase={phase}
+            onPhase={setPhase}
+            onPick={(d, i) => {
+              setDirId(d.id)
+              setVariant(i)
+              setSheet(false)
+            }}
+          />
+        )}
+      </main>
+    </div>
+  )
+}
+
+function Player({
+  dir,
+  env,
+  format,
+  playing,
+  phase,
+  onPhase,
+}: {
+  dir: Direction
+  env: Env
+  format: { w: number; h: number }
+  playing: boolean
+  phase: number
+  onPhase: (p: number) => void
+}) {
+  const wrap = useRef<HTMLDivElement>(null)
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const [box, setBox] = useState({ w: 0, h: 0 })
+  const live = useRef({ dir, env, phase, playing })
+  live.current = { ...live.current, dir, env, playing }
+  if (!playing) live.current.phase = phase
+
+  useEffect(() => {
+    const ro = new ResizeObserver(([e]) => setBox({ w: e.contentRect.width, h: e.contentRect.height }))
+    ro.observe(wrap.current!)
+    return () => ro.disconnect()
+  }, [])
+
+  const fit = Math.min((box.w - 48) / format.w, (box.h - 48) / format.h)
+  const cssW = Math.max(0, Math.floor(format.w * fit))
+  const cssH = Math.max(0, Math.floor(format.h * fit))
+
+  useEffect(() => {
+    const c = canvas.current
+    if (!c || !cssW) return
+    const dpr = Math.min(2, window.devicePixelRatio || 1)
+    // Render at display size (capped at the real output size): textures are rebuilt per size.
+    const pw = Math.min(format.w, Math.round(cssW * dpr))
+    const ph = Math.round((pw * format.h) / format.w)
+    c.width = pw
+    c.height = ph
+    const ctx = c.getContext('2d')!
+    let raf = 0
+    let last = performance.now()
+    let lastUi = 0
+    const tick = (now: number) => {
+      const L = live.current
+      if (L.playing) {
+        L.phase = (L.phase + (now - last) / 1000 / LOOP_SECONDS) % 1
+        if (now - lastUi > 100) {
+          onPhase(L.phase)
+          lastUi = now
+        }
+      }
+      last = now
+      ctx.save()
+      L.dir.draw(ctx, pw, ph, L.phase, L.env)
+      ctx.restore()
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cssW, cssH, format.w, format.h])
+
+  return (
+    <div className="lab-stage" ref={wrap}>
+      <canvas ref={canvas} style={{ width: cssW, height: cssH }} />
+    </div>
+  )
+}
+
+function Bare({ dir, env, format, phase, ready }: { dir: Direction; env: Env; format: { w: number; h: number }; phase: number; ready: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    if (!ready || !ref.current) return
+    const ctx = ref.current.getContext('2d')!
+    // Draw twice: some directions build textures lazily on the first pass.
+    dir.draw(ctx, format.w, format.h, phase, env)
+    dir.draw(ctx, format.w, format.h, phase, env)
+    document.body.dataset.ready = '1'
+  })
+  return <canvas ref={ref} width={format.w} height={format.h} style={{ display: 'block' }} />
+}
+
+/** Every direction and variant at once, each tile redrawn in turn to keep the page responsive. */
+function Sheet({
+  env,
+  format,
+  playing,
+  phase,
+  onPhase,
+  onPick,
+}: {
+  env: Omit<Env, 'variant'>
+  format: { w: number; h: number }
+  playing: boolean
+  phase: number
+  onPhase: (p: number) => void
+  onPick: (d: Direction, v: number) => void
+}) {
+  const tiles = useMemo(() => DIRECTIONS.flatMap((d) => d.variants.map((name, v) => ({ d, v, name }))), [])
+  const refs = useRef<(HTMLCanvasElement | null)[]>([])
+  const live = useRef({ env, playing, phase })
+  live.current.env = env
+  live.current.playing = playing
+  if (!playing) live.current.phase = phase
+
+  useEffect(() => {
+    let raf = 0
+    let i = 0
+    let last = performance.now()
+    let lastUi = 0
+    const tick = (now: number) => {
+      const L = live.current
+      if (L.playing) {
+        L.phase = (L.phase + (now - last) / 1000 / LOOP_SECONDS) % 1
+        if (now - lastUi > 150) {
+          onPhase(L.phase)
+          lastUi = now
+        }
+      }
+      last = now
+      const p = L.phase
+      const t0 = performance.now()
+      // Draw as many tiles as fit in ~12ms, round-robin.
+      let n = 0
+      while (n < tiles.length && performance.now() - t0 < 12) {
+        const k = i % tiles.length
+        const c = refs.current[k]
+        if (c) {
+          const ctx = c.getContext('2d')!
+          ctx.save()
+          tiles[k].d.draw(ctx, c.width, c.height, p, { ...L.env, variant: tiles[k].v })
+          ctx.restore()
+        }
+        i++
+        n++
+      }
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tiles])
+
+  const tw = format.w >= format.h ? 480 : 270
+  const th = Math.round((tw * format.h) / format.w)
+  return (
+    <div className="lab-sheet">
+      {tiles.map((t, k) => (
+        <figure key={`${t.d.id}-${t.v}`} onClick={() => onPick(t.d, t.v)}>
+          <canvas
+            ref={(el) => {
+              refs.current[k] = el
+            }}
+            width={tw}
+            height={th}
+          />
+          <figcaption>
+            <b>{String(DIRECTIONS.indexOf(t.d) + 1).padStart(2, '0')}</b> {t.d.title} · {t.name}
+          </figcaption>
+        </figure>
+      ))}
+    </div>
+  )
+}

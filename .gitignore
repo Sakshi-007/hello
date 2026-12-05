@@ -3,3 +3,6 @@ dist
 *.local
 .DS_Store
 *.tsbuildinfo
+
+# Stand-in images for the lab that we have no right to publish
+public/lab-local/
