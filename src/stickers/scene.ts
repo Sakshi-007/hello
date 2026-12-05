@@ -118,15 +118,20 @@ export function sheetLight(height: number): Light {
   return { band: 0.6 * 760 + 0.8 * height * 0.33, dir: [0.6, 0.8] }
 }
 
-/** A neutral grey, so the white die-cut edges show against it. */
-const SHEET_BG = '#c8c8c8'
+/**
+ * tldraw's canvas (its light theme's background, #f9fafb), so each sticker is seen
+ * as it would sit on the canvas. Round 3, her call: the grey didn't work.
+ */
+const SHEET_BG = '#f9fafb'
+/** tldraw's quiet UI text (--tl-color-text-3), for the sheet's own labels. */
+const LABEL = 'hsl(204, 4%, 45%)'
 
 export function drawSheet(ctx: CanvasRenderingContext2D, sheet: Sheet, poseOf: (it: SheetItem) => Pose) {
   ctx.fillStyle = SHEET_BG
   ctx.fillRect(0, 0, W, sheet.height)
   ctx.font = `500 22px Inter, sans-serif`
   ctx.letterSpacing = '0px'
-  ctx.fillStyle = 'rgba(255,255,255,0.92)'
+  ctx.fillStyle = LABEL
   ctx.textBaseline = 'top'
   for (const l of sheet.labels) ctx.fillText(l.text, l.x, l.y)
   const light = sheetLight(sheet.height)

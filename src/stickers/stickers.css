@@ -148,6 +148,7 @@
 
 .stk-stage {
   overflow: auto;
+  background: #f9fafb; /* tldraw's canvas, like the sheet */
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -157,7 +158,6 @@
   position: relative;
   width: 100%;
   max-width: 1400px;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
 }
 .stk-frame canvas {
   display: block;

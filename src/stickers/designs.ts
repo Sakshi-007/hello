@@ -10,11 +10,13 @@
  * tldraw's own light theme (@tldraw/editor 5.7.0), and on blue everything is white.
  *
  * Round 3 (her ask: more shapes, less rectangular, and a better sticky note): tldraw's
- * own geo shapes (star, heart, right arrow) with the words in them, drawn in its
+ * own geo shapes (star, right arrow) with the words in them, drawn in its
  * hand-drawn "draw" line; the words as an arrow's label, as letters on their own, and
- * gone over with its highlighter; the note redone as two notes, the front one curling.
- * Extras: the semicolon alone, a star drawn with the draw tool, three collaborators'
+ * gone over with its yellow highlighter; the note redone as two notes, the front one curling.
+ * Extras: the semicolon alone, a star drawn with the draw tool, two collaborators'
  * cursors, and two shapes bound by an arrow. Geometry from tldraw 5.7.0's source.
+ * After she saw it: the heart went, and two light blues (the third cursor, and the
+ * highlighter's cyan: it is tldraw's yellow now); the sheet sits on tldraw's canvas.
  */
 import { getStroke } from 'perfect-freehand'
 import { TL_ICONS } from '../lab/tldraw-ui'
@@ -481,41 +483,6 @@ function starPoints(w: number, h: number): P[] {
   })
 }
 
-/**
- * tldraw's heart: four curves from the bottom point round both lobes. In the draw style
- * each curve is nudged as one (its end and both its controls by the same amount).
- */
-function heartPath(w: number, h: number, seed = 0, amount = 0): Path2D {
-  const cx = w / 2
-  const o = w / 4
-  const k = h / 4
-  const r = rng(seed)
-  const rand = () => r() * 2 - 1
-  const nudge = (): P => {
-    const dx = rand()
-    const dy = rand()
-    const l = Math.hypot(dx, dy) || 1
-    const m = Math.sqrt(Math.abs(rand())) * amount
-    return [(dx / l) * m, (dy / l) * m]
-  }
-  const segs: [P, P, P][] = [
-    // [end, control 1, control 2], as tldraw's cubicBezierTo takes them
-    [[0, k * 1.2], [o * 1.5, k * 3], [0, k * 2.5]],
-    [[cx, k * 0.9], [0, -k * 0.32], [o * 1.85, -k * 0.32]],
-    [[w, k * 1.2], [o * 2.15, -k * 0.32], [w, -k * 0.32]],
-    [[cx, h], [w, k * 2.5], [o * 2.5, k * 3]],
-  ]
-  const p = new Path2D()
-  const s0 = nudge()
-  p.moveTo(cx + s0[0], h + s0[1])
-  for (const [e, c1, c2] of segs) {
-    const [dx, dy] = nudge()
-    p.bezierCurveTo(c1[0] + dx, c1[1] + dy, c2[0] + dx, c2[1] + dy, e[0] + dx, e[1] + dy)
-  }
-  p.closePath()
-  return p
-}
-
 /** tldraw's right arrow: a shaft two thirds as tall as the shape, and a head. */
 function blockArrowPoints(w: number, h: number): P[] {
   const ox = Math.min(w, h) * 0.38
@@ -623,14 +590,13 @@ export type DesignId =
   | 'component'
   | 'cursor'
   | 'star'
-  | 'heart'
   | 'pointing'
   | 'labelled'
   | 'letters'
   | 'highlight'
 export type IconId = 'mark' | 'pointer' | 'ink' | 'scribble' | 'handles' | 'pen' | 'hand' | 'sdk' | 'semicolon' | 'doodle' | 'cursors' | 'bound'
 
-/** Round 3 adds the shapes after `cursor`: tldraw's star, heart and right arrow, an arrow's label, letters, the highlighter. */
+/** Round 3 adds the shapes after `cursor`: tldraw's star and right arrow, an arrow's label, letters, the highlighter. */
 export const DESIGNS: { id: DesignId; label: string }[] = [
   { id: 'badge', label: 'Badge' },
   { id: 'arrow', label: 'Arrow' },
@@ -641,7 +607,6 @@ export const DESIGNS: { id: DesignId; label: string }[] = [
   { id: 'component', label: 'Component' },
   { id: 'cursor', label: 'Cursor' },
   { id: 'star', label: 'Star' },
-  { id: 'heart', label: 'Heart' },
   { id: 'pointing', label: 'Right arrow' },
   { id: 'labelled', label: 'Arrow label' },
   { id: 'letters', label: 'Letters' },
@@ -1042,46 +1007,6 @@ export function design(id: DesignId, text: string, t: Type, c: Colours): Art {
         },
       }
     }
-    case 'heart': {
-      // The words in tldraw's heart, solid blue in its hand-drawn line, the words white.
-      const b = block(t, text, 30, 230, 3)
-      const tb = b.h + (t.caps ? 0 : descent(b) * 0.6)
-      const sw = 7
-      const pad = 6
-      let fit = { w: 180, h: 166, y: 60 }
-      search: for (let k = 0.8; k < 8; k += 0.025) {
-        const w = 180 * k
-        const h = 166 * k
-        const path = heartPath(w, h)
-        for (const f of [0.4, 0.37, 0.43, 0.34, 0.46]) {
-          const y = h * f - tb / 2
-          if (holds(path, (w - b.w) / 2 - pad, y - pad, b.w + pad * 2, tb + pad * 2)) {
-            fit = { w, h, y }
-            break search
-          }
-        }
-      }
-      // The lobes rise a little above the shape's box (tldraw's controls reach above 0).
-      const top = fit.h * 0.06 + sw
-      const m = sw
-      return {
-        w: fit.w + m * 2,
-        h: fit.h + top + m,
-        edge: 11,
-        draw(ctx) {
-          ctx.save()
-          ctx.translate(m, top)
-          ctx.fillStyle = c.blue
-          ctx.fill(heartPath(fit.w, fit.h))
-          ctx.strokeStyle = c.blue
-          ctx.lineWidth = sw
-          ctx.lineJoin = 'round'
-          for (let pass = 0; pass < 2; pass++) ctx.stroke(heartPath(fit.w, fit.h, 5 + text.length + pass, sw / 3))
-          drawBlock(ctx, t, b, fit.w / 2, fit.y, c.onBlue, 'center')
-          ctx.restore()
-        },
-      }
-    }
     case 'pointing': {
       // The words in tldraw's right arrow (its geo shape, not the arrow tool): solid blue,
       // hand-drawn, the words white along the shaft, the head pointing on.
@@ -1162,7 +1087,8 @@ export function design(id: DesignId, text: string, t: Type, c: Colours): Art {
       }
     }
     case 'highlight': {
-      // The words gone over with tldraw's highlighter in blue: one quick swipe per line,
+      // The words gone over with tldraw's highlighter in yellow (her pick over its cyan
+      // blue, round 3): one quick swipe per line,
       // laid under the text as tldraw lays it. A hand swipes, so each one starts a little
       // late, runs low across the letters (their tops show above it), climbs as it goes
       // and flicks up past the last letter. Where two swipes cross, the colour doubles.
@@ -1194,7 +1120,7 @@ export function design(id: DesignId, text: string, t: Type, c: Colours): Art {
             }
             ctx.save()
             ctx.globalAlpha = 0.82
-            ctx.fillStyle = '#10acff'
+            ctx.fillStyle = '#fddd00' // tldraw's yellow highlighter (light theme, sRGB)
             ctx.fill(highlighterStroke(pts, hw))
             ctx.restore()
           })
@@ -1444,16 +1370,16 @@ export function icon(id: IconId, c: Colours): Art {
       }
     }
     case 'cursors': {
-      // Three people on one canvas: tldraw's cursors, in blue, black and light blue.
-      const u = 3.5
+      // Two people on one canvas: tldraw's cursors in its blue and black, close enough
+      // to be one sticker. (A third, light blue, went: her call, round 3.)
+      const u = 3.6
       const at: [number, number, string][] = [
-        [58, 4, c.ink],
-        [6, 30, c.blue],
-        [44, 72, '#4ba1f1'],
+        [50, 4, c.ink],
+        [6, 40, c.blue],
       ]
       return {
-        w: 58 + 16 * u,
-        h: 72 + 22 * u,
+        w: 50 + 16 * u,
+        h: 40 + 22 * u,
         edge: 12,
         draw(ctx) {
           for (const [x, y, col] of at) tlCursor(ctx, x, y, u, col)
