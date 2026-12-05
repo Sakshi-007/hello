@@ -2,7 +2,7 @@
  * Idea 2 · A canvas full of their work.
  *
  * tldraw's canvas, with plus-shaped marks instead of dots (Sakshi: "although
- * tldraw doesn't have that, it's fine"), in the customer's colour or grey, filled
+ * tldraw doesn't have that, it's fine"), always tldraw's light canvas, filled
  * with skeleton cards of what tldraw's customers put on it (`fakeui.ts`). The canvas moves
  * for 2 s, rests on the welcome for 4 s with the things around it peeking in at the
  * edges, and moves on for 2 s. The last frame is the first.
@@ -28,7 +28,7 @@
 import type { PreparedLogo } from '../lib/logo'
 import { TL, TOOL, idOf, logoAt, logoTinted, madeWith, memo, rgbToHex, rng, hash, toolbar, type Ctx } from '../lab/kit'
 import { LOOP, multiValue, pointerMove, throwPan, throwRelease, type Idea, type IdeaEnv, type KnobValues } from './idea'
-import { COMMENTS, cardsFor, contrast, drawCard, drawComment, lookFor, readableOn, type Card, type Category } from './fakeui'
+import { COMMENTS, cardsFor, drawCard, drawComment, lookFor, type Card, type Category } from './fakeui'
 import { handCursor } from './guides'
 
 export const canvasful: Idea = {
@@ -36,7 +36,7 @@ export const canvasful: Idea = {
   title: 'A canvas full of their work',
   note: 'what is it that this company is going to put in the canvas? … images, text, graphs … it’ll start moving on tldraw’s canvas',
   summary:
-    'tldraw’s canvas with plus marks, full of skeleton cards of what tldraw’s customers put on their canvases (AI chats, documents, pictures, plans, videos, app screens, charts), in the customer’s colour, with a few tldraw comments on them. Many: a clean grid. tldraw’s hand drags the canvas and lets it glide, it rests 4 s on their logo with “Welcome to tldraw” underneath and the cards peeking in round it, then it’s dragged on; the last frame is the first.',
+    'tldraw’s canvas with plus marks, full of skeleton cards of what tldraw’s customers put on their canvases (AI chats, documents, pictures, plans, videos, app screens, charts, tasks, slides, connected boxes, tables) on tldraw’s light canvas, their accent the logo’s colour, with a few tldraw comments on them. The logo is always black. Many: a clean grid. tldraw’s hand drags the canvas and lets it glide, it rests 4 s on their logo with “Welcome to tldraw” underneath and the cards peeking in round it, then it’s dragged on; the last frame is the first.',
   knobs: [
     { id: 'layout', label: 'Layout', options: [{ id: 'one', label: 'One at a time' }, { id: 'many', label: 'Many, all over' }] },
     {
@@ -49,7 +49,6 @@ export const canvasful: Idea = {
         { id: 'graphs', label: 'Graphs' },
       ],
     },
-    { id: 'canvas', label: 'Canvas', options: [{ id: 'logo', label: 'Logo’s colour' }, { id: 'grey', label: 'Grey' }] },
     // Hers (round 3): "an option where I can remove the background … plus thing".
     { id: 'marks', label: 'Plus marks', options: [{ id: 'on', label: 'Show' }, { id: 'off', label: 'Remove' }] },
     {
@@ -447,11 +446,11 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: IdeaEnv) {
   const knobs = env.knobs
   const logo = env.logo
   const brand = logo ? logoColour(logo) : TL.black
-  const onBrand = knobs.canvas !== 'grey'
-  // A white logo is made for a dark ground: on its own colour the canvas would be
-  // white and the white cards would vanish, so it gets tldraw's black instead.
-  const bg = onBrand ? (contrast(brand, '#ffffff') < 1.3 ? TL.black : brand) : TL.canvas
-  const ink = onBrand ? readableOn(bg) : TL.black
+  // Hers (round 3): the canvas is always tldraw's light canvas and the logo always
+  // black, so no logo can vanish into its ground (a white Aries on light grey did).
+  // The colour comes from the cards: the logo's colour is their one accent.
+  const bg = TL.canvas
+  const ink = TL.black
 
   ctx.fillStyle = bg
   ctx.fillRect(0, 0, W, H)
@@ -485,11 +484,11 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: IdeaEnv) {
   }
   ctx.lineWidth = Math.max(1, 1.5 * u)
   ctx.lineCap = 'butt'
-  ctx.strokeStyle = onBrand ? withAlpha(ink, ink === '#ffffff' ? 0.3 : 0.18) : 'rgba(29,29,29,0.16)'
+  ctx.strokeStyle = 'rgba(29,29,29,0.16)'
   if (knobs.marks !== 'off') ctx.stroke(marks)
 
   // The things, and their copies one tile away, wherever the frame can see them.
-  const look = lookFor(brand, onBrand)
+  const look = lookFor(brand, false)
   const comments: [number, number, Item][] = []
   for (let pa = -4; pa <= 4; pa++) {
     for (let qb = -4; qb <= 4; qb++) {
@@ -503,7 +502,7 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: IdeaEnv) {
         if (it.comment >= 0) comments.push([x, y, it])
       }
       const L = wd.lock
-      if (Math.abs(ox - camX) < Wu / 2 + L.w / 2 && Math.abs(oy - camY) < Hu / 2 + L.h / 2) drawLockup(ctx, logo, L, sx(ox), sy(oy), u, ink, onBrand, knobs.welcome !== 'haas')
+      if (Math.abs(ox - camX) < Wu / 2 + L.w / 2 && Math.abs(oy - camY) < Hu / 2 + L.h / 2) drawLockup(ctx, logo, L, sx(ox), sy(oy), u, ink, true, knobs.welcome !== 'haas')
     }
   }
 
@@ -518,10 +517,6 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: IdeaEnv) {
   if (h) handCursor(ctx, h.x, h.y, u * 1.15, h.closed)
 }
 
-function withAlpha(hex: string, a: number): string {
-  const v = parseInt(hex.slice(1), 16)
-  return `rgba(${(v >> 16) & 255},${(v >> 8) & 255},${v & 255},${a})`
-}
 
 function drawLockup(ctx: Ctx, logo: PreparedLogo, L: Lockup, x: number, y: number, u: number, color: string, tint: boolean, handFont: boolean) {
   ctx.save()
