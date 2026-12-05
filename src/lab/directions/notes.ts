@@ -1,5 +1,4 @@
 import { clamp, cursor, lerp, logoAt, madeWith, pageMenu, rng, roundRect, selection, TL, toolbar, TOOL, uiScale, type Ctx, type Direction, type Env } from '../kit'
-import { codePanel, inWindow, roomId, stageBack, stageLayout, stageUI } from '../stage'
 
 /**
  * "fun and colorful", rebuilt as one idea: a welcome wall.
@@ -20,8 +19,7 @@ export const notes: Direction = {
   note: 'fun and colorful',
   idea: 'The customer’s logo file is dropped on a tldraw canvas. Three people join, each puts a sticky note under it and types a welcome, then steps aside. It holds, then the canvas pans on to a clean stretch for the next customer.',
   combines: 'multiplayer cursors, sticky notes',
-  // 6 Dec: tldraw.dev's own stage (her screenshots): a black box, the interface over the canvas's edges, and the code that makes it.
-  variants: ['Welcome wall', 'Black box', 'Code → canvas'],
+  variants: ['Welcome wall'],
   shortlisted: true, // Sakshi, 5 Dec night: promising, to be improved
   draw,
 }
@@ -83,8 +81,9 @@ const pressAt = (ms: number, at: number) => Math.sin(Math.PI * win(ms, at, 110))
  *  7000  the canvas pans one frame left (750 MOVE), carrying everything
  *  7750  empty canvas = the first frame
  */
-// After the drop: the three people set off (the full-frame wall drops at 800).
-const STARTS_AFTER = [450, 800, 1030]
+const DROP = 800
+const DESELECT = 1350
+const STARTS = [1250, 1600, 1830]
 const TRAVEL = 800
 const PAN = 7000
 const PAN_DUR = 750
@@ -216,25 +215,12 @@ function arc(a: [number, number], b: [number, number], bend: number, t: number):
   return [q * q * a[0] + 2 * q * t * c[0] + t * t * b[0], q * q * a[1] + 2 * q * t * c[1] + t * t * b[1]]
 }
 
-interface Fit {
-  /** Cursor and selection scale. */
-  S: number
-  /** Where the logo, notes and people may go, in window pixels (the people's names hang below). */
-  x0: number
-  x1: number
-  top: number
-  bottom: number
-  /** The logo arrives here (ms). */
-  drop: number
-  /** Your cursor drags the file in. Without it the logo is simply there at `drop`, as a shared room loads. */
-  you: boolean
-}
-
-/** The wall itself, on a tldraw canvas `W` x `H` (the frame, or a stage's window). */
-function wall(ctx: Ctx, W: number, H: number, ms: number, env: Env, fit: Fit) {
-  const { S, top, bottom, drop: DROP, you } = fit
-  const DESELECT = DROP + 550
-  const STARTS = STARTS_AFTER.map((t) => DROP + t)
+function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
+  const ms = p * LOOP
+  const u = Math.min(W, H) / 1080
+  // tldraw's interface at 200% in 9:16 (170% where height is short), so names and tools read on a phone.
+  const S = (W < H ? 2 : 1.7) * u
+  const ui = uiScale(W, S) // tldraw's interface, at its desktop size so the badge sits beside the toolbar
   ctx.fillStyle = TL.canvas // tldraw's default canvas: no grid
   ctx.fillRect(0, 0, W, H)
 
@@ -250,10 +236,13 @@ function wall(ctx: Ctx, W: number, H: number, ms: number, env: Env, fit: Fit) {
     const rowW = NOTE * 3 + GAP * 2
     const between = 52
     const compH = lh + between + NOTE
-    // Fit the logo, the notes and the people resting under them (40 units + a name tag).
-    const z = Math.min((fit.x1 - fit.x0) / rowW, ((bottom - top) * 0.92 - 42 * S) / (compH + 40))
+    // Fit the logo, the notes and the people resting under them (40 units + a name tag)
+    // between the page menu and the toolbar or badge, whichever is higher.
+    const top = 76 * ui
+    const bottom = H - (8 + 48 + 42 + 16) * ui // clear of the toolbar and its quick-actions tray
+    const z = Math.min((W * (W < H ? 0.88 : 0.8)) / rowW, ((bottom - top) * 0.92 - 42 * S) / (compH + 40))
     const panX = -MOVE(win(ms, PAN, PAN_DUR)) * (W + rowW * z)
-    const cx = (fit.x0 + fit.x1) / 2 + panX
+    const cx = W / 2 + panX
     const cy = (top + bottom) / 2 - (40 * z + 42 * S) / 2
     const X = (x: number) => cx + x * z
     const Y = (y: number) => cy + y * z
@@ -276,7 +265,7 @@ function wall(ctx: Ctx, W: number, H: number, ms: number, env: Env, fit: Fit) {
       ctx.scale(s, s)
       ctx.drawImage(logoAt(logo, logoBox.w, logoBox.h), -logoBox.w / 2, -logoBox.h / 2, logoBox.w, logoBox.h)
       ctx.restore()
-      if (you && ms < DESELECT + 30) selection(ctx, logoBox, S)
+      if (ms < DESELECT + 30) selection(ctx, logoBox, S)
     }
 
     // The notes, under the people's cursors.
@@ -324,7 +313,7 @@ function wall(ctx: Ctx, W: number, H: number, ms: number, env: Env, fit: Fit) {
     })
 
     // You: drag the file in, drop it, click away, leave.
-    if (you && ms < DROP + 1500) {
+    if (ms < 2300) {
       // tldraw centres a dropped image on the pointer.
       const drop: [number, number] = [logoBox.x + logoBox.w / 2, logoBox.y + logoBox.h / 2]
       const away: [number, number] = [logoBox.x + logoBox.w + 70 * S, logoBox.y + logoBox.h + 30 * S]
@@ -347,62 +336,8 @@ function wall(ctx: Ctx, W: number, H: number, ms: number, env: Env, fit: Fit) {
     }
   }
 
-}
-
-/* The stage variants' clock (ms). In "Code → canvas" the customer's name is typed into the
-   room id at a person's pace (about 115 ms a key, faster for long names), the save lands
-   150 ms later, and the room loads: the logo is there. Everything after keeps the wall's own
-   spacing. At the pan the name is double-clicked and deleted, so the code is back to an empty
-   room when the loop starts again. */
-const TYPE_AT = 250
-const RUN = 1100
-const SELECT_AT = PAN + 60
-const DELETE_AT = PAN + 330
-
-function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
-  const ms = p * LOOP
-  const u = Math.min(W, H) / 1080
-  if (env.variant === 0) {
-    // tldraw's interface at 200% in 9:16 (170% where height is short), so names and tools read on a phone.
-    const S = (W < H ? 2 : 1.7) * u
-    const ui = uiScale(W, S) // tldraw's interface, at its desktop size so the badge sits beside the toolbar
-    // Between the page menu and the toolbar's quick-actions tray.
-    const x = W * (W < H ? 0.06 : 0.1)
-    wall(ctx, W, H, ms, env, { S, x0: x, x1: W - x, top: 76 * ui, bottom: H - (8 + 48 + 42 + 16) * ui, drop: 800, you: true })
-    // tldraw's interface. It never moves.
-    pageMenu(ctx, 12 * ui, 12 * ui, ui)
-    toolbar(ctx, W / 2, H - 8 * ui, ui, TOOL.select)
-    madeWith(ctx, W, H, ui)
-    return
-  }
-
-  const code = env.variant === 2
-  const st = stageLayout(W, H, code)
-  stageBack(ctx, W, H, st)
-  const { win: w, ui, panel } = st
-  // Keep the wall clear of the style panel: below it at full width, or beside it at full height,
-  // whichever lets it be bigger.
-  const edge = 28 * ui
-  const pw = w.x + w.w - panel.x + edge
-  const tray = (19 + 42 + 16) * ui
-  const below = { x0: edge, x1: w.w - edge, top: panel.y + panel.h - w.y + edge, bottom: w.h - tray }
-  const beside = { x0: pw, x1: w.w - pw, top: 24 * ui, bottom: w.h - tray }
-  const room = (b: typeof below) => Math.min((b.x1 - b.x0) / 620, ((b.bottom - b.top) * 0.92 - 42 * ui) / 552)
-  const area = room(below) > room(beside) ? below : beside
-  const done = inWindow(ctx, W, H, st)
-  wall(ctx, w.w, w.h, ms, env, { S: ui, ...area, drop: code ? RUN : 800, you: !code })
-  done()
-  stageUI(ctx, st, TOOL.select)
-  if (code && st.code) {
-    const name = roomId(env.name)
-    const per = Math.min(115, (RUN - 150 - TYPE_AT) / name.length)
-    const n = ms >= DELETE_AT ? 0 : clamp(Math.floor((ms - TYPE_AT) / per) + 1, 0, name.length)
-    const typing = ms >= TYPE_AT && ms < TYPE_AT + per * (name.length + 1)
-    const blink = Math.floor(ms / 500) % 2 === 0
-    codePanel(ctx, st.code, u, {
-      typed: name.slice(0, n),
-      selected: ms >= SELECT_AT && ms < DELETE_AT,
-      caret: typing || blink,
-    })
-  }
+  // tldraw's interface. It never moves.
+  pageMenu(ctx, 12 * ui, 12 * ui, ui)
+  toolbar(ctx, W / 2, H - 8 * ui, ui, TOOL.select)
+  madeWith(ctx, W, H, ui)
 }
