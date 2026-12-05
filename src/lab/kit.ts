@@ -10,6 +10,7 @@
  */
 import { getStroke } from 'perfect-freehand'
 import type { PreparedLogo } from '../lib/logo'
+import { TL_ICONS, TL_ICON_SIZE, TL_WATERMARK, type IconPath, type TlIcon } from './tldraw-ui'
 
 export const TAU = Math.PI * 2
 
@@ -572,183 +573,202 @@ export function roundRect(ctx: Ctx | Path2D, x: number, y: number, w: number, h:
   ctx.roundRect(x, y, w, h, r)
 }
 
-/** "Made with tldraw" badge, anchored at its bottom-right corner. */
+/* tldraw's interface tokens, from tldraw.css 5.7.0: light, then dark. */
+const UI = {
+  light: {
+    background: 'hsl(210, 20%, 98%)',
+    low: 'hsl(204, 16%, 94%)',
+    panel: 'hsl(0, 0%, 99%)',
+    panelContrast: 'hsl(0, 0%, 100%)',
+    text: 'hsl(0, 0%, 0%)',
+    text1: 'hsl(0, 0%, 18%)',
+    disabled: 'hsl(204, 4%, 55%)',
+    selected: 'hsl(214, 84%, 56%)',
+    // --tl-shadow-2, outer layers: [offsetY, blur, alpha]
+    shadow: [[0, 2, 0.16], [2, 3, 0.24], [2, 6, 0.1]],
+  },
+  dark: {
+    background: 'hsl(240, 5%, 6.5%)',
+    low: 'hsl(260, 4.5%, 10.5%)',
+    panel: 'hsl(235, 6.8%, 13.5%)',
+    panelContrast: 'hsl(245, 12%, 23%)',
+    text: 'hsl(210, 17%, 98%)',
+    text1: 'hsl(0, 0%, 85%)',
+    disabled: 'hsl(204, 4%, 50%)',
+    selected: 'hsl(217, 89%, 61%)',
+    shadow: [[1, 3, 0.666], [2, 6, 0.33]],
+  },
+}
+
+/** Narrowest window that gets tldraw's desktop layout; below it the badge shrinks to a side tab. */
+export const TL_DESKTOP_MIN = 700
+
+/**
+ * The scale to draw tldraw's interface at in a window `viewW` pixels wide. `want` is the
+ * scale the composition asks for; it is capped so the window is never narrower than
+ * tldraw's desktop layout, where the toolbar and the badge sit side by side.
+ */
+export function uiScale(viewW: number, want: number): number {
+  return Math.min(want, viewW / TL_DESKTOP_MIN)
+}
+
+const iconPaths = new Map<string, Path2D>()
+
+/** One of tldraw's own 30x30 icons, drawn `size` wide around (cx, cy) in one colour. */
+export function tlIcon(ctx: Ctx, name: TlIcon, cx: number, cy: number, size: number, color: string) {
+  drawPaths(ctx, TL_ICONS[name], cx - size / 2, cy - size / 2, size / TL_ICON_SIZE, color, TL_ICON_SIZE)
+}
+
+function drawPaths(ctx: Ctx, paths: IconPath[], x: number, y: number, k: number, color: string, box: number) {
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.scale(k, k)
+  ctx.fillStyle = color
+  ctx.strokeStyle = color
+  for (const p of paths) {
+    let path = iconPaths.get(p.d)
+    if (!path) iconPaths.set(p.d, (path = new Path2D(p.d)))
+    ctx.save()
+    if (p.mirror) ctx.transform(-1, 0, 0, 1, box, 0)
+    if (p.fill) ctx.fill(path, p.evenodd ? 'evenodd' : 'nonzero')
+    if (p.stroke) {
+      ctx.lineWidth = p.stroke
+      ctx.lineCap = p.cap ?? 'butt'
+      ctx.lineJoin = p.join ?? 'miter'
+      ctx.stroke(path)
+    }
+    ctx.restore()
+  }
+  ctx.restore()
+}
+
+/**
+ * tldraw's "Made with tldraw" watermark, exactly as the SDK draws it: its artwork in the
+ * text colour at 38% in a 96x32 box, on a 2px pad of 62% canvas colour, 4px from the
+ * window's bottom-right corner (`right`, `bottom`).
+ */
 export function madeWith(ctx: Ctx, right: number, bottom: number, u: number, alpha = 1, dark = false) {
+  const T = dark ? UI.dark : UI.light
+  const w = 96 * u
+  const h = 32 * u
+  const x = right - 4 * u - 2 * u - w
+  const y = bottom - 4 * u - 2 * u - h
   ctx.save()
   ctx.globalAlpha *= alpha
-  const w = 132 * u
-  const h = 40 * u
-  const x = right - w
-  const y = bottom - h
-  ctx.fillStyle = dark ? '#1b1c1f' : '#ffffff'
-  ctx.strokeStyle = dark ? '#3a3b40' : '#d4d4d8'
-  ctx.lineWidth = 1.5 * u
-  roundRect(ctx, x, y, w, h, 6 * u)
+  ctx.save()
+  ctx.globalAlpha *= 0.62
+  ctx.fillStyle = T.background
+  roundRect(ctx, x - 2 * u, y - 2 * u, w + 4 * u, h + 4 * u, 5 * u)
   ctx.fill()
-  ctx.stroke()
-  tldrawMark(ctx, x + 9 * u, y + 8 * u, 24 * u, dark ? '#ffffff' : '#18181b', dark ? '#18181b' : '#ffffff')
-  ctx.fillStyle = dark ? '#a1a1aa' : '#71717a'
-  ctx.font = `700 ${10 * u}px Inter, sans-serif`
-  ctx.textBaseline = 'alphabetic'
-  ctx.fillText('MADE WITH', x + 42 * u, y + 18 * u)
-  ctx.fillStyle = dark ? '#fafafa' : '#18181b'
-  ctx.font = `800 ${13 * u}px Inter, sans-serif`
-  ctx.fillText('TLDRAW', x + 42 * u, y + 32 * u)
+  ctx.restore()
+  ctx.globalAlpha *= 0.38
+  drawPaths(ctx, TL_WATERMARK.paths, x, y, w / TL_WATERMARK.w, T.text, TL_WATERMARK.w)
   ctx.restore()
 }
 
+/** A tldraw panel: radius 11, --tl-shadow-2, its 1px inner edge. */
 function panel(ctx: Ctx, x: number, y: number, w: number, h: number, u: number, dark = false) {
+  const T = dark ? UI.dark : UI.light
   ctx.save()
-  ctx.shadowColor = 'rgba(0,0,0,0.16)'
-  ctx.shadowBlur = 10 * u
-  ctx.shadowOffsetY = 2 * u
-  ctx.fillStyle = dark ? '#212227' : '#ffffff'
+  for (const [dy, blur, a] of T.shadow) {
+    ctx.save()
+    ctx.shadowColor = `rgba(0,0,0,${a})`
+    ctx.shadowBlur = blur * u
+    ctx.shadowOffsetY = dy * u
+    ctx.fillStyle = T.panel
+    roundRect(ctx, x, y, w, h, 11 * u)
+    ctx.fill()
+    ctx.restore()
+  }
+  ctx.fillStyle = T.panel
   roundRect(ctx, x, y, w, h, 11 * u)
   ctx.fill()
+  ctx.strokeStyle = T.panelContrast
+  ctx.lineWidth = u
+  roundRect(ctx, x + 0.5 * u, y + 0.5 * u, w - u, h - u, 10.5 * u)
+  ctx.stroke()
   ctx.restore()
 }
 
-type IconFn = (ctx: Ctx, cx: number, cy: number, s: number) => void
-const ICONS: IconFn[] = [
-  // select
-  (c, x, y, s) => {
-    c.beginPath()
-    c.moveTo(x - s * 0.35, y - s * 0.5)
-    c.lineTo(x - s * 0.35, y + s * 0.4)
-    c.lineTo(x - s * 0.1, y + s * 0.17)
-    c.lineTo(x + s * 0.08, y + s * 0.52)
-    c.lineTo(x + s * 0.22, y + s * 0.45)
-    c.lineTo(x + s * 0.05, y + s * 0.12)
-    c.lineTo(x + s * 0.38, y + s * 0.1)
-    c.closePath()
-    c.fill()
-  },
-  // hand
-  (c, x, y, s) => {
-    c.beginPath()
-    c.roundRect(x - s * 0.32, y - s * 0.12, s * 0.64, s * 0.6, s * 0.22)
-    for (let i = 0; i < 4; i++) c.roundRect(x - s * 0.32 + i * s * 0.165, y - s * 0.5, s * 0.13, s * 0.5, s * 0.07)
-    c.stroke()
-  },
-  // draw
-  (c, x, y, s) => {
-    c.beginPath()
-    c.moveTo(x - s * 0.42, y + s * 0.42)
-    c.lineTo(x - s * 0.34, y + s * 0.14)
-    c.lineTo(x + s * 0.24, y - s * 0.44)
-    c.lineTo(x + s * 0.44, y - s * 0.24)
-    c.lineTo(x - s * 0.14, y + s * 0.34)
-    c.closePath()
-    c.stroke()
-  },
-  // eraser
-  (c, x, y, s) => {
-    c.save()
-    c.translate(x, y)
-    c.rotate(-Math.PI / 4)
-    c.beginPath()
-    c.roundRect(-s * 0.48, -s * 0.2, s * 0.96, s * 0.4, s * 0.08)
-    c.moveTo(-s * 0.1, -s * 0.2)
-    c.lineTo(-s * 0.1, s * 0.2)
-    c.stroke()
-    c.restore()
-  },
-  // arrow
-  (c, x, y, s) => {
-    c.beginPath()
-    c.moveTo(x - s * 0.4, y + s * 0.4)
-    c.lineTo(x + s * 0.4, y - s * 0.4)
-    c.moveTo(x + s * 0.02, y - s * 0.4)
-    c.lineTo(x + s * 0.4, y - s * 0.4)
-    c.lineTo(x + s * 0.4, y - s * 0.02)
-    c.stroke()
-  },
-  // text
-  (c, x, y, s) => {
-    c.beginPath()
-    c.moveTo(x - s * 0.36, y - s * 0.3)
-    c.lineTo(x - s * 0.36, y - s * 0.42)
-    c.lineTo(x + s * 0.36, y - s * 0.42)
-    c.lineTo(x + s * 0.36, y - s * 0.3)
-    c.moveTo(x, y - s * 0.42)
-    c.lineTo(x, y + s * 0.42)
-    c.moveTo(x - s * 0.14, y + s * 0.42)
-    c.lineTo(x + s * 0.14, y + s * 0.42)
-    c.stroke()
-  },
-  // note
-  (c, x, y, s) => {
-    c.beginPath()
-    c.moveTo(x - s * 0.4, y - s * 0.4)
-    c.lineTo(x + s * 0.4, y - s * 0.4)
-    c.lineTo(x + s * 0.4, y + s * 0.12)
-    c.lineTo(x + s * 0.12, y + s * 0.4)
-    c.lineTo(x - s * 0.4, y + s * 0.4)
-    c.closePath()
-    c.moveTo(x + s * 0.12, y + s * 0.4)
-    c.lineTo(x + s * 0.12, y + s * 0.12)
-    c.lineTo(x + s * 0.4, y + s * 0.12)
-    c.stroke()
-  },
-  // image
-  (c, x, y, s) => {
-    c.beginPath()
-    c.roundRect(x - s * 0.42, y - s * 0.36, s * 0.84, s * 0.72, s * 0.08)
-    c.moveTo(x - s * 0.42, y + s * 0.22)
-    c.lineTo(x - s * 0.12, y - s * 0.06)
-    c.lineTo(x + s * 0.12, y + s * 0.16)
-    c.lineTo(x + s * 0.24, y + s * 0.06)
-    c.lineTo(x + s * 0.42, y + s * 0.22)
-    c.stroke()
-    c.beginPath()
-    c.arc(x + s * 0.16, y - s * 0.14, s * 0.07, 0, TAU)
-    c.fill()
-  },
-  // rectangle
-  (c, x, y, s) => {
-    c.beginPath()
-    c.roundRect(x - s * 0.4, y - s * 0.34, s * 0.8, s * 0.68, s * 0.06)
-    c.stroke()
-  },
-  // more
-  (c, x, y, s) => {
-    c.beginPath()
-    c.moveTo(x - s * 0.3, y + s * 0.12)
-    c.lineTo(x, y - s * 0.16)
-    c.lineTo(x + s * 0.3, y + s * 0.12)
-    c.stroke()
-  },
-]
+/** The tools on tldraw's toolbar, left to right, then its "more tools" chevron. */
+const TOOLS: TlIcon[] = ['select', 'hand', 'draw', 'eraser', 'arrow', 'text', 'note', 'image', 'rect']
 export const TOOL = { select: 0, hand: 1, draw: 2, eraser: 3, arrow: 4, text: 5, note: 6, image: 7, rect: 8 }
 
-/** tldraw's bottom toolbar, centred on `cx`, sitting on `bottom`. */
-export function toolbar(ctx: Ctx, cx: number, bottom: number, u: number, active = 0, alpha = 1, dark = false) {
-  const b = 40 * u
-  const padX = 6 * u
-  const w = ICONS.length * b + padX * 2
-  const h = b + 12 * u
+/* Toolbar geometry, in CSS pixels (ui.css 5.7.0): 48px tool buttons in a row that overlaps
+   each by 2px, then the 40px overflow button. Its spot (right after the last tool, 4px of
+   panel after it) is measured from Sakshi's screenshot of the SDK's toolbar. */
+const TOOL_B = 48
+const TOOL_STEP = TOOL_B - 2
+const TOOLS_END = TOOL_B + (TOOLS.length - 1) * TOOL_STEP
+const TOOLBAR_W = TOOLS_END + 40 + 4
+const TOOLBAR_H = 48
+/** Width of tldraw's toolbar, in CSS pixels. */
+export const TOOLBAR_WIDTH = TOOLBAR_W
+
+export interface ToolbarOptions {
+  /** Something is selected, so delete and duplicate are live. */
+  selected?: boolean
+  /** Something can be redone. */
+  redo?: boolean
+  /** Show the quick-actions tray above the tools (undo, redo, delete, duplicate, comment, more). */
+  actions?: boolean
+}
+
+/**
+ * tldraw's bottom toolbar, centred on `cx`, its tools `bottom` pixels down (the window's
+ * bottom edge less tldraw's 8px). The quick-actions tray tucks behind its top-left.
+ */
+export function toolbar(ctx: Ctx, cx: number, bottom: number, u: number, active = 0, alpha = 1, dark = false, opts: ToolbarOptions = {}) {
+  const T = dark ? UI.dark : UI.light
+  const { selected = false, redo = false, actions = true } = opts
+  const w = TOOLBAR_W * u
+  const h = TOOLBAR_H * u
   const x = cx - w / 2
   const y = bottom - h
   ctx.save()
   ctx.globalAlpha *= alpha
+
+  if (actions) {
+    // .tlui-main-toolbar__extras: 48px tall, nudged 6px down so the tools cover its foot;
+    // the tray inside starts 8px in, with a 2px border in the canvas colour.
+    const quick: [TlIcon, boolean][] = [
+      ['undo', true],
+      ['redo', redo],
+      ['trash', selected],
+      ['duplicate', selected],
+      ['comment', true],
+      ['actions', true],
+    ]
+    const tw = (2 + 40 + (quick.length - 1) * 38 + 2 + 4) * u
+    const tx = x + 8 * u
+    const ty = y - 42 * u
+    ctx.fillStyle = T.background
+    ctx.beginPath()
+    ctx.roundRect(tx, ty, tw, 44 * u, [11 * u, 11 * u, 0, 0])
+    ctx.fill()
+    ctx.fillStyle = T.low
+    ctx.beginPath()
+    ctx.roundRect(tx + 2 * u, ty + 2 * u, tw - 4 * u, 40 * u, [9 * u, 9 * u, 0, 0])
+    ctx.fill()
+    quick.forEach(([name, on], i) => {
+      tlIcon(ctx, name, tx + (2 + 2 + 20 + i * 38) * u, ty + (2 + 20) * u, 18 * u, on ? T.text1 : T.disabled)
+    })
+  }
+
   panel(ctx, x, y, w, h, u, dark)
-  ICONS.forEach((icon, i) => {
-    const icx = x + padX + i * b + b / 2
+  TOOLS.forEach((name, i) => {
+    const bx = x + (i * TOOL_STEP) * u
+    const icx = bx + (TOOL_B / 2) * u
     const icy = y + h / 2
     const on = i === active
     if (on) {
-      ctx.fillStyle = TL.selection
-      roundRect(ctx, icx - b / 2 + 3 * u, icy - b / 2 + 3 * u, b - 6 * u, b - 6 * u, 8 * u)
+      ctx.fillStyle = T.selected
+      roundRect(ctx, bx + 4 * u, y + 4 * u, (TOOL_B - 8) * u, (TOOL_B - 8) * u, 8 * u)
       ctx.fill()
     }
-    const col = on ? '#ffffff' : dark ? '#d4d4d8' : '#2e2e33'
-    ctx.strokeStyle = col
-    ctx.fillStyle = col
-    ctx.lineWidth = 1.7 * u
-    ctx.lineJoin = 'round'
-    ctx.lineCap = 'round'
-    icon(ctx, icx, icy, 17 * u)
+    tlIcon(ctx, name, icx, icy, 18 * u, on ? '#ffffff' : T.text1)
   })
+  tlIcon(ctx, 'more', x + (TOOLS_END + 20) * u, y + h / 2, 18 * u, T.text1)
   ctx.restore()
 }
 
@@ -759,7 +779,9 @@ export function pageMenu(ctx: Ctx, x: number, y: number, u: number, alpha = 1, d
   const h = 40 * u
   ctx.font = `500 ${13 * u}px Inter, sans-serif`
   const tw = ctx.measureText(label).width
-  const w = 44 * u + tw + 30 * u + 76 * u
+  // Menu and page name only: undo and redo live in the toolbar's quick-actions tray,
+  // and tldraw shows them in one place or the other, never both.
+  const w = 44 * u + tw + 30 * u
   panel(ctx, x, y, w, h, u, dark)
   const col = dark ? '#d4d4d8' : '#2e2e33'
   ctx.strokeStyle = col
@@ -781,13 +803,6 @@ export function pageMenu(ctx: Ctx, x: number, y: number, u: number, alpha = 1, d
   ctx.lineTo(cx, y + h / 2 + 2 * u)
   ctx.lineTo(cx + 4 * u, y + h / 2 - 2 * u)
   ctx.stroke()
-  // undo / redo
-  for (const [i, dir] of [[0, -1], [1, 1]] as const) {
-    const ux = x + 44 * u + tw + 40 * u + i * 30 * u
-    ctx.beginPath()
-    ctx.arc(ux, y + h / 2 + 2 * u, 6 * u, dir < 0 ? Math.PI * 1.1 : Math.PI * 1.9, dir < 0 ? Math.PI * 2.1 : Math.PI * 0.9, dir > 0)
-    ctx.stroke()
-  }
   ctx.restore()
 }
 

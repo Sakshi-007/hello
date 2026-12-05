@@ -17,6 +17,7 @@ import {
   TL,
   toolbar,
   TOOL,
+  uiScale,
   type Box,
   type Ctx,
   type Direction,
@@ -60,7 +61,7 @@ export const split: Direction = {
 
 const LOOP = 8000
 const INK = '#1d1d1d' // tldraw's black
-const TOOLBAR_UNITS = 9 * 40 + 12 // kit toolbar: 9 tools of 40 + padding
+const SCENE_UNITS = 9 * 40 + 12 // fits the scene in our half (the width of the old hand-drawn toolbar)
 const win = (ms: number, start: number, dur: number) => clamp((ms - start) / dur)
 const pressAt = (ms: number, at: number) => Math.sin(Math.PI * win(ms, at, 110))
 /** A few pixels of drift, periodic in the loop, so a resting hand isn't frozen. */
@@ -93,7 +94,7 @@ function layout(W: number, H: number, env: Env): Layout {
   const land = W >= H
   const theirs: Box = land ? { x: 0, y: 0, w: W / 2, h: H } : { x: 0, y: 0, w: W, h: H / 2 }
   const ours: Box = land ? { x: W / 2, y: 0, w: W / 2, h: H } : { x: 0, y: H / 2, w: W, h: H / 2 }
-  const S = Math.min((land ? 1.7 : 2) * u, (ours.w * 0.88) / TOOLBAR_UNITS)
+  const S = Math.min((land ? 1.7 : 2) * u, (ours.w * 0.88) / SCENE_UNITS)
   let logo: Box | null = null
   let sketch: Box | null = null
   if (env.logo) {
@@ -124,12 +125,12 @@ function chrome(ctx: Ctx, L: Layout) {
   ctx.fillStyle = '#e4e4e7'
   if (L.land) ctx.fillRect(ours.x - hair / 2, 0, hair, H)
   else ctx.fillRect(0, ours.y - hair / 2, W, hair)
-  pageMenu(ctx, ours.x + 12 * S, ours.y + 12 * S, S)
-  const cx = ours.x + ours.w / 2
-  toolbar(ctx, cx, ours.y + ours.h - 12 * S, S, TOOL.select)
-  // The badge sits beside the toolbar when there's room, above it when not.
-  const raised = cx + (TOOLBAR_UNITS / 2) * S + 8 * S > W - (12 + 132) * S
-  madeWith(ctx, W - 12 * S, H - 12 * S - (raised ? 64 * S : 0), S)
+  // Our half is a tldraw window: its interface at tldraw's desktop size, so the toolbar
+  // and the badge sit side by side as they do in the SDK, never stacked.
+  const ui = uiScale(ours.w, S)
+  pageMenu(ctx, ours.x + 12 * ui, ours.y + 12 * ui, ui)
+  toolbar(ctx, ours.x + ours.w / 2, ours.y + ours.h - 8 * ui, ui, TOOL.select)
+  madeWith(ctx, W, H, ui)
 }
 
 function theirLogo(ctx: Ctx, L: Layout, env: Env, show: number, scale = 1) {

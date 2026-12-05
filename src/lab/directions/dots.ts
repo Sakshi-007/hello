@@ -155,5 +155,5 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
     ctx.restore()
   }
 
-  madeWith(ctx, W - 18 * u, H - 18 * u, u, ease.out(seg(p, 0.35, 0.45)) * (1 - seg(p, 0.86, 0.92)))
+  madeWith(ctx, W, H, u, ease.out(seg(p, 0.35, 0.45)) * (1 - seg(p, 0.86, 0.92)))
 }

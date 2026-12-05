@@ -1,4 +1,4 @@
-import { clamp, cursor, lerp, logoAt, madeWith, pageMenu, rng, roundRect, selection, TL, toolbar, TOOL, type Ctx, type Direction, type Env } from '../kit'
+import { clamp, cursor, lerp, logoAt, madeWith, pageMenu, rng, roundRect, selection, TL, toolbar, TOOL, uiScale, type Ctx, type Direction, type Env } from '../kit'
 
 /**
  * "fun and colorful", rebuilt as one idea: a welcome wall.
@@ -220,7 +220,7 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
   const u = Math.min(W, H) / 1080
   // tldraw's interface at 200% in 9:16 (170% where height is short), so names and tools read on a phone.
   const S = (W < H ? 2 : 1.7) * u
-  const raised = W < 1300 // no room beside the toolbar: the badge sits above it
+  const ui = uiScale(W, S) // tldraw's interface, at its desktop size so the badge sits beside the toolbar
   ctx.fillStyle = TL.canvas // tldraw's default canvas: no grid
   ctx.fillRect(0, 0, W, H)
 
@@ -238,8 +238,8 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
     const compH = lh + between + NOTE
     // Fit the logo, the notes and the people resting under them (40 units + a name tag)
     // between the page menu and the toolbar or badge, whichever is higher.
-    const top = 76 * S
-    const bottom = H - (raised ? 132 : 80) * S
+    const top = 76 * ui
+    const bottom = H - (8 + 48 + 42 + 16) * ui // clear of the toolbar and its quick-actions tray
     const z = Math.min((W * (W < H ? 0.88 : 0.8)) / rowW, ((bottom - top) * 0.92 - 42 * S) / (compH + 40))
     const panX = -MOVE(win(ms, PAN, PAN_DUR)) * (W + rowW * z)
     const cx = W / 2 + panX
@@ -337,7 +337,7 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
   }
 
   // tldraw's interface. It never moves.
-  pageMenu(ctx, 12 * S, 12 * S, S)
-  toolbar(ctx, W / 2, H - 12 * S, S, TOOL.select)
-  madeWith(ctx, W - 12 * S, H - 12 * S - (raised ? 64 * S : 0), S)
+  pageMenu(ctx, 12 * ui, 12 * ui, ui)
+  toolbar(ctx, W / 2, H - 8 * ui, ui, TOOL.select)
+  madeWith(ctx, W, H, ui)
 }

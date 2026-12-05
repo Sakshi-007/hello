@@ -509,8 +509,8 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
 
   // tldraw's interface. It doesn't move: it's the editor, and the canvas moves under it.
   pageMenu(ctx, 16 * u, 16 * u, u)
-  toolbar(ctx, W / 2, H - 14 * u, u, t >= T.hand && t < T.select ? TOOL.hand : TOOL.select)
-  madeWith(ctx, W - 18 * u, H - 18 * u, u)
+  toolbar(ctx, W / 2, H - 8 * u, u, t >= T.hand && t < T.select ? TOOL.hand : TOOL.select)
+  madeWith(ctx, W, H, u)
 
   if (glyph === 'drag') {
     cursor(ctx, px, py, u)
