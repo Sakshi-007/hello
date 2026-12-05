@@ -11,6 +11,15 @@
         ],
         "createdAt": "2026-12-05T16:50:05.501Z",
         "reason": "Claude: the lab draws copies of tldraw's own interface (Made with tldraw badge, page menu), which is set in Inter; Hello's existing styles.css already uses Inter"
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "files": [
+          "src/ideas/IdeasPage.tsx"
+        ],
+        "createdAt": "2026-12-05T18:42:06.478Z",
+        "reason": "Claude: the ideas page loads Inter only so the canvas copies of tldraw's own toolbar and Made with tldraw badge (src/lab/kit.ts, set in Inter) render true; same exception as the lab's (commit ffe7db6)"
       }
     ]
   }
