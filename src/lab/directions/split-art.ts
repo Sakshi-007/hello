@@ -16,7 +16,7 @@ export const splitArt: Direction = {
   idea: 'Half the frame is plain white and belongs to the customer’s logo. The other half belongs to tldraw and carries any art direction: the builder photo, a cyanotype, a riso print. Their half never changes; ours can change for every campaign.',
   combines: 'Each variant borrows another direction for tldraw’s half',
   variants: ['Builder photo', 'Cyanotype', 'Riso'],
-  // Kept playable (Sakshi, 6 Dec); split.ts is the rebuild with tldraw as the maker.
+  // Kept playable (Sakshi, 5 Dec); split.ts is the rebuild with tldraw as the maker.
   draw,
 }
 

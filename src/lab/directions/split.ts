@@ -26,7 +26,7 @@ import {
 import { DEFAULT_NOTE, drawNote, MOVE, NAMES, NOTE_FILLS, OUT, PEOPLE, type Person } from './notes'
 
 /**
- * Sakshi's split screen, rebuilt with tldraw as the maker (6 Dec).
+ * Sakshi's split screen, rebuilt with tldraw as the maker (5 Dec).
  *
  * Their half is plain white and holds only their logo, crisp, in its own
  * colours: no tldraw interface ever crosses into it. Our half is a tldraw
@@ -52,7 +52,7 @@ export const split: Direction = {
   idea: 'Their half is plain white with their logo and nothing else. Our half is a tldraw canvas where the making happens: the logo traced in ink, handed across the line, or a team building beside it.',
   combines: 'ink (tldraw’s own reveal), multiplayer cursors, sticky notes',
   variants: ['Makes their logo', 'Hands it across', 'Busy building'],
-  shortlisted: true, // Sakshi, 6 Dec: one of the final three
+  shortlisted: true, // Sakshi, 5 Dec: one of the final three
   draw,
 }
 

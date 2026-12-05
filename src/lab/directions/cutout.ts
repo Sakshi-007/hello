@@ -38,7 +38,7 @@ export const cutout: Direction = {
   note: 'moving dots, ltdraw cutouts in there',
   idea: 'Opens inside a busy tldraw canvas: notes, arrows, scribbles, other people’s cursors. The camera pulls back and the canvas turns out to be inside the customer’s logo.',
   variants: ['On black', 'On the brand colour', 'On paper'],
-  shortlisted: true, // Sakshi, 6 Dec: one of the final three (not reworked yet)
+  shortlisted: true, // Sakshi, 5 Dec: one of the final three (not reworked yet)
   draw,
 }
 
