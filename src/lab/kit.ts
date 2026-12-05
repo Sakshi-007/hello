@@ -712,6 +712,16 @@ export interface ToolbarOptions {
   redo?: boolean
   /** Show the quick-actions tray above the tools (undo, redo, delete, duplicate, comment, more). */
   actions?: boolean
+  /** A tool under the pointer (TOOL index): tldraw's hover fill, muted-2, 4px in, radius 8. */
+  hover?: number
+  /** The hovered tool is being pressed: tldraw's :active fill, hint. */
+  pressed?: boolean
+}
+
+/** Centre of a tool button on the toolbar `toolbar(ctx, cx, bottom, u)` draws. */
+export function toolCentre(cx: number, bottom: number, u: number, tool: number): [number, number] {
+  const x = cx - (TOOLBAR_W * u) / 2
+  return [x + (tool * TOOL_STEP + TOOL_B / 2) * u, bottom - (TOOLBAR_H * u) / 2]
 }
 
 /**
@@ -720,7 +730,7 @@ export interface ToolbarOptions {
  */
 export function toolbar(ctx: Ctx, cx: number, bottom: number, u: number, active = 0, alpha = 1, dark = false, opts: ToolbarOptions = {}) {
   const T = dark ? UI.dark : UI.light
-  const { selected = false, redo = false, actions = true } = opts
+  const { selected = false, redo = false, actions = true, hover = -1, pressed = false } = opts
   const w = TOOLBAR_W * u
   const h = TOOLBAR_H * u
   const x = cx - w / 2
@@ -761,6 +771,12 @@ export function toolbar(ctx: Ctx, cx: number, bottom: number, u: number, active 
     const icx = bx + (TOOL_B / 2) * u
     const icy = y + h / 2
     const on = i === active
+    if (i === hover && !on) {
+      // .tlui-button::after on hover (muted-2), or while pressed (hint).
+      ctx.fillStyle = pressed ? (dark ? 'hsla(0, 0%, 100%, 0.07)' : 'hsla(0, 0%, 0%, 0.055)') : dark ? 'hsla(0, 0%, 100%, 0.05)' : 'hsla(0, 0%, 0%, 0.043)'
+      roundRect(ctx, bx + 4 * u, y + 4 * u, (TOOL_B - 8) * u, (TOOL_B - 8) * u, 8 * u)
+      ctx.fill()
+    }
     if (on) {
       ctx.fillStyle = T.selected
       roundRect(ctx, bx + 4 * u, y + 4 * u, (TOOL_B - 8) * u, (TOOL_B - 8) * u, 8 * u)

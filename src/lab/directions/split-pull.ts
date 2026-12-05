@@ -1,116 +1,201 @@
-import { clamp, cursor, lerp, logoAt, madeWith, mixHex, pageMenu, rng, roundRect, TL, toolbar, TOOL, uiScale, type Box, type Ctx, type Env } from '../kit'
-import { MOVE, OUT } from './notes'
+import { clamp, ctx2d, cursor, idOf, lerp, logoAt, logoTinted, madeWith, makeCanvas, memo, mixHex, pageMenu, rng, roundRect, TL, tldrawMark, toolbar, toolCentre, TOOL, uiScale, type Box, type Ctx, type Env } from '../kit'
+import { aim, at, drift, press, type Move, type P } from '../hand'
+import { DEFAULT_NOTE, drawNote, MOVE, NOTE, OUT, type Person } from './notes'
 import { crew, type Layout } from './split'
 
 /*
- * "Pull it in", Sakshi's idea from her feedback on the split screen (5 Dec, night).
+ * "Pull it in", Sakshi's idea from her feedback on the split screen (5 Dec, night),
+ * reworked after her notes on it (5 Dec, late night).
  *
- * Their half is the outside world: plain white, their logo, not a canvas. Our half
- * is a tldraw window. A pointer reaches out of it, grabs their logo and pulls it
- * in; as the logo reaches the line, tldraw's window grows to take the whole screen.
- * The pointer turns into a multiplayer cursor (a colour and a name) the moment it
- * is back inside, and two more people come in as the canvas fills: one types
- * "Welcome to tldraw" at the bottom, one waves hello by the logo. No traced logo.
+ * Their half is the outside world: black, their logo in white, not a canvas. Our half
+ * is a tldraw window, white. A pointer reaches out, grabs their logo and pulls it in;
+ * the part of the logo inside tldraw's window is in its own colours, so the colour
+ * crosses the line with it: tldraw brings the colour. As the logo reaches the line,
+ * the window grows to take the whole screen. The pointer turns into a multiplayer
+ * cursor once it's back inside, and two more people come in as the canvas fills: one
+ * waves hello by the logo, one welcomes them, one of three ways (her idea: options
+ * marketing can pick from):
+ *   typed     "Welcome to tldraw" typed as a text shape, now at a quick typist's pace
+ *   sticker   a "Welcome to tldraw" sticker dragged out of the toolbar's image button
+ *             (her liberty: real tldraw opens a file picker from that button)
+ *   note      a sticky note dragged out of the toolbar's note button (real tldraw:
+ *             notes, text, shapes and arrows drag out), then the welcome typed on it
+ *
+ * Every hand moves the way people move a mouse (../hand.ts): a quick stroke that falls a
+ * little short, then a small correction; timed by Fitts's law, slower when dragging; a
+ * settle before each press.
  *
  * The loop: the canvas pans on (sideways, in every format) while the window shrinks
- * back to its half, and once the canvas copy has gone, their logo is back in their
- * world = the first frame.
+ * back to its half; once the canvas copy has gone, their white logo is back in their
+ * black world = the first frame.
  *
- * Choreography (the choreograph skill; times in ms):
- *   Lead      the logo: still until 1300, dragged 1300 – 2800 by a hand (minimum-jerk,
- *             with a slight bow, as a wrist moves a mouse).
+ * Choreography (the choreograph skill; times in ms, worked out per logo and format):
+ *   Lead      the logo: still until the hand has it, then dragged 1:1 with the hand, as
+ *             tldraw drags a shape.
  *   Support   the window edge: starts when the logo touches the line (cause → effect),
- *             1100 MOVE; the page menu and the toolbar ride with it (tldraw's interface
- *             doesn't scale with the window, so it keeps one size throughout).
- *   Support   the pointer: crosses back over the moving edge = joins the canvas: its
+ *             GROW MOVE; the page menu and toolbar ride with it at one size.
+ *   Support   the puller: crosses back over the moving edge = joins the canvas: their
  *             colour and name tag come in together (240 OUT).
- *   Support   two people, 250 and 560 after the touch (gaps shrink), from edges that
- *             are already canvas and clear of the dock. Typing at a person's pace
- *             (about 100 ms a letter).
- *   Static    everything else, including their logo once it's in.
+ *   Support   the welcomer, then the waver; the welcome holds about two seconds.
+ *   Static    everything else.
  */
 
-type P = [number, number]
+export type Welcome = 'typed' | 'sticker' | 'note'
 
 const WELCOME = 'Welcome to tldraw'
+const NOTE_TEXT = 'Welcome to tldraw!'
 const TEXT_XL = 44 // tldraw's FONT_SIZES.xl for a text shape
 const LEADING = 1.35 // tldraw's TEXT_PROPS.lineHeight
 const TAG_H = 12 * LEADING + 6 // a collaborator's name tag, in UI units (kit.cursor)
+const THEIRS = '#000000' // their world: black, the logo in white
 
-const ENTER = 250 // the pointer comes in
-const REACH = 950
-const GRAB = ENTER + REACH // presses on their logo
-const DRAG = 1300
-const DRAG_DUR = 1500
-const RELEASE = DRAG + DRAG_DUR
-const GROW = 1100
-const AWAY = RELEASE + 150 // the puller steps off the logo…
-const AWAY_DUR = 450
-const DESELECT = AWAY + AWAY_DUR + 50 // …and clicks empty canvas
-const TRAVEL = 850 // a newcomer's trip from the edge
+const ENTER = 120 // the pointer comes in
+const SETTLE = 110 // on the target, before pressing
+const HOLD = 90 // button down before the hand moves (tldraw starts a drag after a few pixels)
+const GROW = 900
 const OUT_START = 6700
 const OUT_DUR = 900
 
 const win = (ms: number, start: number, dur: number) => clamp((ms - start) / dur)
-const pressAt = (ms: number, at: number) => Math.sin(Math.PI * win(ms, at, 110))
-/** Minimum jerk: how a hand moves a mouse from rest to rest. Used for every hand; MOVE is for the camera and the window. */
-const hand = (t: number) => t * t * t * (10 + t * (-15 + 6 * t))
 const textFont = (size: number) => `400 ${size}px 'Shantell Sans', sans-serif`
 
-/** A point along a gentle arc from a to b, bowed sideways by `bend`. */
-function arc(a: P, b: P, bend: number, t: number): P {
-  const c: P = [(a[0] + b[0]) / 2 - (b[1] - a[1]) * bend, (a[1] + b[1]) / 2 + (b[0] - a[0]) * bend]
-  const q = 1 - t
-  return [q * q * a[0] + 2 * q * t * c[0] + t * t * b[0], q * q * a[1] + 2 * q * t * c[1] + t * t * b[1]]
+/**
+ * The logo in white for their black world. Parts of the logo that are white (a letter
+ * knocked out of a badge) become see-through, so a badge stays a badge, reversed.
+ */
+function logoWhite(logo: NonNullable<Env['logo']>, w: number, h: number): HTMLCanvasElement {
+  w = Math.max(1, Math.round(w))
+  h = Math.max(1, Math.round(h))
+  return memo(`white:${idOf(logo)}:${w}:${h}`, () => {
+    const c = makeCanvas(w, h)
+    const x = ctx2d(c)
+    x.imageSmoothingQuality = 'high'
+    x.drawImage(logo.image, 0, 0, w, h)
+    try {
+      const d = x.getImageData(0, 0, w, h)
+      const px = d.data
+      for (let i = 0; i < px.length; i += 4) {
+        const m = Math.min(px[i], px[i + 1], px[i + 2])
+        px[i + 3] = Math.round(px[i + 3] * (1 - clamp((m - 215) / 30)))
+        px[i] = px[i + 1] = px[i + 2] = 255
+      }
+      x.putImageData(d, 0, 0)
+      return c
+    } catch {
+      return logoTinted(logo, w, h, '#ffffff')
+    }
+  })
 }
 
-/** A resting hand is never perfectly still: a few pixels of drift, once `since` has passed. */
-function idle(ms: number, since: number, i: number, S: number): P {
-  const k = win(ms, since, 400)
-  const ph = (ms / 1000) * (0.55 + i * 0.13) + i * 2.1
-  return [k * Math.sin(ph) * 3 * S, k * Math.cos(ph * 0.8) * 2.2 * S]
+/* ---------------------------------------------------------------- the sticker */
+
+// In sticker units; drawn at the canvas zoom. A die-cut sticker: tldraw's blue card,
+// tldraw's mark on a white tile, the words in tldraw's handwriting, a white cut edge.
+const ST = { h: 84, pad: 18, mark: 48, gap: 16, right: 26, font: 36, edge: 8, radius: 22, tilt: -0.07 }
+
+function stickerSize(ctx: Ctx): { w: number; h: number; tw: number } {
+  ctx.save()
+  ctx.font = textFont(ST.font)
+  const tw = ctx.measureText(WELCOME).width
+  ctx.restore()
+  return { w: ST.pad + ST.mark + ST.gap + tw + ST.right + ST.edge * 2, h: ST.h + ST.edge * 2, tw }
 }
+
+/** The sticker centred on (cx, cy) at scale `k`; `lift` 1 = held up off the canvas, 0 = stuck down. */
+function sticker(ctx: Ctx, cx: number, cy: number, k: number, lift: number) {
+  const { w, h } = stickerSize(ctx)
+  ctx.save()
+  ctx.translate(cx, cy)
+  ctx.rotate(ST.tilt)
+  ctx.scale(k, k)
+  const iw = w - ST.edge * 2
+  const ih = h - ST.edge * 2
+  // The cut edge, with the shadow it casts: soft and low when held, tight once stuck.
+  ctx.save()
+  ctx.shadowColor = `rgba(0,0,0,${lerp(0.2, 0.22, lift)})`
+  ctx.shadowBlur = lerp(5, 18, lift) * k
+  ctx.shadowOffsetY = lerp(1.5, 9, lift) * k
+  ctx.fillStyle = '#ffffff'
+  roundRect(ctx, -w / 2, -h / 2, w, h, ST.radius + ST.edge)
+  ctx.fill()
+  ctx.restore()
+  ctx.fillStyle = TL.blue
+  roundRect(ctx, -iw / 2, -ih / 2, iw, ih, ST.radius)
+  ctx.fill()
+  tldrawMark(ctx, -iw / 2 + ST.pad, -ST.mark / 2, ST.mark, '#ffffff', TL.blue)
+  ctx.fillStyle = '#ffffff'
+  ctx.font = textFont(ST.font)
+  ctx.textBaseline = 'middle'
+  ctx.fillText(WELCOME, -iw / 2 + ST.pad + ST.mark + ST.gap, 1)
+  ctx.restore()
+}
+
+/* ---------------------------------------------------------------- the plan */
 
 /** Everything the timeline needs, worked out from the layout. */
-function plan(ctx: Ctx, L: Layout, env: Env) {
-  const { W, H, S, land } = L
+function plan(ctx: Ctx, L: Layout, env: Env, welcome: Welcome) {
+  const { W, H, S, u, land } = L
   const half = land ? W / 2 : H / 2
   // The split's interface size, kept as the window grows: tldraw's UI doesn't scale with its window.
   const ui = uiScale(L.ours.w, S)
   const lb = L.logo!
   const lw = lb.w
   const lh = lb.h
+  const bottom = H - 8 * ui // the toolbar's bottom, once the window is full
+  const trayTop = H - (8 + 48 + 42) * ui
+  // The canvas zoom for a note or a sticker: tldraw's 200-unit note at about a fifth of the frame.
+  const z = (land ? 1.05 : 1.35) * u
 
-  // "Welcome to tldraw": a text shape at the bottom, clear of the toolbar's tray and of
-  // the typist resting just under it (pointer and name tag).
+  // The welcome, centred under the logo.
   const size = TEXT_XL * ui
   ctx.save()
   ctx.font = textFont(size)
   const textW = ctx.measureText(WELCOME).width
   ctx.restore()
   const textH = size * LEADING
-  const trayTop = H - (8 + 48 + 42) * ui
-  const textMid = trayTop - 16 * ui - (10 + 16 + TAG_H) * S - textH / 2
-  const textTop = textMid - textH / 2
+  const st = stickerSize(ctx)
+  const objW = welcome === 'typed' ? textW : welcome === 'note' ? NOTE * z : st.w * z
+  const objH = welcome === 'typed' ? textH : welcome === 'note' ? NOTE * z : st.h * z + objW * Math.abs(Math.sin(ST.tilt))
+  // Under the logo there's room for the puller resting there (pointer and name tag).
+  const gap = (28 + 16 + TAG_H) * S + 16 * ui
+  let P1y: number
+  let objMid: number
+  if (welcome === 'typed') {
+    // As before: the words at the bottom, clear of the tray and of the typist resting under them.
+    objMid = trayTop - 16 * ui - (10 + 16 + TAG_H) * S - textH / 2
+    P1y = Math.min(H / 2, objMid - textH / 2 - gap - lh / 2)
+  } else {
+    // Close under the logo, but never into the toolbar's tray.
+    P1y = H / 2
+    const lowest = trayTop - 20 * ui - objH / 2
+    objMid = Math.min(lowest, P1y + lh / 2 + gap + objH / 2)
+    P1y = Math.min(P1y, objMid - objH / 2 - gap - lh / 2)
+  }
+  const objX = W / 2
   const textLeft = W / 2 - textW / 2
+  const textTop = objMid - textH / 2
 
-  // Their logo, from the middle of their world to the middle of the screen (higher if
-  // the puller resting under it would crowd the welcome).
+  // Their logo, from the middle of their world to the middle of the screen.
   const P0: P = [lb.x + lw / 2, lb.y + lh / 2]
-  const room = textTop - 16 * ui - (28 + 16 + TAG_H) * S
-  const P1: P = [W / 2, Math.min(H / 2, room - lh / 2)]
+  const P1: P = [W / 2, P1y]
   const end: Box = { x: P1[0] - lw / 2, y: P1[1] - lh / 2, w: lw, h: lh }
   // Where the hand holds it, from its centre: past the middle, towards its lower edge, so the
   // name tag the pointer gains on the way in hangs under the logo rather than over its letters.
   const grab: P = land ? [lw * 0.12, lh * 0.4] : [lw * 0.06, lh * 0.4]
-  // The drag bows a little: up in 16:9, right in 9:16, where it keeps the logo clear of the
-  // page menu riding up with the window.
-  const bend = -0.07
-  const logoAtT = (t: number): P => (t < DRAG ? P0 : arc(P0, P1, bend, hand(win(t, DRAG, DRAG_DUR))))
+
+  // The puller: reaches for the logo, settles, presses, drags it in, lets go.
+  const enter: P = land ? [W + 30 * S, H * 0.78] : [W * 0.8, H + 30 * S]
+  const reach = aim(enter, [P0[0] + grab[0], P0[1] + grab[1]], ENTER, { width: Math.min(lw, lh), short: 0.07, side: 0.02, bow: 0.07 })
+  const GRAB = reach.t1 + SETTLE
+  const DRAG = GRAB + HOLD
+  // Placing it in the middle by eye: a touch past, then nudged back.
+  const drag = aim(P0, P1, DRAG, { width: lh, drag: true, short: -0.035, side: -0.012, bow: -0.05 })
+  const RELEASE = drag.t1 + HOLD
+  const logoAtT = (t: number): P => (t < DRAG ? P0 : at(drag, t))
 
   // The window starts growing when the logo touches the line.
   let touch = RELEASE
-  for (let t = DRAG; t <= RELEASE; t += 10) {
+  for (let t = DRAG; t <= RELEASE; t += 5) {
     const c = logoAtT(t)
     if ((land ? c[0] + lw / 2 : c[1] + lh / 2) >= half) {
       touch = t
@@ -121,42 +206,72 @@ function plan(ctx: Ctx, L: Layout, env: Env) {
     t < touch ? half : t < OUT_START ? half * (1 - MOVE(win(t, touch, GROW))) : half * MOVE(win(t, OUT_START, OUT_DUR))
   // The pointer is in the canvas again once it's past the moving edge.
   let cross = RELEASE + GROW
-  for (let t = DRAG; t <= RELEASE + GROW; t += 10) {
-    const c = t < RELEASE ? logoAtT(t) : P1
+  for (let t = DRAG; t <= RELEASE + GROW; t += 5) {
+    const c = logoAtT(Math.min(t, RELEASE))
     if ((land ? c[0] + grab[0] : c[1] + grab[1]) >= edgeAt(t)) {
       cross = t
       break
     }
   }
+  // Then steps off the logo and clicks empty canvas.
+  const awayTo: P = [P1[0] - lw * 0.32, end.y + lh + 28 * S]
+  const away = aim([P1[0] + grab[0], P1[1] + grab[1]], awayTo, RELEASE + 140, { width: 40 * S, short: 0.05 })
+  const DESELECT = away.t1 + SETTLE
 
-  // The people. 0 pulls, 1 types the welcome, 2 waves.
-  const enter: P = land ? [W + 30 * S, H * 0.78] : [W * 0.8, H + 30 * S]
-  const away: P = [P1[0] - lw * 0.32, end.y + lh + 28 * S]
-  // Newcomers come in from edges that are already canvas, and never from under the dock.
-  const typerFrom: P = land ? [W + 30 * S, H * 0.7] : [-30 * S, H * 0.8]
-  const click: P = [textLeft, textMid]
-  const typerRest: P = [textLeft - 2 * S, textTop + textH + 10 * S]
+  // The welcomer (person 1). Newcomers come in from edges that are already canvas, never from under the dock.
+  const r = rng(env.seed + 31)
+  const from1: P = land ? [W + 30 * S, H * 0.7] : [-30 * S, H * 0.8]
+  let t1: Move
+  let pressAt1: number
+  let dropAt = 0
+  let drop: Move | null = null
+  let held: P = [0, 0] // where the hand holds a dragged thing, from its centre
+  let btn: P = [0, 0]
+  let rest1: Move
+  let keys: number[] = []
+  let deselect1: number
+  if (welcome === 'typed') {
+    const click: P = [textLeft, objMid]
+    t1 = aim(from1, click, Math.min(touch + 150, DRAG + 700), { width: 40 * S, bow: land ? 0.1 : -0.1 })
+    pressAt1 = t1.t1 + SETTLE
+    // Click, then step aside to just under the start of the line, so the name tag covers nothing.
+    rest1 = aim(click, [textLeft - 2 * S, textTop + textH + 10 * S], pressAt1 + 160, { width: 30 * S, short: 0.04 })
+  } else {
+    // To the toolbar button, press, drag the thing out and up to under the logo.
+    btn = toolCentre(W / 2, bottom, ui, welcome === 'sticker' ? TOOL.image : TOOL.note)
+    const onBtn: P = [btn[0] + 4 * ui, btn[1] + 5 * ui] // over the icon, a hair low and right, as people do
+    t1 = aim(from1, onBtn, touch + 450, { width: 40 * ui, short: 0.05, side: -0.02, bow: 0.08 })
+    pressAt1 = t1.t1 + SETTLE
+    held = welcome === 'sticker' ? [-st.w * z * 0.3, st.h * z * 0.22] : [-NOTE * z * 0.18, NOTE * z * 0.3]
+    const dropTo: P = [objX + held[0], objMid + held[1]]
+    dropAt = pressAt1 + HOLD
+    drop = aim(onBtn, dropTo, dropAt, { width: objH, drag: true, short: -0.03, side: 0.015, bow: 0.06 })
+    const released = drop.t1 + HOLD
+    // Step off to the right of it, so the name tag covers nothing.
+    const restTo: P = [objX + objW / 2 + 22 * S, objMid + objH * 0.18]
+    rest1 = aim(dropTo, restTo, released + 140, { width: 40 * S, short: 0.04 })
+  }
+  // Typing: a quick typist's bursts, a beat at each space, never metronomic.
+  if (welcome !== 'sticker') {
+    const text = welcome === 'typed' ? WELCOME : NOTE_TEXT
+    let k = welcome === 'typed' ? pressAt1 + 180 : drop!.t1 + HOLD + 260
+    for (const ch of text) {
+      keys.push(k)
+      k += ch === ' ' ? 115 + r() * 40 : 52 + r() * 34
+    }
+    deselect1 = k + 280
+  } else deselect1 = rest1.t1 + SETTLE
+  const released1 = drop ? drop.t1 + HOLD : 0
+
+  // The waver (person 2): comes to the logo's top right and waves.
   const waverFrom: P = land ? [W + 30 * S, H * 0.14] : [W + 30 * S, H * 0.68]
   const waverRest: P = [P1[0] + lw * 0.28, end.y - 42 * S]
-  // As the canvas fills, but no later than 900 into the drag: in 9:16 the logo touches the
-  // line late, and waiting for it would leave the welcome no time to be read.
-  const typerAt = Math.min(touch + 250, DRAG + 900)
-  const waverAt = typerAt + 310
-  const typerArrive = typerAt + TRAVEL
-  // A person's typing: about 100 ms a letter, a beat longer at each space, never metronomic.
-  const r = rng(env.seed + 31)
-  const keys: number[] = []
-  let k = typerArrive + 260
-  for (const ch of WELCOME) {
-    keys.push(k)
-    k += ch === ' ' ? 170 : 80 + r() * 50
-  }
-  const typed = k
-  const typerDeselect = typed + 300
+  const wave = aim(waverFrom, waverRest, touch + (welcome === 'typed' ? 460 : 300), { width: 60 * S, short: 0.06, bow: 0.12 })
 
   // The outro: the canvas pans on sideways by D (a hand-tool pan, in every format, so nothing
   // passes through the dock) while the window shrinks back along its own axis.
-  const nearest = Math.min(end.x, textLeft - 4 * S, away[0] - 4 * S, typerRest[0] - 4 * S, waverRest[0] - 4 * S)
+  const objLeft = welcome === 'typed' ? textLeft : objX - objW / 2 - (welcome === 'sticker' ? 6 * z : 0)
+  const nearest = Math.min(end.x, objLeft - 4 * S, awayTo[0] - 4 * S, at(rest1, Infinity)[0] - 4 * S, waverRest[0] - 4 * S)
   const D = W - nearest + 8 * S
   const shiftAt = (t: number) => D * MOVE(win(t, OUT_START, OUT_DUR))
   // Their logo is back once the canvas copy has gone.
@@ -168,8 +283,10 @@ function plan(ctx: Ctx, L: Layout, env: Env) {
     }
   }
 
-  return { half, ui, lw, lh, size, textW, textH, textTop, textLeft, textMid, P0, P1, end, grab, logoAtT, touch, edgeAt, cross, enter, away, typerFrom, click, typerRest, waverFrom, waverRest, typerAt, waverAt, typerArrive, keys, typed, typerDeselect, shiftAt, back }
+  return { half, ui, z, lw, lh, size, textW, textH, textTop, textLeft, objX, objMid, objW, objH, P0, P1, end, grab, reach, GRAB, DRAG, drag, RELEASE, logoAtT, touch, edgeAt, cross, away, DESELECT, t1, pressAt1, btn, held, dropAt, drop, released1, rest1, keys, deselect1, wave, shiftAt, back }
 }
+
+/* ---------------------------------------------------------------- drawing */
 
 /**
  * A pointer that becomes a collaborator's cursor: `become` 0 is your own pointer
@@ -197,16 +314,18 @@ function becoming(ctx: Ctx, x: number, y: number, S: number, color: string, name
 }
 
 /** A person's selection as everyone else sees it: 1.5px at 70% in their colour, on the shape's bounds. */
-function theirSelection(ctx: Ctx, b: Box, S: number, color: string) {
+function theirSelection(ctx: Ctx, b: Box, S: number, color: string, rot = 0) {
   ctx.save()
   ctx.globalAlpha = 0.7
   ctx.strokeStyle = color
   ctx.lineWidth = 1.5 * S
-  ctx.strokeRect(b.x, b.y, b.w, b.h)
+  ctx.translate(b.x + b.w / 2, b.y + b.h / 2)
+  ctx.rotate(rot)
+  ctx.strokeRect(-b.w / 2, -b.h / 2, b.w, b.h)
   ctx.restore()
 }
 
-export function pullItIn(ctx: Ctx, ms: number, env: Env, L: Layout) {
+export function pullItIn(ctx: Ctx, ms: number, env: Env, L: Layout, welcome: Welcome = 'typed') {
   const { W, H, S, land } = L
   const ui0 = uiScale(L.ours.w, S)
   if (!env.logo || !L.logo) {
@@ -217,72 +336,95 @@ export function pullItIn(ctx: Ctx, ms: number, env: Env, L: Layout) {
     madeWith(ctx, W, H, ui0)
     return
   }
-  const G = plan(ctx, L, env)
-  const { ui, lw, lh, P1, grab } = G
-  const people = crew(env)
-  const [puller, typer, waver] = people
+  const G = plan(ctx, L, env, welcome)
+  const { ui, z, lw, lh, P1, grab } = G
+  const [puller, welcomer, waver] = crew(env)
 
-  // The two worlds: theirs white, tldraw's window wherever its edge is.
+  // The two worlds: theirs black, tldraw's window wherever its edge is.
   const e = G.edgeAt(ms)
   const view: Box = land ? { x: e, y: 0, w: W - e, h: H } : { x: 0, y: e, w: W, h: H - e }
-  ctx.fillStyle = '#ffffff'
+  const outside: Box = land ? { x: 0, y: 0, w: e, h: H } : { x: 0, y: 0, w: W, h: e }
+  ctx.fillStyle = THEIRS
   ctx.fillRect(0, 0, W, H)
   ctx.fillStyle = TL.canvas // tldraw's default canvas: no grid
   ctx.fillRect(view.x, view.y, view.w, view.h)
-  if (e > 0.5) {
-    const hair = Math.max(1, L.u)
-    ctx.fillStyle = '#e4e4e7'
-    if (land) ctx.fillRect(e - hair / 2, 0, hair, H)
-    else ctx.fillRect(0, e - hair / 2, W, hair)
-  }
 
   const d = G.shiftAt(ms)
   const sh = (p: P): P => [p[0] + d, p[1]]
+  const clip = (b: Box) => {
+    ctx.beginPath()
+    ctx.rect(b.x, b.y, b.w, b.h)
+    ctx.clip()
+  }
+  /** Their logo at c: in its colours inside tldraw's window, white outside it. */
   const drawLogo = (c: P, alpha = 1, scale = 1) => {
-    ctx.save()
-    ctx.globalAlpha *= alpha
-    ctx.translate(c[0], c[1])
-    ctx.scale(scale, scale)
-    ctx.drawImage(logoAt(env.logo!, lw, lh), -lw / 2, -lh / 2)
-    ctx.restore()
+    const dl = (img: HTMLCanvasElement, b: Box) => {
+      if (b.w <= 0 || b.h <= 0) return
+      ctx.save()
+      clip(b)
+      ctx.globalAlpha *= alpha
+      ctx.translate(c[0], c[1])
+      ctx.scale(scale, scale)
+      ctx.drawImage(img, -lw / 2, -lh / 2)
+      ctx.restore()
+    }
+    dl(logoAt(env.logo!, lw, lh), view)
+    dl(logoWhite(env.logo!, lw, lh), outside)
   }
 
   // The puller: your own pointer until it's back in the canvas, then a collaborator.
   let pc: P | null = null
-  if (ms >= ENTER && ms < GRAB) pc = arc(G.enter, [G.P0[0] + grab[0], G.P0[1] + grab[1]], 0.12, hand(win(ms, ENTER, REACH)))
-  else if (ms >= GRAB && ms < RELEASE) {
+  if (ms >= ENTER && ms < G.DRAG) pc = at(G.reach, ms)
+  else if (ms >= G.DRAG && ms < G.RELEASE) {
     const c = G.logoAtT(ms)
     pc = [c[0] + grab[0], c[1] + grab[1]]
-  } else if (ms >= RELEASE) {
-    const from: P = [P1[0] + grab[0], P1[1] + grab[1]]
-    const a = arc(from, G.away, 0.1, hand(win(ms, AWAY, AWAY_DUR)))
-    const b = idle(ms, DESELECT + 200, 0, S)
+  } else if (ms >= G.RELEASE) {
+    const a = at(G.away, ms)
+    const b = drift(ms, G.DESELECT + 200, 0, S)
     pc = sh([a[0] + b[0], a[1] + b[1]])
   }
   const become = OUT(win(ms, G.cross, 240))
-  const pullerPress = pressAt(ms, GRAB - 40) + pressAt(ms, DESELECT - 40)
+  const pullerPress = press(ms, G.GRAB) + press(ms, G.DESELECT)
+
+  // The welcomer's hand.
+  let wc: P | null = null
+  if (ms >= G.t1.t0) {
+    wc = ms < G.rest1.t0 ? (G.drop && ms >= G.dropAt ? at(G.drop, ms) : at(G.t1, ms)) : at(G.rest1, ms)
+    const b = drift(ms, G.rest1.t1 + 300, 1, S)
+    wc = sh([wc[0] + b[0], wc[1] + b[1]])
+  }
+  const welcomerPress = press(ms, G.pressAt1) + press(ms, G.deselect1)
+
+  // A note or sticker in the hand: centred off the hand by `held`; on the canvas once let go.
+  let thing: P | null = null
+  let lift = 0
+  if (G.drop && ms >= G.dropAt) {
+    const h = ms < G.released1 ? at(G.drop, ms) : at(G.drop, Infinity)
+    thing = sh([h[0] - G.held[0], h[1] - G.held[1]])
+    lift = ms < G.released1 ? 1 : 1 - OUT(win(ms, G.released1, 320))
+  }
+  const dragging = thing !== null && ms < G.released1
+  const thingSelected = thing !== null && ms < G.deselect1
 
   // Canvas content, inside tldraw's window.
   ctx.save()
-  ctx.beginPath()
-  ctx.rect(view.x, view.y, view.w, view.h)
-  ctx.clip()
+  clip(view)
 
   if (ms >= OUT_START) drawLogo(sh(P1))
   // The puller's selection, from the moment they're a collaborator until they click away.
-  if (ms >= G.cross && ms < DESELECT) {
-    const c = G.logoAtT(Math.min(ms, RELEASE))
+  if (ms >= G.cross && ms < G.DESELECT) {
+    const c = G.logoAtT(Math.min(ms, G.RELEASE))
     theirSelection(ctx, { x: c[0] - lw / 2, y: c[1] - lh / 2, w: lw, h: lh }, S, puller.color)
   }
 
-  // "Welcome to tldraw", typed by a person, letter by letter.
-  if (ms >= G.typerArrive) {
+  if (welcome === 'typed' && ms >= G.pressAt1) {
+    // "Welcome to tldraw", typed by a person, letter by letter.
     const n = G.keys.filter((t) => ms >= t).length
     const shown = WELCOME.slice(0, n)
     ctx.save()
     ctx.font = textFont(G.size)
     const w = ctx.measureText(shown).width
-    const [tx, ty] = sh([G.textLeft, G.textMid])
+    const [tx, ty] = sh([G.textLeft, G.objMid])
     if (n) {
       ctx.fillStyle = TL.black
       ctx.textAlign = 'left'
@@ -290,32 +432,31 @@ export function pullItIn(ctx: Ctx, ms: number, env: Env, L: Layout) {
       ctx.fillText(shown, tx, ty)
     }
     ctx.restore()
-    if (ms < G.typerDeselect) theirSelection(ctx, { x: tx, y: ty - G.textH / 2, w: Math.max(w, 4 * ui), h: G.textH }, S, typer.color)
+    if (ms < G.deselect1) theirSelection(ctx, { x: tx, y: ty - G.textH / 2, w: Math.max(w, 4 * ui), h: G.textH }, S, welcomer.color)
+  }
+  if (welcome === 'note' && thing) {
+    // A tldraw note: under the toolbar as it comes out of it, as shapes are.
+    const n = G.keys.filter((t) => ms >= t).length
+    const p: Person = { color: welcomer.color, name: welcomer.name, fill: DEFAULT_NOTE, text: NOTE_TEXT, lift: 0.8, from: [0, 0], rest: [0, 0], bend: 0 }
+    drawNote(ctx, thing[0], thing[1], z, p, NOTE_TEXT.slice(0, n), 1 - lift, 1)
+    if (thingSelected) theirSelection(ctx, { x: thing[0] - (NOTE * z) / 2, y: thing[1] - (NOTE * z) / 2, w: NOTE * z, h: NOTE * z }, S, welcomer.color)
+  }
+  if (welcome === 'sticker' && thing && !dragging) {
+    sticker(ctx, thing[0], thing[1], z * lerp(1, 1.035, lift), lift)
+    if (thingSelected) theirSelection(ctx, { x: thing[0] - (G.objW - 0) / 2, y: thing[1] - (stickerSize(ctx).h * z) / 2, w: G.objW, h: stickerSize(ctx).h * z }, S, welcomer.color, ST.tilt)
   }
 
-  // The newcomers.
-  if (ms >= G.typerAt) {
-    let p: P
-    if (ms < G.typerArrive) p = arc(G.typerFrom, G.click, land ? 0.14 : -0.14, hand(win(ms, G.typerAt, TRAVEL))) // bowed away from the dock
-    else {
-      // Click, then step aside to just under the start of the line, so the name tag covers nothing.
-      p = arc(G.click, G.typerRest, 0.1, hand(win(ms, G.typerArrive + 140, 480)))
-      const b = idle(ms, G.typerArrive + 700, 1, S)
-      p = [p[0] + b[0], p[1] + b[1]]
-    }
-    p = sh(p)
-    cursor(ctx, p[0], p[1], S, typer.color, typer.name, pressAt(ms, G.typerArrive - 40) + pressAt(ms, G.typerDeselect - 40))
-  }
-  if (ms >= G.waverAt) {
-    const arrive = G.waverAt + TRAVEL
-    let p = arc(G.waverFrom, G.waverRest, 0.16, hand(win(ms, G.waverAt, TRAVEL)))
+  // The newcomers on the canvas.
+  if (welcome === 'typed' && wc) cursor(ctx, wc[0], wc[1], S, welcomer.color, welcomer.name, welcomerPress)
+  if (ms >= G.wave.t0) {
+    let p = at(G.wave, ms)
     // Hello: the quick side-to-side shake people give a cursor, dying away.
-    const f = win(ms, arrive + 80, 700)
+    const f = win(ms, G.wave.t1 + 80, 700)
     if (f > 0 && f < 1) {
       const amp = (1 - f) * (1 - f) * 10 * S
       p = [p[0] + Math.sin(f * Math.PI * 2 * 2.5) * amp, p[1] + Math.sin(f * Math.PI * 2 * 2.5 + 0.6) * amp * 0.25]
     }
-    const b = idle(ms, arrive + 800, 2, S)
+    const b = drift(ms, G.wave.t1 + 800, 2, S)
     p = sh([p[0] + b[0], p[1] + b[1]])
     cursor(ctx, p[0], p[1], S, waver.color, waver.name)
   }
@@ -330,10 +471,31 @@ export function pullItIn(ctx: Ctx, ms: number, env: Env, L: Layout) {
     drawLogo(G.P0, t, lerp(0.97, 1, t))
   }
 
-  // tldraw's interface rides with its window.
+  // tldraw's interface rides with its window. The welcomer's button shows tldraw's hover, then press.
+  let hover = -1
+  let pressed = false
+  if (welcome !== 'typed' && wc) {
+    const tb = toolCentre(view.x + view.w / 2, H - 8 * ui, ui, welcome === 'sticker' ? TOOL.image : TOOL.note)
+    if (Math.abs(wc[0] - tb[0]) < 24 * ui && Math.abs(wc[1] - tb[1]) < 24 * ui) {
+      hover = welcome === 'sticker' ? TOOL.image : TOOL.note
+      pressed = ms >= G.pressAt1 && ms < G.released1
+    }
+  }
   pageMenu(ctx, view.x + 12 * ui, view.y + 12 * ui, ui)
-  toolbar(ctx, view.x + view.w / 2, H - 8 * ui, ui, TOOL.select)
+  toolbar(ctx, view.x + view.w / 2, H - 8 * ui, ui, TOOL.select, 1, false, { hover, pressed })
   madeWith(ctx, W, H, ui)
+
+  // A sticker in the hand comes up out of the toolbar, over it, growing from the button's size.
+  if (welcome === 'sticker' && thing && dragging) {
+    const grow = OUT(win(ms, G.dropAt, 200))
+    const h = at(G.drop!, ms)
+    // While it grows, it grows from the hand, so the hand stays on the same spot of it.
+    const k = lerp(0.12, 1, grow)
+    const c: P = [h[0] - G.held[0] * k, h[1] - G.held[1] * k]
+    sticker(ctx, c[0], c[1], z * 1.035 * k, lift)
+  }
+  // The welcomer works the toolbar, so their pointer shows over it.
+  if (welcome !== 'typed' && wc) cursor(ctx, wc[0], wc[1], S, welcomer.color, welcomer.name, welcomerPress)
 
   // Your own pointer is the system's: above everything, until it joins the canvas.
   if (pc && become <= 0) becoming(ctx, pc[0], pc[1], S, puller.color, puller.name, 0, pullerPress)

@@ -58,7 +58,7 @@ export const split: Direction = {
   note: 'split-pattern screen (from your voice note)',
   idea: 'Their half is plain white with their logo and nothing else. Our half is a tldraw canvas where the making happens: a sketch handed across the line, or a team building beside it.',
   combines: 'ink (tldraw’s own reveal), multiplayer cursors, sticky notes',
-  variants: ['Hands it across', 'Busy building', 'Pull it in'],
+  variants: ['Hands it across', 'Busy building', 'Pull it in: typed', 'Pull it in: sticker', 'Pull it in: sticky note'],
   shortlisted: true, // Sakshi, 5 Dec: one of the final three
   draw,
 }
@@ -783,7 +783,8 @@ function drawRect(ctx: Ctx, a: [number, number], b: [number, number], size: numb
 function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
   const ms = (((p % 1) + 1) % 1) * LOOP
   const L = layout(W, H, env)
-  if (env.variant === 2) return pullItIn(ctx, ms, env, L) // draws its own worlds and interface: tldraw's window moves
+  // Pull it in draws its own worlds and interface (tldraw's window moves); three ways to say welcome.
+  if (env.variant >= 2) return pullItIn(ctx, ms, env, L, (['typed', 'sticker', 'note'] as const)[env.variant - 2])
   background(ctx, L)
   const traced = env.logo && L.sketch && inkAt(env, L.sketch.w, L.sketch.h).loops.length > 0
   if (env.variant === 0) {
