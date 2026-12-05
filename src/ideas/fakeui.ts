@@ -17,15 +17,19 @@
  * kind of customer it's welcoming. Drawn on (8) and comments (3) are tldraw's
  * own, not fake UI: comments are drawn by `drawComment` below.
  *
+ * Round 4, hers: no plan (the floor plan was "too specific"; keep it generic, a
+ * chart, a graph), and a comment's words fit the card it's on ("how can a floor
+ * plan be shipped?").
+ *
  * The look: white cards, grey bars where words would be, and one accent, the
  * customer's colour (darkened when it's too light to read on white). Each card is
  * drawn to any size, so the grid decides its shape. A few things move a little
  * (a chart's hover point, a caret, a video's progress), each periodic in 8 s.
  */
-import { TAU, mixHex, roundRect, type Ctx } from '../lab/kit'
+import { TAU, ctx2d, makeCanvas, memo, mixHex, roundRect, type Ctx } from '../lab/kit'
 
 export type Category = 'images' | 'text' | 'graphs'
-export type Kind = 'picture' | 'video' | 'screen' | 'plan' | 'chat' | 'doc' | 'chart' | 'tasks' | 'slides' | 'flow' | 'table'
+export type Kind = 'picture' | 'video' | 'screen' | 'chat' | 'doc' | 'chart' | 'tasks' | 'slides' | 'flow' | 'table'
 
 export interface Card {
   kind: Kind
@@ -43,7 +47,6 @@ const c = (cat: Category, kind: Kind, variant: string, spans: [number, number][]
 const CARDS: Record<Category, Card[]> = {
   images: [
     c('images', 'picture', 'plain', [[2, 2], [1, 1], [1, 2]], 1),
-    c('images', 'plan', 'floor', [[2, 2], [1, 1]], 1.25),
     c('images', 'video', 'clip', [[2, 1]], 16 / 9),
     c('images', 'screen', 'phone', [[1, 2]], 0.5),
     c('images', 'picture', 'caption', [[1, 2], [1, 1]], 0.78),
@@ -75,12 +78,30 @@ export function cardsFor(cats: Category[]): Card[] {
   return out
 }
 
-/** tldraw's comments on the cards: generic words, no one's real work. */
-export const COMMENTS: [string, string, string][] = [
-  ['Maya', 'ship it', '2m'],
-  ['Sam', 'love this', '6m'],
-  ['Jo', 'v2 next week?', '1h'],
+/** tldraw's comments on the cards: who and when; the words come from the card (`commentOn`). */
+export const COMMENTS: [string, string][] = [
+  ['Maya', '2m'],
+  ['Sam', '6m'],
+  ['Jo', '1h'],
 ]
+
+/** Generic words that fit the card they're left on, no one's real work. */
+const WORDS: Record<Kind, string> = {
+  picture: 'love this',
+  video: 'love this one',
+  screen: 'ship it',
+  slides: 'looks great',
+  chat: 'nice prompt',
+  doc: 'v2 next week?',
+  tasks: 'on it',
+  chart: 'nice jump here',
+  flow: 'add a step here?',
+  table: 'numbers look right',
+}
+
+export function commentOn(card: Card): string {
+  return WORDS[card.kind]
+}
 
 /* ---------------------------------------------------------------- colour */
 
@@ -150,17 +171,45 @@ function width(ctx: Ctx, s: string, font: string): number {
   return ctx.measureText(s).width
 }
 
+/**
+ * A card's soft shadow, blurred once per size and kept: canvas shadows are blurred
+ * again on every frame, and the cards' were most of a frame's cost. In screen px,
+ * `pad` round the card.
+ */
+function shadowSprite(w: number, h: number, r: number, blur: number, color: string): { c: HTMLCanvasElement; pad: number } {
+  w = Math.max(1, Math.round(w))
+  h = Math.max(1, Math.round(h))
+  const b = Math.round(blur * 4) / 4
+  return memo(`card-shadow:${w}:${h}:${Math.round(r)}:${b}:${color}`, () => {
+    const pad = Math.ceil(b * 1.6) + 2
+    const c = makeCanvas(w + 2 * pad, h + 2 * pad)
+    const x = ctx2d(c)
+    // The card itself is drawn off the canvas; only its shadow lands on it.
+    const off = w + 4 * pad
+    x.shadowColor = color
+    x.shadowBlur = b
+    x.shadowOffsetX = off
+    x.fillStyle = '#000000'
+    x.beginPath()
+    x.roundRect(pad - off, pad, w, h, Math.min(r, w / 2, h / 2))
+    x.fill()
+    return { c, pad }
+  })
+}
+
 /** A card: white, rounded, with tldraw-like depth; a hairline only on the grey canvas. */
 function panel(ctx: Ctx, w: number, h: number, look: Look, fill = '#ffffff', r = 14) {
+  // The card's corner and scale on screen (cards are only ever moved and scaled).
+  const m = ctx.getTransform()
+  const sp = shadowSprite(w * m.a, h * m.d, r * m.a, (look.onBrand ? 24 : 16) * S, look.onBrand ? 'rgba(0,0,0,0.14)' : 'rgba(17,24,39,0.07)')
   ctx.save()
-  ctx.shadowColor = look.onBrand ? 'rgba(0,0,0,0.14)' : 'rgba(17,24,39,0.07)'
-  ctx.shadowBlur = (look.onBrand ? 24 : 16) * S
-  ctx.shadowOffsetY = (look.onBrand ? 8 : 3) * S
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.drawImage(sp.c, m.e - sp.pad, m.f - sp.pad + (look.onBrand ? 8 : 3) * S)
+  ctx.restore()
   ctx.fillStyle = fill
   ctx.beginPath()
   roundRect(ctx, 0, 0, w, h, r)
   ctx.fill()
-  ctx.restore()
   if (!look.onBrand && fill === '#ffffff') {
     ctx.strokeStyle = 'rgba(17,24,39,0.07)'
     ctx.lineWidth = 1
@@ -254,7 +303,7 @@ export function drawCard(ctx: Ctx, card: Card, x: number, y: number, w: number, 
 
 type Drawer = (ctx: Ctx, w: number, h: number, look: Look, v: string, t: number) => void
 
-const DRAW: Record<Kind, Drawer> = { picture: pictureCard, video, screen, plan, chat, doc, chart, tasks, slides, flow, table }
+const DRAW: Record<Kind, Drawer> = { picture: pictureCard, video, screen, chat, doc, chart, tasks, slides, flow, table }
 
 const PAD = 18
 
@@ -351,77 +400,6 @@ function web(ctx: Ctx, w: number, h: number, look: Look) {
   bar(ctx, x, y0 + 61, (half - 20) * 0.62)
   if (y0 + 82 + 26 < h) block(ctx, x, y0 + 80, 76, 26, 13, look.accent)
   picture(ctx, half + 10, top + 42, w - half - 10 - PAD, h - top - 42 - PAD, 10, look)
-}
-
-/* --- a plan: rooms, doors, a dimension line, one room picked out */
-
-function plan(ctx: Ctx, w: number, h: number, look: Look) {
-  panel(ctx, w, h, look)
-  const k = Math.min(w, h) / 240
-  const m = 26 * k
-  const x0 = m
-  const y0 = m + 14 * k
-  const x1 = w - m
-  const y1 = h - m
-  const pw = x1 - x0
-  const ph = y1 - y0
-  const xa = x0 + pw * 0.58
-  const yb = y0 + ph * 0.52
-  // One room picked out.
-  block(ctx, xa, y0, x1 - xa, yb - y0, 0, look.tint)
-  const wall = '#aeb3bb'
-  ctx.lineCap = 'square'
-  ctx.strokeStyle = wall
-  // Outer walls, with a door gap at the bottom.
-  ctx.lineWidth = 4 * k
-  const gap = 34 * k
-  const dx = x0 + pw * 0.22
-  ctx.beginPath()
-  ctx.moveTo(dx, y1)
-  ctx.lineTo(x0, y1)
-  ctx.lineTo(x0, y0)
-  ctx.lineTo(x1, y0)
-  ctx.lineTo(x1, y1)
-  ctx.lineTo(dx + gap, y1)
-  ctx.stroke()
-  // Inner walls, with their own doors.
-  ctx.lineWidth = 2.5 * k
-  ctx.beginPath()
-  ctx.moveTo(xa, y0)
-  ctx.lineTo(xa, yb - gap)
-  ctx.moveTo(xa, yb)
-  ctx.lineTo(xa, y1)
-  ctx.moveTo(xa, yb)
-  ctx.lineTo(x1 - gap, yb)
-  ctx.moveTo(x0, y0 + ph * 0.42)
-  ctx.lineTo(x0 + pw * 0.3, y0 + ph * 0.42)
-  ctx.stroke()
-  // Door swings: thin quarter circles.
-  ctx.lineWidth = 1.2 * k
-  ctx.strokeStyle = '#c9cdd3'
-  ctx.beginPath()
-  ctx.moveTo(dx + gap, y1)
-  ctx.arc(dx, y1, gap, 0, -Math.PI / 2, true)
-  ctx.lineTo(dx, y1)
-  ctx.moveTo(xa, yb)
-  ctx.arc(xa, yb, gap, -Math.PI / 2, -Math.PI, true)
-  ctx.moveTo(x1, yb)
-  ctx.arc(x1 - gap, yb, gap, 0, Math.PI / 2)
-  ctx.stroke()
-  // The dimension line above, with its ticks and a label's bar.
-  const dy = y0 - 14 * k
-  ctx.strokeStyle = '#c9cdd3'
-  ctx.lineWidth = 1 * k
-  ctx.beginPath()
-  ctx.moveTo(x0, dy)
-  ctx.lineTo(x1, dy)
-  ctx.moveTo(x0, dy - 5 * k)
-  ctx.lineTo(x0, dy + 5 * k)
-  ctx.moveTo(x1, dy - 5 * k)
-  ctx.lineTo(x1, dy + 5 * k)
-  ctx.stroke()
-  block(ctx, (x0 + x1) / 2 - 18 * k, dy - 5 * k, 36 * k, 10 * k, 5 * k, '#ffffff')
-  bar(ctx, (x0 + x1) / 2 - 13 * k, dy - 2.5 * k, 26 * k, 5 * k, TITLE)
 }
 
 /* --- a chat with an AI: a question, an answer, the box to write in */

@@ -41,7 +41,7 @@ import type { PreparedLogo } from '../lib/logo'
 import { TL, clamp, idOf, lerp, logoAt, logoTinted, memo, rgbToHex, rng, hash, smooth, type Ctx } from '../lab/kit'
 import { LOOP, multiValue, pointerMove, throwPan, throwRelease, type Idea, type IdeaEnv, type KnobValues } from './idea'
 import { STYLE_PANEL_W, TOOL, TOOLBAR_WIDTH, madeWith, stylePanel, toolbar } from './tlui'
-import { COMMENTS, cardsFor, drawCard, drawComment, lookFor, type Card, type Category } from './fakeui'
+import { COMMENTS, cardsFor, commentOn, drawCard, drawComment, lookFor, type Card, type Category } from './fakeui'
 import { handCursor } from './guides'
 
 export const canvasful: Idea = {
@@ -115,6 +115,13 @@ const DRAGS: Record<string, [number, number][]> = {
 /** How long the hand pulls before it lets go (it lets go 60% through), and the glide after it. */
 const STROKE = 1.05
 const GLIDE_TAU = 0.3
+/** After its last drag the hand waits, then leaves between these times, once the mask is open. */
+const LEAVE: [number, number] = [5.75, 6.45]
+/**
+ * The mask follows the drag through a spring (critically damped, this stiffness in
+ * rad/s), so it eases in and out instead of snapping at the drag's top speed.
+ */
+const MASK_SPRING = 9
 
 /* ---------------------------------------------------------------- the world */
 
@@ -349,6 +356,10 @@ function one(Wu: number, Hu: number, lock: Lockup, cards: Card[]): World {
     }
     return (((ca + 2 * cb) % m) + m) % m
   }
+  // Hers (round 4): the thing the camera rests on is generic, a simple chart, the same
+  // for every customer for now (it was a floor plan for everyone, "too specific").
+  const lead = cards.findIndex((c) => c.kind === 'chart' && c.variant === 'line')
+  given.set('1,1', lead >= 0 ? lead : 0)
   for (let b = -8; b <= 8; b++) {
     for (let a = -8; a <= 8; a++) {
       const [ca, cb] = canon(a, b)
@@ -362,7 +373,7 @@ function one(Wu: number, Hu: number, lock: Lockup, cards: Card[]): World {
         const [la, lb] = canon(ca + 1, cb)
         if (lb === 0 && la === 0) continue
       }
-      const ci = pickFor(ca, cb)
+      const ci = key === '1,1' ? given.get(key)! : pickFor(ca, cb)
       given.set(key, ci)
       const card = cards[ci]
       // Its own shape, as big as the slot allows.
@@ -403,6 +414,32 @@ function masked(f: number, wd: World, W: number, H: number, u: number): number {
   return smooth(clamp(d / out))
 }
 
+/** The mask over the loop: `masked` followed by a spring, worked out once per world at 240 Hz. */
+function maskCurve(wd: World, W: number, H: number, u: number, layout: string): Float32Array {
+  return memo(`canvas-mask:${idOf(wd)}:${layout}`, () => {
+    const hz = 240
+    const n = LOOP * hz
+    const out = new Float32Array(n + 1)
+    const w = MASK_SPRING
+    let x = 0
+    let v = 0
+    for (let i = 0; i <= n; i++) {
+      const target = masked(travel(i / hz, layout), wd, W, H, u)
+      v += (w * w * (target - x) - 2 * w * v) / hz
+      x += v / hz
+      out[i] = clamp(x)
+    }
+    return out
+  })
+}
+
+function maskAt(t: number, wd: World, W: number, H: number, u: number, layout: string): number {
+  const c = maskCurve(wd, W, H, u, layout)
+  const i = (t / LOOP) * (c.length - 1)
+  const a = Math.floor(i)
+  return a >= c.length - 1 ? c[c.length - 1] : c[a] + (c[a + 1] - c[a]) * (i - a)
+}
+
 /**
  * tldraw's hand: it comes in, presses (the hand closes), pulls the canvas with it,
  * lets go and drifts a little as hands do, then goes back for the next drag or
@@ -411,21 +448,41 @@ function masked(f: number, wd: World, W: number, H: number, u: number): number {
 function hand(tau: number, W: number, H: number, u: number, P: [number, number], layout: string): { x: number; y: number; closed: boolean } | null {
   const drags = DRAGS[layout] ?? DRAGS.many
   const N = drags.length
-  const grabs: [number, number][] = [
-    [W * 0.34, H * 0.32],
-    [W * 0.3, H * 0.28],
-  ]
   const away: [number, number] = [W + 60 * u, H * 0.78]
   // The canvas moves the opposite way to the camera, and the pressed hand moves with it.
   const shift = (i: number, s: number): [number, number] => {
     const g = throwPan(s, drags[i][0], STROKE, drags[i][1], GLIDE_TAU) / N
     return [-P[0] * g * u, -P[1] * g * u]
   }
+  // Hers: the hand stays inside the mask while it drags. Each stroke, from the press
+  // to the end of its drift, is centred in the mask (the second a little up and to
+  // the left of the first), then kept clear of its edges.
+  const strokeOf = (i: number): [number, number] => {
+    const rel = throwRelease(drags[i][0], STROKE)
+    const R = shift(i, rel)
+    const R0 = shift(i, rel - 0.01)
+    const k = 0.09 * (1 - Math.exp(-0.3 / 0.09))
+    return [R[0] + ((R[0] - R0[0]) / 0.01) * k, R[1] + ((R[1] - R0[1]) / 0.01) * k]
+  }
+  const inset = (1 - WINDOW) / 2
+  const M = 40 * u
+  const fit = (g: number, d: number, lo: number, hi: number) => {
+    const a = lo - Math.min(0, d)
+    const b = hi - Math.max(0, d)
+    return a <= b ? clamp(g, a, b) : (a + b) / 2
+  }
+  const grabs = drags.map((_, i): [number, number] => {
+    const d = strokeOf(i)
+    return [
+      fit(W / 2 - d[0] / 2 - i * 0.03 * W, d[0], W * inset + M, W * (1 - inset) - M),
+      fit(H / 2 - d[1] / 2 - i * 0.03 * H, d[1], H * inset + M, H * (1 - inset) - M),
+    ]
+  })
   const ends: [number, number][] = []
   for (let i = 0; i < N; i++) {
     const [s] = drags[i]
     const rel = throwRelease(s, STROKE)
-    const g0 = grabs[i % grabs.length]
+    const g0 = grabs[i]
     const at = (x: number): [number, number] => {
       const d = shift(i, x)
       return [g0[0] + d[0], g0[1] + d[1]]
@@ -460,9 +517,11 @@ function hand(tau: number, W: number, H: number, u: number, P: [number, number],
       return { x, y, closed: false }
     }
     if (i === N - 1) {
-      const leave = rel + 1.1
-      if (tau >= leave) return null
-      const [x, y] = pointerMove(tau, rel + 0.3, leave, ends[i], away, 0.1)
+      // It rests until the mask has opened, then leaves, so it never crosses the black.
+      const from = Math.max(rel + 0.3, LEAVE[0])
+      if (tau < from) return { x: ends[i][0], y: ends[i][1], closed: false }
+      if (tau >= LEAVE[1]) return null
+      const [x, y] = pointerMove(tau, from, LEAVE[1], ends[i], away, 0.1)
       return { x, y, closed: false }
     }
   }
@@ -493,7 +552,7 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: IdeaEnv) {
   const f = travel(t, knobs.layout)
 
   // Her flow: away from the welcome, the canvas is seen through a mask on tldraw's black.
-  const e = wd ? masked(f, wd, W, H, u) : 0
+  const e = wd ? maskAt(t, wd, W, H, u, knobs.layout) : 0
   const inset = (1 - WINDOW) / 2
   const win = { x: W * inset * e, y: H * inset * e, w: W * (1 - 2 * inset * e), h: H * (1 - 2 * inset * e) }
   if (e > 0) {
@@ -576,8 +635,8 @@ function scene(ctx: Ctx, W: number, H: number, u: number, t: number, f: number, 
 
   // tldraw's comments sit above the shapes, as its overlay does.
   for (const [x, y, it] of comments) {
-    const [who, words, when] = COMMENTS[it.comment % COMMENTS.length]
-    drawComment(ctx, sx(x + it.w * 0.86), sy(y + Math.min(it.h * 0.22, 70)), u, who, words, when, COMMENTERS[it.comment % COMMENTERS.length], it.open)
+    const [who, when] = COMMENTS[it.comment % COMMENTS.length]
+    drawComment(ctx, sx(x + it.w * 0.86), sy(y + Math.min(it.h * 0.22, 70)), u, who, commentOn(it.card), when, COMMENTERS[it.comment % COMMENTERS.length], it.open)
   }
 }
 
