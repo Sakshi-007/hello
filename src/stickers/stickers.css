@@ -41,13 +41,7 @@
   color: #9a9893;
 }
 
-.stk-word {
-  display: grid;
-  grid-template-columns: 1fr 96px;
-  gap: 6px;
-}
-.stk-word input,
-.stk-side select {
+.stk-input {
   font: inherit;
   min-width: 0;
   padding: 7px 9px;
@@ -56,10 +50,36 @@
   background: #fff;
   color: inherit;
 }
-.stk-word input:focus,
-.stk-side select:focus {
+.stk-input:focus {
   outline: 2px solid #3182ed;
   outline-offset: -1px;
+}
+
+/* Word sets to try: small chips under the inputs. */
+.stk-sets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+.stk-chip {
+  all: unset;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: #55534f;
+  background: #e6e4df;
+  cursor: pointer;
+}
+.stk-chip:hover {
+  color: #1a1a1a;
+}
+.stk-chip.on {
+  background: #1a1a1a;
+  color: #fff;
+}
+.stk-chip:focus-visible {
+  outline: 2px solid #3182ed;
 }
 
 .stk-seg {
@@ -133,17 +153,11 @@
   justify-content: center;
   padding: 24px;
 }
-.stk-stage.canvas {
-  align-items: center;
-}
 .stk-frame {
   position: relative;
   width: 100%;
-  max-width: calc((100vh - 48px) * 16 / 9);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
-}
-.stk-stage.sheet .stk-frame {
   max-width: 1400px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
 }
 .stk-frame canvas {
   display: block;

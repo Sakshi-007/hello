@@ -9,6 +9,8 @@
  */
 import { type Art, type Colours, type Material } from './designs'
 import { type Ctx } from '../lab/kit'
+import paperUrl from './textures/paper-001.jpg'
+import smudgesUrl from './textures/smudges-003.jpg'
 
 const TAU = Math.PI * 2
 
@@ -28,6 +30,7 @@ export interface Baked {
   /** Blurred copies of the cut: contact, key, ambient. */
   shadows: { c: HTMLCanvasElement; pad: number }[]
   material: Material
+  seed: number
 }
 
 function canvas(w: number, h: number): [HTMLCanvasElement, Ctx] {
@@ -36,6 +39,52 @@ function canvas(w: number, h: number): [HTMLCanvasElement, Ctx] {
   c.height = Math.max(1, Math.ceil(h))
   return [c, c.getContext('2d', { willReadFrequently: true })!]
 }
+
+/* ---------------------------------------------------------------- scanned textures */
+
+/**
+ * Two CC0 scans from ambientCG (see textures/README.md), in grey: white paper's tooth
+ * (Paper001) and the smudges a hand leaves on a glossy surface (SurfaceImperfections003).
+ * They tile, so a sticker reads them from its own spot, wrapping round.
+ */
+interface Tex {
+  w: number
+  h: number
+  /** Grey levels, 0–255. */
+  v: Uint8ClampedArray
+  mean: number
+}
+
+let paperTex: Tex | null = null
+let smudgeTex: Tex | null = null
+
+async function loadTex(url: string): Promise<Tex> {
+  const img = new Image()
+  img.src = url
+  await img.decode()
+  const [, g] = canvas(img.naturalWidth, img.naturalHeight)
+  g.drawImage(img, 0, 0)
+  const d = g.getImageData(0, 0, img.naturalWidth, img.naturalHeight).data
+  const v = new Uint8ClampedArray(d.length / 4)
+  let sum = 0
+  for (let i = 0; i < v.length; i++) sum += v[i] = d[i * 4]
+  return { w: img.naturalWidth, h: img.naturalHeight, v, mean: sum / v.length }
+}
+
+let loading: Promise<void> | null = null
+
+/** Load the scans once; stickers baked before they arrive fall back to drawn noise. */
+export function loadTextures(): Promise<void> {
+  loading ??= Promise.all([loadTex(paperUrl), loadTex(smudgesUrl)])
+    .then(([p, s]) => {
+      paperTex = p
+      smudgeTex = s
+    })
+    .catch(() => {})
+  return loading
+}
+
+const texAt = (t: Tex, x: number, y: number) => t.v[(((y % t.h) + t.h) % t.h) * t.w + (((x % t.w) + t.w) % t.w)]
 
 /* ---------------------------------------------------------------- noise */
 
@@ -147,14 +196,19 @@ function paperFinish(body: Ctx, art: Ctx, w: number, h: number, k: number, seed:
   const ad = art.getImageData(0, 0, w, h).data
   const [sr, sg, sb] = hexRgb(stock)
   const fine = 1 / Math.max(0.8, k * 0.9)
+  // Where on the scan this sticker was cut from.
+  const ox = Math.floor(hash2(seed, 1, 9) * 4096)
+  const oy = Math.floor(hash2(seed, 2, 9) * 4096)
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4
       if (bd.data[i + 3] === 0) continue
       const ink = ad[i + 3] / 255
-      // Tooth: per-pixel grain plus a fibre-scale ripple and a broad mottle.
-      const grain = (hash2(x, y, seed) - 0.5) * 10
-      const fibre = (vnoise(x * fine * 0.5, y * fine * 2.2, seed + 7) - 0.5) * 7
+      // Tooth: the scanned paper where it has loaded (its own grain and fibre, made a
+      // little stronger, as a raking light would show it), else drawn grain and fibre.
+      // A broad mottle on top either way.
+      const grain = paperTex ? (texAt(paperTex, x + ox, y + oy) - paperTex.mean) * 1.9 + (hash2(x, y, seed) - 0.5) * 3 : (hash2(x, y, seed) - 0.5) * 10
+      const fibre = paperTex ? 0 : (vnoise(x * fine * 0.5, y * fine * 2.2, seed + 7) - 0.5) * 7
       const mottle = (vnoise(x / (26 * k), y / (26 * k), seed + 3) - 0.5) * 8
       let r = bd.data[i]
       let g = bd.data[i + 1]
@@ -259,7 +313,7 @@ export function bake(art: Art, o: BakeOptions): Baked {
     return { c: s, pad: sp }
   })
 
-  return { w, h, body, cut, alpha, shadows, material: o.material }
+  return { w, h, body, cut, alpha, shadows, material: o.material, seed: o.seed }
 }
 
 /** Is the point (in the sticker's own pixels, centred) on the sticker? */
@@ -338,7 +392,38 @@ function sheen(b: Baked, p: Pose, world: { band: number; dir: [number, number] }
   g.setTransform(1, 0, 0, 1, 0, 0)
   g.globalCompositeOperation = 'destination-in'
   g.drawImage(b.cut, 0, 0)
+  // Real vinyl is never perfectly clean: where a hand has smudged it, the reflection
+  // goes soft and breaks up. The smudges are on the sticker, so they move with it.
+  const sm = smudgeMask(b)
+  if (sm) g.drawImage(sm, 0, 0)
   return c
+}
+
+const smudgeMasks = new WeakMap<Baked, HTMLCanvasElement>()
+
+/** How much of the reflection each point of the sticker keeps: less where it's smudged. */
+function smudgeMask(b: Baked): HTMLCanvasElement | null {
+  if (!smudgeTex) return null
+  let m = smudgeMasks.get(b)
+  if (m) return m
+  const [c, g] = canvas(b.w, b.h)
+  const id = g.createImageData(b.w, b.h)
+  const ox = Math.floor(hash2(b.seed, 3, 9) * 4096)
+  const oy = Math.floor(hash2(b.seed, 4, 9) * 4096)
+  const t = smudgeTex
+  for (let y = 0; y < b.h; y++) {
+    for (let x = 0; x < b.w; x++) {
+      const v = (texAt(t, x + ox, y + oy) - t.mean) / 40
+      const keep = Math.min(1, Math.max(0.35, 0.9 - v * 0.45))
+      const i = (y * b.w + x) * 4
+      id.data[i] = id.data[i + 1] = id.data[i + 2] = 255
+      id.data[i + 3] = keep * 255
+    }
+  }
+  g.putImageData(id, 0, 0)
+  smudgeMasks.set(b, c)
+  m = c
+  return m
 }
 
 export interface Light {
