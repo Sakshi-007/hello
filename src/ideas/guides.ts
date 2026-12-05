@@ -1,16 +1,17 @@
 /**
  * Idea 1 · Guides.
  *
- * On tldraw's canvas, the customer's logo is constructed out of guides: straight
- * hairlines in tldraw's selection blue with tldraw's round handles at their ends,
- * the circles its curves follow, its outline traced with anchor points at the
- * corners. Then a person's pointer pinches out, "Welcome to tldraw" is written
- * below, and the hand throws the canvas away to empty space (or the camera zooms
- * out until everything is a dot that starts the next loop).
+ * On tldraw's canvas, the customer's logo is constructed out of ruler guides:
+ * red lines that always run edge to edge, the circles its curves follow, and its
+ * outline traced like a pen path in tldraw's selection blue, with anchor points
+ * at the corners. Then a person's pointer pinches out, more guides come in for
+ * the words, "Welcome to tldraw" is typed on them, the guides are put away and
+ * the hand throws the canvas to empty space (or the camera zooms out until
+ * everything is a dot that starts the next loop).
  *
  * World units: 1 = one `u` at zoom 1 (u = short side / 1080). The logo's centre is
- * the world origin. Hairlines and handles stay the same size on screen at any zoom,
- * like tldraw's selection UI.
+ * the world origin. Guides, outlines and handles stay the same width on screen at
+ * any zoom, like tldraw's selection UI.
  */
 import type { PreparedLogo } from '../lib/logo'
 import {
@@ -41,12 +42,12 @@ export const guides: Idea = {
   title: 'Guides: the logo is constructed on tldraw’s canvas',
   note: 'instead of scribble lines … grid lines, pencils and pen … those anchor points',
   summary:
-    'Guides, circles and anchor points worked out from the logo’s own shape build it on tldraw’s canvas. A pointer pinches out, “Welcome to tldraw” is written below, and the hand throws the canvas to empty space.',
+    'Ruler guides, circles and anchor points worked out from the logo’s own shape build it on tldraw’s canvas. A pointer pinches out, more guides come in, “Welcome to tldraw” is typed on them, and the hand throws the canvas to empty space.',
   knobs: [
     { id: 'ending', label: 'Ending', options: [{ id: 'pan', label: 'Throw the canvas' }, { id: 'zoom', label: 'Endless zoom' }] },
     { id: 'words', label: 'Words', options: [{ id: 'typed', label: 'Typed' }, { id: 'appear', label: 'Appear' }] },
-    { id: 'type', label: 'Type', options: [{ id: 'neue', label: 'Neue Haas' }, { id: 'shantell', label: 'Shantell Sans' }, { id: 'serif', label: 'Instrument Serif' }] },
-    { id: 'grid', label: 'Grid', options: [{ id: 'lines', label: 'Lines' }, { id: 'dots', label: 'Lines + dots' }] },
+    { id: 'type', label: 'Type', options: [{ id: 'neue', label: 'Neue Haas' }, { id: 'shantell', label: 'Shantell Sans' }] },
+    { id: 'grid', label: 'Grid', options: [{ id: 'dots', label: 'Dots' }, { id: 'none', label: 'None' }] },
     { id: 'colour', label: 'Logo', options: [{ id: 'own', label: 'Own colours' }, { id: 'mono', label: 'One colour' }] },
   ],
   draw,
@@ -54,12 +55,15 @@ export const guides: Idea = {
 
 const WORDS = 'Welcome to tldraw'
 const INK = '#1d1d1d'
+/** The pen path and its anchor points: tldraw's selection blue. */
 const BLUE = TL.selection
+/** Ruler guides and the construction around them: red, as guides are in design tools. */
+const RED = TL.red
 
 /** The moments of the loop, in seconds. */
 const T = {
   dot: 0.2,
-  axes: [0.3, 0.95],
+  axes: 0.3,
   guides: 0.55,
   guideStep: 0.07,
   guideDur: 0.55,
@@ -72,11 +76,17 @@ const T = {
   dim: [2.6, 3.1],
   enter: [2.75, 3.35],
   pinch: [3.45, 4.35],
+  // the words' own guides, once zoomed out
+  textGuides: 4.38,
+  textGuideStep: 0.06,
+  textGuideDur: 0.42,
   textTool: 4.4,
   toText: [4.42, 4.78],
   click: 4.8,
   typing: [4.92, 6.15],
-  appear: [4.55, 4.95],
+  appear: [4.75, 5.15],
+  // the guides are put away before the canvas moves
+  clear: [6.2, 6.5],
   escape: 6.4,
   handTool: 6.45,
   toGrab: [6.47, 6.76],
@@ -92,14 +102,18 @@ const T = {
 
 /* ---------------------------------------------------------------- layout, worked out once per logo and size */
 
-interface Line {
-  x0: number
-  y0: number
-  x1: number
-  y1: number
+/** A ruler guide: an endless line through (x, y) along (dx, dy), in world units. */
+interface Rule {
+  x: number
+  y: number
+  dx: number
+  dy: number
   t0: number
-  /** Grow from the middle out (the centre axes) rather than end to end. */
+  dur: number
+  /** Grow from (x, y) out to both edges (the centre axes) rather than across from one edge. */
   fromMiddle?: boolean
+  /** One of the words' guides. */
+  text?: boolean
 }
 
 interface Layout {
@@ -110,7 +124,7 @@ interface Layout {
   lh: number
   k: number
   geo: ReturnType<typeof logoGeometry>
-  lines: Line[]
+  rules: Rule[]
   circles: { x: number; y: number; r: number; t0: number }[]
   /** Pinch point on screen, and where the camera rests after it. */
   P: [number, number]
@@ -137,28 +151,24 @@ function layout(logo: PreparedLogo, W: number, H: number, font: string): Layout 
     const k = lw / geo.w
     const X = (ax: number) => (ax - geo.w / 2) * k
     const Y = (ay: number) => (ay - geo.h / 2) * k
-    const hw = W / u / 2
-    const hh = H / u / 2
-    const r = rng(hash(`guides:${idOf(logo)}`))
 
-    const lines: Line[] = []
+    const rules: Rule[] = []
+    const dur = T.guideDur
     // Centre axes first: drafting starts from the middle.
-    lines.push({ x0: -hw * 1.42, y0: 0, x1: hw * 1.42, y1: 0, t0: T.axes[0], fromMiddle: true })
-    lines.push({ x0: 0, y0: -hh * 1.32, x1: 0, y1: hh * 1.32, t0: T.axes[0] + 0.05, fromMiddle: true })
+    rules.push({ x: 0, y: 0, dx: 1, dy: 0, t0: T.axes, dur, fromMiddle: true })
+    rules.push({ x: 0, y: 0, dx: 0, dy: 1, t0: T.axes + 0.05, dur, fromMiddle: true })
     let i = 0
     const next = () => T.guides + T.guideStep * i++
     const sorted = [...geo.guides].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'h' ? -1 : a.kind === 'v' && b.kind === 'd' ? -1 : 1))
     for (const g of sorted) {
-      const a = 0.82 + r() * 0.18
-      const b = 0.82 + r() * 0.18
       if (g.kind === 'h') {
         const y = Y(g.v)
         if (Math.abs(y) < lh * 0.03) continue
-        lines.push({ x0: -hw * 1.5 * a, y0: y, x1: hw * 1.5 * b, y1: y, t0: next() })
+        rules.push({ x: 0, y, dx: 1, dy: 0, t0: next(), dur })
       } else if (g.kind === 'v') {
         const x = X(g.v)
         if (Math.abs(x) < lw * 0.03) continue
-        lines.push({ x0: x, y0: -hh * 1.4 * a, x1: x, y1: hh * 1.4 * b, t0: next() })
+        rules.push({ x, y: 0, dx: 0, dy: 1, t0: next(), dur })
       } else {
         let dx = Math.cos(g.a)
         let dy = Math.sin(g.a)
@@ -166,10 +176,7 @@ function layout(logo: PreparedLogo, W: number, H: number, font: string): Layout 
           dx = -dx
           dy = -dy
         }
-        const L = Math.min((hh * 1.3) / Math.max(0.01, Math.abs(dy)), (hw * 1.45) / Math.max(0.01, Math.abs(dx)))
-        const px = X(g.x)
-        const py = Y(g.y)
-        lines.push({ x0: px - dx * L * a, y0: py - dy * L * a, x1: px + dx * L * b, y1: py + dy * L * b, t0: next() })
+        rules.push({ x: X(g.x), y: Y(g.y), dx, dy, t0: next(), dur })
       }
     }
     const circles = geo.circles.map((c, j) => ({ x: X(c.cx), y: Y(c.cy), r: c.r * k, t0: T.circles + T.circleStep * j }))
@@ -179,40 +186,52 @@ function layout(logo: PreparedLogo, W: number, H: number, font: string): Layout 
     const m = document.createElement('canvas').getContext('2d')!
     m.font = fontFor(font, textSize)
     const metrics = m.measureText(WORDS)
-    const cap = metrics.actualBoundingBoxAscent || textSize * 0.72
+    const asc = metrics.actualBoundingBoxAscent || textSize * 0.72
+    const cap = m.measureText('H').actualBoundingBoxAscent || textSize * 0.7
+    const xh = m.measureText('x').actualBoundingBoxAscent || textSize * 0.5
     const gap = textSize * 0.62
-    const lift = (gap + cap) / 2
+    const lift = (gap + asc) / 2
     const logoHeld = lh * u * 0.5
-    const textBaseline = cy - lift + logoHeld / 2 + gap + cap
+    const textBaseline = cy - lift + logoHeld / 2 + gap + asc
+    const textLeft = cx - metrics.width / 2
 
     // Pinch near the logo's lower right, where a hand would rest.
     const P: [number, number] = [Math.min(W - 80 * u, cx + lw * u * 0.3), Math.min(H - 130 * u, cy + lh * u * 0.5 + 34 * u)]
     const hold = { x: 0, y: (2 * lift) / u }
 
-    // Throw far enough to clear everything, by a whole number of major grid cells so the
-    // empty canvas it lands on lines up with the first frame.
-    let right = cx + metrics.width / 2
-    for (const l of lines) right = Math.max(right, cx + Math.max(l.x0, l.x1) * u * 0.5)
+    // The words' guides, placed on the canvas where the words are read (zoom 0.5):
+    // baseline, x-height and cap height, then the ink's left and right edges.
+    const wx = (sx: number) => (sx - cx) / (0.5 * u) + hold.x
+    const wy = (sy: number) => (sy - cy) / (0.5 * u) + hold.y
+    let j = 0
+    const nextText = () => T.textGuides + T.textGuideStep * j++
+    const td = T.textGuideDur
+    for (const y of [textBaseline, textBaseline - xh, textBaseline - cap]) rules.push({ x: 0, y: wy(y), dx: 1, dy: 0, t0: nextText(), dur: td, text: true })
+    for (const x of [textLeft - metrics.actualBoundingBoxLeft, textLeft + metrics.actualBoundingBoxRight])
+      rules.push({ x: wx(x), y: 0, dx: 0, dy: 1, t0: nextText(), dur: td, text: true })
+
+    // Throw far enough to clear the logo, its circles and the words (the guides are
+    // put away first), by a whole number of grid cells so the empty canvas it lands
+    // on lines up with the first frame.
+    let right = Math.max(cx + metrics.width / 2, cx + lw * u * 0.25)
     for (const c of circles) right = Math.max(right, cx + (c.x + c.r) * u * 0.5)
     const cell = GRID_MAJOR * u
     const throwX = Math.ceil((right + 12 * u) / cell) * cell
 
     // A person typing: uneven gaps, a beat after each word.
     const tr = rng(hash(`typing:${idOf(logo)}`))
-    const gaps = [...WORDS].map((ch, j) => (j === 0 ? 0 : 0.055 + tr() * 0.035 + (WORDS[j - 1] === ' ' ? 0.06 : 0) + (ch === ' ' ? 0.02 : 0)))
+    const gaps = [...WORDS].map((ch, n) => (n === 0 ? 0 : 0.055 + tr() * 0.035 + (WORDS[n - 1] === ' ' ? 0.06 : 0) + (ch === ' ' ? 0.02 : 0)))
     const total = gaps.reduce((s, g) => s + g, 0)
     const scale = (T.typing[1] - T.typing[0]) / total
     let acc = T.typing[0]
     const typeAt = gaps.map((g) => (acc += g * scale))
 
-    const textLeft = cx - metrics.width / 2
-    return { u, cx, cy, lw, lh, k, geo, lines, circles, P, hold, lift, throwX, textSize, textBaseline, textLeft, typeAt }
+    return { u, cx, cy, lw, lh, k, geo, rules, circles, P, hold, lift, throwX, textSize, textBaseline, textLeft, typeAt }
   })
 }
 
 function fontFor(id: string, px: number): string {
   if (id === 'shantell') return `600 ${px}px 'Shantell Sans', sans-serif`
-  if (id === 'serif') return `400 ${px * 1.12}px 'Instrument Serif', serif`
   return `500 ${px}px 'Neue Haas Display', 'Helvetica Neue', Helvetica, Arial, sans-serif`
 }
 
@@ -258,16 +277,12 @@ function camera(t: number, L: Layout, knobs: KnobValues): Cam {
   return { x: L.hold.x - dx / (0.5 * u), y: L.hold.y - dy / (0.5 * u), z: 0.5 }
 }
 
-/* ---------------------------------------------------------------- the canvas and its grid */
+/* ---------------------------------------------------------------- the canvas */
 
-/** Lines this far apart on screen, or more, are at full strength. */
+/** Grid cells: the dot spacing is picked between these, on screen, at any zoom. */
 const GRID_MAJOR = 270
 const GRID_MIN = 30
 
-function lineStrength(spacing: number): number {
-  const t = clamp(Math.log2(spacing / GRID_MIN) / Math.log2(GRID_MAJOR / GRID_MIN))
-  return t * Math.sqrt(t)
-}
 function dotStrength(spacing: number): number {
   return clamp(Math.log2(spacing / 14) / 2)
 }
@@ -282,38 +297,21 @@ function twoAdic(k: number): number {
 }
 
 /**
- * A grid that looks the same at every power-of-two zoom: each line's strength
- * depends only on how far apart its level is on screen. That is what lets the
- * loop zoom out by 2× (or 128×) and land on the very first frame.
+ * tldraw's canvas, plain or with its dot grid. The dots look the same at every
+ * power-of-two zoom: each dot's strength depends only on how far apart its level
+ * is on screen. That is what lets the loop zoom out by 2× (or 128×) and land on
+ * the very first frame.
  */
-function drawGrid(ctx: Ctx, W: number, H: number, u: number, cam: Cam, dots: boolean) {
+function drawCanvas(ctx: Ctx, W: number, H: number, u: number, cam: Cam, dots: boolean) {
   ctx.fillStyle = TL.canvas
   ctx.fillRect(0, 0, W, H)
+  if (!dots) return
   const zs = cam.z * u
   let sw = GRID_MAJOR
   while (sw * cam.z > GRID_MIN * 2) sw /= 2
   while (sw * cam.z < GRID_MIN) sw *= 2
-  const lw = Math.max(1, Math.round(u))
   const sx = (x: number) => W / 2 + (x - cam.x) * zs
   const sy = (y: number) => H / 2 + (y - cam.y) * zs
-  const x0 = Math.ceil((cam.x - W / 2 / zs) / sw)
-  const x1 = Math.floor((cam.x + W / 2 / zs) / sw)
-  const y0 = Math.ceil((cam.y - H / 2 / zs) / sw)
-  const y1 = Math.floor((cam.y + H / 2 / zs) / sw)
-  for (let k = x0; k <= x1; k++) {
-    const a = lineStrength(sw * 2 ** twoAdic(k) * cam.z)
-    if (a <= 0.01) continue
-    ctx.fillStyle = `rgba(29,29,29,${(a * 0.085).toFixed(4)})`
-    ctx.fillRect(Math.round(sx(k * sw)) - (lw >> 1), 0, lw, H)
-  }
-  for (let k = y0; k <= y1; k++) {
-    const a = lineStrength(sw * 2 ** twoAdic(k) * cam.z)
-    if (a <= 0.01) continue
-    ctx.fillStyle = `rgba(29,29,29,${(a * 0.085).toFixed(4)})`
-    ctx.fillRect(0, Math.round(sy(k * sw)) - (lw >> 1), W, lw)
-  }
-  if (!dots) return
-  // tldraw's dots, a level finer than the lines, fading in and out with zoom.
   const dsw = sw / 2
   const r = 1.25 * u
   const levels = new Map<number, Path2D>()
@@ -336,10 +334,34 @@ function drawGrid(ctx: Ctx, W: number, H: number, u: number, cam: Cam, dots: boo
   }
 }
 
+/**
+ * Where an endless line through (px, py) along (dx, dy) crosses the frame, as
+ * distances along it: a ruler guide always runs edge to edge.
+ */
+function acrossFrame(px: number, py: number, dx: number, dy: number, W: number, H: number): [number, number] | null {
+  let lo = -Infinity
+  let hi = Infinity
+  const pad = 2
+  for (const [p, d, min, max] of [
+    [px, dx, -pad, W + pad],
+    [py, dy, -pad, H + pad],
+  ]) {
+    if (Math.abs(d) < 1e-9) {
+      if (p < min || p > max) return null
+      continue
+    }
+    const a = (min - p) / d
+    const b = (max - p) / d
+    lo = Math.max(lo, Math.min(a, b))
+    hi = Math.min(hi, Math.max(a, b))
+  }
+  return lo < hi ? [lo, hi] : null
+}
+
 /* ---------------------------------------------------------------- tldraw's bits */
 
-/** tldraw's handle: a small white circle with a selection-blue ring. Same size at any zoom. */
-function handle(ctx: Ctx, x: number, y: number, u: number, a: number, s = 1, r = 4.5) {
+/** tldraw's handle: a small white circle with a coloured ring. Same size at any zoom. */
+function handle(ctx: Ctx, x: number, y: number, u: number, a: number, s = 1, r = 4.5, ring = BLUE) {
   if (a <= 0 || s <= 0) return
   ctx.save()
   ctx.globalAlpha *= a
@@ -348,7 +370,7 @@ function handle(ctx: Ctx, x: number, y: number, u: number, a: number, s = 1, r =
   ctx.fillStyle = '#ffffff'
   ctx.fill()
   ctx.lineWidth = 1.5 * u
-  ctx.strokeStyle = BLUE
+  ctx.strokeStyle = ring
   ctx.stroke()
   ctx.restore()
 }
@@ -371,12 +393,10 @@ function handCursor(ctx: Ctx, x: number, y: number, u: number, closed: boolean) 
     const tops = [6, 3.4, 4.2, 7.2]
     for (let i = 0; i < 4; i++) shapes.roundRect(8.6 + i * 4.3, tops[i], 4.4, 16 - tops[i], 2.2)
     shapes.roundRect(7.5, 12, 18.5, 14.5, 6)
-    ctx.save()
     const thumb = new Path2D()
     thumb.roundRect(-2.3, -7.5, 4.6, 12, 2.3)
     const m = new DOMMatrix().translate(7.6, 19).rotate(-38)
     shapes.addPath(thumb, m)
-    ctx.restore()
   }
   ctx.shadowColor = 'rgba(0,0,0,0.25)'
   ctx.shadowBlur = 3
@@ -446,19 +466,19 @@ function pointer(t: number, L: Layout, W: number, H: number, knobs: KnobValues):
   }
   // Where the text starts, at the held framing.
   const Q: [number, number] = [L.textLeft, L.textBaseline - L.textSize * 0.36]
-  const rest: [number, number] = [Q[0] + 26 * u, Q[1] + 74 * u]
 
   let at: [number, number] = P
   let kind: PointerKind = 'arrow'
   let press = 0
   if (typed && t >= T.textTool) {
     kind = 'cross'
-    if (t < T.toText[1]) at = pointerMove(t, T.toText[0], T.toText[1], P, Q, 0.08)
-    else if (t < T.click + 0.12) at = Q
-    else at = pointerMove(t, T.click + 0.12, T.click + 0.55, Q, rest, 0.15)
+    at = t < T.toText[1] ? pointerMove(t, T.toText[0], T.toText[1], P, Q, 0.08) : Q
     press = bump(t, T.click - 0.04, T.click + 0.08)
+    // Typing hides the pointer, as macOS does, until the mouse moves again.
+    const back = zoomEnding ? T.leave[0] : T.handTool
+    if (t >= L.typeAt[0] && t < back) return null
   }
-  const last = typed ? rest : P
+  const last = typed ? Q : P
   if (zoomEnding) {
     if (t >= T.escape) kind = 'arrow'
     if (t >= T.leave[0]) {
@@ -502,14 +522,15 @@ const bump = (t: number, a: number, b: number) => {
 /* ---------------------------------------------------------------- draw */
 
 function draw(ctx: Ctx, W: number, H: number, p: number, env: IdeaEnv) {
-  const t = ((p % 1) + 1) % 1 * LOOP
+  const t = (((p % 1) + 1) % 1) * LOOP
   const knobs = env.knobs
   const u = Math.min(W, H) / 1080
   const logo = env.logo
-  const font = knobs.type ?? 'neue'
+  const font = knobs.type === 'shantell' ? 'shantell' : 'neue'
+  const dots = knobs.grid !== 'none'
 
   if (!logo) {
-    drawGrid(ctx, W, H, u, { x: 0, y: 0, z: 1 }, knobs.grid === 'dots')
+    drawCanvas(ctx, W, H, u, { x: 0, y: 0, z: 1 }, dots)
     chrome(ctx, W, H, u, TOOL.select)
     return
   }
@@ -519,21 +540,22 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: IdeaEnv) {
   const S = (x: number, y: number): [number, number] => [W / 2 + (x - cam.x) * zs, H / 2 + (y - cam.y) * zs]
   const zoomEnding = knobs.ending === 'zoom'
 
-  drawGrid(ctx, W, H, u, cam, knobs.grid === 'dots')
+  drawCanvas(ctx, W, H, u, cam, dots)
 
-  // How strongly the construction shows: full while building, quieter once the logo is filled.
-  let con = lerp(0.9, 0.5, ease.inOut(seg(t, T.dim[0], T.dim[1])))
-  if (zoomEnding) con *= 1 - seg(t, T.zoomOut[0], T.zoomOut[0] + 0.35)
+  // How strongly the construction shows: full while building, quieter once the logo is
+  // filled (the words' guides once the words are typed), then put away before the canvas moves.
+  const away = 1 - ease.inOut(seg(t, T.clear[0], T.clear[1]))
+  const con = lerp(0.9, 0.75, ease.inOut(seg(t, T.dim[0], T.dim[1]))) * away
+  const textCon = lerp(0.9, 0.75, ease.inOut(seg(t, T.typing[1], T.typing[1] + 0.3))) * away
 
   ctx.save()
-  ctx.lineCap = 'round'
 
-  // The starting point: one handle at the centre.
+  // The starting point: one handle at the centre, where the first guides cross.
   const [ox, oy] = S(0, 0)
-  if (zoomEnding && t < T.axes[0] + 0.3) {
-    handle(ctx, ox, oy, u, 1 - seg(t, T.axes[0] + 0.1, T.axes[0] + 0.3))
-  } else if (!zoomEnding && t >= T.dot && t < T.axes[0] + 0.3) {
-    handle(ctx, ox, oy, u, 1 - seg(t, T.axes[0] + 0.1, T.axes[0] + 0.3), pop(seg(t, T.dot, T.dot + 0.18)))
+  if (zoomEnding && t < T.axes + 0.3) {
+    handle(ctx, ox, oy, u, 1 - seg(t, T.axes + 0.1, T.axes + 0.3), 1, 4.5, RED)
+  } else if (!zoomEnding && t >= T.dot && t < T.axes + 0.3) {
+    handle(ctx, ox, oy, u, 1 - seg(t, T.axes + 0.1, T.axes + 0.3), pop(seg(t, T.dot, T.dot + 0.18)), 4.5, RED)
   }
 
   // Circles the curves follow.
@@ -541,85 +563,94 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: IdeaEnv) {
     const s = ease.inOut(seg(t, c.t0, c.t0 + T.circleDur))
     if (s <= 0 || con <= 0) continue
     const [x, y] = S(c.x, c.y)
-    ctx.globalAlpha = con * 0.55
-    ctx.strokeStyle = BLUE
-    ctx.lineWidth = 1.1 * u
+    ctx.globalAlpha = con * 0.6
+    ctx.strokeStyle = RED
+    ctx.lineWidth = Math.max(1, u)
     ctx.beginPath()
     ctx.arc(x, y, c.r * zs, -Math.PI / 2, -Math.PI / 2 + TAU * s)
     ctx.stroke()
     ctx.globalAlpha = con
-    ctx.fillStyle = BLUE
+    ctx.fillStyle = RED
     ctx.beginPath()
     ctx.arc(x, y, 2 * u * pop(seg(t, c.t0, c.t0 + 0.15)), 0, TAU)
     ctx.fill()
   }
 
-  // Guides: tldraw lines, each drawn from one handle to the other.
-  const ends: [number, number, number][] = []
-  for (const l of L.lines) {
-    const s = ease.out(seg(t, l.t0, l.t0 + T.guideDur))
-    if (s <= 0 || con <= 0) continue
-    let a: [number, number]
-    let b: [number, number]
-    if (l.fromMiddle) {
-      const mx = (l.x0 + l.x1) / 2
-      const my = (l.y0 + l.y1) / 2
-      a = S(lerp(mx, l.x0, s), lerp(my, l.y0, s))
-      b = S(lerp(mx, l.x1, s), lerp(my, l.y1, s))
-    } else {
-      a = S(l.x0, l.y0)
-      b = S(lerp(l.x0, l.x1, s), lerp(l.y0, l.y1, s))
+  // Ruler guides: endless, so always edge to edge; each sweeps across the frame as it's placed.
+  const lw = Math.max(1, Math.round(u))
+  ctx.lineWidth = lw
+  ctx.strokeStyle = RED
+  ctx.lineCap = 'butt'
+  for (const r of L.rules) {
+    const a = r.text ? textCon : con
+    const s = ease.out(seg(t, r.t0, r.t0 + r.dur))
+    if (s <= 0 || a <= 0) continue
+    let [px, py] = S(r.x, r.y)
+    // Straight guides sit on whole pixels, so they stay one crisp line wide.
+    if (r.dy === 0) py = Math.round(py - lw / 2) + lw / 2
+    if (r.dx === 0) px = Math.round(px - lw / 2) + lw / 2
+    const span = acrossFrame(px, py, r.dx, r.dy, W, H)
+    if (!span) continue
+    const [lo, hi] = span
+    let from = lo
+    let to = lerp(lo, hi, s)
+    if (r.fromMiddle) {
+      const mid = clamp(0, lo, hi)
+      from = lerp(mid, lo, s)
+      to = lerp(mid, hi, s)
     }
-    ctx.globalAlpha = con
-    ctx.strokeStyle = BLUE
-    ctx.lineWidth = 1.25 * u
+    ctx.globalAlpha = a
     ctx.beginPath()
-    ctx.moveTo(a[0], a[1])
-    ctx.lineTo(b[0], b[1])
+    ctx.moveTo(px + r.dx * from, py + r.dy * from)
+    ctx.lineTo(px + r.dx * to, py + r.dy * to)
     ctx.stroke()
-    const hs = l.fromMiddle ? seg(t, l.t0 + T.guideDur * 0.85, l.t0 + T.guideDur) : 1
-    ends.push([a[0], a[1], pop(l.fromMiddle ? hs : seg(t, l.t0, l.t0 + 0.16))])
-    ends.push([b[0], b[1], pop(seg(t, l.t0 + T.guideDur * 0.85, l.t0 + T.guideDur + 0.1))])
   }
   ctx.globalAlpha = 1
 
   // The logo itself.
   const fillA = ease.out(seg(t, T.fill[0], T.fill[1]))
-  let wordsA = 1
-  if (zoomEnding) {
-    const fade = 1 - seg(t, T.speck[0] + 0.05, T.speck[1])
-    wordsA = fade
-  }
+  const fade = zoomEnding ? 1 - seg(t, T.speck[0] + 0.05, T.speck[1]) : 1
   if (fillA > 0) {
     const [lx, ly] = S(-L.lw / 2, -L.lh / 2)
     const pw = L.lw * u
     const ph = L.lh * u
     const img = knobs.colour === 'mono' ? logoTinted(logo, pw, ph, INK) : logoAt(logo, pw, ph)
-    ctx.globalAlpha = fillA * wordsA
+    ctx.globalAlpha = fillA * fade
     ctx.imageSmoothingQuality = 'high'
     ctx.drawImage(img, lx, ly, pw * cam.z, ph * cam.z)
     ctx.globalAlpha = 1
   }
 
-  // The outline, traced like a pen tool, with anchor points as it passes them.
+  // The outline, traced like a pen path, with anchor points as it passes them.
   const traceS = ease.inOut(seg(t, T.trace[0], T.trace[1]))
   const traceA = 1 - seg(t, T.traceOut[0], T.traceOut[1])
   if (traceS > 0 && traceA > 0) {
     ctx.globalAlpha = traceA
     ctx.strokeStyle = BLUE
     ctx.lineWidth = 1.5 * u
-    ctx.lineJoin = 'round'
+    ctx.lineJoin = 'miter'
+    ctx.lineCap = 'butt'
     const gk = L.k
-    for (const pts of L.geo.loops) {
-      const n = pts.length / 2
-      const m = Math.floor(n * traceS)
-      if (m < 2) continue
+    const at = (o: { pts: Float32Array }, i: number) => S((o.pts[i * 2] - L.geo.w / 2) * gk, (o.pts[i * 2 + 1] - L.geo.h / 2) * gk)
+    for (const o of L.geo.outlines) {
+      const n = o.pts.length / 2
+      const goal = o.length * traceS
       ctx.beginPath()
-      for (let i = 0; i <= Math.min(m, n); i++) {
-        const j = (i % n) * 2
-        const [x, y] = S((pts[j] - L.geo.w / 2) * gk, (pts[j + 1] - L.geo.h / 2) * gk)
-        if (i === 0) ctx.moveTo(x, y)
-        else ctx.lineTo(x, y)
+      const [x0, y0] = at(o, 0)
+      ctx.moveTo(x0, y0)
+      for (let i = 1; i <= n; i++) {
+        const d = i < n ? o.at[i] : o.length
+        const [x, y] = at(o, i % n)
+        if (d <= goal) {
+          if (i === n) ctx.closePath()
+          else ctx.lineTo(x, y)
+          continue
+        }
+        // Part way along this side.
+        const [px, py] = at(o, i - 1)
+        const f = (goal - o.at[i - 1]) / Math.max(1e-6, d - o.at[i - 1])
+        ctx.lineTo(lerp(px, x, f), lerp(py, y, f))
+        break
       }
       ctx.stroke()
     }
@@ -631,19 +662,13 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: IdeaEnv) {
       handle(ctx, x, y, u, traceA, pop(s), 3.6)
     }
   }
-
-  // Handles at the guides' ends: off the frame at first, revealed by the zoom out.
-  for (const [x, y, s] of ends) {
-    if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue
-    handle(ctx, x, y, u, con, s)
-  }
   ctx.restore()
 
   // The words.
-  drawWords(ctx, t, L, cam, S, knobs, font, wordsA)
+  drawWords(ctx, t, L, cam, S, knobs, font, fade)
 
   // The dot the endless zoom ends on, which starts the next loop.
-  if (zoomEnding && t >= T.speck[0]) handle(ctx, W / 2, H / 2, u, seg(t, T.speck[0], T.speck[1]))
+  if (zoomEnding && t >= T.speck[0]) handle(ctx, W / 2, H / 2, u, seg(t, T.speck[0], T.speck[1]), 1, 4.5, RED)
 
   const ptr = pointer(t, L, W, H, knobs)
   chrome(ctx, W, H, u, ptr?.tool ?? toolAt(t, knobs.words !== 'appear', zoomEnding))

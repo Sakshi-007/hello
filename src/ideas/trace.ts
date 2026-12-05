@@ -37,11 +37,20 @@ export interface Anchor {
   at: number
 }
 
+/** A closed outline, exact to a fraction of a pixel, for drawing. */
+export interface Outline {
+  /** Corner points [x0, y0, x1, y1, …], starting at the top-most point; closes back to the first. */
+  pts: Float32Array
+  /** Distance along the outline to each point. */
+  at: Float32Array
+  length: number
+}
+
 export interface LogoGeometry {
   w: number
   h: number
-  /** Smoothed outlines, as flat [x0, y0, x1, y1, …] arrays, each starting at its top-most point. */
-  loops: Float32Array[]
+  /** The outlines to draw: sharp corners, smooth curves. */
+  outlines: Outline[]
   guides: Guide[]
   circles: Circle[]
   anchors: Anchor[]
@@ -216,6 +225,183 @@ function smoothResample(raw: number[], step: number): Float32Array {
     rotated[k * 2 + 1] = out[s * 2 + 1]
   }
   return rotated
+}
+
+/* ---------------------------------------------------------------- the drawn outline, to a fraction of a pixel */
+
+/**
+ * The analysis above works on a coarse yes/no mask, which is right for finding
+ * lines and circles but leaves stair-steps in the outline. The outline that is
+ * drawn is read separately: from a large copy, at the logo's own soft edge.
+ */
+const OUTLINE = 1600
+
+/** How much of each pixel the logo covers, 0 – 1, from its own anti-aliased edge. */
+function coverage(logo: PreparedLogo, w: number, h: number): Float32Array {
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  const x = c.getContext('2d', { willReadFrequently: true })!
+  x.imageSmoothingQuality = 'high'
+  x.drawImage(logo.image, 0, 0, w, h)
+  const d = x.getImageData(0, 0, w, h).data
+  const f = new Float32Array(w * h)
+  if (!logo.isOpaque) {
+    for (let i = 0; i < w * h; i++) f[i] = d[i * 4 + 3] / 255
+    return f
+  }
+  // A logo on a solid box: how far each pixel is from the box's colour (60 = the edge, as in `mask`).
+  const corners = [0, w - 1, (h - 1) * w, h * w - 1]
+  const bg = [0, 1, 2].map((k) => corners.reduce((s, i) => s + d[i * 4 + k], 0) / 4)
+  for (let i = 0; i < w * h; i++) f[i] = Math.min(1, Math.hypot(d[i * 4] - bg[0], d[i * 4 + 1] - bg[1], d[i * 4 + 2] - bg[2]) / 120)
+  return f
+}
+
+/**
+ * Marching squares at coverage 0.5, with each crossing placed where the edge
+ * really is between two pixels (linear interpolation), not at their midpoint.
+ */
+function fineContours(f: Float32Array, w: number, h: number): number[][] {
+  // Pad by one pixel so every shape is closed.
+  const W = w + 2
+  const H = h + 2
+  const val = (i: number, j: number) => (i < 1 || j < 1 || i > w || j > h ? 0 : f[(j - 1) * w + (i - 1)])
+  // Each cell side has one id, shared by the two cells it separates: 2 × corner index for the
+  // horizontal side from corner (i, j) to (i + 1, j), plus 1 for the vertical side down from it.
+  const side = (i: number, j: number, e: number) =>
+    e === 0 ? 2 * (j * W + i) : e === 1 ? 2 * (j * W + i + 1) + 1 : e === 2 ? 2 * ((j + 1) * W + i) : 2 * (j * W + i) + 1
+  const segA: number[] = []
+  const segB: number[] = []
+  for (let j = 0; j < H - 1; j++) {
+    for (let i = 0; i < W - 1; i++) {
+      const c = (val(i, j) >= 0.5 ? 8 : 0) + (val(i + 1, j) >= 0.5 ? 4 : 0) + (val(i + 1, j + 1) >= 0.5 ? 2 : 0) + (val(i, j + 1) >= 0.5 ? 1 : 0)
+      const e = CASES[c]
+      for (let k = 0; k < e.length; k += 2) {
+        segA.push(side(i, j, e[k]))
+        segB.push(side(i, j, e[k + 1]))
+      }
+    }
+  }
+  const point = (id: number): [number, number] => {
+    const vertical = id & 1
+    const corner = id >> 1
+    const i = corner % W
+    const j = (corner - i) / W
+    const a = val(i, j)
+    const b = vertical ? val(i, j + 1) : val(i + 1, j)
+    const t = a === b ? 0.5 : Math.min(1, Math.max(0, (0.5 - a) / (b - a)))
+    // Corner (i, j) is the centre of image pixel (i − 1, j − 1), at (i − 0.5, j − 0.5).
+    return vertical ? [i - 0.5, j + t - 0.5] : [i + t - 0.5, j - 0.5]
+  }
+  const n = segA.length
+  const bySide = new Map<number, number[]>()
+  for (let s = 0; s < n; s++) {
+    for (const id of [segA[s], segB[s]]) {
+      const list = bySide.get(id)
+      if (list) list.push(s)
+      else bySide.set(id, [s])
+    }
+  }
+  const used = new Uint8Array(n)
+  const loops: number[][] = []
+  for (let s0 = 0; s0 < n; s0++) {
+    if (used[s0]) continue
+    used[s0] = 1
+    const ids = [segA[s0]]
+    let cur = segB[s0]
+    for (let guard = 0; guard < n; guard++) {
+      ids.push(cur)
+      const next = bySide.get(cur)?.find((s) => !used[s])
+      if (next === undefined) break
+      used[next] = 1
+      cur = segA[next] === cur ? segB[next] : segA[next]
+    }
+    if (ids.length > 1 && ids[ids.length - 1] === ids[0]) ids.pop()
+    // Specks too small to matter.
+    if (ids.length < 60) continue
+    const pts: number[] = []
+    for (const id of ids) pts.push(...point(id))
+    loops.push(pts)
+  }
+  return loops
+}
+
+/**
+ * A closed outline, started at its top-most point, with every point that adds
+ * nothing (closer than `tol` to the line through its neighbours) dropped:
+ * straight runs become single lines, curves keep just enough points.
+ */
+function toOutline(raw: number[], tol: number, sx: number, sy: number): Outline {
+  const n = raw.length / 2
+  let top = 0
+  for (let k = 1; k < n; k++) if (raw[k * 2 + 1] < raw[top * 2 + 1] - 1e-6) top = k
+  const X = (k: number) => raw[((k + top) % n) * 2]
+  const Y = (k: number) => raw[((k + top) % n) * 2 + 1]
+  // Douglas–Peucker over 0 … n, where n is the start again.
+  const keep = new Uint8Array(n + 1)
+  keep[0] = 1
+  keep[n] = 1
+  const stack: [number, number][] = [[0, n]]
+  while (stack.length) {
+    const [a, b] = stack.pop()!
+    const ax = X(a)
+    const ay = Y(a)
+    const dx = X(b) - ax
+    const dy = Y(b) - ay
+    const len = Math.hypot(dx, dy)
+    let far = -1
+    let best = tol
+    for (let k = a + 1; k < b; k++) {
+      const d = len > 1e-9 ? Math.abs((X(k) - ax) * dy - (Y(k) - ay) * dx) / len : Math.hypot(X(k) - ax, Y(k) - ay)
+      if (d > best) {
+        best = d
+        far = k
+      }
+    }
+    if (far < 0) continue
+    keep[far] = 1
+    stack.push([a, far], [far, b])
+  }
+  const kept: number[] = []
+  for (let k = 0; k < n; k++) if (keep[k]) kept.push(k)
+  const pts = new Float32Array(kept.length * 2)
+  const at = new Float32Array(kept.length)
+  let length = 0
+  kept.forEach((k, i) => {
+    pts[i * 2] = X(k) * sx
+    pts[i * 2 + 1] = Y(k) * sy
+    if (i) length += Math.hypot(pts[i * 2] - pts[i * 2 - 2], pts[i * 2 + 1] - pts[i * 2 - 1])
+    at[i] = length
+  })
+  const m = kept.length
+  length += Math.hypot(pts[0] - pts[(m - 1) * 2], pts[1] - pts[(m - 1) * 2 + 1])
+  return { pts, at, length }
+}
+
+/** Move an anchor onto the nearest point of the drawn outlines, and say how far along it sits. */
+function snapAnchor(an: Anchor, outlines: Outline[]): Anchor {
+  let best = Infinity
+  let out = an
+  outlines.forEach((o, li) => {
+    const m = o.pts.length / 2
+    for (let i = 0; i < m; i++) {
+      const j = (i + 1) % m
+      const ax = o.pts[i * 2]
+      const ay = o.pts[i * 2 + 1]
+      const dx = o.pts[j * 2] - ax
+      const dy = o.pts[j * 2 + 1] - ay
+      const l2 = dx * dx + dy * dy
+      const t = l2 > 0 ? Math.min(1, Math.max(0, ((an.x - ax) * dx + (an.y - ay) * dy) / l2)) : 0
+      const px = ax + dx * t
+      const py = ay + dy * t
+      const d = Math.hypot(an.x - px, an.y - py)
+      if (d < best) {
+        best = d
+        out = { x: px, y: py, loop: li, at: (o.at[i] + Math.sqrt(l2) * t) / o.length }
+      }
+    }
+  })
+  return out
 }
 
 /* ---------------------------------------------------------------- fitting */
@@ -425,8 +611,14 @@ function analyse(logo: PreparedLogo): LogoGeometry {
     ...pickDiagonals(dCand, dim, 3),
   ]
   const circles = pickCircles(cCand, dim, 5)
-  const anchors = pickAnchors(corners, loops, dim, 44)
-  return { w, h, loops, guides, circles, anchors }
+
+  // The outline that is drawn: read from a large copy, then put in analysis pixels.
+  const fk = OUTLINE / Math.max(logo.width, logo.height)
+  const fw = Math.max(8, Math.round(logo.width * fk))
+  const fh = Math.max(8, Math.round(logo.height * fk))
+  const outlines = fineContours(coverage(logo, fw, fh), fw, fh).map((raw) => toOutline(raw, 0.12, w / fw, h / fh))
+  const anchors = pickAnchors(corners, loops, dim, 44).map((a) => (outlines.length ? snapAnchor(a, outlines) : a))
+  return { w, h, outlines, guides, circles, anchors }
 }
 
 function pickLines(c: { v: number; weight: number }[], tol: number, sep: number, max: number) {

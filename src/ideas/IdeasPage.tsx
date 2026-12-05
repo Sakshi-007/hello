@@ -28,7 +28,7 @@ type Format = (typeof FORMATS)[number]
 /* ---------------------------------------------------------------- fonts */
 
 const GOOGLE_FONTS =
-  'https://fonts.googleapis.com/css2?family=Shantell+Sans:wght@400;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Serif&display=block'
+  'https://fonts.googleapis.com/css2?family=Shantell+Sans:wght@400;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=block'
 
 /** Neue Haas Display lives only on Sakshi's machine (git-ignored), never in the repo. */
 const NEUE_HAAS = [
@@ -57,7 +57,7 @@ function loadFonts(): Promise<{ neue: boolean }> {
     }
   })
   const google = sheet.then(() =>
-    Promise.all(["600 20px 'Shantell Sans'", '500 20px Inter', '600 20px Inter', "20px 'Instrument Serif'"].map((f) => document.fonts.load(f).catch(() => null))),
+    Promise.all(["600 20px 'Shantell Sans'", '500 20px Inter', '600 20px Inter'].map((f) => document.fonts.load(f).catch(() => null))),
   )
   const neue = Promise.all(
     NEUE_HAAS.map(async ([file, weight]) => {
