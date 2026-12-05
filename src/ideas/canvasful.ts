@@ -3,9 +3,11 @@
  *
  * tldraw's canvas, with plus-shaped marks instead of dots (Sakshi: "although
  * tldraw doesn't have that, it's fine"), always tldraw's light canvas, filled
- * with skeleton cards of what tldraw's customers put on it (`fakeui.ts`). The canvas moves
- * for 2 s, rests on the welcome for 4 s with the things around it peeking in at the
- * edges, and moves on for 2 s. The last frame is the first.
+ * with skeleton cards of what tldraw's customers put on it (`fakeui.ts`). It plays her
+ * flow (round 4): the welcome, full-bleed; the canvas pulls back into a window on
+ * tldraw's black, with tldraw's toolbar and style panel hanging off its corners;
+ * tldraw's hand drags it to the next welcome; it pushes back in. The last frame is
+ * the first.
  *
  * Round 2, from her notes on round 1: each company's own work instead of the same
  * generic cards; white cards with real contrast on any canvas; fewer, smaller
@@ -21,13 +23,20 @@
  * more of the cards peeking in round the welcome ("that is not what breathing
  * space means").
  *
+ * Round 4, her "try this flow" frame on the board (6 Dec): three pictures, the
+ * welcome with tldraw's real toolbar at the bottom; then the canvas as a window on
+ * black, about 80% of the frame, showing the cards, the toolbar hanging off its
+ * bottom-left corner and the style panel off its top-right; then the welcome again.
+ * tldraw's interface (`tlui.ts`) is drawn at her board's size, about 1.5x tldraw's own.
+ *
  * The canvas repeats exactly once per loop: it is periodic along the camera's
  * path, so after 8 s the camera has moved one period and the view is the first
  * frame again. World units: 1 = one `u` (u = short side / 1080); zoom stays 1.
  */
 import type { PreparedLogo } from '../lib/logo'
-import { TL, TOOL, idOf, logoAt, logoTinted, madeWith, memo, rgbToHex, rng, hash, toolbar, type Ctx } from '../lab/kit'
-import { LOOP, multiValue, pointerMove, throwPan, throwRelease, type Idea, type IdeaEnv, type KnobValues } from './idea'
+import { TL, ease, idOf, lerp, logoAt, logoTinted, memo, rgbToHex, rng, hash, seg, type Ctx } from '../lab/kit'
+import { LOOP, minJerk, multiValue, pointerMove, throwPan, throwRelease, type Idea, type IdeaEnv, type KnobValues } from './idea'
+import { STYLE_PANEL_W, TOOL, TOOLBAR_WIDTH, madeWith, stylePanel, toolbar } from './tlui'
 import { COMMENTS, cardsFor, drawCard, drawComment, lookFor, type Card, type Category } from './fakeui'
 import { handCursor } from './guides'
 
@@ -36,7 +45,7 @@ export const canvasful: Idea = {
   title: 'A canvas full of their work',
   note: 'what is it that this company is going to put in the canvas? … images, text, graphs … it’ll start moving on tldraw’s canvas',
   summary:
-    'tldraw’s canvas with plus marks, full of skeleton cards of what tldraw’s customers put on their canvases (AI chats, documents, pictures, plans, videos, app screens, charts, tasks, slides, connected boxes, tables) on tldraw’s light canvas, their accent the logo’s colour, with a few tldraw comments on them. The logo is always black. Many: a clean grid. tldraw’s hand drags the canvas and lets it glide, it rests 4 s on their logo with “Welcome to tldraw” underneath and the cards peeking in round it, then it’s dragged on; the last frame is the first.',
+    'tldraw’s canvas with plus marks, full of skeleton cards of what tldraw’s customers put on their canvases (AI chats, documents, pictures, plans, videos, app screens, charts, tasks, slides, connected boxes, tables) on tldraw’s light canvas, their accent the logo’s colour, with a few tldraw comments on them. The logo is always black. Many: a clean grid. Her flow: it rests on their logo with “Welcome to tldraw” underneath, full-bleed, with tldraw’s toolbar; the canvas pulls back into a window on tldraw’s black, the toolbar sliding to hang off its bottom-left corner and the style panel arriving over its top-right; tldraw’s hand drags the canvas to the next welcome; it pushes back in. The last frame is the first.',
   knobs: [
     { id: 'layout', label: 'Layout', options: [{ id: 'one', label: 'One at a time' }, { id: 'many', label: 'Many, all over' }] },
     {
@@ -65,28 +74,47 @@ export const canvasful: Idea = {
 
 /* ---------------------------------------------------------------- the loop */
 
-/** Her timing: 2 s in, 4 s on the welcome, 2 s out. */
-const HOLD: [number, number] = [2, 6]
+/**
+ * Her flow (round 4, the "try this flow" frame on her board): the welcome, full-bleed;
+ * the canvas pulls back into a window on tldraw's black, tldraw's toolbar sliding to
+ * hang off its bottom-left corner and the style panel arriving over its top-right;
+ * tldraw's hand drags the canvas to the next welcome; the window pushes back in.
+ * Pull back and push in, as [starts, ends] in seconds. About 3.5 s on the welcome.
+ */
+const PULL: [number, number] = [1.5, 2.4]
+const PUSH: [number, number] = [5.15, 6.05]
+/** The window's size when pulled back, as a share of the frame (her frame: about 80%). */
+const WINDOW = 0.8
+/**
+ * Where tldraw's interface hangs off the window, in interface pixels (from her frame):
+ * the toolbar's left edge this far outside the window's left edge, its tools' top this
+ * far above the window's bottom edge; the style panel this far past the right edge and
+ * above the top edge.
+ */
+const HANG = { toolbarOut: 52, toolbarUp: 8, panelOut: 55, panelUp: 47 }
 /** The plus marks' arm. */
 const PLUS = 7
 /**
- * The drags, as [hand presses, canvas comes to rest], in seconds from the loop's
- * start (past 8 is the next loop's start). Many: two drags back to back. One at a
- * time: one drag to the thing, a rest on it, one drag to the next welcome.
+ * The drags, as [hand presses, canvas comes to rest], in seconds, all while the
+ * canvas is pulled back. Many: two drags back to back. One at a time: one drag to
+ * the thing, a rest on it, one drag to the next welcome.
  */
 const DRAGS: Record<string, [number, number][]> = {
   many: [
-    [6.0, 8.05],
-    [8.05, 10],
+    [2.4, 3.8],
+    [3.8, 5.2],
   ],
   one: [
-    [6.0, 7.6],
-    [8.4, 10],
+    [2.4, 3.55],
+    [4.05, 5.2],
   ],
 }
 /** How long the hand pulls before it lets go (it lets go 60% through), and the glide after it. */
 const STROKE = 1.05
 const GLIDE_TAU = 0.3
+/** The hand comes in over this long before its first press, and leaves over this long after its last drift. */
+const APPROACH = 0.55
+const LEAVE = 0.6
 
 /* ---------------------------------------------------------------- the world */
 
@@ -351,31 +379,33 @@ function one(Wu: number, Hu: number, lock: Lockup, cards: Card[]): World {
 
 /* ---------------------------------------------------------------- the drag */
 
-/** Loop time (0 – 8) to drag time: the drags run from 6 s to the next loop's 2 s. */
-const dragTime = (t: number) => (t < HOLD[0] ? t + LOOP : t)
-
 /** How far along the loop's path the camera is: 0 on the welcome, 1 on the next one. */
 function travel(t: number, layout: string): number {
-  if (t >= HOLD[0] && t <= HOLD[1]) return 0
-  const tau = dragTime(t)
   const drags = DRAGS[layout] ?? DRAGS.many
-  return drags.reduce((f, [a, b]) => f + throwPan(tau, a, STROKE, b, GLIDE_TAU) / drags.length, 0)
+  return drags.reduce((f, [a, b]) => f + throwPan(t, a, STROKE, b, GLIDE_TAU) / drags.length, 0)
+}
+
+/** How far the canvas is pulled back: 0 full-bleed, 1 in its window. */
+function pulled(t: number): number {
+  if (t <= PULL[0] || t >= PUSH[1]) return 0
+  if (t < PULL[1]) return minJerk((t - PULL[0]) / (PULL[1] - PULL[0]))
+  if (t <= PUSH[0]) return 1
+  return 1 - minJerk((t - PUSH[0]) / (PUSH[1] - PUSH[0]))
 }
 
 /**
  * tldraw's hand: it comes in, presses (the hand closes), pulls the canvas with it,
  * lets go and drifts a little as hands do, then goes back for the next drag or
- * leaves. Screen px; null while it's away.
+ * leaves. In the full frame's px, before the pull back's scaling (`away` is where it
+ * comes from and goes to); null while it's away.
  */
-function hand(t: number, W: number, H: number, u: number, P: [number, number], layout: string): { x: number; y: number; closed: boolean } | null {
-  const tau = dragTime(t)
+function hand(tau: number, W: number, H: number, u: number, P: [number, number], layout: string, away: [number, number]): { x: number; y: number; closed: boolean } | null {
   const drags = DRAGS[layout] ?? DRAGS.many
   const N = drags.length
   const grabs: [number, number][] = [
     [W * 0.34, H * 0.32],
     [W * 0.3, H * 0.28],
   ]
-  const away: [number, number] = [W + 60 * u, H * 0.78]
   // The canvas moves the opposite way to the camera, and the pressed hand moves with it.
   const shift = (i: number, s: number): [number, number] => {
     const g = throwPan(s, drags[i][0], STROKE, drags[i][1], GLIDE_TAU) / N
@@ -401,7 +431,7 @@ function hand(t: number, W: number, H: number, u: number, P: [number, number], l
     ends.push(drift(rel + 0.3))
     const prevEnd = i === 0 ? away : ends[i - 1]
     const prevRel = i === 0 ? -Infinity : throwRelease(drags[i - 1][0], STROKE) + 0.3
-    const moveFrom = Math.max(prevRel, s - 0.85)
+    const moveFrom = Math.max(prevRel, s - (i === 0 ? APPROACH : 0.85))
     if (i === 0 && tau < moveFrom) return null
     if (tau < moveFrom) {
       const p = ends[i - 1]
@@ -420,7 +450,7 @@ function hand(t: number, W: number, H: number, u: number, P: [number, number], l
       return { x, y, closed: false }
     }
     if (i === N - 1) {
-      const leave = rel + 1.1
+      const leave = rel + 0.3 + LEAVE
       if (tau >= leave) return null
       const [x, y] = pointerMove(tau, rel + 0.3, leave, ends[i], away, 0.1)
       return { x, y, closed: false }
@@ -443,21 +473,57 @@ const COMMENTERS = [TL.violet, TL.green, TL.blue]
 function draw(ctx: Ctx, W: number, H: number, p: number, env: IdeaEnv) {
   const t = (((p % 1) + 1) % 1) * LOOP
   const u = Math.min(W, H) / 1080
+  // tldraw's interface at her board's size: about 1.5x tldraw's own at 1080p, the
+  // toolbar a little over a third of the frame's width (never more, in narrow frames).
+  const s = Math.min(1.5 * u, (0.36 * W) / TOOLBAR_WIDTH)
   const knobs = env.knobs
   const logo = env.logo
-  const brand = logo ? logoColour(logo) : TL.black
+
+  // Her flow: the canvas pulls back into a window on tldraw's black, and comes back.
+  const e = pulled(t)
+  const k = lerp(1, WINDOW, e)
+  const win = { x: (W * (1 - k)) / 2, y: (H * (1 - k)) / 2, w: W * k, h: H * k }
+  // The canvas inside the window is the whole frame, scaled.
+  const toWin = (x: number, y: number): [number, number] => [W / 2 + (x - W / 2) * k, H / 2 + (y - H / 2) * k]
+  if (e > 0) {
+    ctx.fillStyle = TL.black
+    ctx.fillRect(0, 0, W, H)
+  }
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(win.x, win.y, win.w, win.h)
+  ctx.clip()
+  ctx.translate(W / 2, H / 2)
+  ctx.scale(k, k)
+  ctx.translate(-W / 2, -H / 2)
+  const P = logo ? scene(ctx, W, H, u, t, logo, knobs) : (fillCanvas(ctx, W, H), null)
+  // The badge sits in the canvas's corner, so it goes where the canvas goes.
+  madeWith(ctx, W, H, s)
+  ctx.restore()
+
+  // The hand drags inside the window; it comes from beyond the frame's right edge.
+  const away: [number, number] = [W / 2 + (W / 2 + 60 * s) / WINDOW, H * 0.78]
+  const h = P ? hand(t, W, H, u, P, knobs.layout, away) : null
+  chrome(ctx, W, H, s, win, e, t, !!h)
+  if (h) {
+    const [hx, hy] = toWin(h.x, h.y)
+    handCursor(ctx, hx, hy, s, h.closed)
+  }
+}
+
+function fillCanvas(ctx: Ctx, W: number, H: number) {
   // Hers (round 3): the canvas is always tldraw's light canvas and the logo always
   // black, so no logo can vanish into its ground (a white Aries on light grey did).
-  // The colour comes from the cards: the logo's colour is their one accent.
-  const bg = TL.canvas
-  const ink = TL.black
-
-  ctx.fillStyle = bg
+  ctx.fillStyle = TL.canvas
   ctx.fillRect(0, 0, W, H)
-  if (!logo) {
-    chrome(ctx, W, H, u, false)
-    return
-  }
+}
+
+/** The canvas, its cards and the welcome, as the full frame sees it; returns the camera's travel per loop. */
+function scene(ctx: Ctx, W: number, H: number, u: number, t: number, logo: PreparedLogo, knobs: KnobValues): [number, number] {
+  // The colour comes from the cards: the logo's colour is their one accent.
+  const brand = logoColour(logo)
+  const ink = TL.black
+  fillCanvas(ctx, W, H)
 
   const wd = world(logo, W, H, knobs)
   const f = travel(t, knobs.layout)
@@ -511,12 +577,8 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: IdeaEnv) {
     const [who, words, when] = COMMENTS[it.comment % COMMENTS.length]
     drawComment(ctx, sx(x + it.w * 0.86), sy(y + Math.min(it.h * 0.22, 70)), u, who, words, when, COMMENTERS[it.comment % COMMENTERS.length], it.open)
   }
-
-  const h = hand(t, W, H, u, wd.P, knobs.layout)
-  chrome(ctx, W, H, u, !!h)
-  if (h) handCursor(ctx, h.x, h.y, u * 1.15, h.closed)
+  return wd.P
 }
-
 
 function drawLockup(ctx: Ctx, logo: PreparedLogo, L: Lockup, x: number, y: number, u: number, color: string, tint: boolean, handFont: boolean) {
   ctx.save()
@@ -534,8 +596,24 @@ function drawLockup(ctx: Ctx, logo: PreparedLogo, L: Lockup, x: number, y: numbe
   ctx.restore()
 }
 
-/** tldraw's interface: its toolbar, kept small (the hand tool on while the hand drags), and the "Made with tldraw" badge. */
-function chrome(ctx: Ctx, W: number, H: number, u: number, handOn: boolean) {
-  toolbar(ctx, W / 2, H - 16 * u, u * 0.62, handOn ? TOOL.hand : TOOL.select)
-  madeWith(ctx, W - 18 * u, H - 18 * u, u * 0.78)
+/**
+ * tldraw's interface, at its own size whatever the canvas does. Full-bleed: the
+ * toolbar where tldraw puts it, centred 8 px off the bottom. Pulled back (her
+ * frame): the toolbar slides to hang off the window's bottom-left corner, its tray
+ * over the canvas and its tools below the edge, and the style panel fades in over
+ * the window's top-right corner. The hand tool is on while the hand drags.
+ */
+function chrome(ctx: Ctx, W: number, H: number, s: number, win: { x: number; y: number; w: number; h: number }, e: number, t: number, handOn: boolean) {
+  const tw = TOOLBAR_WIDTH * s
+  const cx = lerp(W / 2, win.x - HANG.toolbarOut * s + tw / 2, e)
+  const bottom = lerp(H - 8 * s, win.y + win.h - HANG.toolbarUp * s + 48 * s, e)
+  toolbar(ctx, cx, bottom, s, handOn ? TOOL.hand : TOOL.select)
+
+  // The style panel: in, once the window is most of the way back; out first, faster.
+  const fade = Math.min(ease.out(seg(t, PULL[0] + 0.4, PULL[1] + 0.1)), 1 - ease.in(seg(t, PUSH[0], PUSH[0] + 0.3)))
+  if (fade <= 0) return
+  const pw = STYLE_PANEL_W * s
+  const right = lerp(W - 8 * s, win.x + win.w + HANG.panelOut * s, e)
+  const top = lerp(8 * s, win.y - HANG.panelUp * s, e)
+  stylePanel(ctx, right - pw, top, s, {}, fade)
 }
