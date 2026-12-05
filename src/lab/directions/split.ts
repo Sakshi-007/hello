@@ -1,7 +1,6 @@
 import { drawGrain, ease, fitLogo, logoAt, scratchCanvas, seg, tldrawMark, type Box, type Ctx, type Direction, type Env } from '../kit'
 import { builderPhoto } from './builder'
 import { cyanotype } from './cyanotype'
-import { pattern } from './pattern'
 import { riso } from './riso'
 
 /**
@@ -14,9 +13,9 @@ export const split: Direction = {
   id: 'split',
   title: 'Split screen: their half, our half',
   note: 'split-pattern screen (from your voice note)',
-  idea: 'Half the frame is plain white and belongs to the customer’s logo. The other half belongs to tldraw and carries any art direction: the builder photo, a cyanotype, a riso print, the pattern wall. Their half never changes; ours can change for every campaign.',
+  idea: 'Half the frame is plain white and belongs to the customer’s logo. The other half belongs to tldraw and carries any art direction: the builder photo, a cyanotype, a riso print. Their half never changes; ours can change for every campaign.',
   combines: 'Each variant borrows another direction for tldraw’s half',
-  variants: ['Builder photo', 'Cyanotype', 'Riso', 'Pattern wall'],
+  variants: ['Builder photo', 'Cyanotype', 'Riso'],
   draw,
 }
 
@@ -31,11 +30,8 @@ function art(ctx: Ctx, w: number, h: number, p: number, env: Env) {
     case 1:
       cyanotype.draw(ctx, w, h, p, { ...bare, variant: 0 })
       break
-    case 2:
-      riso.draw(ctx, w, h, p, { ...bare, variant: 0 })
-      break
     default:
-      pattern.draw(ctx, w, h, p, { ...bare, variant: 0 })
+      riso.draw(ctx, w, h, p, { ...bare, variant: 0 })
   }
 }
 
