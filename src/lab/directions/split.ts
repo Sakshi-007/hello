@@ -25,6 +25,7 @@ import {
   type Pt,
 } from '../kit'
 import { DEFAULT_NOTE, drawNote, MOVE, NAMES, NOTE_FILLS, OUT, PEOPLE, type Person } from './notes'
+import { pullItIn } from './split-pull'
 
 /**
  * Sakshi's split screen, rebuilt with tldraw as the maker (5 Dec).
@@ -39,6 +40,9 @@ import { DEFAULT_NOTE, drawNote, MOVE, NAMES, NOTE_FILLS, OUT, PEOPLE, type Pers
  *                       is still ink. The line is where sketch becomes product.
  *   1 Busy building     our half is a team at work (shapes, arrows, notes, ink),
  *                       moving past in steps; their logo stays still beside it.
+ *   2 Pull it in        Sakshi's idea (5 Dec, night): a pointer reaches out of tldraw,
+ *                       pulls their logo in, and tldraw's window grows to fill the
+ *                       screen as more people join (split-pull.ts).
  *
  * A third, "Makes their logo" (a collaborator traced the logo in ink and the
  * finished logo appeared on their half), was removed on 5 Dec at Sakshi's
@@ -54,7 +58,7 @@ export const split: Direction = {
   note: 'split-pattern screen (from your voice note)',
   idea: 'Their half is plain white with their logo and nothing else. Our half is a tldraw canvas where the making happens: a sketch handed across the line, or a team building beside it.',
   combines: 'ink (tldraw’s own reveal), multiplayer cursors, sticky notes',
-  variants: ['Hands it across', 'Busy building'],
+  variants: ['Hands it across', 'Busy building', 'Pull it in'],
   shortlisted: true, // Sakshi, 5 Dec: one of the final three
   draw,
 }
@@ -74,7 +78,7 @@ const breathe = (ms: number, phase: number, amp: number): [number, number] => [
 
 /* ------------------------------------------------------------------ layout */
 
-interface Layout {
+export interface Layout {
   W: number
   H: number
   u: number
@@ -149,7 +153,7 @@ function theirLogo(ctx: Ctx, L: Layout, env: Env, show: number, scale = 1) {
 }
 
 /** Three collaborators, seeded from the customer's name: tldraw's own names and colours. */
-function crew(env: Env) {
+export function crew(env: Env) {
   const r = rng(env.seed + 11)
   const k = Math.floor(r() * PEOPLE.length)
   const names = [...NAMES].sort(() => r() - 0.5)
@@ -779,6 +783,7 @@ function drawRect(ctx: Ctx, a: [number, number], b: [number, number], size: numb
 function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
   const ms = (((p % 1) + 1) % 1) * LOOP
   const L = layout(W, H, env)
+  if (env.variant === 2) return pullItIn(ctx, ms, env, L) // draws its own worlds and interface: tldraw's window moves
   background(ctx, L)
   const traced = env.logo && L.sketch && inkAt(env, L.sketch.w, L.sketch.h).loops.length > 0
   if (env.variant === 0) {
