@@ -1,16 +1,18 @@
 /**
  * Reads the construction out of any logo, the way a type designer draws it:
  *
- * - the text's lines: baseline, x-height, cap height, ascender (the top of a d)
- *   and descender (the bottom of a p), each measured from the letters themselves;
- * - the mark's two sides, when there is a mark beside the words;
+ * - the words' lines: baseline, x-height, cap height, ascender (the top of a d)
+ *   and descender (the bottom of a p), each measured from the letters themselves.
+ *   Where round letters (o, e, G) dip past flat ones (overshoot), they get a line
+ *   of their own, so every letter touches a line;
+ * - lines down the letters' straight sides and along their long slanted ones;
+ * - the mark: each piece's outer points and straight sides;
+ * - circles and ellipses on the curves;
  * - the outlines, to trace like a pen path, and their anchor points.
  *
  * Every shape is measured on its own, at the logo's anti-aliased edge, to a
- * fraction of a pixel. A line sits exactly where the flat letters touch it;
- * round letters (o, e, c, G) cross it by a hair on purpose, as type does
- * ("overshoot"). Works from the rasterised logo, so SVGs and PNGs are handled
- * the same way.
+ * fraction of a pixel. Works from the rasterised logo, so SVGs and PNGs are
+ * handled the same way.
  *
  * Coordinates are in the trimmed logo's own pixels (`logo.width` × `logo.height`),
  * origin at its top-left corner.
@@ -20,20 +22,6 @@ import { idOf, memo } from '../lab/kit'
 
 /** Long side of the coarse copy the corners are found on. */
 const ANALYSIS = 480
-
-/** A horizontal guide and what it marks. 'top' and 'bottom' bound a mark that has no words. */
-export interface Row {
-  y: number
-  kind: 'ascender' | 'cap' | 'x' | 'base' | 'desc' | 'top' | 'bottom'
-  /** How many letters touch it. */
-  n?: number
-}
-
-/** A vertical guide: one side of the mark. */
-export interface Col {
-  x: number
-  kind: 'mark'
-}
 
 export interface Anchor {
   x: number
@@ -58,8 +46,12 @@ export interface LogoGeometry {
   /** The outlines to draw: sharp corners, smooth curves. */
   outlines: Outline[]
   anchors: Anchor[]
-  rows: Row[]
-  cols: Col[]
+  /** Construction lines, circles and ellipses, and the lines of words (for the square grid). */
+  lines: CLine[]
+  ellipses: CEllipse[]
+  bands: TextBand[]
+  ink: { x0: number; y0: number; x1: number; y1: number }
+  mark?: { x0: number; y0: number; x1: number; y1: number }
 }
 
 export function logoGeometry(logo: PreparedLogo): LogoGeometry {
@@ -333,17 +325,17 @@ function fineContours(f: Float32Array, w: number, h: number): number[][] {
 }
 
 /**
- * A closed outline, started at its top-most point, with every point that adds
- * nothing (closer than `tol` to the line through its neighbours) dropped:
- * straight runs become single lines, curves keep just enough points.
+ * The points of a closed outline that matter, from its top-most point: every point
+ * closer than `tol` to the line through its neighbours is dropped (Douglas–Peucker),
+ * so straight runs become single lines and curves keep just enough points.
  */
-function toOutline(raw: number[], tol: number, sx: number, sy: number): Outline {
+function simplify(raw: number[], tol: number): number[] {
   const n = raw.length / 2
   let top = 0
   for (let k = 1; k < n; k++) if (raw[k * 2 + 1] < raw[top * 2 + 1] - 1e-6) top = k
   const X = (k: number) => raw[((k + top) % n) * 2]
   const Y = (k: number) => raw[((k + top) % n) * 2 + 1]
-  // Douglas–Peucker over 0 … n, where n is the start again.
+  // Over 0 … n, where n is the start again.
   const keep = new Uint8Array(n + 1)
   keep[0] = 1
   keep[n] = 1
@@ -368,18 +360,24 @@ function toOutline(raw: number[], tol: number, sx: number, sy: number): Outline 
     keep[far] = 1
     stack.push([a, far], [far, b])
   }
-  const kept: number[] = []
-  for (let k = 0; k < n; k++) if (keep[k]) kept.push(k)
-  const pts = new Float32Array(kept.length * 2)
-  const at = new Float32Array(kept.length)
+  const out: number[] = []
+  for (let k = 0; k < n; k++) if (keep[k]) out.push(X(k), Y(k))
+  return out
+}
+
+/** A closed outline to draw: its corners, simplified to `tol`, in the logo's own pixels. */
+function toOutline(raw: number[], tol: number, sx: number, sy: number): Outline {
+  const kept = simplify(raw, tol)
+  const m = kept.length / 2
+  const pts = new Float32Array(m * 2)
+  const at = new Float32Array(m)
   let length = 0
-  kept.forEach((k, i) => {
-    pts[i * 2] = X(k) * sx
-    pts[i * 2 + 1] = Y(k) * sy
+  for (let i = 0; i < m; i++) {
+    pts[i * 2] = kept[i * 2] * sx
+    pts[i * 2 + 1] = kept[i * 2 + 1] * sy
     if (i) length += Math.hypot(pts[i * 2] - pts[i * 2 - 2], pts[i * 2 + 1] - pts[i * 2 - 1])
     at[i] = length
-  })
-  const m = kept.length
+  }
   length += Math.hypot(pts[0] - pts[(m - 1) * 2], pts[1] - pts[(m - 1) * 2 + 1])
   return { pts, at, length }
 }
@@ -425,7 +423,7 @@ function analyse(logo: PreparedLogo): LogoGeometry {
   const fsy = H / fh
   const fine = fineContours(coverage(logo, fw, fh), fw, fh)
   const outlines = fine.map((raw) => toOutline(raw, 0.12, fsx, fsy))
-  const { rows, cols } = construct(partsOf(fine))
+  const c = construct(partsOf(fine), fine)
 
   // Corners, for the anchor points: found on a coarse copy, then moved onto the drawn outline.
   const k = ANALYSIS / Math.max(W, H)
@@ -441,8 +439,23 @@ function analyse(logo: PreparedLogo): LogoGeometry {
     h: H,
     outlines,
     anchors,
-    rows: rows.map((r) => ({ ...r, y: r.y * fsy })),
-    cols: cols.map((c) => ({ ...c, x: c.x * fsx })),
+    lines: c.lines.map((l) => {
+      const dx = l.dx * fsx
+      const dy = l.dy * fsy
+      const d = Math.hypot(dx, dy)
+      return { ...l, x: l.x * fsx, y: l.y * fsy, dx: dx / d, dy: dy / d, len: l.len === undefined ? undefined : l.len * d }
+    }),
+    ellipses: c.ellipses.map((e) => ({ ...e, cx: e.cx * fsx, cy: e.cy * fsy, rx: e.rx * fsx, ry: e.ry * fsy })),
+    bands: c.bands.map((b) => ({
+      base: b.base * fsy,
+      x: b.x === undefined ? undefined : b.x * fsy,
+      top: b.top * fsy,
+      height: b.height * fsy,
+      x0: b.x0 * fsx,
+      x1: b.x1 * fsx,
+    })),
+    ink: { x0: c.ink.x0 * fsx, y0: c.ink.y0 * fsy, x1: c.ink.x1 * fsx, y1: c.ink.y1 * fsy },
+    mark: c.mark && { x0: c.mark.x0 * fsx, y0: c.mark.y0 * fsy, x1: c.mark.x1 * fsx, y1: c.mark.y1 * fsy },
   }
 }
 
@@ -484,23 +497,13 @@ export interface Part {
   /** A flat top or bottom (as on l, x, E) rather than a round one (o, e, G) or a point (A). */
   flatTop: boolean
   flatBottom: boolean
+  /** Which of the outlines it was read from. */
+  loop: number
 }
 
 /** The solid pieces among closed outlines: every outline that isn't the hole of another (e, o, R's counters). */
 export function partsOf(loops: number[][]): Part[] {
-  const boxes = loops.map((pts) => {
-    let x0 = Infinity
-    let y0 = Infinity
-    let x1 = -Infinity
-    let y1 = -Infinity
-    for (let i = 0; i < pts.length; i += 2) {
-      x0 = Math.min(x0, pts[i])
-      x1 = Math.max(x1, pts[i])
-      y0 = Math.min(y0, pts[i + 1])
-      y1 = Math.max(y1, pts[i + 1])
-    }
-    return { x0, y0, x1, y1 }
-  })
+  const boxes = loops.map(boxOf)
   const parts: Part[] = []
   loops.forEach((pts, i) => {
     // A hole sits inside an odd number of other outlines; an island inside a hole, an even number.
@@ -514,9 +517,23 @@ export function partsOf(loops: number[][]): Part[] {
     })
     if (depth % 2) return
     const e = Math.max(0.5, (b.y1 - b.y0) * 0.006)
-    parts.push({ ...b, flatTop: flatAt(pts, b, b.y0, e), flatBottom: flatAt(pts, b, b.y1, e) })
+    parts.push({ ...b, flatTop: flatAt(pts, b, b.y0, e), flatBottom: flatAt(pts, b, b.y1, e), loop: i })
   })
   return parts
+}
+
+function boxOf(pts: number[]) {
+  let x0 = Infinity
+  let y0 = Infinity
+  let x1 = -Infinity
+  let y1 = -Infinity
+  for (let i = 0; i < pts.length; i += 2) {
+    x0 = Math.min(x0, pts[i])
+    x1 = Math.max(x1, pts[i])
+    y0 = Math.min(y0, pts[i + 1])
+    y1 = Math.max(y1, pts[i + 1])
+  }
+  return { x0, y0, x1, y1 }
 }
 
 function inside(x: number, y: number, pts: number[]): boolean {
@@ -544,7 +561,230 @@ function flatAt(pts: number[], b: { x0: number; x1: number }, at: number, e: num
   return hi - lo >= 0.2 * (b.x1 - b.x0)
 }
 
+/* ---------------------------------------------------------------- straight sides and curves */
+
+/** A straight side of an outline. */
+interface Side {
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+  len: number
+}
+
+/** The outline's straight sides: runs that keep one direction, however many points they span. */
+function sidesOf(raw: number[]): Side[] {
+  const p = simplify(raw, 0.5)
+  const m = p.length / 2
+  if (m < 3) return []
+  const seg = (i: number): [number, number, number, number] => {
+    const j = (i + 1) % m
+    return [p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1]]
+  }
+  const ang = (x0: number, y0: number, x1: number, y1: number) => Math.atan2(y1 - y0, x1 - x0)
+  const diff = (a: number, b: number) => {
+    const d = Math.abs(a - b) % (2 * Math.PI)
+    return d > Math.PI ? 2 * Math.PI - d : d
+  }
+  const TOL = (2.5 * Math.PI) / 180
+  // Start where the outline turns, so no straight run is cut in two at the start.
+  let s0 = 0
+  for (let i = 0; i < m; i++) {
+    if (diff(ang(...seg((i - 1 + m) % m)), ang(...seg(i))) > TOL) {
+      s0 = i
+      break
+    }
+  }
+  const out: Side[] = []
+  let [rx0, ry0, rx1, ry1] = seg(s0)
+  for (let k = 1; k <= m; k++) {
+    const [ax, ay, bx, by] = seg((s0 + k) % m)
+    const run = ang(rx0, ry0, rx1, ry1)
+    if (k < m && diff(run, ang(ax, ay, bx, by)) < TOL && diff(run, ang(rx0, ry0, bx, by)) < TOL) {
+      rx1 = bx
+      ry1 = by
+      continue
+    }
+    out.push({ x0: rx0, y0: ry0, x1: rx1, y1: ry1, len: Math.hypot(rx1 - rx0, ry1 - ry0) })
+    ;[rx0, ry0, rx1, ry1] = [ax, ay, bx, by]
+  }
+  return out
+}
+
+/** Upright, level or slanted, within 2°. */
+function dirOf(s: Side): 'v' | 'h' | 'd' {
+  if (Math.abs(s.y1 - s.y0) / s.len < 0.035) return 'h'
+  if (Math.abs(s.x1 - s.x0) / s.len < 0.035) return 'v'
+  return 'd'
+}
+
+/** The ellipse that fits an outline's box, when most of the outline runs along it (an o, a counter, a round mark). */
+function ellipseOf(pts: number[]): { cx: number; cy: number; rx: number; ry: number } | null {
+  const b = boxOf(pts)
+  const rx = (b.x1 - b.x0) / 2
+  const ry = (b.y1 - b.y0) / 2
+  if (rx < 2 || ry < 2 || rx / ry > 2.2 || ry / rx > 2.2) return null
+  const cx = (b.x0 + b.x1) / 2
+  const cy = (b.y0 + b.y1) / 2
+  const n = pts.length / 2
+  let on = 0
+  for (let i = 0; i < n; i++) if (Math.abs(Math.hypot((pts[i * 2] - cx) / rx, (pts[i * 2 + 1] - cy) / ry) - 1) < 0.03) on++
+  return on / n >= 0.6 ? { cx, cy, rx, ry } : null
+}
+
+/** A circle through points, by least squares (the algebraic fit), with how far the points stray from it. */
+function fitCircle(xs: number[], ys: number[]): { cx: number; cy: number; r: number; rms: number } | null {
+  const n = xs.length
+  let mx = 0
+  let my = 0
+  for (let i = 0; i < n; i++) {
+    mx += xs[i]
+    my += ys[i]
+  }
+  mx /= n
+  my /= n
+  let suu = 0
+  let suv = 0
+  let svv = 0
+  let suuu = 0
+  let svvv = 0
+  let suvv = 0
+  let svuu = 0
+  for (let i = 0; i < n; i++) {
+    const u = xs[i] - mx
+    const v = ys[i] - my
+    suu += u * u
+    suv += u * v
+    svv += v * v
+    suuu += u * u * u
+    svvv += v * v * v
+    suvv += u * v * v
+    svuu += v * u * u
+  }
+  const det = suu * svv - suv * suv
+  if (Math.abs(det) < 1e-9) return null
+  const a = 0.5 * (suuu + suvv)
+  const b = 0.5 * (svvv + svuu)
+  const uc = (a * svv - b * suv) / det
+  const vc = (b * suu - a * suv) / det
+  const r = Math.sqrt(uc * uc + vc * vc + (suu + svv) / n)
+  let e = 0
+  for (let i = 0; i < n; i++) e += (Math.hypot(xs[i] - mx - uc, ys[i] - my - vc) - r) ** 2
+  return { cx: uc + mx, cy: vc + my, r, rms: Math.sqrt(e / n) }
+}
+
+/** Where an outline bends along a circle (an n's arch, a rounded corner, a G's inner curve): the circle, and how far it turns. */
+function arcsOf(raw: number[], minR: number, maxR: number): { cx: number; cy: number; r: number; turn: number }[] {
+  const step = 1.5
+  const p = smoothResample(raw, step)
+  const n = p.length / 2
+  if (n < 24) return []
+  const K = 3
+  const X = (i: number) => p[(((i % n) + n) % n) * 2]
+  const Y = (i: number) => p[(((i % n) + n) % n) * 2 + 1]
+  const k = new Float32Array(n)
+  for (let i = 0; i < n; i++) {
+    const ax = X(i) - X(i - K)
+    const ay = Y(i) - Y(i - K)
+    const bx = X(i + K) - X(i)
+    const by = Y(i + K) - Y(i)
+    k[i] = Math.atan2(ax * by - ay * bx, ax * bx + ay * by) / (K * step)
+  }
+  const kMin = 1 / maxR
+  // Start on a stretch that doesn't bend, so no arc is cut in two at the start.
+  let s0 = -1
+  for (let i = 0; i < n; i++)
+    if (Math.abs(k[i]) < kMin) {
+      s0 = i
+      break
+    }
+  if (s0 < 0) return []
+  const out: { cx: number; cy: number; r: number; turn: number }[] = []
+  let run: number[] = []
+  let sign = 0
+  const flush = () => {
+    if (run.length >= 8) {
+      const turn = Math.abs(run.reduce((s, i) => s + k[i], 0) * step)
+      if (turn >= 1.2) {
+        const c = fitCircle(
+          run.map((i) => X(i)),
+          run.map((i) => Y(i)),
+        )
+        if (c && c.r >= minR && c.r <= maxR && c.rms < 0.035 * c.r) out.push({ cx: c.cx, cy: c.cy, r: c.r, turn })
+      }
+    }
+    run = []
+  }
+  for (let j = 1; j <= n; j++) {
+    const i = (s0 + j) % n
+    const sg = Math.abs(k[i]) >= kMin ? Math.sign(k[i]) : 0
+    if (sg !== 0 && (sign === 0 || sg === sign)) run.push(i)
+    else {
+      flush()
+      if (sg) run.push(i)
+    }
+    sign = sg
+  }
+  flush()
+  return out
+}
+
 /* ---------------------------------------------------------------- the construction */
+
+export type LineKind = 'ascender' | 'cap' | 'x' | 'base' | 'desc' | 'top' | 'bottom' | 'stem' | 'mark' | 'slant'
+
+/** A level line of a line of type, as an offset down from the logo's top (or the words' baseline). */
+export interface Row {
+  y: number
+  kind: LineKind
+  /** How many pieces touch it. */
+  n: number
+  /** The round letters' line, just past the flat letters' one (their overshoot). */
+  over?: boolean
+}
+
+/** A construction line: through (x, y) along the unit direction (dx, dy). */
+export interface CLine {
+  x: number
+  y: number
+  dx: number
+  dy: number
+  kind: LineKind
+  /** Drawn for the words or for the mark. */
+  of: 'text' | 'mark'
+  n: number
+  over?: boolean
+  /** A slanted line's own side, how long it is: it is drawn a little past it, not across everything. */
+  len?: number
+}
+
+/** A construction circle or ellipse, upright, as tldraw draws them. */
+export interface CEllipse {
+  cx: number
+  cy: number
+  rx: number
+  ry: number
+  of: 'text' | 'mark'
+}
+
+/** A line of words: its baseline, x-height (when it has one), top, and where it starts and ends. */
+export interface TextBand {
+  base: number
+  x?: number
+  top: number
+  height: number
+  x0: number
+  x1: number
+}
+
+export interface Construction {
+  lines: CLine[]
+  ellipses: CEllipse[]
+  bands: TextBand[]
+  /** The box around all the ink, and around the mark's. */
+  ink: { x0: number; y0: number; x1: number; y1: number }
+  mark?: { x0: number; y0: number; x1: number; y1: number }
+}
 
 interface TextLine {
   base: number
@@ -567,14 +807,27 @@ const median = (v: number[]) => {
 }
 
 /**
- * The guides for a logo's pieces: the lines of its words (a type designer's
- * baseline, x-height, cap height, ascender and descender) and the two sides of its
- * mark. A logo with no words gets its mark's four sides.
+ * The construction of a logo's pieces, the way a type designer draws it:
+ * - the words' lines across: baseline, x-height, cap height, ascender, descender.
+ *   Where round letters dip past flat ones (overshoot), both get a line, so every
+ *   letter touches one;
+ * - lines down the straight sides of the letters (an l, a g's stem, the end of a G's bar),
+ *   and along their long slanted sides;
+ * - the mark: each piece's outer points and its straight sides, across, down and slanted;
+ * - circles and ellipses on the curves (an o, a counter, an n's arch, a rounded corner).
  */
-export function construct(parts: Part[]): { rows: Row[]; cols: Col[] } {
-  const rows: Row[] = []
-  const cols: Col[] = []
-  if (!parts.length) return { rows, cols }
+export function construct(parts: Part[], loops: number[][]): Construction {
+  const lines: CLine[] = []
+  const ellipses: CEllipse[] = []
+  const bands: TextBand[] = []
+  const ink = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }
+  for (const p of parts) {
+    ink.x0 = Math.min(ink.x0, p.x0)
+    ink.y0 = Math.min(ink.y0, p.y0)
+    ink.x1 = Math.max(ink.x1, p.x1)
+    ink.y1 = Math.max(ink.y1, p.y1)
+  }
+  if (!parts.length) return { lines, ellipses, bands, ink: { x0: 0, y0: 0, x1: 0, y1: 0 } }
   // Dots of i's and j's, ® and full stops: too small to carry a line.
   const size = (p: Part) => Math.max(p.x1 - p.x0, p.y1 - p.y0)
   const med = median(parts.map(size))
@@ -582,48 +835,114 @@ export function construct(parts: Part[]): { rows: Row[]; cols: Col[] } {
 
   // Words are pieces in a row on a shared baseline. A cluster of pieces that mostly
   // doesn't sit on one is the mark, even where a piece of it happens to.
-  let lines = findLines(majors)
-  if (lines.length) {
-    const inText = new Set(lines.flatMap((l) => [...l.sitters, ...l.hang]))
-    const sits = new Set(lines.flatMap((l) => l.sitters))
+  let text = findLines(majors)
+  if (text.length) {
+    const inText = new Set(text.flatMap((l) => [...l.sitters, ...l.hang]))
+    const sits = new Set(text.flatMap((l) => l.sitters))
     const notText = new Set<Part>()
-    for (const g of groupsOf(majors, 0.3 * lines[0].height)) {
+    for (const g of groupsOf(majors, 0.3 * text[0].height)) {
       // The cluster that holds most of the letters is the words (Baidu's paw sits among them).
       if (g.filter((p) => sits.has(p)).length * 2 >= sits.size) continue
       // Otherwise: mostly not letters; or, with nothing sitting on the line, no more than half letters.
       const n = g.filter((p) => inText.has(p)).length * 2
       if (n < g.length || (n === g.length && !g.some((p) => sits.has(p)))) for (const p of g) notText.add(p)
     }
-    if (notText.size) lines = findLines(majors.filter((p) => !notText.has(p)))
+    if (notText.size) text = findLines(majors.filter((p) => !notText.has(p)))
   }
 
   // The mark: every piece that isn't part of the words. Pieces inside the words' span
   // and not above their top (a smile under the letters) belong to the wordmark.
   const mark = majors.filter((p) => {
-    for (const l of lines) {
+    for (const l of text) {
       if (l.sitters.includes(p) || l.hang.includes(p)) return false
       const cx = (p.x0 + p.x1) / 2
       if (cx >= l.x0 && cx <= l.x1 && p.y0 >= l.top - 0.04 * l.height) return false
     }
     return true
   })
-  if (mark.length) {
-    const x0 = Math.min(...mark.map((p) => p.x0))
-    const x1 = Math.max(...mark.map((p) => p.x1))
-    cols.push({ x: x0, kind: 'mark' }, { x: x1, kind: 'mark' })
-    if (!lines.length) {
-      rows.push({ y: Math.min(...mark.map((p) => p.y0)), kind: 'top' }, { y: Math.max(...mark.map((p) => p.y1)), kind: 'bottom' })
+
+  const across = (y: number, kind: LineKind, of: 'text' | 'mark', n: number, over?: boolean) =>
+    lines.push({ x: 0, y, dx: 1, dy: 0, kind, of, n, over })
+  const down = (x: number, kind: LineKind, of: 'text' | 'mark', n: number) => lines.push({ x, y: 0, dx: 0, dy: 1, kind, of, n })
+  const along = (s: Side, of: 'text' | 'mark') =>
+    lines.push({ x: (s.x0 + s.x1) / 2, y: (s.y0 + s.y1) / 2, dx: (s.x1 - s.x0) / s.len, dy: (s.y1 - s.y0) / s.len, kind: 'slant', of, n: 1, len: s.len })
+
+  // The words.
+  for (const l of text) {
+    const rows = rowsOf(l)
+    for (const r of rows) {
+      // Two lines of words can share a line (one's baseline, the other's descender): draw it once.
+      if (lines.some((o) => o.of === 'text' && o.dy === 0 && Math.abs(o.y - r.y) < 0.004 * l.height)) continue
+      across(r.y, r.kind, 'text', r.n, r.over)
+    }
+    const letters = [...l.sitters, ...l.hang]
+    const xr = rows.find((r) => r.kind === 'x' && !r.over)
+    bands.push({ base: l.base, x: xr?.y, top: l.top, height: l.height, x0: Math.min(...letters.map((p) => p.x0)), x1: Math.max(...letters.map((p) => p.x1)) })
+    // Lines down the straight sides of the letters that reach past the x-height or below
+    // the baseline (a capital, an l, a g): a line on every stem of every short letter
+    // would be a barcode. With no x-height (all capitals), every letter.
+    const xTop = Math.min(...rows.filter((r) => r.kind === 'x').map((r) => r.y))
+    const tall = (p: Part) => !xr || p.y0 < xTop - 0.04 * l.height || l.hang.includes(p)
+    for (const p of letters.filter(tall)) {
+      for (const s of sidesOf(loops[p.loop])) {
+        const d = dirOf(s)
+        if (d === 'v' && s.len >= 0.12 * l.height) down((s.x0 + s.x1) / 2, 'stem', 'text', 1)
+        else if (d === 'd' && s.len >= 0.3 * l.height) along(s, 'text')
+      }
     }
   }
 
-  for (const l of lines) {
-    for (const r of rowsOf(l)) {
-      // Two lines of words can share a line (one's baseline, the other's descender): draw it once.
-      if (rows.some((o) => Math.abs(o.y - r.y) < 0.02 * l.height)) continue
-      rows.push(r)
+  // The mark: every piece's outer points, and its straight sides.
+  for (const p of mark) {
+    const big = size(p)
+    down(p.x0, 'mark', 'mark', 1)
+    down(p.x1, 'mark', 'mark', 1)
+    across(p.y0, 'mark', 'mark', 1)
+    across(p.y1, 'mark', 'mark', 1)
+    for (const s of sidesOf(loops[p.loop])) {
+      if (s.len < 0.15 * big) continue
+      const d = dirOf(s)
+      if (d === 'v') down((s.x0 + s.x1) / 2, 'mark', 'mark', 1)
+      else if (d === 'h') across((s.y0 + s.y1) / 2, 'mark', 'mark', 1)
+      else if (s.len >= 0.25 * big) along(s, 'mark')
     }
   }
-  return { rows, cols }
+  // A logo with no words: its mark's top and bottom stay, whatever else is shown.
+  if (mark.length && !text.length) {
+    across(Math.min(...mark.map((p) => p.y0)), 'top', 'mark', 2)
+    across(Math.max(...mark.map((p) => p.y1)), 'bottom', 'mark', 2)
+  }
+
+  // Circles and ellipses on the curves.
+  const ref = text[0]?.height ?? med
+  const inMark = (x: number, y: number) => mark.some((p) => x >= p.x0 && x <= p.x1 && y >= p.y0 && y <= p.y1)
+  const circles: (CEllipse & { w: number })[] = []
+  loops.forEach((pts) => {
+    const b = boxOf(pts)
+    if (Math.max(b.x1 - b.x0, b.y1 - b.y0) < 0.3 * med) return
+    const e = ellipseOf(pts)
+    if (e) {
+      ellipses.push({ ...e, of: inMark(e.cx, e.cy) ? 'mark' : 'text' })
+      return
+    }
+    for (const c of arcsOf(pts, 0.15 * ref, 1.2 * ref)) circles.push({ cx: c.cx, cy: c.cy, rx: c.r, ry: c.r, of: inMark(c.cx, c.cy) ? 'mark' : 'text', w: c.r * c.turn })
+  })
+  const same = (a: CEllipse, b: CEllipse) => {
+    const r = (a.rx + a.ry) / 2
+    return Math.hypot(a.cx - b.cx, a.cy - b.cy) < 0.15 * r && Math.abs(r - (b.rx + b.ry) / 2) < 0.15 * r
+  }
+  // The larger curves only: a circle on every small rounded corner is noise.
+  let added = 0
+  for (const c of circles.sort((a, b) => b.w - a.w)) {
+    if (added >= 10) break
+    if (ellipses.some((o) => same(c, o))) continue
+    ellipses.push({ cx: c.cx, cy: c.cy, rx: c.rx, ry: c.ry, of: c.of })
+    added++
+  }
+  const markBox = mark.length
+    ? { x0: Math.min(...mark.map((p) => p.x0)), y0: Math.min(...mark.map((p) => p.y0)), x1: Math.max(...mark.map((p) => p.x1)), y1: Math.max(...mark.map((p) => p.y1)) }
+    : undefined
+  return { lines, ellipses, bands, ink, mark: markBox }
 }
 
 /** Up to three lines of words, the clearest first. */
@@ -650,9 +969,16 @@ function findLine(pool: Part[], least: number): TextLine | null {
     const b = p.y1
     const on = pool.filter((q) => q.y1 >= b - eps && q.y1 <= b + dip)
     // Side by side: the run with the most letters on the line and no gap wider than a
-    // letter is tall. Letters that hang across the line (the g in Google) keep a run going.
+    // letter is tall. Letters that hang across the line (the g in Google) keep a run going:
+    // a hanging letter starts where the letters on the line do (a p at the x-height), so a
+    // shape that only happens to cross the line (Honeycomb's lowest hexagon) isn't one.
     const gap = median(on.map((q) => q.y1 - q.y0))
-    const hangs = (q: Part) => q.y0 >= b - 1.15 * gap && q.y0 < b - 0.3 * gap && q.y1 > b + dip && q.y1 - b <= 0.7 * gap
+    const hangs = (q: Part) =>
+      q.y0 >= b - 1.15 * gap &&
+      q.y0 < b - 0.3 * gap &&
+      q.y1 > b + dip &&
+      q.y1 - b <= 0.7 * gap &&
+      on.some((s) => Math.abs(s.y0 - q.y0) <= 0.1 * gap)
     const row = pool.filter((q) => on.includes(q) || hangs(q)).sort((a, c) => a.x0 - c.x0)
     let run: Part[] = []
     let span: [number, number] = [0, 0]
@@ -684,7 +1010,7 @@ function findLine(pool: Part[], least: number): TextLine | null {
   // The words' span, with the letters that hang across the line (a p that starts them).
   const x0 = Math.min(span[0], ...run.map((q) => q.x0)) - 0.3 * height
   const x1 = Math.max(span[1], ...run.map((q) => q.x1)) + 0.3 * height
-  // Letters that hang below: they start inside the words' height and end below the baseline.
+  // Letters that hang below: they start where the letters on the line do and end below the baseline.
   const hang = pool.filter(
     (q) =>
       !run.includes(q) &&
@@ -692,6 +1018,7 @@ function findLine(pool: Part[], least: number): TextLine | null {
       q.y1 - base <= 0.7 * height &&
       q.y0 >= top - 0.04 * height &&
       q.y0 <= base - 0.3 * height &&
+      run.some((s) => Math.abs(s.y0 - q.y0) <= 0.08 * height) &&
       q.x1 >= x0 &&
       q.x0 <= x1,
   )
@@ -722,20 +1049,27 @@ function groupsOf(parts: Part[], gap: number): Part[][] {
 }
 
 /**
- * A line of words' guides: the top of its tallest letters (the ascender, or the cap
+ * A line of words' level lines: the top of its tallest letters (the ascender, or the cap
  * height in capitals), the cap height of its first letter when that is lower, the
- * x-height, the baseline and the descender. Not a line for every letter: a t's top
- * gets none.
+ * x-height, the baseline and the descender. Not a line for every letter: a t's top gets
+ * none. Where round letters dip past the flat ones (overshoot), the round ones get a line
+ * of their own just past it, so every letter touches a line.
  */
 function rowsOf(l: TextLine): Row[] {
-  const rows: (Row & { n: number })[] = []
+  const rows: Row[] = []
   const letters = [...l.sitters, ...l.hang]
   const tops = clusterEdges(letters, 'top', l.height)
   const first = letters.reduce((a, b) => (b.x0 < a.x0 ? b : a))
   const topmost = tops[0]
-  rows.push({ y: topmost.y, kind: 'ascender', n: topmost.members.length })
-  // When the tallest letter is round (the G of Google), the flat ascender below it gets a line too.
-  const flatTop = topmost.members.some((p) => p.flatTop) ? null : tops.find((c) => c.members.some((p) => p.flatTop) && c.y < l.base - 0.6 * l.height)
+  const level = (c: Level, kind: LineKind) => {
+    if (c.flat.length) {
+      rows.push({ y: c.y, kind, n: c.members.length })
+      if (c.round.length) rows.push({ y: c.roundY, kind, n: c.round.length, over: true })
+    } else rows.push({ y: c.y, kind, n: c.members.length })
+  }
+  level(topmost, 'ascender')
+  // When the tallest letter is round and towers over the flat ones (more than an overshoot), they get a line too.
+  const flatTop = topmost.flat.length ? null : tops.find((c) => c.flat.length && c.y < l.base - 0.6 * l.height)
   // x-height: where most of the short letters reach, well below the top.
   const xh = tops
     .filter((c) => c !== topmost && c.y >= l.top + 0.12 * l.height && c.y <= l.base - 0.3 * l.height && c.members.length >= 2)
@@ -744,61 +1078,85 @@ function rowsOf(l: TextLine): Row[] {
   // nearer the top than the x-height, so a w that starts the words isn't one.
   const firstC = tops.find((c) => c.members.includes(first))
   const tall = (c: { y: number }) => c.y < (xh ? (topmost.y + xh.y) / 2 : l.base - 0.5 * l.height)
-  if (firstC && firstC !== topmost && firstC !== xh && firstC !== flatTop && tall(firstC)) rows.push({ y: firstC.y, kind: 'cap', n: firstC.members.length })
-  if (flatTop && flatTop !== xh) rows.push({ y: flatTop.y, kind: 'cap', n: flatTop.members.length })
-  if (xh) rows.push({ y: xh.y, kind: 'x', n: xh.members.length })
-  rows.push({ y: l.base, kind: 'base', n: l.sitters.length })
+  if (firstC && firstC !== topmost && firstC !== xh && firstC !== flatTop && tall(firstC)) level(firstC, 'cap')
+  if (flatTop && flatTop !== xh) level(flatTop, 'cap')
+  if (xh) level(xh, 'x')
+  // The baseline: where the flat letters sit, and just below, where the round ones dip.
+  const flat = l.sitters.filter((q) => q.flatBottom && Math.abs(q.y1 - l.base) <= Math.max(0.6, 0.004 * l.height))
+  const round = l.sitters.filter((q) => !flat.includes(q) && q.y1 > l.base)
+  if (flat.length) {
+    rows.push({ y: l.base, kind: 'base', n: flat.length })
+    if (round.length) rows.push({ y: median(round.map((q) => q.y1)), kind: 'base', n: round.length, over: true })
+  } else rows.push({ y: median(l.sitters.map((q) => q.y1)), kind: 'base', n: l.sitters.length })
   if (l.hang.length) {
     const bottoms = clusterEdges(l.hang, 'bottom', l.height)
-    rows.push({ y: bottoms[bottoms.length - 1].y, kind: 'desc', n: l.hang.length })
+    level(bottoms[bottoms.length - 1], 'desc')
   }
-  // Two lines a hair apart (an E a little shorter than the l beside it) read as one thick
-  // line on screen: keep the one more letters touch.
-  const keep = rows.filter((r) => !rows.some((o) => o !== r && Math.abs(o.y - r.y) < 0.02 * l.height && (o.n > r.n || (o.n === r.n && rows.indexOf(o) < rows.indexOf(r)))))
-  return keep
+  return rows
+}
+
+interface Level {
+  /** The flat letters' line, or the round ones' when no flat letter is there. */
+  y: number
+  /** The round letters' line, past the flat one. */
+  roundY: number
+  members: Part[]
+  flat: Part[]
+  round: Part[]
 }
 
 /**
- * Letters' tops (or bottoms) gathered into the lines they share. Flat edges set a
- * line exactly; a round edge joins the flat line it overshoots by a hair, or makes
- * its own line when there is none. Sorted top to bottom.
+ * Letters' tops (or bottoms) gathered into the levels they share. Flat edges set a
+ * level exactly; a round edge joins the flat level it overshoots, or makes its own
+ * level when there is none. Sorted top to bottom.
  */
-function clusterEdges(letters: Part[], side: 'top' | 'bottom', height: number): { y: number; members: Part[] }[] {
+function clusterEdges(letters: Part[], side: 'top' | 'bottom', height: number): Level[] {
   const edge = (p: Part) => (side === 'top' ? p.y0 : p.y1)
   const flatOf = (p: Part) => (side === 'top' ? p.flatTop : p.flatBottom)
   const tight = Math.max(0.6, 0.006 * height)
-  const over = 0.025 * height
-  const out: { y: number; members: Part[] }[] = []
+  const over = 0.05 * height
+  const flatLevels: { y: number; members: Part[] }[] = []
   for (const p of letters.filter(flatOf).sort((a, b) => edge(a) - edge(b))) {
-    const last = out[out.length - 1]
+    const last = flatLevels[flatLevels.length - 1]
     if (last && edge(p) - last.y <= tight) {
       last.members.push(p)
       last.y = median(last.members.map(edge))
-    } else out.push({ y: edge(p), members: [p] })
+    } else flatLevels.push({ y: edge(p), members: [p] })
   }
   const round = letters.filter((p) => !flatOf(p)).sort((a, b) => (side === 'top' ? edge(a) - edge(b) : edge(b) - edge(a)))
   const own: { y: number; members: Part[] }[] = []
+  const joined = new Map<{ y: number; members: Part[] }, Part[]>()
   for (const p of round) {
     const e = edge(p)
-    // Tops overshoot upwards, bottoms downwards: look for the flat line just past it.
-    const home = out
+    // Tops overshoot upwards, bottoms downwards: look for the flat level just past it.
+    const home = flatLevels
       .filter((c) => (side === 'top' ? c.y >= e && c.y - e <= over : c.y <= e && e - c.y <= over))
       .sort((a, b) => Math.abs(a.y - e) - Math.abs(b.y - e))[0]
     if (home) {
-      home.members.push(p)
+      joined.set(home, [...(joined.get(home) ?? []), p])
       continue
     }
-    const near = own.find((c) => Math.abs(c.y - e) <= over)
+    const near = own.find((c) => Math.abs(median(c.members.map(edge)) - e) <= over)
     if (near) near.members.push(p)
     else own.push({ y: e, members: [p] })
   }
-  return [...out, ...own].sort((a, b) => a.y - b.y)
+  const levels: Level[] = [
+    ...flatLevels.map((c) => {
+      const r = joined.get(c) ?? []
+      return { y: c.y, roundY: r.length ? median(r.map(edge)) : c.y, members: [...c.members, ...r], flat: c.members, round: r }
+    }),
+    ...own.map((c) => {
+      const y = median(c.members.map(edge))
+      return { y, roundY: y, members: c.members, flat: [], round: c.members }
+    }),
+  ]
+  return levels.sort((a, b) => a.y - b.y)
 }
 
 /* ---------------------------------------------------------------- the same, for a line of type */
 
 /**
- * The guides for words set in a CSS font (at `size` px), as offsets from the
+ * The level lines for words set in a CSS font (at `size` px), as offsets from the
  * baseline in px: measured from the rendered letters, exactly like a logo's.
  */
 export function typeRows(text: string, font: string, size: number): Row[] {
@@ -820,8 +1178,11 @@ export function typeRows(text: string, font: string, size: number): Row[] {
     const d = x.getImageData(0, 0, w, h).data
     const cov = new Float32Array(w * h)
     for (let i = 0; i < w * h; i++) cov[i] = d[i * 4 + 3] / 255
-    const { rows } = construct(partsOf(fineContours(cov, w, h)))
-    return rows.filter((r) => r.kind !== 'top' && r.kind !== 'bottom').map((r) => ({ ...r, y: ((r.y - base) * size) / R }))
+    const loops = fineContours(cov, w, h)
+    const { lines } = construct(partsOf(loops), loops)
+    return lines
+      .filter((l) => l.dy === 0 && l.of === 'text')
+      .map((l) => ({ y: ((l.y - base) * size) / R, kind: l.kind, n: l.n, over: l.over }))
   })
 }
 
