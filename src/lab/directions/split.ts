@@ -23,7 +23,6 @@ import {
 } from '../kit'
 import { DEFAULT_NOTE, drawNote, MOVE, NAMES, NOTE_FILLS, OUT, PEOPLE, type Person } from './notes'
 import { busyReal } from './split-busy'
-import { pullPaper } from './split-paper'
 import { pullItIn } from './split-pull'
 
 /**
@@ -42,14 +41,14 @@ import { pullItIn } from './split-pull'
  *                       is selected and shrinks round their logo (split-busy.ts).
  *   2 Pull it in        Sakshi's idea (5 Dec, night): a pointer reaches out of tldraw,
  *                       pulls their logo in, and tldraw's window grows to fill the
- *                       screen as more people join (split-pull.ts). Variants 2-5 are
- *                       ways to say welcome; 6 is her paper option (6 Dec): no split,
- *                       a grey sheet that turns out to be on tldraw's canvas (split-paper.ts).
+ *                       screen as more people join; the puller draws a rectangle round
+ *                       it and a sticker says welcome (split-pull.ts).
  *
- * Removed at Sakshi's request, both in the history: "Makes their logo" (5 Dec; a
- * collaborator traced the logo in ink at an inhuman speed, Hello 091c5cd), and
- * "Hands it across" (5 Dec; the ink sketch carried over the line: Pull it in does
- * that job better).
+ * Removed at Sakshi's request, all in the history: "Makes their logo" (5 Dec; a
+ * collaborator traced the logo in ink at an inhuman speed, Hello 091c5cd), "Hands it
+ * across" (5 Dec; the ink sketch carried over the line: Pull it in does that job
+ * better), and four Pull it in endings (6 Dec, live in e351732): typed, sticker, sticky
+ * note (confusing) and paper (split-paper.ts, which didn't work).
  *
  * Everything on our side is tldraw's own vocabulary at tldraw's values, shared
  * with the welcome wall (notes.ts): its notes, cursors, curves and colours.
@@ -60,8 +59,7 @@ export const split: Direction = {
   note: 'split-pattern screen (from your voice note)',
   idea: 'Their half holds only their logo. Our half is a tldraw canvas where the making happens: a team building beside it, or a pointer that pulls their logo in.',
   combines: 'ink (tldraw’s own reveal), multiplayer cursors, sticky notes',
-  // New variants go at the end: the board's exports use these indices.
-  variants: ['Busy building', 'Busy building: real tldraw', 'Pull it in: typed', 'Pull it in: sticker', 'Pull it in: sticky note', 'Pull it in: rectangle + sticker', 'Pull it in: paper'],
+  variants: ['Busy building', 'Busy building: real tldraw', 'Pull it in: rectangle + sticker'],
   shortlisted: true, // Sakshi, 5 Dec: one of the final three
   draw,
 }
@@ -464,9 +462,8 @@ function drawRect(ctx: Ctx, a: [number, number], b: [number, number], size: numb
 function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
   const ms = (((p % 1) + 1) % 1) * LOOP
   const L = layout(W, H, env)
-  // Pull it in draws its own worlds and interface (tldraw's window moves); three ways to say welcome.
-  if (env.variant === 6) return pullPaper(ctx, ms, env, L)
-  if (env.variant >= 2) return pullItIn(ctx, ms, env, L, (['typed', 'sticker', 'note', 'rect'] as const)[env.variant - 2])
+  // Pull it in draws its own worlds and interface (tldraw's window moves).
+  if (env.variant === 2) return pullItIn(ctx, ms, env, L, 'rect')
   // Layers, for exporting the end state piece by piece (lab ?layers=bg,card,logo,welcome,selection; variant 1).
   const bg = !env.layers || env.layers.includes('bg')
   if (bg) background(ctx, L)
