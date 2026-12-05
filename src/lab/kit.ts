@@ -142,7 +142,7 @@ export const TL = {
   lightRed: '#f87777',
   red: '#e03131',
   canvas: '#f9fafb',
-  selection: '#2f80ed',
+  selection: '#3182ed',
 }
 export const TL_COLOURS = [TL.blue, TL.lightBlue, TL.violet, TL.lightViolet, TL.red, TL.lightRed, TL.orange, TL.yellow, TL.green, TL.lightGreen]
 
@@ -789,40 +789,45 @@ export function pageMenu(ctx: Ctx, x: number, y: number, u: number, alpha = 1, d
   ctx.restore()
 }
 
-/** A mouse cursor; with a name, a multiplayer cursor with its name tag. */
-export function cursor(ctx: Ctx, x: number, y: number, u: number, color = '#111111', name?: string, press = 0) {
-  const s = (1 - press * 0.12) * u * 1.15
+// tldraw's collaborator cursor glyph, path for path from @tldraw/editor 5.7.0 (LiveCollaborators.tsx).
+const CURSOR_BODY = [
+  new Path2D('m12 24.4219v-16.015l11.591 11.619h-6.781l-.411.124z'),
+  new Path2D('m21.0845 25.0962-3.605 1.535-4.682-11.089 3.686-1.553z'),
+]
+const CURSOR_INK = [new Path2D('m19.751 24.4155-1.844.774-3.1-7.374 1.841-.775z'), new Path2D('m13 10.814v11.188l2.969-2.866.428-.139h4.768z')]
+
+/**
+ * tldraw's cursor: a white arrow with the person's colour inside and a soft 20%
+ * shadow one unit down-right. With a name, the name tag tldraw shows for a
+ * collaborator: 12px Inter, 3/6 padding, radius 6, at +13,+16 from the tip.
+ * `u` is the UI scale (1 = tldraw at 100%); `press` dips it for a click.
+ */
+export function cursor(ctx: Ctx, x: number, y: number, u: number, color = '#000000', name?: string, press = 0) {
   ctx.save()
   ctx.translate(x, y)
-  ctx.scale(s, s)
-  ctx.shadowColor = 'rgba(0,0,0,0.22)'
-  ctx.shadowBlur = 4
-  ctx.shadowOffsetY = 1.5
-  ctx.beginPath()
-  ctx.moveTo(0, 0)
-  ctx.lineTo(0, 26)
-  ctx.lineTo(6.5, 20)
-  ctx.lineTo(11, 30)
-  ctx.lineTo(15.5, 28)
-  ctx.lineTo(11, 18.5)
-  ctx.lineTo(19.5, 18.5)
-  ctx.closePath()
+  ctx.scale(u, u)
+  ctx.save()
+  const k = 1 - press * 0.1
+  ctx.scale(k, k)
+  ctx.translate(-11, -9)
+  ctx.fillStyle = 'rgba(0,0,0,0.2)'
+  for (const p of CURSOR_BODY) ctx.fill(p)
+  ctx.translate(-1, -1)
+  ctx.fillStyle = '#ffffff'
+  for (const p of CURSOR_BODY) ctx.fill(p)
   ctx.fillStyle = color
-  ctx.fill()
-  ctx.shadowColor = 'transparent'
-  ctx.lineWidth = 2.2
-  ctx.strokeStyle = '#ffffff'
-  ctx.lineJoin = 'round'
-  ctx.stroke()
+  for (const p of CURSOR_INK) ctx.fill(p)
+  ctx.restore()
   if (name) {
-    ctx.font = `600 13px Inter, sans-serif`
+    ctx.font = `400 12px Inter, sans-serif`
     const tw = ctx.measureText(name).width
+    const h = 12 * 1.35 + 6
     ctx.fillStyle = color
-    roundRect(ctx, 16, 26, tw + 16, 22, 5)
+    roundRect(ctx, 13, 16, tw + 12, h, 6)
     ctx.fill()
     ctx.fillStyle = '#ffffff'
     ctx.textBaseline = 'middle'
-    ctx.fillText(name, 24, 37.5)
+    ctx.fillText(name, 19, 16 + h / 2 + 0.5)
   }
   ctx.restore()
 }
@@ -835,7 +840,7 @@ export function selection(ctx: Ctx, b: Box, u: number, alpha = 1, color = TL.sel
   ctx.strokeStyle = color
   ctx.lineWidth = 1.5 * u
   ctx.strokeRect(b.x, b.y, b.w, b.h)
-  const hs = 9 * u
+  const hs = 8 * u
   const pts = [
     [b.x, b.y],
     [b.x + b.w, b.y],

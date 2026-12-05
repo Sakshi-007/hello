@@ -1,233 +1,342 @@
-import {
-  centredBox,
-  clamp,
-  cursor,
-  ease,
-  fitLogo,
-  lerp,
-  logoAt,
-  logoCoverage,
-  mixHex,
-  rng,
-  roundRect,
-  seg,
-  TL,
-  tldrawCanvas,
-  type Ctx,
-  type Direction,
-  type Env,
-} from '../kit'
+import { clamp, cursor, lerp, logoAt, madeWith, pageMenu, rng, roundRect, selection, TL, toolbar, TOOL, type Ctx, type Direction, type Env } from '../kit'
 
 /**
- * "fun and colorful": tldraw's sticky notes. They slap onto the canvas in a heap
- * over the logo, then peel away in a sweep to reveal it. Or they arrange
- * themselves into the logo. In the last variant, two cursors meet for a high five.
+ * "fun and colorful", rebuilt as one idea: a welcome wall.
+ *
+ * The customer's logo file is dragged onto a tldraw canvas and dropped. Three
+ * people join; each puts a sticky note down under it and types a welcome. They
+ * step aside, just below their notes, and the wall holds. Then the canvas pans on to
+ * a clean stretch, ready for the next customer, which is also the loop.
+ *
+ * Everything is tldraw's own vocabulary at tldraw's own values (see
+ * taste/tldraw): 200-unit notes 10 apart with the seeded note shadow, the draw
+ * font at 400, collaborator cursors with name tags, a 70% outline in each
+ * person's colour around the note they have selected.
  */
 export const notes: Direction = {
   id: 'notes',
-  title: 'Sticky notes: slapped on, peeled off',
+  title: 'Welcome wall: the logo lands, people leave notes',
   note: 'fun and colorful',
-  idea: 'tldraw’s sticky notes slap onto the canvas in a heap, then peel away in one sweep to reveal the logo underneath. Or they line up to form the logo. The last variant ends with two cursors, “tldraw” and the customer, meeting for a high five.',
-  combines: 'Sagmeister’s sticky-note wall, the cursor high five',
-  variants: ['Notes reveal the logo', 'Notes form the logo', 'Reveal + cursor high five'],
+  idea: 'The customer’s logo file is dropped on a tldraw canvas. Three people join, each puts a sticky note under it and types a welcome, then steps aside. It holds, then the canvas pans on to a clean stretch for the next customer.',
+  combines: 'multiplayer cursors, sticky notes',
+  variants: ['Welcome wall'],
   draw,
 }
 
-const NOTE_COLOURS = ['#fdd866', '#ffb3a8', '#a8d4ff', '#b5e3a8', '#efc2fa', '#ffc68a']
-const WORDS = ['hi!', 'ship it', 'v2', 'yes', 'wow', '→', 'idea', 'hello', '✓', 'go!']
+/* ------------------------------------------------------------ tldraw values */
 
-interface Note {
-  x: number
-  y: number
-  size: number
-  rot: number
-  color: string
-  word: string | null
-  arrive: number
-  leave: number
-  side: number
-}
+const NOTE = 200 // note side, canvas units
+const GAP = 10 // tldraw's adjacentShapeMargin: the gap clone handles leave
+const PAD = 16 // LABEL_PADDING
+const LABEL = 32 // note label size xl: 16 × 2
+const LEADING = 1.35
+const DEFAULT_NOTE = '#FCE19C' // the yellow every tldraw note starts as
+// The other note fills of tldraw's light theme, by hue (yellow #FED49A left out: too close to the default).
+const NOTE_FILLS = ['#FC8282', '#FAA475', '#98D08A', '#6FC896', '#9BC4FD', '#8AA3FF', '#DFB0F9', '#DB91FD', '#F7A5A1']
+// tldraw's 12 collaborator colours (USER_COLORS).
+const PEOPLE = ['#FF802B', '#EC5E41', '#F2555A', '#F04F88', '#E34BA9', '#BD54C6', '#9D5BD2', '#7B66DC', '#02B1CC', '#11B3A3', '#39B178', '#55B467']
+const NAMES = ['Ana', 'Kofi', 'Mei', 'Jonas', 'Priya', 'Teo', 'Sam', 'Lena', 'Ravi', 'Noor', 'Ines', 'Max']
 
-function layout(W: number, H: number, env: Env, form: boolean): { notes: Note[]; box: { x: number; y: number; w: number; h: number } } {
-  const u = Math.min(W, H) / 1080
-  const logo = env.logo!
-  const { w, h } = fitLogo(logo, W, H, 0.42, 0.66, 0.42)
-  const box = centredBox(W, H, w, h)
-  const r = rng(env.seed + (form ? 99 : 0))
-  const out: Note[] = []
-  if (form) {
-    const N = clamp(h / 4.2, 34 * u, 120 * u)
-    const cols = Math.round(w / N)
-    const rows = Math.round(h / N)
-    const cv = logoCoverage(logo, cols, rows)
-    for (let q = 0; q < cols; q++) {
-      for (let j = 0; j < rows; j++) {
-        const i = j * cols + q
-        if (cv.a[i] < 0.38) continue
-        out.push({
-          x: box.x + (q + 0.5) * (w / cols),
-          y: box.y + (j + 0.5) * (h / rows),
-          size: N * 0.92,
-          rot: (r() - 0.5) * 0.12,
-          color: mixHex(cv.color[i], '#ffffff', 0.18),
-          word: null,
-          arrive: 0.05 + (q / cols) * 0.2 + r() * 0.06,
-          leave: 0.86 + r() * 0.06,
-          side: r() < 0.5 ? -1 : 1,
-        })
-      }
+/* ------------------------------------------------------------ motion values */
+
+/** CSS-style cubic-bezier timing function. */
+function bezier(x1: number, y1: number, x2: number, y2: number) {
+  const bx = (s: number) => 3 * (1 - s) * (1 - s) * s * x1 + 3 * (1 - s) * s * s * x2 + s * s * s
+  const by = (s: number) => 3 * (1 - s) * (1 - s) * s * y1 + 3 * (1 - s) * s * s * y2 + s * s * s
+  return (t: number) => {
+    if (t <= 0) return 0
+    if (t >= 1) return 1
+    let lo = 0
+    let hi = 1
+    let s = t
+    for (let i = 0; i < 24; i++) {
+      const x = bx(s)
+      if (Math.abs(x - t) < 1e-5) break
+      if (x < t) lo = s
+      else hi = s
+      s = (lo + hi) / 2
     }
-  } else {
-    const N = clamp(Math.max(h * 0.62, 120 * u), 110 * u, 190 * u)
-    const pad = N * 0.4
-    const cols = Math.ceil((w + pad * 2) / (N * 0.82))
-    const rows = Math.ceil((h + pad * 2) / (N * 0.82))
-    const sx = (w + pad * 2) / cols
-    const sy = (h + pad * 2) / rows
-    for (let j = 0; j < rows; j++) {
-      for (let q = 0; q < cols; q++) {
-        const fx = box.x - pad + (q + 0.5) * sx + (r() - 0.5) * N * 0.16
-        const fy = box.y - pad + (j + 0.5) * sy + (r() - 0.5) * N * 0.16
-        out.push({
-          x: fx,
-          y: fy,
-          size: N,
-          rot: (r() - 0.5) * 0.16,
-          color: NOTE_COLOURS[Math.floor(r() * NOTE_COLOURS.length)],
-          word: r() < 0.3 ? WORDS[Math.floor(r() * WORDS.length)] : null,
-          arrive: 0.04 + r() * 0.24,
-          // Peel away in a sweep, left to right.
-          leave: 0.42 + ((fx - box.x + pad) / (w + pad * 2)) * 0.14 + r() * 0.03,
-          side: r() < 0.5 ? -1 : 1,
-        })
-      }
-    }
+    return by(s)
   }
-  return { notes: out, box }
+}
+// The animate skill's strong curves: arrivals ease out, moves on screen ease in-out. No ease-in anywhere.
+const OUT = bezier(0.23, 1, 0.32, 1)
+const MOVE = bezier(0.77, 0, 0.175, 1)
+
+const LOOP = 8000 // ms
+const win = (ms: number, start: number, dur: number) => clamp((ms - start) / dur)
+const pressAt = (ms: number, at: number) => Math.sin(Math.PI * win(ms, at, 110))
+
+/*
+ * Timeline (ms). Lead: the logo. Support: the three people and their notes,
+ * each a cause → effect chain (click → note → typing). Static: tldraw's UI.
+ *   100   your cursor drags the file in from the bottom right
+ *   800   drop: the logo appears selected (opacity + 0.97 → 1, 300 OUT)
+ *  1350   click on empty canvas: deselected; your cursor leaves
+ *  1250 / 1600 / 1830   three people set off (gaps shrink: 350, 230)
+ *  +800  each clicks, the note is there at once and its lift settles (360 OUT); typing starts
+ *         150 later, and they step aside to just below their note as it types
+ *  ~3500 – 7000   the wall holds; cursors breathe a few pixels, like people do
+ *  7000  the canvas pans one frame left (750 MOVE), carrying everything
+ *  7750  empty canvas = the first frame
+ */
+const DROP = 800
+const DESELECT = 1350
+const STARTS = [1250, 1600, 1830]
+const TRAVEL = 800
+const PAN = 7000
+const PAN_DUR = 750
+
+/* ------------------------------------------------------------------ layout */
+
+interface Person {
+  color: string
+  name: string
+  fill: string
+  text: string
+  lift: number
+  from: [number, number] // screen px
+  rest: [number, number] // offset from the note centre, canvas units
+  bend: number
 }
 
-function drawNote(ctx: Ctx, n: Note, u: number, lift: number, alpha: number, scale: number, dx: number, dy: number, rot: number) {
+function people(env: Env, W: number, H: number, noteY: number): Person[] {
+  const r = rng(env.seed + 7)
+  const k = Math.floor(r() * PEOPLE.length)
+  const f = Math.floor(r() * NOTE_FILLS.length)
+  const names = [...NAMES].sort(() => r() - 0.5)
+  const texts = ['welcome!', `hi ${env.name} 👋`, 'so glad you’re here']
+  const froms: [number, number][] = [
+    [-60, noteY + H * 0.18],
+    [W * 0.62, H + 60],
+    [W + 60, noteY - H * 0.1],
+  ]
+  // Just below their own note, so a name tag never covers a word or crosses a note's edge.
+  const rests: [number, number][] = [
+    [-42, 120],
+    [-26, 134],
+    [-56, 116],
+  ]
+  return [0, 1, 2].map((i) => ({
+    color: PEOPLE[(k + i * 4) % PEOPLE.length],
+    name: names[i],
+    fill: i === 0 ? DEFAULT_NOTE : NOTE_FILLS[(f + (i - 1) * 4) % NOTE_FILLS.length],
+    text: texts[i],
+    lift: r() + 0.5,
+    from: froms[i],
+    rest: rests[i],
+    bend: i === 1 ? -0.18 : 0.16,
+  }))
+}
+
+/* --------------------------------------------------------------- drawing */
+
+/** One CSS box-shadow layer, drawn the way the browser does (blur radius = 2σ, spread grows the shape). */
+function boxShadow(ctx: Ctx, x: number, y: number, w: number, h: number, ox: number, oy: number, blur: number, spread: number, color: string) {
+  const off = 20000
   ctx.save()
-  ctx.globalAlpha = alpha
-  ctx.translate(n.x + dx, n.y + dy)
-  ctx.rotate(n.rot + rot)
-  ctx.scale(scale, scale)
-  const s = n.size
-  ctx.shadowColor = `rgba(0,0,0,${0.12 + lift * 0.18})`
-  ctx.shadowBlur = (6 + lift * 26) * u
-  ctx.shadowOffsetY = (3 + lift * 18) * u
-  ctx.fillStyle = n.color
-  roundRect(ctx, -s / 2, -s / 2, s, s, 5 * u)
+  ctx.shadowColor = color
+  ctx.shadowBlur = blur
+  ctx.shadowOffsetX = ox + off
+  ctx.shadowOffsetY = oy
+  ctx.fillStyle = '#000'
+  ctx.fillRect(x - spread - off, y - spread, w + spread * 2, h + spread * 2)
+  ctx.restore()
+}
+
+/** Wrap and size a note label like tldraw: greedy lines; a word too wide shrinks the whole label. */
+function label(ctx: Ctx, full: string, shown: string, z: number) {
+  const inner = (NOTE - PAD * 2) * z
+  let size = LABEL * z
+  ctx.font = `400 ${size}px 'Shantell Sans', sans-serif`
+  for (const word of full.split(' ')) {
+    const w = ctx.measureText(word).width
+    if (w > inner) size *= inner / w
+  }
+  ctx.font = `400 ${size}px 'Shantell Sans', sans-serif`
+  const lines: string[] = []
+  let line = ''
+  for (const word of shown.split(' ')) {
+    const next = line ? `${line} ${word}` : word
+    if (line && ctx.measureText(next).width > inner) {
+      lines.push(line)
+      line = word
+    } else line = next
+  }
+  if (line) lines.push(line)
+  return { lines, size }
+}
+
+function drawNote(ctx: Ctx, cx: number, cy: number, z: number, p: Person, shown: string, land: number, alpha: number) {
+  // Landing: it arrives a touch big with more lift, and settles onto the canvas.
+  const s = lerp(1.03, 1, land)
+  const lift = p.lift + (1 - land) * 1.6
+  const side = NOTE * z * s
+  const x = cx - side / 2
+  const y = cy - side / 2
+  const k = z * s
+  ctx.save()
+  ctx.globalAlpha *= alpha
+  // tldraw's getNoteShadow at rotation 0.
+  boxShadow(ctx, x, y, side, side, 0, Math.max(0, 5 - lift) * k, 5 * k, -5 * k, 'rgba(15,23,31,0.6)')
+  boxShadow(ctx, x, y, side, side, 0, (4 + lift * 7) * k, (6 + lift * 7) * k, -(4 + lift * 6) * k, `rgba(15,23,31,${(0.3 + lift * 0.1).toFixed(2)})`)
+  ctx.fillStyle = p.fill
+  roundRect(ctx, x, y, side, side, 1 * k)
   ctx.fill()
-  ctx.shadowColor = 'transparent'
-  // A slight curl at the bottom edge.
-  const g = ctx.createLinearGradient(0, s * 0.3, 0, s / 2)
-  g.addColorStop(0, 'rgba(0,0,0,0)')
-  g.addColorStop(1, 'rgba(0,0,0,0.06)')
+  // The inset band along the top edge (0 48 10 -10 inset): a faint shade over the first ~38 units.
+  const g = ctx.createLinearGradient(0, y, 0, y + 48 * k)
+  g.addColorStop(0, 'rgba(15,23,44,0.024)')
+  g.addColorStop(33 / 48, 'rgba(15,23,44,0.024)')
+  g.addColorStop(43 / 48, 'rgba(15,23,44,0)')
+  g.addColorStop(1, 'rgba(15,23,44,0)')
   ctx.fillStyle = g
-  ctx.fillRect(-s / 2, s * 0.3, s, s * 0.2)
-  if (n.word) {
-    ctx.fillStyle = '#1d1d1d'
-    ctx.font = `600 ${s * 0.2}px 'Shantell Sans', cursive`
+  ctx.fillRect(x, y, side, 48 * k)
+  if (shown) {
+    const { lines, size } = label(ctx, p.text, shown, k)
+    const lh = size * LEADING
+    ctx.fillStyle = '#000000'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText(n.word, 0, 0)
+    const top = cy - (lines.length * lh) / 2 + lh / 2
+    lines.forEach((l, i) => ctx.fillText(l, cx, top + i * lh))
   }
   ctx.restore()
 }
 
+/** A point along a gentle arc from a to b (quadratic, bowed sideways by `bend`). */
+function arc(a: [number, number], b: [number, number], bend: number, t: number): [number, number] {
+  const mx = (a[0] + b[0]) / 2
+  const my = (a[1] + b[1]) / 2
+  const dx = b[0] - a[0]
+  const dy = b[1] - a[1]
+  const c: [number, number] = [mx - dy * bend, my + dx * bend]
+  const q = 1 - t
+  return [q * q * a[0] + 2 * q * t * c[0] + t * t * b[0], q * q * a[1] + 2 * q * t * c[1] + t * t * b[1]]
+}
+
 function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
+  const ms = p * LOOP
   const u = Math.min(W, H) / 1080
-  tldrawCanvas(ctx, W, H, u)
-  if (!env.logo) return
-  const v = env.variant
-  const form = v === 1
-  const { notes, box } = layout(W, H, env, form)
+  // tldraw's interface at 200% in 9:16 (170% where height is short), so names and tools read on a phone.
+  const S = (W < H ? 2 : 1.7) * u
+  const raised = W < 1300 // no room beside the toolbar: the badge sits above it
+  ctx.fillStyle = TL.canvas // tldraw's default canvas: no grid
+  ctx.fillRect(0, 0, W, H)
 
-  if (!form) {
-    const show = seg(p, 0.3, 0.33) * (1 - ease.inOut(seg(p, 0.88, 0.96)))
-    ctx.save()
-    ctx.globalAlpha = show
-    ctx.drawImage(logoAt(env.logo, box.w, box.h), box.x, box.y)
-    ctx.restore()
-  }
+  if (env.logo) {
+    const logo = env.logo
+    const a = logo.width / logo.height
+    let lw = Math.min(620, Math.sqrt(90000 * a))
+    let lh = lw / a
+    if (lh > 260) {
+      lh = 260
+      lw = lh * a
+    }
+    const rowW = NOTE * 3 + GAP * 2
+    const between = 52
+    const compH = lh + between + NOTE
+    // Fit the logo, the notes and the people resting under them (40 units + a name tag)
+    // between the page menu and the toolbar or badge, whichever is higher.
+    const top = 76 * S
+    const bottom = H - (raised ? 132 : 80) * S
+    const z = Math.min((W * (W < H ? 0.88 : 0.8)) / rowW, ((bottom - top) * 0.92 - 42 * S) / (compH + 40))
+    const panX = -MOVE(win(ms, PAN, PAN_DUR)) * (W + rowW * z)
+    const cx = W / 2 + panX
+    const cy = (top + bottom) / 2 - (40 * z + 42 * S) / 2
+    const X = (x: number) => cx + x * z
+    const Y = (y: number) => cy + y * z
 
-  for (const n of notes) {
-    const a = seg(p, n.arrive, n.arrive + 0.06)
-    if (a <= 0) continue
-    const l = seg(p, n.leave, n.leave + 0.1)
-    if (l >= 1) continue
-    const k = ease.outBack(a)
-    const scale = lerp(1.3, 1, k) + ease.in(l) * 0.06
-    const drop = ease.in(l)
-    const side = n.side
-    drawNote(ctx, n, u, (1 - a) * 0.8 + l, clamp(a * 3) * (1 - ease.in(seg(l, 0.5, 1))), scale, side * drop * 60 * u, drop * drop * 420 * u, side * drop * 0.5)
-  }
+    const logoBox = { x: X(-lw / 2), y: Y(-compH / 2), w: lw * z, h: lh * z }
+    const noteCY = Y(-compH / 2 + lh + between + NOTE / 2)
+    const noteCX = (i: number) => X(-rowW / 2 + NOTE / 2 + i * (NOTE + GAP))
+    const ppl = people(env, W, H, noteCY)
 
-  // One note stays: the welcome.
-  if (!form) {
-    const t = ease.outBack(seg(p, 0.58, 0.64)) * (1 - ease.inOut(seg(p, 0.9, 0.96)))
-    if (t > 0) {
-      const n: Note = {
-        x: box.x + box.w + 40 * u,
-        y: box.y - 50 * u,
-        size: 150 * u,
-        rot: 0.08,
-        color: '#fdd866',
-        word: null,
-        arrive: 0,
-        leave: 1,
-        side: 1,
-      }
-      drawNote(ctx, n, u, 1 - t, clamp(t * 2), lerp(1.3, 1, t), 0, 0, 0)
+    // The logo: appears at the drop, selected; a click on empty canvas clears it.
+    const shown = win(ms, DROP, 300)
+    if (shown > 0) {
+      const k = OUT(shown)
+      const s = lerp(0.97, 1, k)
+      const ox = logoBox.x + logoBox.w / 2
+      const oy = logoBox.y + logoBox.h / 2
       ctx.save()
-      ctx.globalAlpha = clamp(t * 2)
-      ctx.translate(n.x, n.y)
-      ctx.rotate(0.08)
-      ctx.fillStyle = '#1d1d1d'
-      ctx.font = `600 ${25 * u}px 'Shantell Sans', cursive`
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
-      ctx.fillText('welcome,', 0, -16 * u)
-      ctx.fillText(`${env.name.toLowerCase()}!`, 0, 18 * u)
+      ctx.globalAlpha = k
+      ctx.translate(ox, oy)
+      ctx.scale(s, s)
+      ctx.drawImage(logoAt(logo, logoBox.w, logoBox.h), -logoBox.w / 2, -logoBox.h / 2, logoBox.w, logoBox.h)
       ctx.restore()
+      if (ms < DESELECT + 30) selection(ctx, logoBox, S)
+    }
+
+    // The notes, under the people's cursors.
+    const state = ppl.map((person, i) => {
+      const arrive = STARTS[i] + TRAVEL
+      const landAt = arrive + 60
+      const typeAt = landAt + 150
+      const chars = [...person.text]
+      const typed = Math.floor(clamp((ms - typeAt) / 42, 0, chars.length) / 2) * 2
+      const n = ms >= typeAt + chars.length * 42 ? chars.length : typed
+      return { arrive, landAt, typeAt, text: chars.slice(0, n).join('') }
+    })
+    ppl.forEach((person, i) => {
+      const st = state[i]
+      const land = win(ms, st.landAt, 360)
+      if (ms < st.landAt) return
+      // Like tldraw, the note is there, opaque, the moment the click lands (a fade would let
+      // its own shadow show through the paper); only its lift settles.
+      drawNote(ctx, noteCX(i), noteCY, z, person, st.text, OUT(land), 1)
+      // Their selection, as everyone else sees it: 1.5px at 70% in their colour.
+      const side = NOTE * z
+      ctx.save()
+      ctx.globalAlpha = 0.7
+      ctx.strokeStyle = person.color
+      ctx.lineWidth = 1.5 * S
+      ctx.strokeRect(noteCX(i) - side / 2, noteCY - side / 2, side, side)
+      ctx.restore()
+    })
+
+    // The people.
+    ppl.forEach((person, i) => {
+      const st = state[i]
+      const t0 = STARTS[i]
+      if (ms < t0) return
+      const target: [number, number] = [noteCX(i), noteCY]
+      const rest: [number, number] = [noteCX(i) + person.rest[0] * z, noteCY + person.rest[1] * z]
+      let pt: [number, number]
+      if (ms < st.typeAt) pt = arc([person.from[0] + panX, person.from[1]], target, person.bend, MOVE(win(ms, t0, TRAVEL)))
+      else pt = arc(target, rest, 0.1, MOVE(win(ms, st.typeAt, 520)))
+      // Once settled, a hand on a mouse is never perfectly still.
+      const idle = win(ms, st.typeAt + 520, 400)
+      const ph = (ms / 1000) * (0.55 + i * 0.13) + i * 2.1
+      pt = [pt[0] + idle * Math.sin(ph) * 3 * S, pt[1] + idle * Math.cos(ph * 0.8) * 2.2 * S]
+      cursor(ctx, pt[0], pt[1], S, person.color, person.name, pressAt(ms, st.arrive))
+    })
+
+    // You: drag the file in, drop it, click away, leave.
+    if (ms < 2300) {
+      // tldraw centres a dropped image on the pointer.
+      const drop: [number, number] = [logoBox.x + logoBox.w / 2, logoBox.y + logoBox.h / 2]
+      const away: [number, number] = [logoBox.x + logoBox.w + 70 * S, logoBox.y + logoBox.h + 30 * S]
+      const enter: [number, number] = [W + 40 * S, H * 0.82]
+      const exit: [number, number] = [W + 40 * S, H + 40 * S]
+      let pt: [number, number]
+      if (ms < DROP) pt = arc(enter, drop, 0.14, MOVE(win(ms, 100, DROP - 100)))
+      else if (ms < DESELECT) pt = arc(drop, away, 0.1, MOVE(win(ms, DROP + 80, 420)))
+      else pt = arc(away, exit, -0.1, MOVE(win(ms, DESELECT + 160, 700)))
+      if (ms < DROP) {
+        // The drag image the system draws: the file, small and see-through, under the pointer.
+        const gw = Math.min(150 * S, 110 * S * Math.sqrt(a))
+        const gh = gw / a
+        ctx.save()
+        ctx.globalAlpha = 0.55
+        ctx.drawImage(logoAt(logo, gw, gh), pt[0] - gw / 2, pt[1] - gh / 2, gw, gh)
+        ctx.restore()
+      }
+      cursor(ctx, pt[0], pt[1], S, '#000000', undefined, pressAt(ms, DESELECT) + pressAt(ms, DROP - 60))
     }
   }
 
-  if (v === 2) {
-    // Two cursors fly in from opposite sides and meet above the logo.
-    const meetX = box.x + box.w / 2
-    const meetY = box.y - 90 * u
-    const go = ease.inOut(seg(p, 0.62, 0.72))
-    const back = ease.inOut(seg(p, 0.8, 0.9))
-    const hit = seg(p, 0.72, 0.78)
-    const press = Math.sin(Math.PI * hit)
-    for (const [side, name, col] of [
-      [-1, 'tldraw', TL.blue],
-      [1, env.name.toLowerCase(), TL.orange],
-    ] as const) {
-      const x = lerp(side < 0 ? -60 * u : W + 60 * u, meetX + side * 18 * u, go)
-      const y = lerp(H * 0.2, meetY, go)
-      const bx = lerp(x, side < 0 ? -60 * u : W + 60 * u, back)
-      const by = lerp(y, H * 0.15, back)
-      if (go > 0 && back < 1) cursor(ctx, bx, by, u, col, name, press)
-    }
-    if (hit > 0 && hit < 1) {
-      ctx.save()
-      ctx.strokeStyle = '#1d1d1d'
-      ctx.lineWidth = 3.5 * u
-      ctx.lineCap = 'round'
-      ctx.globalAlpha = 1 - hit
-      for (let i = 0; i < 6; i++) {
-        const a = -Math.PI / 2 + (i - 2.5) * 0.42
-        const r0 = (24 + hit * 24) * u
-        const r1 = (42 + hit * 34) * u
-        ctx.beginPath()
-        ctx.moveTo(meetX + Math.cos(a) * r0, meetY + Math.sin(a) * r0)
-        ctx.lineTo(meetX + Math.cos(a) * r1, meetY + Math.sin(a) * r1)
-        ctx.stroke()
-      }
-      ctx.restore()
-    }
-  }
+  // tldraw's interface. It never moves.
+  pageMenu(ctx, 12 * S, 12 * S, S)
+  toolbar(ctx, W / 2, H - 12 * S, S, TOOL.select)
+  madeWith(ctx, W - 12 * S, H - 12 * S - (raised ? 64 * S : 0), S)
 }

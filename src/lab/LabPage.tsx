@@ -40,7 +40,7 @@ function useFonts() {
         document.head.appendChild(link)
       }
     })
-    const want = ["600 20px 'Shantell Sans'", '700 20px Inter', '800 20px Inter', "500 20px 'IBM Plex Mono'", "20px 'Instrument Serif'", "20px 'Archivo Black'"]
+    const want = ["400 20px 'Shantell Sans'", "600 20px 'Shantell Sans'", '400 20px Inter', '700 20px Inter', '800 20px Inter', "500 20px 'IBM Plex Mono'", "20px 'Instrument Serif'", "20px 'Archivo Black'"]
     sheetLoaded
       .then(() => Promise.all(want.map((f) => document.fonts.load(f).catch(() => null))))
       .then(() => document.fonts.ready)
