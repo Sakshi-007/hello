@@ -5,6 +5,22 @@ import { frameShape, hintOutline, selectionBox } from './tl-shapes'
 import { OUT } from './directions/notes'
 import { becoming, HOLD, logoOne, SETTLE, ST, sticker, stickerSize, theirSelection } from './directions/split-pull'
 
+/* ---------------------------------------------------------------- "Welcome to tldraw" */
+
+/**
+ * The welcome sticker a film puts on the making: its size upright at a canvas zoom of 1 (`w` x `h`; the
+ * layout multiplies by its zoom z), its tilt, and how to draw it centred on (cx, cy) at scale `k` (z, times
+ * a little more while it's held up), `lift` 1 held off the canvas, 0 stuck down. Snap open and Pull it in
+ * keep their own (split-pull's blue badge, OLD_WELCOME); Option D has peel's arrow (task 5b).
+ */
+export type Welcome = { w: number; h: number; tilt: number; draw: (ctx: Ctx, cx: number, cy: number, k: number, lift: number) => void }
+/** Makes a film's welcome for a layout: `z` its canvas zoom, `google` how wide Google's wordmark is there. */
+export type WelcomeArt = (ctx: Ctx, o: { z: number; google: number; u: number }) => Welcome
+export const OLD_WELCOME: WelcomeArt = (ctx) => {
+  const s = stickerSize(ctx)
+  return { w: s.w, h: s.h, tilt: ST.tilt, draw: sticker }
+}
+
 /*
  * The making: the one scene every film in Final shares (Sakshi, 6 Dec: "one shared making scene,
  * four films"). Their logo on tldraw's canvas, a frame dragged round it and named for what they use
@@ -59,6 +75,8 @@ export type LayoutOptions = {
   ui?: number
   /** The cursors' size (default: as her frame has them, 1.4 a 1080p pixel). Pull it in keeps its own. */
   cursor?: number
+  /** "Welcome to tldraw" (default: the old blue badge, OLD_WELCOME). */
+  welcome?: WelcomeArt
 }
 
 export type Layout = {
@@ -91,6 +109,9 @@ export type Layout = {
    * the size of a cursor's name tag. */
   rests: { frame: P; sticker: P; watch: P }
   tag: { w: number; h: number }
+  /** The welcome sticker this film uses, and how wide Google's wordmark is here (stickers are sized by it). */
+  welcome: Welcome
+  google: number
 }
 
 /**
@@ -120,12 +141,14 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
   const { w: lw, h: lh } = env.logo ? logoSize(env.logo.width / env.logo.height, half, W * 0.86 - 2 * sidesMin, o.long) : { w: 0, h: 0 }
 
   // The sticker, stuck: upright size at the canvas zoom, and its reach from its centre, tilted.
-  const st = stickerSize(ctx)
+  const google = logoSize(GOOGLE, half, W * 0.86 - 2 * sidesMin, o.long).w
+  const st = (o.welcome ?? OLD_WELCOME)(ctx, { z, google, u })
+  const tilt = st.tilt
   const sw = st.w * z
   const sh = st.h * z
-  const bh = st.h * z + sw * Math.abs(Math.sin(ST.tilt))
-  const hx = (sw / 2) * Math.cos(ST.tilt) + (sh / 2) * Math.abs(Math.sin(ST.tilt))
-  const hy = (sw / 2) * Math.abs(Math.sin(ST.tilt)) + (sh / 2) * Math.cos(ST.tilt)
+  const bh = st.h * z + sw * Math.abs(Math.sin(tilt))
+  const hx = (sw / 2) * Math.cos(tilt) + (sh / 2) * Math.abs(Math.sin(tilt))
+  const hy = (sw / 2) * Math.abs(Math.sin(tilt)) + (sh / 2) * Math.cos(tilt)
   const over = 0.5 * hx // the sticker's centre this far in from the frame's right edge (a quarter of its width)
   const up = 0.1 * hy // and this far above its bottom edge (5% of its height)
   const edge = 0.03 * m // its tilted corners stay this far inside the screen
@@ -173,7 +196,7 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
   const watch: P = [W / 2 + lw * 0.28, logo.y - 42 * S]
   const dockBottom = H - 8 * ud
 
-  return { W, H, u, m, land, uf, ud, dockBottom, S, z, lw, lh, logo, frame, name, sticker: { x: sx, y: sy, w: sw, h: sh, hx, hy, bh }, rests: { frame: made, sticker: stuck, watch }, tag }
+  return { W, H, u, m, land, uf, ud, dockBottom, S, z, lw, lh, logo, frame, name, sticker: { x: sx, y: sy, w: sw, h: sh, hx, hy, bh }, rests: { frame: made, sticker: stuck, watch }, tag, welcome: st, google }
 }
 
 /* ---------------------------------------------------------------- the people and their beats */
@@ -305,12 +328,15 @@ export type FrameBeat = Beat & {
 /**
  * Making the frame (her note, 6 Dec: a REAL tldraw frame, "people know the UX of making a frame"): with
  * the pointer on the frame's top-left corner, they press at `t`, then a quick, confident drag to the far
- * corner (a rough box, not a precise target), let go, step off to `rest` and deselect.
+ * corner (a rough box, not a precise target), let go, step off to `rest` and deselect. `from` 'bottom-left'
+ * drags it up from its bottom-left corner to its top right instead (Option D's three-people take: Mei is
+ * below the logo, and her frame ends with her at its top-right corner).
  */
-export function makeFrame(L: Layout, t: number, rest: P = L.rests.frame): FrameBeat {
+export function makeFrame(L: Layout, t: number, rest: P = L.rests.frame, from: 'top-left' | 'bottom-left' = 'top-left'): FrameBeat {
   const box = L.frame
-  const corner: P = [box.x, box.y]
-  const far: P = [box.x + box.w, box.y + box.h]
+  const up = from === 'bottom-left'
+  const corner: P = up ? [box.x, box.y + box.h] : [box.x, box.y]
+  const far: P = up ? [box.x + box.w, box.y] : [box.x + box.w, box.y + box.h]
   const drag = aim(corner, far, t + HOLD, { width: box.h / 3, drag: true, short: -0.025, side: 0.012, bow: 0.05 })
   const release = drag.t1 + 70
   const off = aim(far, rest, release + 150, { width: 40 * L.S, short: 0.05, bow: -0.06 })
@@ -351,13 +377,15 @@ export type StickerBeat = Beat & {
  * below the frame's bottom edge, where tldraw leaves it on the page over the corner instead of putting
  * it in the frame, step off to `rest` and click to deselect it.
  */
-export function bringSticker(L: Layout, o: { from: 'dock' | 'outside'; enter: P; t: number; rest?: P }): StickerBeat {
+export function bringSticker(L: Layout, o: { from: 'dock' | 'outside'; enter: P; t: number; rest?: P; to?: P; held?: P }): StickerBeat {
   const { u, ud, S } = L
   const box = L.frame
-  const { x: objX, y: objMid, w: objW, bh: objH } = L.sticker
+  const { w: objW, bh: objH } = L.sticker
+  // Where it goes (its centre): over the frame's corner, or `to` (Option D's three-people take: on the logo).
+  const [objX, objMid] = o.to ?? [L.sticker.x, L.sticker.y]
   // Where she holds it: left of its middle, low, and always so her pointer lets go below the frame's
-  // bottom edge, where tldraw leaves it on the page instead of putting it in the frame.
-  const held: P = [-objW * 0.3, Math.max(L.sticker.h * 0.22, box.y + box.h + 8 * u - objMid)]
+  // bottom edge, where tldraw leaves it on the page instead of putting it in the frame. Or `held`.
+  const held: P = o.held ?? [-objW * 0.3, Math.max(L.sticker.h * 0.22, box.y + box.h + 8 * u - objMid)]
   const dropTo: P = [objX + held[0], objMid + held[1]]
   // The drag bows in, away from the screen's edge (the corner is near it in 9:16).
   const dropOpts: AimOptions = { width: objH, drag: true, short: -0.03, side: -0.015, bow: -0.06 }
@@ -392,6 +420,36 @@ export function bringSticker(L: Layout, o: { from: 'dock' | 'outside'; enter: P;
     off,
     deselect,
   }
+}
+
+export type MoveBeat = Beat & {
+  /** Its centre before and after, and where their pointer holds it, from its centre. */
+  from: P
+  to: P
+  held: P
+  /** The press that picks it up, the drag, the let-go, their step off and the click that deselects it. */
+  press: number
+  drag: Move
+  released: number
+  off: Move
+  deselect: number
+}
+
+/**
+ * Moving "Welcome to tldraw" once it's down (Option D's three-people take, her note: "someone else comes
+ * and moves it"). Their pointer is already on it, `held` from its centre (an arrive beat brings it there):
+ * they press at `t`, drag it from `from` to `to` (its centre), let go, step off to `rest` and click to
+ * deselect. If it was in a frame, it stays clipped to it until their pointer has been outside the frame
+ * for tldraw's drag-and-drop lag (drawCanvas).
+ */
+export function moveSticker(L: Layout, o: { from: P; to: P; held: P; t: number; rest: P }): MoveBeat {
+  const grab: P = [o.from[0] + o.held[0], o.from[1] + o.held[1]]
+  const dropTo: P = [o.to[0] + o.held[0], o.to[1] + o.held[1]]
+  const drag = aim(grab, dropTo, o.t + HOLD, { width: L.sticker.bh, drag: true, short: -0.03, side: 0.015, bow: 0.05 })
+  const released = drag.t1 + HOLD
+  const off = aim(dropTo, o.rest, released + 140, { width: 40 * L.S, short: 0.04 })
+  const deselect = off.t1 + SETTLE
+  return { begins: o.t, moves: [drag, off], presses: [o.t, deselect], rests: off.t1 + 300, from: o.from, to: o.to, held: o.held, press: o.t, drag, released, off, deselect }
 }
 
 /** Coming in from `enter` (off the screen) to `to`, at `t`, and resting there. */
@@ -456,8 +514,12 @@ const inLayer = (p: Player, ms: number, over: boolean) => !!p.over === over && !
 export type Making = {
   L: Layout
   frame?: FrameBeat
-  sticker?: { beat: StickerBeat; by: Who }
+  /** "Welcome to tldraw": who brings it, and who moves it later, if anyone (Option D's three-people take). */
+  sticker?: { beat: StickerBeat; by: Who; moved?: { beat: MoveBeat; by: Who } }
   people: Player[]
+  /** More of the film's own shapes, drawn after the sticker and before the selection and the cursors
+   * (Option D: a third sticker in the frame). `frame` is the frame once it's made, else null. */
+  shapes?: (ctx: Ctx, ms: number, frame: Box | null) => void
   logo?: { at?: (ms: number) => Box; selected?: { by: Who; from: number; until: number } }
 }
 
@@ -481,6 +543,29 @@ function through(ctx: Ctx, view: View, f: () => void) {
   ctx.restore()
 }
 
+/** Where "Welcome to tldraw" is once it's down (before anyone moves it): its centre. */
+const stuckAt = (st: StickerBeat): P => {
+  const h = at(st.drop, Infinity)
+  return [h[0] - st.held[0], h[1] - st.held[1]]
+}
+
+/** Whether a w x h box centred on `c`, turned by `tilt`, is wholly inside `b` (tldraw takes a shape into
+ * a frame drawn round it only if it's wholly inside; FrameShapeTool.onCreate). */
+export function wholly(b: Box, c: P, w: number, h: number, tilt: number): boolean {
+  const cs = Math.cos(tilt)
+  const sn = Math.sin(tilt)
+  return [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ].every(([i, j]) => {
+    const x = c[0] + (i * w * cs) / 2 - (j * h * sn) / 2
+    const y = c[1] + (i * w * sn) / 2 + (j * h * cs) / 2
+    return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h
+  })
+}
+
 /**
  * The canvas at `ms`, under the interface. The frame is made the way the person making one sees it
  * (Sakshi, 6 Dec: "people know the UX of making a frame"; tldraw 5.7.0's FrameShapeUtil): while they
@@ -498,8 +583,8 @@ export function drawCanvas(ctx: Ctx, M: Making, ms: number, env: Env, view: View
   through(ctx, view, () => {
     const fb = M.frame ? frameAt(M.frame, ms) : null
     const made = fb !== null && ms >= M.frame!.release
-    const inFrame = (c: Ctx, f: () => void) => {
-      if (!made || !fb) return f()
+    const inFrame = (c: Ctx, f: () => void, child = true) => {
+      if (!made || !fb || !child) return f()
       c.save()
       c.beginPath()
       c.rect(fb.x, fb.y, fb.w, fb.h)
@@ -513,22 +598,53 @@ export function drawCanvas(ctx: Ctx, M: Making, ms: number, env: Env, view: View
     if (env.logo) inFrame(ctx, () => ctx.drawImage(logoOne(env.logo!, L.lw, L.lh, '#000000'), g.x, g.y, g.w, g.h))
     const sel = M.logo?.selected
     if (sel && ms >= sel.from && ms < sel.until) theirSelection(ctx, g, S, sel.by.color)
+    const st = M.sticker?.beat
+    const wl = L.welcome
+    const mv = M.sticker?.moved
     if (fb && !made) {
       frameShape(ctx, fb.x, fb.y, fb.w, fb.h, uf, L.name, true)
       if (fb.x <= g.x && fb.y <= g.y && fb.x + fb.w >= g.x + g.w && fb.y + fb.h >= g.y + g.h) hintOutline(ctx, g.x, g.y, g.w, g.h, uf)
+      // The sticker too, if it's down and wholly inside (Option D's three-people take: it's on the logo).
+      if (st && ms >= st.released) {
+        const c = stuckAt(st)
+        if (wholly(fb, c, L.sticker.w, wl.h * z, wl.tilt)) {
+          ctx.save()
+          ctx.translate(c[0], c[1])
+          ctx.rotate(wl.tilt)
+          hintOutline(ctx, -L.sticker.w / 2, -(wl.h * z) / 2, L.sticker.w, wl.h * z, uf)
+          ctx.restore()
+        }
+      }
     }
 
-    const st = M.sticker?.beat
-    if (st && ms >= st.released) {
+    if (st && ms >= st.released && mv && ms >= mv.beat.press) {
+      // Being moved (and once moved): in their hand, held up, then down where they let go. It stays the
+      // frame's child (clipped to it) until their pointer has been out of the frame for tldraw's
+      // drag-and-drop lag (60 ms), then it's on the page, whole.
+      const m = mv.beat
+      const p = at(m.drag, ms)
+      const c: P = [p[0] - m.held[0], p[1] - m.held[1]]
+      const lift = ms < m.released ? OUT(win(ms, m.press, 160)) : 1 - OUT(win(ms, m.released, 320))
+      const kept = !!fb && made && wholly(fb, stuckAt(st), L.sticker.w, wl.h * z, wl.tilt) && M.frame!.release > st.released
+      const inside = (q: P) => !!fb && q[0] > fb.x && q[0] < fb.x + fb.w && q[1] > fb.y && q[1] < fb.y + fb.h
+      const out = !inside(p) && !inside(at(m.drag, ms - 60))
+      inFrame(ctx, () => wl.draw(ctx, c[0], c[1], z * lerp(1, 1.035, lift), lift), kept && !out)
+      if (ms < m.deselect) {
+        const sh = wl.h * z
+        theirSelection(ctx, { x: c[0] - L.sticker.w / 2, y: c[1] - sh / 2, w: L.sticker.w, h: sh }, S, mv.by.color, wl.tilt)
+      }
+    } else if (st && ms >= st.released) {
       const h = at(st.drop, Infinity)
       const lift = 1 - OUT(win(ms, st.released, 320))
       const c: P = [h[0] - st.held[0], h[1] - st.held[1]]
-      sticker(ctx, c[0], c[1], z * lerp(1, 1.035, lift), lift)
+      wl.draw(ctx, c[0], c[1], z * lerp(1, 1.035, lift), lift)
       if (ms < st.deselect) {
-        const sh = stickerSize(ctx).h * z
-        theirSelection(ctx, { x: c[0] - L.sticker.w / 2, y: c[1] - sh / 2, w: L.sticker.w, h: sh }, S, M.sticker!.by.color, ST.tilt)
+        const sh = wl.h * z
+        theirSelection(ctx, { x: c[0] - L.sticker.w / 2, y: c[1] - sh / 2, w: L.sticker.w, h: sh }, S, M.sticker!.by.color, wl.tilt)
       }
     }
+
+    if (M.shapes) M.shapes(ctx, ms, made && fb ? fb : null)
 
     // The frame, selected, from when they let go until they deselect: tldraw's selection, over the shapes.
     if (made && fb && ms < M.frame!.esc) selectionBox(ctx, fb.x, fb.y, fb.w, fb.h, uf)
@@ -566,7 +682,7 @@ export function drawOver(ctx: Ctx, M: Making, ms: number, view: View = {}) {
         ctx.rect(fb.x, fb.y, fb.w, fb.h)
         ctx.clip()
       }
-      sticker(ctx, h[0] - st.held[0] * kk, h[1] - st.held[1] * kk, L.z * 1.035 * kk, 1)
+      L.welcome.draw(ctx, h[0] - st.held[0] * kk, h[1] - st.held[1] * kk, L.z * 1.035 * kk, 1)
       ctx.restore()
     }
     for (const p of M.people) if (inLayer(p, ms, true)) drawPlayer(ctx, p, ms, L.S, view.pan)

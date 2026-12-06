@@ -1,7 +1,7 @@
-import { clamp, hexToRgb, lerp, madeWith, roundRect, stylePanel, TL, toolbar, TOOL, type Box, type Ctx, type Direction, type Env } from '../kit'
+import { clamp, hexToRgb, lerp, madeWith, roundRect, stylePanel, STYLE_PANEL_H, STYLE_PANEL_W, TL, toolbar, TOOL, type Box, type Ctx, type Direction, type Env } from '../kit'
 import { aim, at, type Move, type P } from '../hand'
 import { brandColour } from '../brands'
-import { arrive, bringSticker, drawCanvas, drawOver, drawPlayer, layout, makeFrame, outside, person, wave, type Beat, type FrameBeat, type Layout, type Making, type Player, type Who } from '../making'
+import { arrive, bringSticker, drawCanvas, drawOver, drawPlayer, layout, makeFrame, moveSticker, outside, person, wave, type Beat, type FrameBeat, type Layout, type Making, type Player, type Who, type WelcomeArt } from '../making'
 import { bakeFor, type Sticker } from '../../stickers/scene'
 import { drawSticker, type Baked } from '../../stickers/bake'
 import type { Look } from '../../stickers/designs'
@@ -112,6 +112,36 @@ const BUILD: Sticker = { id: 'd-build', word: 0, design: 'note', rot: 0, seed: 5
 const BUILD_TEXT = 'Build on top'
 const LIGHT = { band: 0, dir: [0.6, 0.8] as [number, number] }
 
+/**
+ * "Welcome to tldraw" on the making: peel's arrow sticker in Shantell Sans (her pick, 6 Dec night: "a good
+ * time to add these stickers"), for every variant. Her frames have it about half as wide as Google's
+ * wordmark; it's sized by Google's, not by each logo, so a long logo doesn't get a bigger sticker.
+ */
+const WELCOME: Sticker = { id: 'd-welcome', word: 1, design: 'arrow', rot: 0, seed: 111 }
+const WELCOME_LOOK: Look = { face: 'shantell', material: 'digital' }
+const WELCOME_TEXT = 'Welcome to tldraw'
+/** Both of peel's stickers on the making are this wide, of Google's wordmark (her frames: 0.52). */
+const STICK_W = 0.52
+/** Turned clockwise a little, as in her frames; the third sticker the other way, so the two balance. */
+const TILT = 0.12
+
+const peelWelcome: WelcomeArt = (_ctx, { z, google, u }) => {
+  const x = { b: bakeFor(WELCOME, WELCOME_TEXT, WELCOME_LOOK, 2 * u), k: 2 * u }
+  const w = (STICK_W * google) / z
+  return {
+    w,
+    h: (w * cutH(x)) / cutW(x),
+    tilt: TILT,
+    draw: (ctx, cx, cy, k, lift) => {
+      const scale = (k * w) / cutW(x)
+      drawSticker(ctx, x.b, { x: cx, y: cy, rot: TILT, scale, lift, opacity: 1 }, LIGHT, u * Math.min(1, scale * 2))
+    },
+  }
+}
+
+/** The third sticker (her right frame): peel's "drawn and selected" scribble, from the sheet's extras. */
+const SCRIBBLE: Sticker = { id: 's3-scribble', design: 'scribble', rot: 0, seed: 203 }
+
 /** A sticker baked once per output size (sharp to ~2x its tile), drawn at any size by scaling. */
 function baked(s: Sticker, u: number): { b: Baked; k: number } {
   const k = 2 * u
@@ -177,14 +207,13 @@ function tileAt(S: St[], id: Id, ms: number): St {
 
 /* ---------------------------------------------------------------- the plan */
 
-type Carry = Beat & { what: Sticker; drop: Move; held: P; to: P; rot: number; w: number; released: number; off: Move; deselect: number; by: Who }
+type Carry = Beat & { what: Sticker; drop: Move; held: P; to: P; rot: number; w: number; released: number; off: Move; deselect: number; by: Who; framed?: boolean }
 
 /**
  * Carrying one of peel's stickers in from off the screen (variant 2): they come in holding it, drag it to
  * `to` (its centre), let go, step off to `rest` and click to deselect it. As bringSticker from outside.
  */
-function carry(L: Layout, what: Sticker, by: Who, enter: P, to: P, w: number, rot: number, t: number, rest: P): Carry {
-  const held: P = [-w * 0.18, w * 0.3]
+function carry(L: Layout, what: Sticker, by: Who, enter: P, to: P, w: number, rot: number, t: number, rest: P, held: P = [-w * 0.18, w * 0.3]): Carry {
   const dropTo: P = [to[0] + held[0], to[1] + held[1]]
   const drop = aim(enter, dropTo, t, { width: w, drag: true, short: -0.03, side: -0.015, bow: -0.06 })
   const released = drop.t1 + HOLD
@@ -195,7 +224,7 @@ function carry(L: Layout, what: Sticker, by: Who, enter: P, to: P, w: number, ro
 
 export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   // The making, laid out as tldraw.com fills the screen (Snap open's interface: the browser, tldraw.com's bar).
-  const L = layout(ctx, W, H, env, { dock: 1, topBar: BROWSER.h + 46, long: 1 })
+  const L = layout(ctx, W, H, env, { dock: 1, topBar: BROWSER.h + 46, long: 1, welcome: peelWelcome })
   const { u, m, S } = L
   const C: P = [W / 2, H / 2]
   const wide = W >= H
@@ -209,14 +238,26 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const canvasW = (wide ? cl : ch) * u
   const canvasH = (wide ? ch : cl) * u
 
-  // What the canvas tile shows: their logo and the sticker by it (no frame yet), at 72% of the tile,
-  // centred on them (her 2.6 s frame has the logo about this big).
+  // Where Mei sticks "Welcome to tldraw": over the frame's corner (where the frame will be), or, in the
+  // three-people take, on their logo (her left frame), for someone else to move to the corner later. On
+  // the logo: its right edge in line with the logo's, its top over the logo's bottom by 15% of its height,
+  // and always wholly inside the frame that will be drawn round them both.
+  const v = env.variant
+  const three = v === 3
   const fr = L.frame
   const lg = L.logo
-  const left = lg.x
+  const { hx, hy } = L.sticker
+  const e = 0.02 * m
+  const pre: P = three
+    ? [Math.min(Math.max(lg.x + lg.w - hx, lg.x + lg.w / 2), fr.x + fr.w - hx - e), Math.min(lg.y + lg.h + 0.7 * hy, fr.y + fr.h - hy - e)]
+    : [L.sticker.x, L.sticker.y]
+
+  // What the canvas tile shows: their logo and the sticker by it (no frame yet), at 72% of the tile,
+  // centred on them (her 2.6 s frame has the logo about this big).
+  const left = Math.min(lg.x, pre[0] - hx)
   const top = lg.y
-  const right = Math.max(lg.x + lg.w, L.sticker.x + L.sticker.hx)
-  const bot = Math.max(lg.y + lg.h, L.sticker.y + L.sticker.hy)
+  const right = Math.max(lg.x + lg.w, pre[0] + hx)
+  const bot = Math.max(lg.y + lg.h, pre[1] + hy)
   const F: P = [(left + right) / 2, (top + bot) / 2]
   const c0 = Math.min((0.72 * canvasW) / (right - left), (0.72 * canvasH) / (bot - top))
 
@@ -224,17 +265,24 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   // timed so her click as she steps off it lands just before the zoom's latest start: the click sets it off.
   const who = crew(env)
   const seen = canvasW / (2 * c0) // half the tile's width, on the canvas
-  const meiIn: P = [F[0] + seen + 40 * S, L.sticker.y + 0.35 * (canvasH / (2 * c0))]
-  const dry = bringSticker(L, { from: 'outside', enter: meiIn, t: 0 })
+  const meiIn: P = [F[0] + seen + 40 * S, pre[1] + 0.35 * (canvasH / (2 * c0))]
+  // In the three-people take she holds it by its right end (where the arrow points, her left frame), and
+  // steps off to the left, under the logo, level with the sticker, clear of it: that's where she'll start
+  // the frame from, once it's full screen.
+  const sw = L.sticker.w
+  const meiRest: P = [Math.min(lg.x + 0.1 * lg.w, pre[0] - hx - L.tag.w - 0.01 * m), pre[1]]
+  const bring = (t: number) =>
+    three ? bringSticker(L, { from: 'outside', enter: meiIn, t, to: pre, held: [0.38 * sw, 0.25 * L.sticker.h], rest: meiRest }) : bringSticker(L, { from: 'outside', enter: meiIn, t })
+  const dry = bring(0)
   const T_MEI = Math.max(LEGS[3] + 520, ZOOM_BY - 50 - dry.deselect)
-  const st = bringSticker(L, { from: 'outside', enter: meiIn, t: T_MEI })
+  const st = bring(T_MEI)
   const ZOOM = st.deselect + 50
 
   // The people once it's full screen: the variant.
-  const v = env.variant
   const people: Player[] = []
   const carries: Carry[] = []
   let frame: FrameBeat | undefined
+  let moved: { beat: ReturnType<typeof moveSticker>; by: Who } | undefined
   let mei = person(1, meiIn, T_MEI, st)
   const T0 = ZOOM + 150 // the first one sets off as the zoom starts
   if (v === 0) {
@@ -269,6 +317,62 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
     carries.push(ka, nb)
     const holding = (c: Carry) => (ms: number) => ms >= c.begins && ms < c.released
     people.push({ part: person(0, kIn, T0 + 250, ka), who: who[0], away: holding(ka) }, { part: person(2, nIn, T0 + 1150, nb), who: who[2], away: holding(nb) })
+  } else if (three) {
+    // Three people, three things (her note, 6 Dec night: "simple"). Mei, who stuck the welcome on the logo,
+    // draws the frame round them both, up from its bottom-left corner, and ends at its top right. Noor,
+    // waiting on the sticker, moves it out to the frame's corner as soon as the frame is made (it's the
+    // frame's child till her pointer leaves the frame). Kofi brings a third sticker, peel's scribble, into
+    // the frame's top left as she does.
+    const corner: P = [fr.x, fr.y + fr.h]
+    const a = arrive(L, meiRest, corner, T0)
+    // Mei rests just off the frame's top-right corner (her right frame), unless she and her name tag would
+    // go under tldraw's style panel or off the screen (1:1 and 9:16): then just inside the corner.
+    const panel: Box = { x: W - (8 + STYLE_PANEL_W) * L.uf, y: 88 * L.uf, w: (8 + STYLE_PANEL_W) * L.uf, h: STYLE_PANEL_H * L.uf }
+    const out: P = [fr.x + fr.w + 6 * S, fr.y + 6 * S]
+    const clear = 0.01 * m
+    const hits = out[0] + L.tag.w + clear > panel.x && out[1] < panel.y + panel.h + clear
+    const top: P = hits || out[0] + L.tag.w > W - 0.02 * m ? [fr.x + fr.w - 6 * S - L.tag.w, fr.y + 6 * S] : out
+    frame = makeFrame(L, a.moves[0].t1 + SETTLE + 40, top, 'bottom-left')
+    mei = person(1, meiIn, T_MEI, st, a, frame)
+
+    // Noor: in from the right to her grip on the sticker (right of its middle, low), so her pointer lets
+    // go outside the frame, below and right of its corner, where tldraw puts it back on the page. She
+    // rests just off its lower-right corner, or just under it where that's off the screen.
+    const to: P = [L.sticker.x, L.sticker.y]
+    const held: P = [0.3 * sw, 0.33 * L.sticker.h]
+    const grip: P = [pre[0] + held[0], pre[1] + held[1]]
+    const nIn = outside(L, 'right', wide ? 0.72 : 0.62)
+    const na = arrive(L, nIn, grip, T0 + 250)
+    const nRest: P = to[0] + hx + L.tag.w < W - 0.02 * m ? [to[0] + hx, to[1] + hy] : L.rests.sticker
+    const mv = moveSticker(L, { from: pre, to, held, t: frame.release + 150, rest: nRest })
+    const noor = person(2, nIn, T0 + 250, na, mv)
+
+    // Kofi: the scribble, as wide as the welcome and turned the other way, inside the frame's top left:
+    // centred in the band between the frame's top and the logo's, and as far in from the frame's left as
+    // from its top. Smaller only if that band is too tight for it. He holds it left of its middle, so he
+    // lets go inside the frame (it becomes the frame's), and rests just off its lower-left corner.
+    const sx = baked(SCRIBBLE, L.u)
+    const ar = cutH(sx) / cutW(sx)
+    const rot = -TILT
+    const reach = (w: number) => ({ x: (w / 2) * Math.cos(rot) + ((w * ar) / 2) * Math.abs(Math.sin(rot)), y: (w / 2) * Math.abs(Math.sin(rot)) + ((w * ar) / 2) * Math.cos(rot) })
+    const band = lg.y - fr.y
+    const gapMin = 0.012 * m
+    const w2 = Math.min(sw, (sw * (band - 2 * gapMin)) / (2 * reach(sw).y))
+    const r2 = reach(w2)
+    const gap = (band - 2 * r2.y) / 2
+    const sc: P = [fr.x + gap + r2.x, fr.y + gap + r2.y]
+    const kHeld: P = [-0.3 * w2, 0.06 * w2]
+    const kRest: P = [sc[0] - r2.x, sc[1] + r2.y]
+    const kIn = outside(L, 'left', (sc[1] + kHeld[1]) / H - 0.06)
+    const kDry = carry(L, SCRIBBLE, who[0], kIn, sc, w2, rot, 0, kRest, kHeld)
+    const kT = frame.release + 450 - kDry.released
+    const kc = { ...carry(L, SCRIBBLE, who[0], kIn, sc, w2, rot, kT, kRest, kHeld), framed: true }
+    carries.push(kc)
+    people.push(
+      { part: noor, who: who[2] },
+      { part: person(0, kIn, kT, kc), who: who[0], away: (ms: number) => ms >= kc.begins && ms < kc.released },
+    )
+    moved = { beat: mv, by: who[2] }
   } else {
     // Everyone says hi: Kofi and Noor come in from the left and the top and wave at the logo; Mei waves back.
     const kIn = outside(L, 'left', wide ? 0.3 : 0.26)
@@ -281,7 +385,27 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
     mei = person(1, meiIn, T_MEI, st, wave(Math.max(st.rests, nw + 260)))
   }
   people.unshift({ part: mei, who: who[1] })
-  const M: Making = { L, frame, sticker: { beat: st, by: who[1] }, people }
+  // The third sticker, once it's down: the frame's child (clipped to it), in Kofi's selection till his click.
+  const shapes = (c: Ctx, ms: number, f: Box | null) => {
+    for (const k of carries) {
+      if (!k.framed || ms < k.released) continue
+      const lift = 1 - OUT(clamp((ms - k.released) / 320))
+      c.save()
+      if (f) {
+        c.beginPath()
+        c.rect(f.x, f.y, f.w, f.h)
+        c.clip()
+      }
+      placeSticker(c, baked(k.what, L.u), k.to[0], k.to[1], k.w * lerp(1, 1.035, lift), k.rot, lift, L.u)
+      c.restore()
+      if (ms < k.deselect) {
+        const x = baked(k.what, L.u)
+        const h = cutH(x) * (k.w / cutW(x))
+        theirSelection(c, { x: k.to[0] - k.w / 2, y: k.to[1] - h / 2, w: k.w, h }, L.S, k.by.color, k.rot)
+      }
+    }
+  }
+  const M: Making = { L, frame, sticker: { beat: st, by: who[1], moved }, people, shapes }
   // The cut (her note, 6 Dec night): their wordmark, white on their colour, stays in their tile until
   // "Welcome to tldraw" is stuck on; then, in one frame, it's tldraw's canvas with their logo black. No
   // transition. Mei carries the sticker in across their colour and the cut is her letting go: the cut
@@ -357,7 +481,7 @@ function making(ctx: Ctx, G: Plan, ms: number, env: Env, win: Box, r: number, c:
   // peel's stickers, once down (variant 2): on the canvas under the logo (they sit clear of it), each
   // in its bringer's selection until their click.
   for (const k of G.carries) {
-    if (ms < k.released) continue
+    if (k.framed || ms < k.released) continue
     const lift = 1 - OUT(clamp((ms - k.released) / 320))
     placeSticker(ctx, baked(k.what, L.u), k.to[0], k.to[1], k.w * lerp(1, 1.035, lift), k.rot, lift, L.u)
     if (ms < k.deselect) {
@@ -373,7 +497,19 @@ function making(ctx: Ctx, G: Plan, ms: number, env: Env, win: Box, r: number, c:
   for (const k of G.carries) {
     if (ms < k.begins || ms >= k.released) continue
     const h = at(k.drop, ms)
+    // Into a frame: once their pointer has been over it for tldraw's drag-and-drop lag (60 ms), the frame
+    // takes it and clips it, so it slides in across the frame's edge.
+    const f = G.M.frame
+    const fb = k.framed && f && ms >= f.release ? L.frame : null
+    const over = (q: P) => !!fb && q[0] > fb.x && q[0] < fb.x + fb.w && q[1] > fb.y && q[1] < fb.y + fb.h
+    ctx.save()
+    if (fb && over(h) && over(at(k.drop, ms - 60))) {
+      ctx.beginPath()
+      ctx.rect(fb.x, fb.y, fb.w, fb.h)
+      ctx.clip()
+    }
     placeSticker(ctx, baked(k.what, L.u), h[0] - k.held[0], h[1] - k.held[1], k.w * 1.035, k.rot, 1, L.u)
+    ctx.restore()
     const p = G.M.people.find((q) => q.who === k.by)
     if (p) drawPlayer(ctx, { ...p, away: undefined }, ms, L.S)
   }
@@ -551,7 +687,7 @@ export const optionD: Direction = {
   title: 'Option D: tidy grid that reflows',
   note: 'her Figma option (6 Dec, Frame 7, bottom row): the mark, a grid that reflows, the partner’s tile becomes the canvas',
   idea: 'tldraw’s mark; the partner’s square comes out of it; the two part into a 2×2 with two sticker tiles, grow to 3×2 with a photo, and the partner’s tile moves to the middle and becomes the canvas, where Mei brings “Welcome to tldraw” to their logo. The canvas scales up to the screen, tldraw’s interface comes in, more people join (the variants), and it snaps back onto the mark.',
-  variants: ['Then a frame round it', 'Then more stickers', 'Then everyone says hi'],
+  variants: ['Then a frame round it', 'Then more stickers', 'Then everyone says hi', 'Three people, three things'],
   frameName: true,
   draw,
 }
