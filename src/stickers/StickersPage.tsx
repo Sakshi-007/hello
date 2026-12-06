@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { loadTextures } from './bake'
 import { type Face, type Look, type Material } from './designs'
+import { LIGHT_PLAY, type Side } from './materials'
 import { drawSheet, exportSheet, hitTest, layoutSheet, W, type SheetItem } from './scene'
 import './stickers.css'
 
@@ -58,15 +59,19 @@ function readParams() {
     words: words.slice(0, 3),
     material: (q.get('material') as Material) ?? 'shiny',
     face: (q.get('face') as Face) ?? 'plex',
+    /** ?light=left|right|front: where the light comes from (the light-play materials answer it). */
+    light: (q.get('light') as Side) ?? 'left',
     bare: q.get('bare') === '1',
+    /** ?only=id,id: export just these stickers (ids as in stickers.json, e.g. s0-star). */
+    only: q.get('only')?.split(',').filter(Boolean),
     /** ?export=k: every sticker as its own PNG, k times larger, as JSON in the page (scripts/export-stickers.py). */
     exportK: Number(q.get('export')) || 0,
   }
 }
 
-function ExportDump({ words, look, k }: { words: string[]; look: Look; k: number }) {
+function ExportDump({ words, look, k, only }: { words: string[]; look: Look; k: number; only?: string[] }) {
   const ready = useReady()
-  const json = useMemo(() => (ready ? JSON.stringify(exportSheet(words, look, k)) : ''), [ready, words, look, k])
+  const json = useMemo(() => (ready ? JSON.stringify(exportSheet(words, look, k, only)) : ''), [ready, words, look, k, only])
   return <pre id="stk-export">{json}</pre>
 }
 
@@ -84,7 +89,8 @@ function Seg<T extends string>({ value, options, onChange }: { value: T; options
 
 export function StickersPage() {
   const [initial] = useState(readParams)
-  if (initial.exportK) return <ExportDump words={initial.words} look={{ material: initial.material, face: initial.face }} k={initial.exportK} />
+  if (initial.exportK)
+    return <ExportDump words={initial.words} look={{ material: initial.material, face: initial.face, light: initial.light }} k={initial.exportK} only={initial.only} />
   return <StickerLab />
 }
 
@@ -96,7 +102,7 @@ function StickerLab() {
   const [face, setFace] = useState<Face>(initial.face)
   const [editing, setEditing] = useState<{ id: string; word: number } | null>(null)
   const [frameW, setFrameW] = useState(0)
-  const look: Look = useMemo(() => ({ material, face }), [material, face])
+  const look: Look = useMemo(() => ({ material, face, light: initial.light }), [material, face, initial.light])
 
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
@@ -116,8 +122,9 @@ function StickerLab() {
     q.set('words', words.join('|'))
     q.set('material', material)
     q.set('face', face)
+    if (initial.light !== 'left') q.set('light', initial.light)
     history.replaceState(null, '', `${location.pathname}?${q}`)
-  }, [initial.bare, words, material, face])
+  }, [initial.bare, initial.light, words, material, face])
 
   useEffect(() => {
     const el = frameRef.current
@@ -196,6 +203,13 @@ function StickerLab() {
         <div className="stk-group">
           <span className="stk-label">Material</span>
           <Seg value={material} onChange={setMaterial} options={[['digital', 'Digital'], ['paper', 'Paper'], ['shiny', 'Shiny']]} />
+          <div className="stk-sets" role="radiogroup" aria-label="Light-play materials">
+            {LIGHT_PLAY.map((m) => (
+              <button key={m.id} role="radio" aria-checked={material === m.id} className={`stk-chip ${material === m.id ? 'on' : ''}`} onClick={() => setMaterial(m.id)}>
+                {m.label}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="stk-group">
           <span className="stk-label">Type</span>

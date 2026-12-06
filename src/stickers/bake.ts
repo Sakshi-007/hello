@@ -9,13 +9,17 @@
  */
 import { type Art, type Colours, type Material } from './designs'
 import { type Ctx } from '../lab/kit'
+import { finishLightPlay, hash2, isLightPlay, LIGHTS, vnoise, type Side } from './materials'
 import paperUrl from './textures/paper-001.jpg'
 import smudgesUrl from './textures/smudges-003.jpg'
 
 const TAU = Math.PI * 2
 
-/** Light comes from the top left, a little in front: shadows fall down and to the right. */
-export const LIGHT = { x: -0.42, y: -0.91 }
+/**
+ * Light comes from the top left, a little in front: shadows fall down and to the right.
+ * The light-play materials can also be lit from the right, or head-on (materials.ts).
+ */
+export const LIGHT = LIGHTS.left
 
 export interface Baked {
   /** Canvas size in pixels; the sticker is drawn centred. */
@@ -31,6 +35,7 @@ export interface Baked {
   shadows: { c: HTMLCanvasElement; pad: number }[]
   material: Material
   seed: number
+  side: Side
 }
 
 function canvas(w: number, h: number): [HTMLCanvasElement, Ctx] {
@@ -85,28 +90,6 @@ export function loadTextures(): Promise<void> {
 }
 
 const texAt = (t: Tex, x: number, y: number) => t.v[(((y % t.h) + t.h) % t.h) * t.w + (((x % t.w) + t.w) % t.w)]
-
-/* ---------------------------------------------------------------- noise */
-
-function hash2(x: number, y: number, s: number): number {
-  let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0
-  h = Math.imul(h ^ (h >>> 13), 1274126177)
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967295
-}
-
-function vnoise(x: number, y: number, s: number): number {
-  const xi = Math.floor(x)
-  const yi = Math.floor(y)
-  const xf = x - xi
-  const yf = y - yi
-  const u = xf * xf * (3 - 2 * xf)
-  const v = yf * yf * (3 - 2 * yf)
-  const a = hash2(xi, yi, s)
-  const b = hash2(xi + 1, yi, s)
-  const c = hash2(xi, yi + 1, s)
-  const d = hash2(xi + 1, yi + 1, s)
-  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
-}
 
 /* ---------------------------------------------------------------- the die-cut */
 
@@ -180,6 +163,33 @@ function dieCut(art: HTMLCanvasElement, r: number): HTMLCanvasElement {
   return cut
 }
 
+/** A rounded card round everything drawn, `r` clear of it. */
+function cardCut(art: HTMLCanvasElement, r: number): HTMLCanvasElement {
+  const w = art.width
+  const h = art.height
+  const d = art.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, w, h).data
+  let x0 = w
+  let y0 = h
+  let x1 = 0
+  let y1 = 0
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (d[(y * w + x) * 4 + 3] > 90) {
+        if (x < x0) x0 = x
+        if (x > x1) x1 = x
+        if (y < y0) y0 = y
+        if (y > y1) y1 = y
+      }
+    }
+  }
+  const [cut, g] = canvas(w, h)
+  g.fillStyle = '#fff'
+  g.beginPath()
+  g.roundRect(x0 - r, y0 - r, x1 - x0 + r * 2, y1 - y0 + r * 2, r * 1.6)
+  g.fill()
+  return cut
+}
+
 /* ---------------------------------------------------------------- materials */
 
 function hexRgb(hex: string): [number, number, number] {
@@ -237,11 +247,12 @@ function paperFinish(body: Ctx, art: Ctx, w: number, h: number, k: number, seed:
  * A sticker's thickness: a faint dark lip along the edge facing away from the light.
  * `rot` turns the world's light into the sticker's own frame.
  */
-function edgeShade(body: Ctx, cut: HTMLCanvasElement, rot: number, px: number, alpha: number) {
+function edgeShade(body: Ctx, cut: HTMLCanvasElement, rot: number, px: number, alpha: number, side: Side = 'left') {
   const cos = Math.cos(-rot)
   const sin = Math.sin(-rot)
-  const lx = LIGHT.x * cos - LIGHT.y * sin
-  const ly = LIGHT.x * sin + LIGHT.y * cos
+  const { x: Lx, y: Ly } = LIGHTS[side]
+  const lx = Lx * cos - Ly * sin
+  const ly = Lx * sin + Ly * cos
   const [rim, r] = canvas(cut.width, cut.height)
   r.drawImage(cut, 0, 0)
   r.globalCompositeOperation = 'destination-out'
@@ -266,6 +277,8 @@ export interface BakeOptions {
   /** Rotation it will be drawn at, so its edge shading faces the world's light. */
   rot: number
   seed: number
+  /** Which side the light comes from (default: the top left). */
+  side?: Side
 }
 
 export function bake(art: Art, o: BakeOptions): Baked {
@@ -280,7 +293,24 @@ export function bake(art: Art, o: BakeOptions): Baked {
   art.draw(ic)
   ic.setTransform(1, 0, 0, 1, 0, 0)
 
-  const cut = dieCut(ink, art.edge * k)
+  // Lenticular holds two pictures; its cut goes round both.
+  let inkB: Ctx | undefined
+  let cutFrom = ink
+  if (o.material === 'lenticular' && art.drawB) {
+    const [b, bc2] = canvas(w, h)
+    bc2.translate(pad, pad)
+    bc2.scale(k, k)
+    art.drawB(bc2)
+    bc2.setTransform(1, 0, 0, 1, 0, 0)
+    inkB = bc2
+    const [both, uc] = canvas(w, h)
+    uc.drawImage(ink, 0, 0)
+    uc.drawImage(b, 0, 0)
+    cutFrom = both
+  }
+  // Lenticular plastic is thick: it's cut as a plain rounded card, not round the art.
+  const cut = o.material === 'lenticular' ? cardCut(cutFrom, art.edge * k) : dieCut(cutFrom, art.edge * k)
+  const side = o.side ?? 'left'
 
   const [body, bc] = canvas(w, h)
   bc.drawImage(cut, 0, 0)
@@ -295,6 +325,9 @@ export function bake(art: Art, o: BakeOptions): Baked {
     edgeShade(bc, cut, o.rot, Math.max(1, k * 0.9), 0.1)
   } else if (o.material === 'shiny') {
     edgeShade(bc, cut, o.rot, Math.max(1.2, k * 1.1), 0.16)
+  } else if (isLightPlay(o.material)) {
+    finishLightPlay({ material: o.material, body: bc, ink: ic, inkB, w, h, k, pad, artW: art.w, artH: art.h, seed: o.seed, side })
+    edgeShade(bc, cut, o.rot, Math.max(1.2, k * 1.1), 0.16, side)
   }
 
   const alpha = cut.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, w, h).data.filter((_, i) => i % 4 === 3)
@@ -313,7 +346,7 @@ export function bake(art: Art, o: BakeOptions): Baked {
     return { c: s, pad: sp }
   })
 
-  return { w, h, body, cut, alpha, shadows, material: o.material, seed: o.seed }
+  return { w, h, body, cut, alpha, shadows, material: o.material, seed: o.seed, side }
 }
 
 /** Is the point (in the sticker's own pixels, centred) on the sticker? */
@@ -337,9 +370,9 @@ export interface Pose {
 }
 
 /** How the three shadow layers sit, for a material and a lift. */
-function shadowLayers(m: Material, lift: number, unit: number) {
+function shadowLayers(m: Material, lift: number, unit: number, side: Side) {
   const L = lift
-  const away = { x: -LIGHT.x, y: -LIGHT.y }
+  const away = { x: -LIGHTS[side].x, y: -LIGHTS[side].y }
   const at = (d: number) => ({ dx: away.x * d * unit, dy: away.y * d * unit })
   // Paper is thin and matte: a tighter, softer shadow. Vinyl stands a touch prouder.
   const base = m === 'paper' ? 0.8 : 1
@@ -434,7 +467,7 @@ export interface Light {
 /** Draw a sticker: its shadow on the surface, then the sticker, then (if glossy) its shine. */
 export function drawSticker(ctx: Ctx, b: Baked, p: Pose, light: Light, unit = 1) {
   if (p.opacity <= 0) return
-  for (const l of shadowLayers(b.material, p.lift, unit)) {
+  for (const l of shadowLayers(b.material, p.lift, unit, b.side)) {
     if (l.a <= 0.002) continue
     const sh = b.shadows[l.i]
     ctx.save()

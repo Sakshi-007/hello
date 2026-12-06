@@ -8,6 +8,7 @@
  */
 import { bake, drawSticker, hits, type Baked, type Light, type Pose } from './bake'
 import { colours, design, DESIGNS, icon, ICONS, typeOf, type DesignId, type IconId, type Look } from './designs'
+import { type Side } from './materials'
 
 export const W = 1920
 
@@ -33,7 +34,7 @@ export interface Placed {
 const baked = new Map<string, Baked>()
 
 export function bakeFor(s: Sticker, text: string, look: Look, k: number, rot = s.rot): Baked {
-  const key = [s.design, text, look.face, look.material, k.toFixed(3), rot.toFixed(3), s.seed].join('|')
+  const key = [s.design, text, look.face, look.material, look.light ?? 'left', k.toFixed(3), rot.toFixed(3), s.seed].join('|')
   let b = baked.get(key)
   if (b) {
     baked.delete(key)
@@ -43,7 +44,7 @@ export function bakeFor(s: Sticker, text: string, look: Look, k: number, rot = s
   const c = colours(look)
   const t = typeOf(look.face)
   const art = s.word === undefined ? icon(s.design as IconId, c) : design(s.design as DesignId, text, t, c)
-  b = bake(art, { k, material: look.material, colours: c, rot, seed: s.seed })
+  b = bake(art, { k, material: look.material, colours: c, rot, seed: s.seed, side: look.light })
   baked.set(key, b)
   if (baked.size > 200) baked.delete(baked.keys().next().value!)
   return b
@@ -69,6 +70,7 @@ export interface Sheet {
   items: SheetItem[]
   labels: { text: string; x: number; y: number }[]
   height: number
+  side: Side
 }
 
 /** Every design for every word, then the extras (tldraw's mark first), in rows. */
@@ -111,11 +113,13 @@ export function layoutSheet(words: string[], look: Look): Sheet {
     flush()
     y += rowH + SHEET_GAP + 30
   })
-  return { items, labels, height: Math.ceil(y + SHEET_M - 30) }
+  return { items, labels, height: Math.ceil(y + SHEET_M - 30), side: look.light ?? 'left' }
 }
 
-export function sheetLight(height: number): Light {
-  return { band: 0.6 * 760 + 0.8 * height * 0.33, dir: [0.6, 0.8] }
+export function sheetLight(height: number, side: Side = 'left'): Light {
+  // Lit from the right, the glossy streak runs the other way.
+  const dx = side === 'right' ? -0.6 : 0.6
+  return { band: 0.6 * 760 + 0.8 * height * 0.33, dir: [dx, 0.8] }
 }
 
 /**
@@ -134,7 +138,7 @@ export function drawSheet(ctx: CanvasRenderingContext2D, sheet: Sheet, poseOf: (
   ctx.fillStyle = LABEL
   ctx.textBaseline = 'top'
   for (const l of sheet.labels) ctx.fillText(l.text, l.x, l.y)
-  const light = sheetLight(sheet.height)
+  const light = sheetLight(sheet.height, sheet.side)
   for (const it of sheet.items) drawSticker(ctx, it.b, poseOf(it), light, 1)
 }
 
@@ -158,11 +162,12 @@ export interface Exported {
  * drawn k times larger, with where it sits on the 1x sheet. For placing the stickers
  * one by one somewhere else, such as Figma (6 Dec 2026).
  */
-export function exportSheet(words: string[], look: Look, k: number) {
+export function exportSheet(words: string[], look: Look, k: number, only?: string[]) {
   const sheet = layoutSheet(words, look)
   const label = new Map<string, string>([...DESIGNS, ...ICONS].map((d) => [d.id, d.label]))
-  const light = sheetLight(sheet.height)
-  const stickers: Exported[] = sheet.items.map((it) => {
+  const light = sheetLight(sheet.height, sheet.side)
+  const items = only?.length ? sheet.items.filter((it) => only.includes(it.s.id)) : sheet.items
+  const stickers: Exported[] = items.map((it) => {
     const text = it.s.word === undefined ? '' : words[it.s.word]
     const b = bakeFor(it.s, text, look, k, 0)
     // Room for the widest shadow and how far it falls from the light.
