@@ -1,4 +1,4 @@
-import { clamp, lerp, madeWith, roundRect, stylePanel, TL, toolbar, TOOL, type Box, type Ctx, type Direction, type Env } from '../kit'
+import { clamp, hexToRgb, lerp, madeWith, roundRect, stylePanel, TL, toolbar, TOOL, type Box, type Ctx, type Direction, type Env } from '../kit'
 import { aim, at, type Move, type P } from '../hand'
 import { brandColour } from '../brands'
 import { arrive, bringSticker, drawCanvas, drawOver, drawPlayer, layout, makeFrame, outside, person, wave, type Beat, type FrameBeat, type Layout, type Making, type Player, type Who } from '../making'
@@ -7,7 +7,7 @@ import { drawSticker, type Baked } from '../../stickers/bake'
 import type { Look } from '../../stickers/designs'
 import { OUT } from './notes'
 import { crew } from './split'
-import { HOLD, SETTLE, theirSelection } from './split-pull'
+import { HOLD, logoOne, SETTLE, theirSelection } from './split-pull'
 import { BROWSER, browserBar, crossing, drawer, semicolonPath, spring, topBar, zoomTab } from './snap'
 
 /*
@@ -15,16 +15,16 @@ import { BROWSER, browserBar, crossing, drawer, semicolonPath, spring, topBar, z
  * peel drafted it as grid option C and she kept it). Task 5.
  *
  *   0.0 s  tldraw's mark, 106 px, on black (Snap open's first frame).
- *   0.4 s  the partner's square comes out from behind it, in their colour, the two touching corner to
- *          corner, the pair centred together.
+ *   0.4 s  the partner's square comes out from behind it, in their colour with their whole wordmark on
+ *          it in white, the two touching corner to corner, the pair centred together.
  *   0.8 s  2 x 2: the two part by an even 24 px gutter, and two sticker tiles pop into the gaps: the
  *          Select tool on sticky yellow, "Build on top" on the canvas grey (peel's stickers).
  *   1.6 s  3 x 2 at 200 px: a photo joins (her land-06, a stand-in: see PHOTO), and the partner's tile
  *          stretches to 2 x 1.
  *   2.6 s  the partner's tile moves to the middle and becomes the canvas (16:9, 620 px, corners 20),
- *          two tiles each side: a canvas-grey tile grows out of their square. Their logo is on it, and
- *          one cursor (Mei) brings "Welcome to tldraw" in from outside the tile. No frame, no interface
- *          yet (her story).
+ *          two tiles each side, their wordmark sliding to where the canvas will show it. As one cursor
+ *          (Mei) brings "Welcome to tldraw" in from outside the tile, it cuts (one frame, no transition)
+ *          to tldraw's canvas with their logo black. No frame, no interface yet (her story).
  *   4.6 s  Mei's click as she steps off sets off the zoom: the canvas scales up to the full screen
  *          ("they were on a canvas all this time"), the tiles ride off past the edges, tldraw.com's
  *          interface comes in on the window's edges and the toolbar comes up. Then more people come in
@@ -41,7 +41,7 @@ import { BROWSER, browserBar, crossing, drawer, semicolonPath, spring, topBar, z
  * is one spring on every tile together, each tile a beat after the last (a cascade), so tiles hand over
  * rather than queue; new tiles pop in from 70% size with no overshoot, as in the Config film; the
  * partner's square comes OUT of the mark (it starts hidden behind it); the partner's tile morphs into
- * the canvas (size, corners, colour). Under it all the grid drifts in by 5% over the first 4.6 s, so
+ * the canvas's place (size, corners) and cuts to it (colours). Under it all the grid drifts in by 5% over the first 4.6 s, so
  * the holds between beats never stand still. The zoom is Snap open's snap (spring, response 650 ms,
  * bounce 0.2), geometric so its speed reads even; the canvas inside zooms less than the window, so
  * more of it comes into view as it grows. The close is the same spring backwards (response 700),
@@ -282,7 +282,11 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   }
   people.unshift({ part: mei, who: who[1] })
   const M: Making = { L, frame, sticker: { beat: st, by: who[1] }, people }
-  return { L, u, m, S, C, wide, ST, canvasW, canvasH, F, c0, M, carries, who, ZOOM }
+  // The cut (her note, 6 Dec night): their wordmark, white on their colour, stays in their tile until
+  // "Welcome to tldraw" pops up (Mei and the sticker come into the tile together); then, in one frame,
+  // it's tldraw's canvas with their logo black. No transition.
+  const CUT = T_MEI
+  return { L, u, m, S, C, wide, ST, canvasW, canvasH, F, c0, M, carries, who, ZOOM, CUT }
 }
 
 type Plan = ReturnType<typeof plan>
@@ -374,6 +378,34 @@ function making(ctx: Ctx, G: Plan, ms: number, env: Env, win: Box, r: number, c:
   ctx.restore()
 }
 
+/**
+ * Their wordmark on their tile, before the cut: white (black on a light brand colour, where white
+ * would vanish). In the squares it fits a box 72% of the tile wide and 36% tall, centred; over the
+ * last reflow it slides to exactly where the canvas will show their logo (the making's spot at the
+ * tile's zoom), so the cut changes only the colours, never the logo's place or size.
+ */
+function wordmark(ctx: Ctx, G: Plan, env: Env, b: Box & { r: number }, ms: number, cT: number, brand: string) {
+  if (!env.logo) return
+  const { L } = G
+  const r = L.lw / L.lh
+  const fw = Math.min(0.72 * b.w, 0.36 * b.h * r)
+  const fit: Box = { x: b.x + b.w / 2 - fw / 2, y: b.y + b.h / 2 - fw / r / 2, w: fw, h: fw / r }
+  const mw = L.lw * cT
+  const mh = L.lh * cT
+  const mx = b.x + b.w / 2 + (L.logo.x + L.lw / 2 - G.F[0]) * cT
+  const my = b.y + b.h / 2 + (L.logo.y + L.lh / 2 - G.F[1]) * cT
+  const at: Box = { x: mx - mw / 2, y: my - mh / 2, w: mw, h: mh }
+  const e = spring(ms - LEGS[3], LEG_RESPONSE[3], LEG_BOUNCE)
+  const g: Box = { x: lerp(fit.x, at.x, e), y: lerp(fit.y, at.y, e), w: lerp(fit.w, at.w, e), h: lerp(fit.h, at.h, e) }
+  const [cr, cg, cb] = hexToRgb(brand)
+  const light = (0.2126 * cr + 0.7152 * cg + 0.0722 * cb) / 255 > 0.62
+  ctx.save()
+  rr(ctx, b, b.r)
+  ctx.clip()
+  ctx.drawImage(logoOne(env.logo, L.lw, L.lh, light ? BLACK : WHITE), g.x, g.y, g.w, g.h)
+  ctx.restore()
+}
+
 /** tldraw.com's interface on the window's edges, at scale `k`; the toolbar's bottom at `dockY`. */
 function chrome(ctx: Ctx, G: Plan, wb: Box, k: number, dockY: number, alpha: number) {
   if (alpha <= 0) return
@@ -420,33 +452,27 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
     const box = (id: Id) => tileBox(G, t[id], P, Z)
 
     // The partner's tile becomes the canvas over the last reflow: it moves and grows in their colour,
-    // turns the canvas's as it lands, and their logo comes in on it.
+    // their whole wordmark on it in white from the moment it comes out of the mark (her note, 6 Dec
+    // night: "from the second frame itself, the logo should be there"; the whole wordmark, not a mark,
+    // because not every brand has one). It cuts to the canvas when "Welcome to tldraw" pops up (CUT).
     const pb = box('partner')
     pb.r = lerp(t.partner.r * u * P, 0, s)
-    // The canvas comes OUT of their square (her "squares out of squares"): a canvas-grey tile grows from
-    // its middle to fill it, so their colour narrows to an edge and is gone, never mixed with the grey.
-    const grow = OUT(clamp((ms - LEGS[3] - 200) / 420))
-    const content = clamp((ms - LEGS[3] - 380) / 380)
+    const isCanvas = ms >= G.CUT
 
     // Tiles: the partner's under the mark until it has come out (it starts behind it), on top from the canvas on.
     const others: Id[] = ['photo', 'build', 'select', 'mark']
     const partner = () => {
       ctx.save()
       rr(ctx, pb, pb.r)
-      ctx.fillStyle = grow < 1 ? brand : TL.canvas
+      ctx.fillStyle = isCanvas ? TL.canvas : brand
       ctx.fill()
-      if (grow > 0 && grow < 1) {
-        const g: Box = { x: pb.x + (pb.w * (1 - grow)) / 2, y: pb.y + (pb.h * (1 - grow)) / 2, w: pb.w * grow, h: pb.h * grow }
-        rr(ctx, g, pb.r * grow)
-        ctx.fillStyle = TL.canvas
-        ctx.fill()
-      }
       ctx.restore()
       // The canvas: c0 in the tile (drifting in with the grid), to 1 as it fills the screen; geometric, like the window.
       const cT = G.c0 * P
+      if (!isCanvas) return wordmark(ctx, G, env, pb, ms, cT, brand)
       const c = cT * Math.pow(1 / cT, s)
       const Fs: P = [lerp(G.F[0], C[0], s), lerp(G.F[1], C[1], s)]
-      making(ctx, G, ms, env, pb, pb.r, c, Fs, smoothA(content))
+      making(ctx, G, ms, env, pb, pb.r, c, Fs, 1)
     }
     if (ms < LEGS[3]) {
       partner()
