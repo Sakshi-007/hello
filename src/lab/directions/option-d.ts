@@ -19,8 +19,8 @@ import { BROWSER, browserBar, crossing, drawer, semicolonPath, spring, topBar, z
  *          it in white, the two touching corner to corner, the pair centred together.
  *   0.8 s  2 x 2: the two part by an even 24 px gutter, and two sticker tiles pop into the gaps: the
  *          Select tool on sticky yellow, "Build on top" on the canvas grey (peel's stickers).
- *   1.6 s  3 x 2 at 200 px: a photo joins (her land-06, a stand-in: see PHOTO), and the partner's tile
- *          stretches to 2 x 1.
+ *   1.6 s  3 x 2 at 200 px: the hand joins, peel's sticker of tldraw's hand tool (you grab the canvas and
+ *          move it) on blue (see HAND), and the partner's tile stretches to 2 x 1.
  *   2.6 s  the partner's tile moves to the middle and becomes the canvas (16:9, 620 px, corners 20),
  *          two tiles each side, their wordmark sliding to where the canvas will show it. One cursor
  *          (Mei) carries "Welcome to tldraw" in across their colour; as she lets go it cuts (one frame,
@@ -76,7 +76,7 @@ const closeOf = (v: number) => loopOf(v) - crossing(RC)
 /** The grid drifts in this much until the zoom. */
 const PUSH = 0.05
 /** Each tile moves this long after the one before it (the cascade), in this order. */
-const LAG: Record<Id, number> = { partner: 0, mark: 0, select: 45, build: 90, photo: 135 }
+const LAG: Record<Id, number> = { partner: 0, mark: 0, select: 45, build: 90, hand: 135 }
 const GUT = 24
 
 const WHITE = '#ffffff'
@@ -85,30 +85,20 @@ const YELLOW = '#fce19c' // tldraw's sticky note, her Select tile
 /** A black brand's tile (Runway): a black square on black would vanish. My call; open for her. */
 const DARK = '#2e2e2e'
 
-/* ---------------------------------------------------------------- the photo */
+/* ---------------------------------------------------------------- the hand */
 
 /**
- * Her photo tile: land-06, from her Figma layer (58:497), a Pinterest/Cosmos reference she keeps for this
- * trial film only ("it's not going to be launched"; she'll tell tldraw). It lives in the git-ignored
- * public/lab-local/ because the repo goes public; without it the tile is plain.
+ * The third sticker tile (her note, 7 Dec): it was her photo (land-06, a Pinterest reference kept in the
+ * git-ignored public/lab-local/, so the public tool would only have shown a plain tile). Now peel's hand,
+ * tldraw's hand tool: you grab the canvas and move it, as the grid is about to. On blue, beside the white
+ * and the yellow. Which blue is open, one per take:
+ *   - tldraw's blue sticky note (#8aa3ff, peel's noteBlue): the yellow tile is tldraw's yellow sticky, so
+ *     the two read as one family, and it's lighter than the blue brands (Google, Baidu, Honeycomb, Snaptrude).
+ *   - tldraw's blue (#4465e9, the selection handles' blue): strongest; close to those brands' own blue.
+ *   - tldraw's pale blue (#dce1f8, the blue "semi" fill): quietest, nearly white beside the grey tile.
  */
-const PHOTO_URL = '/lab-local/option-d-photo.jpg'
-let photo: HTMLImageElement | null = null
-let photoLoad: Promise<void> | null = null
-export function photoReady(): Promise<void> {
-  if (!photoLoad)
-    photoLoad = new Promise((res) => {
-      if (typeof Image === 'undefined') return res()
-      const i = new Image()
-      i.onload = () => {
-        photo = i
-        res()
-      }
-      i.onerror = () => res()
-      i.src = PHOTO_URL
-    })
-  return photoLoad
-}
+const HAND_BLUES = ['#8aa3ff', '#8aa3ff', TL.blue, '#dce1f8']
+const handBlueOf = (v: number) => HAND_BLUES[v] ?? HAND_BLUES[0]
 
 /* ---------------------------------------------------------------- peel's stickers */
 
@@ -147,6 +137,8 @@ const peelWelcome: WelcomeArt = (_ctx, { z, google, u }) => {
 
 /** The third sticker (her right frame): peel's "drawn and selected" scribble, from the sheet's extras. */
 const SCRIBBLE: Sticker = { id: 's3-scribble', design: 'scribble', rot: 0, seed: 203 }
+/** The hand tile's sticker: peel's hand (tldraw's hand tool, cut to its own shape). */
+const HAND: Sticker = { id: 'd-hand', design: 'hand', rot: 0, seed: 7 }
 
 /** A sticker baked once per output size (sharp to ~2x its tile), drawn at any size by scaling. */
 function baked(s: Sticker, u: number): { b: Baked; k: number } {
@@ -164,7 +156,7 @@ function placeSticker(ctx: Ctx, x: { b: Baked; k: number }, cx: number, cy: numb
 
 /* ---------------------------------------------------------------- the grid */
 
-type Id = 'mark' | 'partner' | 'select' | 'build' | 'photo'
+type Id = 'mark' | 'partner' | 'select' | 'build' | 'hand'
 /** A tile: its centre (from the screen's centre), size, corners and opacity, in 1080p pixels. */
 type St = { x: number; y: number; w: number; h: number; r: number; a: number }
 const sq = (x: number, y: number, s: number, a = 1): St => ({ x, y, w: s, h: s, r: (8 / 106) * s, a })
@@ -183,7 +175,7 @@ function states(cl: number, ch: number): Record<Id, St[]> {
     partner: [sq(0, 0, 96), sq(53, 53, 106), sq(65, 65, 106), { x: 112, y: 112, w: 424, h: 200, r: 15, a: 1 }, { x: 0, y: 0, w: cl, h: ch, r: 20, a: 1 }],
     select: [sq(65, -65, 74, 0), sq(65, -65, 74, 0), sq(65, -65, 106), sq(0, -112, 200), sq(sx, -sy, t4)],
     build: [sq(-65, 65, 74, 0), sq(-65, 65, 74, 0), sq(-65, 65, 106), sq(-224, 112, 200), sq(sx, sy, t4)],
-    photo: [sq(224, -112, 140, 0), sq(224, -112, 140, 0), sq(224, -112, 140, 0), sq(224, -112, 200), sq(-sx, sy, t4)],
+    hand: [sq(224, -112, 140, 0), sq(224, -112, 140, 0), sq(224, -112, 140, 0), sq(224, -112, 200), sq(-sx, sy, t4)],
   }
 }
 
@@ -399,7 +391,7 @@ function rr(ctx: Ctx, b: Box, r: number) {
 }
 
 /** One tile's face (all but the partner's). */
-function face(ctx: Ctx, G: Plan, id: Id, b: Box & { r: number }, a: number) {
+function face(ctx: Ctx, G: Plan, id: Id, b: Box & { r: number }, a: number, handBlue: string) {
   if (a <= 0 || b.w < 1) return
   ctx.save()
   ctx.globalAlpha = a
@@ -419,14 +411,10 @@ function face(ctx: Ctx, G: Plan, id: Id, b: Box & { r: number }, a: number) {
     ctx.fillStyle = TL.canvas
     ctx.fill()
     placeSticker(ctx, baked(BUILD, G.u), cx, cy, 0.62 * b.w, 0, 0, G.u)
-  } else if (id === 'photo') {
-    ctx.fillStyle = '#c9d2c4'
+  } else if (id === 'hand') {
+    ctx.fillStyle = handBlue
     ctx.fill()
-    if (photo) {
-      ctx.clip()
-      const s = Math.max(b.w / photo.width, b.h / photo.height)
-      ctx.drawImage(photo, cx - (photo.width * s) / 2, cy - (photo.height * s) / 2, photo.width * s, photo.height * s)
-    }
+    placeSticker(ctx, baked(HAND, G.u), cx, cy, 0.52 * b.w, 0, 0, G.u)
   }
   ctx.restore()
 }
@@ -529,7 +517,6 @@ function chrome(ctx: Ctx, G: Plan, wb: Box, k: number, dockY: number, alpha: num
 }
 
 function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
-  photoReady()
   const ms = p * loopOf(env.variant)
   const CLOSE = closeOf(env.variant)
   const G = plan(ctx, W, H, env)
@@ -565,7 +552,8 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
     const isCanvas = ms >= G.CUT
 
     // Tiles: the partner's under the mark until it has come out (it starts behind it), on top from the canvas on.
-    const others: Id[] = ['photo', 'build', 'select', 'mark']
+    const others: Id[] = ['hand', 'build', 'select', 'mark']
+    const handBlue = handBlueOf(env.variant)
     const partner = () => {
       ctx.save()
       rr(ctx, pb, pb.r)
@@ -584,9 +572,9 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
     }
     if (ms < LEGS[3]) {
       partner()
-      for (const id of others) face(ctx, G, id, box(id), t[id].a)
+      for (const id of others) face(ctx, G, id, box(id), t[id].a, handBlue)
     } else {
-      for (const id of others) face(ctx, G, id, box(id), t[id].a)
+      for (const id of others) face(ctx, G, id, box(id), t[id].a, handBlue)
       partner()
     }
 
@@ -638,8 +626,8 @@ export const optionD: Direction = {
   id: 'figma-d',
   title: 'Option D: tidy grid that reflows',
   note: 'her Figma option (6 Dec, Frame 7, bottom row): the mark, a grid that reflows, the partner’s tile becomes the canvas',
-  idea: 'tldraw’s mark; the partner’s square comes out of it; the two part into a 2×2 with two sticker tiles, grow to 3×2 with a photo, and the partner’s tile moves to the middle and becomes the canvas, where Mei brings “Welcome to tldraw” to their logo. The canvas scales up to the screen, tldraw’s interface comes in, and three people do three things: Mei frames it, Noor moves the sticker to the frame’s corner, Kofi adds a scribble. A moment at rest, and it snaps back onto the mark.',
-  variants: ['Three people, three things (9 s)', 'Before: three people at 8.7 s'],
+  idea: 'tldraw’s mark; the partner’s square comes out of it; the two part into a 2×2 with two sticker tiles, grow to 3×2 with tldraw’s hand on blue, and the partner’s tile moves to the middle and becomes the canvas, where Mei brings “Welcome to tldraw” to their logo. The canvas scales up to the screen, tldraw’s interface comes in, and three people do three things: Mei frames it, Noor moves the sticker to the frame’s corner, Kofi adds a scribble. A moment at rest, and it snaps back onto the mark.',
+  variants: ['Three people, three things (9 s)', 'Before: three people at 8.7 s', 'Hand on tldraw’s blue', 'Hand on pale blue'],
   frameName: true,
   seconds: (v) => loopOf(v) / 1000,
   draw,
