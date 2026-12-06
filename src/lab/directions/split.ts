@@ -463,7 +463,7 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
   const ms = (((p % 1) + 1) % 1) * LOOP
   const L = layout(W, H, env)
   // Pull it in draws its own worlds and interface (tldraw's window moves).
-  if (env.variant === 2) return pullItIn(ctx, ms, env, L, 'rect')
+  if (env.variant === 2) return pullItIn(ctx, ms, env, L)
   // Layers, for exporting the end state piece by piece (lab ?layers=bg,card,logo,welcome,selection; variant 1).
   const bg = !env.layers || env.layers.includes('bg')
   if (bg) background(ctx, L)
