@@ -1,10 +1,10 @@
-import { clamp, cursor, fitLogo, lerp, logoAt, madeWith, makeCanvas, ctx2d, memo, rng, roundRect, smooth, stylePanel, tlIcon, toolbar, toolCentre, TOOL, TL, tweak, uiScale, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
+import { clamp, cursor, fitLogo, lerp, madeWith, makeCanvas, ctx2d, memo, rng, roundRect, smooth, stylePanel, tlIcon, toolbar, toolCentre, TOOL, TL, tweak, uiScale, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
 import { aim, at, drift, press, type P } from '../hand'
 import { tldrawUse } from '../brands'
 import { frameShape, hintOutline, selectionBox } from '../tl-shapes'
 import { OUT } from './notes'
 import { crew } from './split'
-import { becoming, SETTLE, HOLD, ST, sticker, stickerSize, theirSelection } from './split-pull'
+import { becoming, SETTLE, HOLD, logoOne, ST, sticker, stickerSize, theirSelection } from './split-pull'
 
 /*
  * "Snap open", Sakshi's own choreography (Figma, 6 Dec: hello, "Frame 2", six frames),
@@ -48,7 +48,7 @@ import { becoming, SETTLE, HOLD, ST, sticker, stickerSize, theirSelection } from
  * 0.675 x 0.753 of the screen, centred; the dock there 2.24x tldraw's size, its tools
  * straddling the window's bottom edge. tldraw.com's chrome from her screenshot in frame 6.
  *
- * Her liberties, kept: the browser around tldraw, the logo in its own colours, the
+ * Her liberties, kept: the browser around tldraw, the
  * "Made with tldraw" badge on tldraw.com. Left out on purpose: "Back to content" (real
  * tldraw only shows it when no shape is in view, and the logo is).
  *
@@ -69,8 +69,16 @@ import { becoming, SETTLE, HOLD, ST, sticker, stickerSize, theirSelection } from
  * tldraw's "Frame"), typed in the lab's "Frame name" field; it appears already named (her call: no
  * renaming on camera; a liberty). The making is shown as the person making it sees it (the blue
  * outline, the hint and the handles are his screen's); everyone else on the board would only see the
- * frame and his coloured outline. A frame clips its children, so the sticker now lands inside its
- * lower-right corner (on the corner it would be cut in half), and frame 7 holds the frame's name too.
+ * frame and his coloured outline. Frame 7 holds the frame's name too.
+ *
+ * Her notes on the frame (6 Dec): every logo is black, no colours (Snaptrude's white file was
+ * invisible on the white frame); and the sticker inside the frame looked like it was floating, not
+ * placed. It now sits OVER the frame's lower-right corner, as her two mock-ups have it (measured:
+ * its centre a quarter of its width in from the frame's right edge and ~5% of its height above the
+ * bottom edge, so a quarter hangs past the right and about half below). Real tldraw allows it: a
+ * dragged shape joins a frame only if the POINTER is over the frame (DragAndDropManager,
+ * getDraggingOverShape(point)), and Mei lets go just below its edge, so the sticker stays on the
+ * page, whole, above the frame.
  *
  * Motion: the window is a sum of three legs, each from rest: the snap open (Apple-style spring,
  * bounce 0.2, ~1.5% overshoot; response 650 ms, a slider, was 450), the close to frame 7 on Mei's
@@ -414,11 +422,11 @@ function plan(ctx: Ctx, W: number, H: number, env: Env) {
 
   // The frame round the logo (her note, 6 Dec: a real tldraw frame, not the hatched rectangle):
   // her frame 6's padding (161 / 203 left and right, 198 / 187 top and bottom at 1080), evened out
-  // so the logo sits in its middle. "Welcome to tldraw" lands INSIDE it, in its lower-right corner:
-  // tldraw clips whatever hangs over a frame's edge (a shape dropped on a frame becomes its child),
-  // so on the corner, as the rectangle had it, half the sticker would be cut off. The bottom
-  // padding grows if the tilted sticker needs more room under the logo. The whole frame is centred
-  // between tldraw.com's top bar (plus the frame's name above it) and the toolbar's tray.
+  // so the logo sits in its middle. "Welcome to tldraw" sits OVER its lower-right corner (her
+  // mock-ups, 6 Dec): its centre a quarter of its width in from the right edge and 5% of its height
+  // above the bottom edge. Where that would run off the screen (9:16), it hangs over less; the frame
+  // keeps its size. Its bottom padding grows if the sticker would reach the logo. The whole frame is centred between
+  // tldraw.com's top bar (plus the frame's name above it) and the toolbar's tray.
   const st = stickerSize(ctx)
   const objW = st.w * z
   const objH = st.h * z + objW * Math.abs(Math.sin(ST.tilt))
@@ -427,8 +435,10 @@ function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const sh = st.h * z
   const hx = (sw / 2) * Math.cos(ST.tilt) + (sh / 2) * Math.abs(Math.sin(ST.tilt))
   const hy = (sw / 2) * Math.abs(Math.sin(ST.tilt)) + (sh / 2) * Math.cos(ST.tilt)
-  const inset = 0.03 * m // the sticker's tilted corners clear the frame's edges by this much
-  const gap = 0.025 * m // and the logo by this much
+  const over = 0.5 * hx // the sticker's centre this far in from the frame's right edge (a quarter of its width)
+  const up = 0.1 * hy // and this far above its bottom edge (5% of its height)
+  const edge = 0.03 * m // its tilted corners stay this far inside the screen
+  const gap = 0.025 * m // and clear the logo by this much
   const topUI = (BROWSER.h + 46) * uf + 28 * uf // tldraw.com's bars, and the frame's name above it
   const trayTop = H - (8 + 48 + 42) * ud
   const floor = trayTop - 16 * ud // the frame's bottom edge clears the toolbar's tray
@@ -436,12 +446,11 @@ function plan(ctx: Ctx, W: number, H: number, env: Env) {
   let pt = 0.178 * m
   const room = W * 0.86 - lw
   if (2 * pl > room) pl = Math.max(0.15 * pl, room / 2)
-  pl = Math.max(pl, (2 * hx + 2 * inset - lw) / 2) // wide enough for the sticker
-  const pbMin = 2 * hy + inset + gap
+  const pbMin = hy + up + gap
   let pb = Math.max(pt, pbMin)
   const avail = floor - topUI - 30 * u
   if (pt + lh + pb > avail) {
-    // Too tall: the top padding gives first (down to 30% of hers), then the bottom (down to the sticker's room).
+    // Too tall: the top padding gives first (down to 30% of hers), then the bottom (down to clear the sticker).
     pt = Math.max(0.3 * pt, avail - lh - pb)
     pb = Math.max(pbMin, avail - lh - pt)
   }
@@ -449,9 +458,9 @@ function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const fy = clamp((topUI + floor) / 2 - fh / 2, topUI + 30 * u, floor - fh)
   const logo: Box = { x: W / 2 - lw / 2, y: fy + pt, w: lw, h: lh }
   const box: Box = { x: logo.x - pl, y: fy, w: lw + 2 * pl, h: fh }
-  // The sticker's centre, in the frame's lower-right corner.
-  const objX = box.x + box.w - inset - hx
-  const objMid = box.y + box.h - inset - hy
+  // The sticker's centre, over the frame's lower-right corner (and never off the screen).
+  const objX = Math.min(box.x + box.w - over, W - edge - hx)
+  const objMid = box.y + box.h - up
   // Frame 7 is at most this much of the screen, with this margin round what it shows.
   const CAP7 = 0.94
   const margin = 0.03 * m
@@ -510,10 +519,13 @@ function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const btn = toolCentre(W / 2, bottom, ud, TOOL.image)
   const onBtn: P = [btn[0] + 4 * ud, btn[1] + 5 * ud]
   const meiFrom: P = land ? [W + 30 * S, H * 0.7] : [W + 30 * S, H * 0.8]
-  const held: P = [-objW * 0.3, st.h * z * 0.22]
+  // Where she holds it: left of its middle, low, and always so her pointer lets go below the frame's
+  // bottom edge, where tldraw leaves it on the page instead of putting it in the frame.
+  const held: P = [-objW * 0.3, Math.max(st.h * z * 0.22, box.y + box.h + 8 * u - objMid)]
   const dropTo: P = [objX + held[0], objMid + held[1]]
   const toOpts = { width: 40 * ud, short: 0.05, side: -0.02, bow: 0.08 }
-  const dropOpts = { width: objH, drag: true, short: -0.03, side: 0.015, bow: 0.06 }
+  // Her drag bows in, away from the screen's edge (the corner is near it in 9:16).
+  const dropOpts = { width: objH, drag: true, short: -0.03, side: -0.015, bow: -0.06 }
   const restOpts = { width: 40 * S, short: 0.04 }
 
   // Mei: in from the right as Kofi moves off, to the dock's image button, press, drag the sticker
@@ -628,19 +640,20 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
     c.restore()
   }
   if (made && fb) frameShape(ctx, fb.x, fb.y, fb.w, fb.h, uf, G.name)
-  if (env.logo) inFrame(ctx, () => ctx.drawImage(logoAt(env.logo!, G.lw, G.lh), G.logo.x, G.logo.y, G.lw, G.lh))
+  // Every logo in black, no colours (her note, 6 Dec).
+  if (env.logo) inFrame(ctx, () => ctx.drawImage(logoOne(env.logo!, G.lw, G.lh, '#000000'), G.logo.x, G.logo.y, G.lw, G.lh))
   if (fb && !made) {
     frameShape(ctx, fb.x, fb.y, fb.w, fb.h, uf, G.name, true)
     const L = G.logo
     if (fb.x <= L.x && fb.y <= L.y && fb.x + fb.w >= L.x + L.w && fb.y + fb.h >= L.y + L.h) hintOutline(ctx, L.x, L.y, L.w, L.h, uf)
   }
 
-  // The sticker, once it's down: in the frame, so it's the frame's child too.
+  // The sticker, once it's down: on the page, over the frame's corner (her pointer let go outside the frame).
   if (ms >= G.released) {
     const h = at(G.drop, Infinity)
     const lift = 1 - OUT(win(ms, G.released, 320))
     const c: P = [h[0] - G.held[0], h[1] - G.held[1]]
-    inFrame(ctx, () => sticker(ctx, c[0], c[1], z * lerp(1, 1.035, lift), lift))
+    sticker(ctx, c[0], c[1], z * lerp(1, 1.035, lift), lift)
     if (ms < G.meiDeselect) {
       const sh = stickerSize(ctx).h * z
       theirSelection(ctx, { x: c[0] - G.objW / 2, y: c[1] - sh / 2, w: G.objW, h: sh }, S, mei.color, ST.tilt)
