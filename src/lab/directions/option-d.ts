@@ -54,9 +54,10 @@ import { BROWSER, browserBar, crossing, drawer, semicolonPath, spring, topBar, z
  * once the last sticker is down, before the close, everyone at rest on it (their hands drift). Her sum
  * was 8 + 1 = 9 s, but the same note took out tldraw's blue "it will go in" outlines and had Noor's part
  * (Ines, in her seed) move the sticker that much sooner, so everyone's last click (now Kofi's part) comes
- * ~0.34 s earlier: 8.7 s (variant 0) gives exactly the stay she asked for. Variant 1 is her own 9 s (her
- * ask: "try 9 seconds as well"), a 1.3 s stay. She may try 10 s next. */
-const LOOPS = [8700, 9000]
+ * ~0.34 s earlier: 8.7 s gives exactly the stay she asked for. She also asked to "try 9 seconds as
+ * well" (a 1.3 s stay), and picked it (7 Dec: "We'll go with the 9-second option"): 9 s is variant 0,
+ * the take; 8.7 s stays as variant 1, for reference. */
+const LOOPS = [9000, 8700]
 const loopOf = (v: number) => LOOPS[v] ?? LOOPS[0]
 /** Her beats are the times her frames show (0.4, 0.8, 1.6, 2.6 s), so each reflow starts early enough
  * to have landed (90% there) by then. */
@@ -638,7 +639,7 @@ export const optionD: Direction = {
   title: 'Option D: tidy grid that reflows',
   note: 'her Figma option (6 Dec, Frame 7, bottom row): the mark, a grid that reflows, the partner’s tile becomes the canvas',
   idea: 'tldraw’s mark; the partner’s square comes out of it; the two part into a 2×2 with two sticker tiles, grow to 3×2 with a photo, and the partner’s tile moves to the middle and becomes the canvas, where Mei brings “Welcome to tldraw” to their logo. The canvas scales up to the screen, tldraw’s interface comes in, and three people do three things: Mei frames it, Noor moves the sticker to the frame’s corner, Kofi adds a scribble. A moment at rest, and it snaps back onto the mark.',
-  variants: ['Three people, three things (8.7 s)', 'Three people, three things (9 s)'],
+  variants: ['Three people, three things (9 s)', 'Before: three people at 8.7 s'],
   frameName: true,
   seconds: (v) => loopOf(v) / 1000,
   draw,
