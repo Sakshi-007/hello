@@ -20,7 +20,8 @@ import { BROWSER, browserBar, crossing, drawer, semicolonPath, spring, topBar, z
  *
  * What her frames leave open, and what's here (my calls, all open for her):
  *   - The times: none in her frames. Snap open's pace for the opening beats (a few hundred ms each),
- *     the making as in Snap open, and a short rest on the mark at the seam. Every start is a slider.
+ *     the making as in Snap open, then a stay on it; the close as quick as the opening (her note, 7 Dec),
+ *     gone as the loop comes round. Every start is a slider.
  *   - How 4 gets to 5, in two takes (the variants):
  *       0  "Opens into tldraw": the plate IS tldraw's canvas. It springs open to the screen (Snap open's
  *          snap) with their logo on it, growing a little as more canvas comes into view; the blue
@@ -37,7 +38,8 @@ import { BROWSER, browserBar, crossing, drawer, semicolonPath, spring, topBar, z
  * (size, corners, handles' corners), the semicolon giving way to the wordmark; under it all a slow
  * push-in from the moment the mark lands to the open, so the holds never stand still. The open is
  * Snap open's spring (650 ms, bounce 0.2), geometric so its speed reads even. The close is Option D's
- * (the window down onto the mark, the canvas whitening into it), with white handles on its corners.
+ * (the window down onto the mark, the canvas whitening into it) on a quicker spring (500 ms), with white
+ * handles on its corners; its last overshoot plays into the next loop, so the seam is a landing.
  */
 
 const WHITE = '#ffffff'
@@ -55,16 +57,17 @@ const PAD_Y = 32
 const K = 408 / 534
 /** The slow push-in, from the mark's landing to the open. */
 const PUSH = 0.04
-/** The stretch to the plate, and the close onto the mark: springs (response ms, bounce). */
+/** The stretch to the plate: a spring (response ms, bounce). */
 const STRETCH_R = 550
 const STRETCH_B = 0.15
-const RC = 700
-/** After the close lands: the handles stay (at least this long), then go back into the corners (this long),
- * leaving the mark alone for the loop's last 300 ms (with the loop's own first beat, ~0.55 s of mark alone,
- * the Config film's one near-still moment). Whatever time is left over goes to the stay on frame 6. */
-const STAY6 = 350
-const HANDLES_GO = 220
-const MARK_REST = 300
+/** The close (her note, 7 Dec): it ran from 6.3 s to the end, 1.7 s for what the opening does in about
+ * half a second, and its last 0.3 s stood still. Now it is as quick as the opening: the window snaps
+ * down onto the mark (the "Close: spring" slider, 500 ms: lands in 0.33 s), the white handles stay a
+ * beat (frame 6), then go back into the corners, gone as the loop comes round. No rest after: the
+ * loop's own first 250 ms are the mark alone. The time it gave back goes to the making, a stay on it
+ * with everyone at rest (as Option D's), so the close starts at about 7.4 s. */
+const STAY6 = 100
+const HANDLES_GO = 200
 const HANDLES_COME = 280
 const BLUE_TURN = 160
 const DOCK_UP_DUR = 450
@@ -75,6 +78,7 @@ const TWEAKS: Tweak[] = [
   { group: 'Timing (when each starts)', id: 'stretch', label: 'Stretch to their logo', min: 200, max: 2000, step: 10, value: 850, unit: 'ms' },
   { group: 'Timing (when each starts)', id: 'open', label: 'Open to tldraw', min: 600, max: 3000, step: 25, value: 1650, unit: 'ms' },
   { group: 'Timing (when each starts)', id: 'openR', label: 'Open: spring', min: 300, max: 1500, step: 25, value: 650, unit: 'ms' },
+  { group: 'Timing (when each starts)', id: 'closeR', label: 'Close: spring', min: 300, max: 1200, step: 25, value: 500, unit: 'ms' },
 ]
 
 /** The loop, by variant: both 8 s, the brief's length, unless the making runs long (see plan). */
@@ -111,8 +115,9 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
 
   // The making, as Snap open's (her frame 5): Kofi on the frame's first corner as it opens; he draws the
   // frame round the logo as the toolbar lands, moves off and deselects; Mei comes in from the right to
-  // the toolbar's image button, brings "Welcome to tldraw" onto the frame's corner, steps off and clicks:
-  // that click closes it. Noor watches, by the logo's top right.
+  // the toolbar's image button, brings "Welcome to tldraw" onto the frame's corner, steps off and clicks to
+  // deselect it; everyone stays at rest on it (hands drifting) until the close. Noor watches, by the logo's
+  // top right.
   const DOCK_UP = OPEN + crossing(OPEN_R) - 20
   const frame = makeFrame(L, DOCK_UP + DOCK_UP_DUR - 80)
   const kofi = person(0, frame.corner, OPEN, frame)
@@ -134,12 +139,15 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
     ],
   }
 
-  // The close: on Mei's click, onto the mark; it lands (first crossing), the handles stay, go, the mark rests.
-  const CLOSE = st.deselect + 50
+  // The close, timed back from the loop's end: it lands (first crossing), the handles stay a beat and go,
+  // gone as the loop comes round. Between Mei's last click and it, the stay on the making (never shorter
+  // than 50 ms: if the making runs long, the loop grows).
+  const RC = t('closeR')
+  const CLOSE = Math.max(st.deselect + 50, LOOP - crossing(RC) - STAY6 - HANDLES_GO)
   const LAND = CLOSE + crossing(RC)
-  const loop = Math.max(LOOP, LAND + STAY6 + HANDLES_GO + MARK_REST)
-  const GO = loop - HANDLES_GO - MARK_REST
-  return { L, u, S, uf, C, HIN, BLUE_AT, STRETCH, OPEN, OPEN_R, DOCK_UP, plate, lw, lh, F, M, st, mei, CLOSE, LAND, GO, loop }
+  const loop = Math.max(LOOP, LAND + STAY6 + HANDLES_GO)
+  const GO = loop - HANDLES_GO
+  return { L, u, S, uf, C, HIN, BLUE_AT, STRETCH, OPEN, OPEN_R, DOCK_UP, plate, lw, lh, F, M, st, mei, RC, CLOSE, LAND, GO, loop }
 }
 
 type Plan = ReturnType<typeof plan>
@@ -186,8 +194,8 @@ function opening(ctx: Ctx, G: Plan, ms: number, env: Env, W: number, H: number) 
   const ending = ms >= G.LAND
   const e = ending ? 0 : spring(ms - G.STRETCH, STRETCH_R, STRETCH_B)
   // From the landing on, the close's spring is still settling (its overshoot): the mark keeps its last
-  // bit of motion rather than stopping dead as it lands.
-  const sc = ending ? spring(ms - G.CLOSE, RC) : 1
+  // bit of motion rather than stopping dead as it lands, carried over the seam into the next loop.
+  const sc = spring(ending ? ms - G.CLOSE : ms + G.loop - G.CLOSE, G.RC)
   const T = MARK * u
   const w = lerp(T, G.plate.w, e) * P * Math.pow(W / T, 1 - sc)
   const h = lerp(T, G.plate.h, e) * P * Math.pow(H / T, 1 - sc)
@@ -355,9 +363,9 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
     return
   }
 
-  // Frame 5 to 6: the close, on Mei's click: the window snaps down onto the mark, geometric, square at the
+  // Frame 5 to 6: the close, after the stay: the window snaps down onto the mark, geometric, square at the
   // end; the canvas shrinks with it and whitens into the mark as it lands. White handles on its corners.
-  const s = spring(ms - G.CLOSE, RC)
+  const s = spring(ms - G.CLOSE, G.RC)
   const T = MARK * u
   const w = W * Math.pow(T / W, s)
   const h = H * Math.pow(T / H, s)
@@ -401,7 +409,7 @@ export const selection: Direction = {
   id: 'selection',
   title: 'Selection: the mark stretches into theirs',
   note: 'her Figma option (6 Dec, Frame 7, top row): the mark, selected, stretches round their wordmark, snaps open to the making, snaps back',
-  idea: 'tldraw’s mark on black; white handles come out of its corners and turn tldraw blue; the selection stretches the mark into a white plate with their wordmark on it; the plate snaps open into tldraw, full screen, where Kofi frames their logo and Mei sticks the welcome on; her click snaps it back down onto the mark, white handles on it, and the handles go.',
+  idea: 'tldraw’s mark on black; white handles come out of its corners and turn tldraw blue; the selection stretches the mark into a white plate with their wordmark on it; the plate snaps open into tldraw, full screen, where Kofi frames their logo and Mei sticks the welcome on; after a moment on it, it snaps back down onto the mark, white handles on it, and the handles go.',
   variants: ['Opens into tldraw (the handles ride out)', 'Stays on their logo (the selection becomes tldraw’s)'],
   tweaks: TWEAKS,
   frameName: true,
