@@ -1,4 +1,4 @@
-import { clamp, ctx2d, cursor, hexToRgb, idOf, lerp, logoTinted, madeWith, makeCanvas, memo, mixHex, pageMenu, roundRect, TL, tldrawMark, toolbar, toolCentre, TOOL, uiScale, type Box, type Ctx, type Env } from '../kit'
+import { clamp, ctx2d, cursor, fitLogo, hexToRgb, idOf, lerp, logoTinted, madeWith, makeCanvas, memo, mixHex, pageMenu, roundRect, TL, tldrawMark, toolbar, toolCentre, TOOL, uiScale, type Box, type Ctx, type Env } from '../kit'
 import { aim, at, drift, minJerk, press, type P } from '../hand'
 import { brandColour } from '../brands'
 import { geoShape, nearestTl } from '../tl-shapes'
@@ -34,6 +34,16 @@ import { crew, type Layout } from './split'
  * back to its half; once the canvas copy has gone, their white logo is back in their
  * black world = the first frame.
  *
+ * Mac split view (her note, 6 Dec, task (c); v3, v2 kept to compare): the same story on a
+ * Mac screen in split view, the structure measured from her screenshot (2380x1546 at 1.5 px
+ * a point: WhatsApp left, Chrome right), not its apps' looks. A black strip along the top;
+ * two windows with square corners under it; a black gap between them with a grey pill
+ * handle at the screen's middle; inactive grey traffic lights on tldraw's window. Their
+ * world is the left (top, in 9:16) window, in macOS's dark window grey so the black gap and
+ * strip still read; tldraw is the other. Pulling it in, tldraw's window takes the screen:
+ * the gap and handle ride with its edge and slide off. Everything in points, at tldraw's
+ * interface scale: one screen, one scale.
+ *
  * Choreography (the choreograph skill; times in ms, worked out per logo and format):
  *   Lead      the logo: still until the hand has it, then dragged 1:1 with the hand, as
  *             tldraw drags a shape.
@@ -58,6 +68,65 @@ const OUT_START = 6700
 const OUT_DUR = 900
 
 const win = (ms: number, start: number, dur: number) => clamp((ms - start) / dur)
+
+// macOS split view, in points, from her screenshot (1.5 px a point).
+const MAC = {
+  strip: 35, // the black strip along the top (52 px)
+  gap: 10, // the black gap between the windows (15 px)
+  pillW: 3.5, // the divider handle: a grey pill (5 x 85 px), at the screen's middle
+  pillH: 57,
+  pill: '#8b8b8b',
+  bar: 36, // tldraw's title bar: the lights centred in it, in the canvas colour
+  light: 12, // traffic lights: 12 pt across, 20 apart, the first centred 18 in and 18 down
+  pitch: 20,
+  lightAt: 18,
+  dark: '#1e1e1e', // their window: macOS's dark window grey, so the black gap and strip show
+}
+
+/** Where the two windows are. v2 has none of the Mac's furniture (all zero). */
+interface Screen {
+  mac: boolean
+  ui: number
+  T: number // the top strip
+  g: number // the gap
+  bar: number // tldraw's title bar
+  e0: number // tldraw window's leading edge (x, or y in 9:16) at rest
+  eEnd: number // ... and once it has the screen
+  y0: number // the canvas's top, once the window has the screen
+}
+
+function screenOf(L: Layout, mac: boolean, env: Env): { L: Layout; M: Screen } {
+  const ui = uiScale(L.ours.w, L.S)
+  if (!mac) return { L, M: { mac, ui, T: 0, g: 0, bar: 0, e0: L.land ? L.W / 2 : L.H / 2, eEnd: 0, y0: 0 } }
+  const { W, H, land } = L
+  const T = MAC.strip * ui
+  const g = MAC.gap * ui
+  const bar = MAC.bar * ui
+  const theirs: Box = land ? { x: 0, y: T, w: W / 2 - g / 2, h: H - T } : { x: 0, y: T, w: W, h: (H + T) / 2 - g / 2 - T }
+  const ours: Box = land ? { x: W / 2 + g / 2, y: T, w: W / 2 - g / 2, h: H - T } : { x: 0, y: theirs.y + theirs.h + g, w: W, h: H - theirs.y - theirs.h - g }
+  let logo: Box | null = null
+  if (env.logo) {
+    // As the split fits it (split.ts), in their window now.
+    const { w, h } = fitLogo(env.logo, theirs.w, theirs.h, 0.46, 0.66, 0.4)
+    logo = { x: theirs.x + (theirs.w - w) / 2, y: theirs.y + (theirs.h - h) / 2, w, h }
+  }
+  const e0 = land ? ours.x : ours.y
+  const eEnd = land ? 0 : T
+  return { L: { ...L, theirs, ours, logo }, M: { mac, ui, T, g, bar, e0, eEnd, y0: T + bar } }
+}
+
+/** Inactive traffic lights, at a window's top-left corner. */
+function trafficLights(ctx: Ctx, x: number, y: number, ui: number) {
+  ctx.save()
+  ctx.fillStyle = 'rgba(0,0,0,0.13)'
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath()
+    ctx.arc(x + (MAC.lightAt + i * MAC.pitch) * ui, y + MAC.lightAt * ui, (MAC.light / 2) * ui, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
 export const textFont = (size: number) => `400 ${size}px 'Shantell Sans', sans-serif`
 
 const WELCOME = 'Welcome to tldraw'
@@ -151,11 +220,10 @@ export function sticker(ctx: Ctx, cx: number, cy: number, k: number, lift: numbe
 /* ---------------------------------------------------------------- the plan */
 
 /** Everything the timeline needs, worked out from the layout. */
-function plan(ctx: Ctx, L: Layout) {
+function plan(ctx: Ctx, L: Layout, M: Screen) {
   const { W, H, S, u, land } = L
-  const half = land ? W / 2 : H / 2
   // The split's interface size, kept as the window grows: tldraw's UI doesn't scale with its window.
-  const ui = uiScale(L.ours.w, S)
+  const ui = M.ui
   const lb = L.logo!
   const lw = lb.w
   const lh = lb.h
@@ -181,14 +249,15 @@ function plan(ctx: Ctx, L: Layout) {
     pl *= k
     pr *= k
   }
-  const top = 64 * ui // under the page menu
+  const top = M.y0 + 64 * ui // under the page menu
   const floor = trayTop - 16 * ui - objH / 2 // the sticker sits on the rectangle's bottom edge
-  let P1y = Math.min(H / 2, floor - pb - lh / 2)
+  const mid = (M.y0 + H) / 2 // the canvas's middle
+  let P1y = Math.min(mid, floor - pb - lh / 2)
   if (P1y - lh / 2 - pt < top) {
     const k = Math.max(0.3, (floor - top - lh) / (pt + pb))
     pt *= k
     pb *= k
-    P1y = Math.min(H / 2, floor - pb - lh / 2)
+    P1y = Math.min(mid, floor - pb - lh / 2)
   }
   const box: Box = { x: W / 2 - lw / 2 - pl, y: P1y - lh / 2 - pt, w: lw + pl + pr, h: lh + pt + pb }
   // The sticker straddles the bottom edge near the right corner, a little past it.
@@ -218,7 +287,8 @@ function plan(ctx: Ctx, L: Layout) {
   // the screen is full as the logo arrives. The small correction after that is on a full canvas.
   const main = drag.strokes[0]
   const FULL = main.at + main.dur
-  const edgeAt = (t: number) => (t < OUT_START ? half * (1 - minJerk((t - main.at) / main.dur)) : half * MOVE(win(t, OUT_START, OUT_DUR)))
+  const span = M.e0 - M.eEnd
+  const edgeAt = (t: number) => M.eEnd + (t < OUT_START ? span * (1 - minJerk((t - main.at) / main.dur)) : span * MOVE(win(t, OUT_START, OUT_DUR)))
   // The pointer is in the canvas again once it's past the moving edge.
   let cross = RELEASE
   for (let t = DRAG; t <= RELEASE; t += 5) {
@@ -329,9 +399,10 @@ export function theirSelection(ctx: Ctx, b: Box, S: number, color: string, rot =
   ctx.restore()
 }
 
-export function pullItIn(ctx: Ctx, ms: number, env: Env, L: Layout) {
+export function pullItIn(ctx: Ctx, ms: number, env: Env, L0: Layout, mac = false) {
+  const { L, M } = screenOf(L0, mac, env)
   const { W, H, S, land } = L
-  const ui0 = uiScale(L.ours.w, S)
+  const ui0 = M.ui
   if (!env.logo || !L.logo) {
     ctx.fillStyle = TL.canvas
     ctx.fillRect(0, 0, W, H)
@@ -340,7 +411,7 @@ export function pullItIn(ctx: Ctx, ms: number, env: Env, L: Layout) {
     madeWith(ctx, W, H, ui0)
     return
   }
-  const G = plan(ctx, L)
+  const G = plan(ctx, L, M)
   const { ui, z, lw, lh, P1, grab } = G
   const [puller, welcomer, waver] = crew(env)
   // Layers, for exporting the pieces one by one (lab ?layers=bg,ui,logo,welcome,people:0,people:1,people:2).
@@ -348,11 +419,31 @@ export function pullItIn(ctx: Ctx, ms: number, env: Env, L: Layout) {
 
   // The two worlds: theirs black, tldraw's window wherever its edge is.
   const e = G.edgeAt(ms)
-  const view: Box = land ? { x: e, y: 0, w: W - e, h: H } : { x: 0, y: e, w: W, h: H - e }
+  const view: Box = land ? { x: e, y: M.T, w: W - e, h: H - M.T } : { x: 0, y: e, w: W, h: H - e }
+  // Everything that isn't tldraw's window (their window, and the Mac's black gap and strip).
   const outside: Box = land ? { x: 0, y: 0, w: e, h: H } : { x: 0, y: 0, w: W, h: e }
   if (want('bg')) {
     ctx.fillStyle = THEIRS
     ctx.fillRect(0, 0, W, H)
+    if (M.mac) {
+      ctx.fillStyle = MAC.dark
+      // (never a negative size: canvas would paint it the other way, into the strip)
+      if (land) ctx.fillRect(0, M.T, Math.max(0, e - M.g), H - M.T)
+      else ctx.fillRect(0, M.T, W, Math.max(0, e - M.g - M.T))
+      // The divider handle, in the middle of the gap, at the screen's middle. In 9:16 the gap
+      // ends up under the top strip, so the handle slides under it and is gone.
+      const pw = MAC.pillW * M.ui
+      const ph = MAC.pillH * M.ui
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(0, M.T, W, H - M.T)
+      ctx.clip()
+      ctx.fillStyle = MAC.pill
+      if (land) roundRect(ctx, e - M.g / 2 - pw / 2, H / 2 - ph / 2, pw, ph, pw / 2)
+      else roundRect(ctx, W / 2 - ph / 2, e - M.g / 2 - pw / 2, ph, pw, pw / 2)
+      ctx.fill()
+      ctx.restore()
+    }
     ctx.fillStyle = TL.canvas // tldraw's default canvas: no grid
     ctx.fillRect(view.x, view.y, view.w, view.h)
   }
@@ -488,7 +579,8 @@ export function pullItIn(ctx: Ctx, ms: number, env: Env, L: Layout) {
     }
   }
   if (want('ui')) {
-    pageMenu(ctx, view.x + 12 * ui, view.y + 12 * ui, ui)
+    if (M.mac) trafficLights(ctx, view.x, view.y, ui)
+    pageMenu(ctx, view.x + 12 * ui, view.y + M.bar + 12 * ui, ui)
     toolbar(ctx, view.x + view.w / 2, H - 8 * ui, ui, TOOL.select, 1, false, { hover, pressed })
     madeWith(ctx, W, H, ui)
   }

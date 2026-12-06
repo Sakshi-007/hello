@@ -43,6 +43,8 @@ import { pullItIn } from './split-pull'
  *                       pulls their logo in, and tldraw's window grows to fill the
  *                       screen as more people join; the puller draws a rectangle round
  *                       it and a sticker says welcome (split-pull.ts).
+ *   3 Pull it in,       the same on a Mac screen in split view (her note, 6 Dec): a black
+ *     Mac split view    strip on top, a black gap with a handle between two windows.
  *
  * Removed at Sakshi's request, all in the history: "Makes their logo" (5 Dec; a
  * collaborator traced the logo in ink at an inhuman speed, Hello 091c5cd), "Hands it
@@ -59,7 +61,7 @@ export const split: Direction = {
   note: 'split-pattern screen (from your voice note)',
   idea: 'Their half holds only their logo. Our half is a tldraw canvas where the making happens: a team building beside it, or a pointer that pulls their logo in.',
   combines: 'ink (tldraw’s own reveal), multiplayer cursors, sticky notes',
-  variants: ['Busy building', 'Busy building: real tldraw', 'Pull it in: rectangle + sticker'],
+  variants: ['Busy building', 'Busy building: real tldraw', 'Pull it in: rectangle + sticker', 'Pull it in: Mac split view'],
   shortlisted: true, // Sakshi, 5 Dec: one of the final three
   draw,
 }
@@ -463,7 +465,7 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
   const ms = (((p % 1) + 1) % 1) * LOOP
   const L = layout(W, H, env)
   // Pull it in draws its own worlds and interface (tldraw's window moves).
-  if (env.variant === 2) return pullItIn(ctx, ms, env, L)
+  if (env.variant === 2 || env.variant === 3) return pullItIn(ctx, ms, env, L, env.variant === 3)
   // Layers, for exporting the end state piece by piece (lab ?layers=bg,card,logo,welcome,selection; variant 1).
   const bg = !env.layers || env.layers.includes('bg')
   if (bg) background(ctx, L)
