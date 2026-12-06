@@ -26,6 +26,7 @@ const BRANDS: Record<string, string | null> = {
   luma: null, // lumalabs.ai: black
   playground: null, // playground.com: black
   replit: '#ff3c00', // the logo file's orange
+  roam: null, // Roam Research's icon with its word, as roamresearch.com's header sets it (sample-logos/roam.png)
   'roam research': null, // black
   runway: null, // runwayml.com: black, theme colour #0c0c0c
   snaptrude: '#0a57fe', // snaptrude.com: logo black and white (no red, then or now); its accent blue since 2023 (my call)
