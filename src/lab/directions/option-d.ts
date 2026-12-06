@@ -240,20 +240,35 @@ function carry(L: Layout, what: Sticker, by: Who, enter: P, to: P, w: number, ro
  * The drop: where Mei sticks "Welcome to tldraw" on their logo, and how much of the canvas the tile shows.
  *
  * Where (her note, 7 Dec: "not centred and not off-centre" read as no place at all): centred under the
- * logo, its top over the logo's bottom by `over` of its height, always wholly inside the frame that will
- * be drawn round them both. The tile: the logo's centre sits `lift` of the tile's height above the middle,
- * across from its middle, and the scale is the largest that keeps both inside FIT of the tile (each
- * extent, from that point, within FIT / 2 of it). V: how much of the canvas (its height) the tile shows.
+ * logo, its top over the logo's bottom by `over` of its height. The sticker is `k` times its usual size
+ * (L's). At its usual size it's also kept wholly inside the frame that will be drawn round them both
+ * (`inFrame`). Bigger, in the drop, it isn't: that frame is sized for the usual sticker, and squeezing a
+ * bigger one into it pushed it up over long logos (her note, 7 Dec: right on top of BlackRock, 47% of
+ * its height over the logo, not 20%; the "Sticker over the logo" slider then only changed the zoom). It
+ * eases back to its usual size, and its spot inside the frame, as the zoom opens (makingAt).
+ * How far over: `over` of its height, as on Google's logo (`gh`: its height, at L's scale), where she
+ * liked it. A logo shorter than Google's on screen (BlackRock, long, fitted to the tile's width) would
+ * lose far more of its letters to that, so there it covers the share of the logo Google's loses.
+ * The tile: the logo's centre sits `lift` of the tile's height above the middle, across from its middle,
+ * and the scale is the largest that keeps both inside FIT of the tile (each extent, from that point,
+ * within FIT / 2 of it). V: how much of the canvas (its height) the tile shows.
  */
-function dropOf(L: Layout, canvasW: number, canvasH: number, over: number, lift: number): { pre: P; lc: P; V: number } {
+/** How far the sticker, `k` times its usual size, comes up over the logo. The sticker is the same size on
+ * screen on every logo, so against it the logo is lg.h / (gh * k) of Google's height. */
+const coverOf = (L: Layout, k: number, gh: number, over: number) => 2 * over * L.sticker.hy * Math.min(k, L.logo.h / gh)
+/** The sticker, at its usual size under the logo, keeps this much (of the screen's short side) inside the frame's bottom. */
+const CLEAR = 0.02
+/** The room it needs under the logo, inside the frame. */
+const roomUnder = (L: Layout, gh: number, over: number) => 2 * L.sticker.hy - coverOf(L, 1, gh, over) + CLEAR * L.m
+
+function dropOf(L: Layout, k: number, inFrame: boolean, gh: number, canvasW: number, canvasH: number, over: number, lift: number): { pre: P; lc: P; V: number } {
   const fr = L.frame
   const lg = L.logo
-  const { hx, hy } = L.sticker
-  const e = 0.02 * L.m
-  const pre: P = [
-    clamp(lg.x + lg.w / 2, fr.x + hx + e, fr.x + fr.w - hx - e),
-    Math.min(lg.y + lg.h + hy * (1 - 2 * over), fr.y + fr.h - hy - e),
-  ]
+  const hx = k * L.sticker.hx
+  const hy = k * L.sticker.hy
+  const e = CLEAR * L.m
+  const under: P = [lg.x + lg.w / 2, lg.y + lg.h + hy - coverOf(L, k, gh, over)]
+  const pre: P = inFrame ? [clamp(under[0], fr.x + hx + e, fr.x + fr.w - hx - e), Math.min(under[1], fr.y + fr.h - hy - e)] : under
   const lc: P = [lg.x + lg.w / 2, lg.y + lg.h / 2]
   const left = Math.min(lg.x, pre[0] - hx)
   const top = Math.min(lg.y, pre[1] - hy)
@@ -286,37 +301,48 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const t = (id: string) => tweak(env, TWEAKS, id)
   const over = t('overlap') / 100
   const lift = t('logoUp') / 100
-  const lay = (e: Env, s: number) => layout(ctx, W, H, e, { dock: 1, topBar: BROWSER.h + 46, long: 1, welcome: peelWelcome(s) })
+  const lay = (e: Env, s: number, below?: number) => layout(ctx, W, H, e, { dock: 1, topBar: BROWSER.h + 46, long: 1, welcome: peelWelcome(s), below })
+  // Full screen, the frame holds the sticker under the logo, as far over it as in the drop (9:16: the sticker
+  // is taller than the frame's usual bottom padding, which pushed it up over long logos, 40% of BlackRock's).
+  const fits = (e: Env, gh?: number): Layout => {
+    const L0 = lay(e, 1)
+    const need = roomUnder(L0, gh ?? L0.logo.h, over)
+    return need > L0.frame.y + L0.frame.h - L0.logo.y - L0.logo.h ? lay(e, 1, need) : L0
+  }
 
   // The sticker is one size on screen for every logo, in the drop and full screen (her notes, 7 Dec:
   // Canary's and BlackRock's differed; "the sticker size on all logos should be same no matter what").
   // Full screen it always was (it's sized by Google's wordmark, L). The drop's tile fits the logo, so a
   // long logo zoomed it out and the sticker shrank with it. So in the drop it's the size it is on Google's
-  // logo there: s times bigger on the canvas where the tile is zoomed out s times as far (V / Google's V; a
-  // few passes, as the sticker's size moves V a little), on the same logo and frame (Ld). The zoom to full
-  // screen eases it back to its usual size (stickerAt).
-  const L = lay(env, 1)
-  const withSticker = (k: number): Layout => {
-    const Lk = k === 1 ? L : lay(env, k)
-    return { ...L, sticker: Lk.sticker, welcome: Lk.welcome }
-  }
-  const Vg = dropOf(lay({ ...env, logo: GOOGLE_SHAPE }, 1), canvasW, canvasH, over, lift).V
+  // logo there: s times bigger on the canvas where the tile is zoomed out s times as far (V / Google's V,
+  // solved by passes: the sticker's size moves V, less than in step, so they settle), on the same logo and
+  // frame (Ld). The zoom to full screen eases it back to its usual size (makingAt).
+  const Lg = fits({ ...env, logo: GOOGLE_SHAPE })
+  const gh = Lg.logo.h
+  const L = fits(env, gh)
+  const Vg = dropOf(Lg, 1, true, gh, canvasW, canvasH, over, lift).V
+  // Where it sits at its usual size: where the zoom takes it, and where Noor finds it.
+  const usual = dropOf(L, 1, true, gh, canvasW, canvasH, over, lift)
   let s = 1
-  let Ld = L
-  let drop = dropOf(Ld, canvasW, canvasH, over, lift)
-  for (let i = 0; env.logo && i < 4 && Math.abs(drop.V / Vg - s) > 1e-3; i++) {
-    s = drop.V / Vg
-    Ld = withSticker(s)
-    drop = dropOf(Ld, canvasW, canvasH, over, lift)
+  let drop = usual
+  if (env.logo && Math.abs(usual.V / Vg - 1) > 1e-3) {
+    s = usual.V / Vg
+    for (let i = 0; i < 60; i++) {
+      drop = dropOf(L, s, false, gh, canvasW, canvasH, over, lift)
+      const next = drop.V / Vg
+      if (Math.abs(next - s) < 1e-6) break
+      s = next
+    }
   }
+  const Lk = s === 1 ? L : lay(env, s)
+  const Ld: Layout = { ...L, sticker: Lk.sticker, welcome: Lk.welcome }
   const { m, S } = L
   const fr = L.frame
   const lg = L.logo
   const { pre, lc, V } = drop
   const F: P = [lc[0], lc[1] + lift * V]
   const c0 = canvasH / V
-  // Where it sits at its usual size, by the same rule: where the zoom takes it, and where Noor finds it.
-  const pre1 = s === 1 ? pre : dropOf(L, canvasW, canvasH, over, lift).pre
+  const pre1 = usual.pre
   const { hx, hy } = L.sticker
 
   // Mei brings "Welcome to tldraw" in from outside the tile, on its right, once it has become the canvas,

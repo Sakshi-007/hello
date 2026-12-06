@@ -77,6 +77,9 @@ export type LayoutOptions = {
   cursor?: number
   /** "Welcome to tldraw" (default: the old blue badge, OLD_WELCOME). */
   welcome?: WelcomeArt
+  /** The least room under the logo inside the frame (default: what the sticker on its corner needs). Option D
+   * stands the sticker under the logo first, which can need more (9:16, where the sticker is big). */
+  below?: number
 }
 
 export type Layout = {
@@ -162,7 +165,7 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
   let pt = 0.178 * m
   const room = W * 0.86 - lw
   if (2 * pl > room) pl = Math.max(sidesMin, room / 2)
-  const pbMin = hy + up + gap
+  const pbMin = Math.max(hy + up + gap, o.below ?? 0)
   let pb = Math.max(pt, pbMin)
   const avail = floor - topUI - 30 * u
   if (pt + lh + pb > avail) {
