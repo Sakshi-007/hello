@@ -29,6 +29,15 @@
         ],
         "createdAt": "2026-12-06T02:47:59.960Z",
         "reason": "Claude: the film copies tldraw.com's real UI (white Share on tldraw's primary blue, its zoom readout); Sakshi's rule is to copy tldraw's real look"
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "files": [
+          "films/canvas/index.html"
+        ],
+        "createdAt": "2026-12-06T03:00:37.784Z",
+        "reason": "Claude: the film copies tldraw's real UI (toolbar, top bar, Share, zoom readout), which tldraw sets in Inter; Sakshi's rule is to copy tldraw's real look; same exception as the lab's and the ideas page's"
       }
     ]
   }
