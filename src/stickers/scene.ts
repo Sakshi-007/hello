@@ -138,6 +138,44 @@ export function drawSheet(ctx: CanvasRenderingContext2D, sheet: Sheet, poseOf: (
   for (const it of sheet.items) drawSticker(ctx, it.b, poseOf(it), light, 1)
 }
 
+/* ---------------------------------------------------------------- export */
+
+export interface Exported {
+  id: string
+  /** Word 0–2, or 3 for the extras. */
+  group: number
+  label: string
+  /** The cut's centre on the 1x sheet. */
+  x: number
+  y: number
+  /** The PNG's own pixels are k times the sheet's. */
+  k: number
+  png: string
+}
+
+/**
+ * Every sticker on the sheet, each alone on a transparent canvas with its shadow,
+ * drawn k times larger, with where it sits on the 1x sheet. For placing the stickers
+ * one by one somewhere else, such as Figma (6 Dec 2026).
+ */
+export function exportSheet(words: string[], look: Look, k: number) {
+  const sheet = layoutSheet(words, look)
+  const label = new Map<string, string>([...DESIGNS, ...ICONS].map((d) => [d.id, d.label]))
+  const light = sheetLight(sheet.height)
+  const stickers: Exported[] = sheet.items.map((it) => {
+    const text = it.s.word === undefined ? '' : words[it.s.word]
+    const b = bakeFor(it.s, text, look, k, 0)
+    // Room for the widest shadow and how far it falls from the light.
+    const m = b.shadows[2].pad + Math.ceil(8 * k)
+    const c = document.createElement('canvas')
+    c.width = b.w + m * 2
+    c.height = b.h + m * 2
+    drawSticker(c.getContext('2d')!, b, { x: c.width / 2, y: c.height / 2, rot: 0, scale: 1, lift: 0, opacity: 1 }, light, k)
+    return { id: it.s.id, group: it.group, label: label.get(it.s.design) ?? it.s.design, x: it.x, y: it.y, k, png: c.toDataURL('image/png') }
+  })
+  return { width: W, height: sheet.height, labels: sheet.labels, stickers }
+}
+
 /* ---------------------------------------------------------------- hit tests */
 
 export function hitTest<T extends Placed>(items: T[], x: number, y: number): T | null {

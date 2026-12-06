@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { loadTextures } from './bake'
 import { type Face, type Look, type Material } from './designs'
-import { drawSheet, hitTest, layoutSheet, W, type SheetItem } from './scene'
+import { drawSheet, exportSheet, hitTest, layoutSheet, W, type SheetItem } from './scene'
 import './stickers.css'
 
 /**
@@ -59,7 +59,15 @@ function readParams() {
     material: (q.get('material') as Material) ?? 'shiny',
     face: (q.get('face') as Face) ?? 'plex',
     bare: q.get('bare') === '1',
+    /** ?export=k: every sticker as its own PNG, k times larger, as JSON in the page (scripts/export-stickers.py). */
+    exportK: Number(q.get('export')) || 0,
   }
+}
+
+function ExportDump({ words, look, k }: { words: string[]; look: Look; k: number }) {
+  const ready = useReady()
+  const json = useMemo(() => (ready ? JSON.stringify(exportSheet(words, look, k)) : ''), [ready, words, look, k])
+  return <pre id="stk-export">{json}</pre>
 }
 
 function Seg<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
@@ -75,6 +83,12 @@ function Seg<T extends string>({ value, options, onChange }: { value: T; options
 }
 
 export function StickersPage() {
+  const [initial] = useState(readParams)
+  if (initial.exportK) return <ExportDump words={initial.words} look={{ material: initial.material, face: initial.face }} k={initial.exportK} />
+  return <StickerLab />
+}
+
+function StickerLab() {
   const initial = useMemo(readParams, [])
   const ready = useReady()
   const [words, setWords] = useState<string[]>(initial.words)
