@@ -24,8 +24,9 @@ import { becoming, SETTLE, HOLD, ST, sticker, stickerSize, theirSelection } from
  *        the dock scales down and settles at the bottom, and Mei pulls the "Welcome to tldraw"
  *        sticker out of the image button onto the rectangle's corner.
  *   The ending (her Frame 3, 6 Dec: frames 7-9), so it loops:
- *   7    On black, the window is cropped down to the rectangle (906 x 510 at 1920, the screen's
- *        shape, centred), selected in her blue; the canvas inside hasn't moved, the interface is gone.
+ *   7    On black, the window is cropped down to the rectangle and the sticker (her 906 x 510 at 1920
+ *        was the rectangle alone; now ~1300 x 730, still the screen's shape and centred across),
+ *        selected in her blue; the canvas inside hasn't moved, the interface is gone.
  *   8    The white mark on black, which is frame 1 (6 Dec: her blue mark on black is gone too),
  *        so the window closing onto the mark lands straight on the loop's first frame.
  *
@@ -36,9 +37,8 @@ import { becoming, SETTLE, HOLD, ST, sticker, stickerSize, theirSelection } from
  * the screen (frame 5's window is a size it passes through). The dock comes up as it lands, Kofi
  * draws the rectangle, Mei comes in as he moves off and sticks the welcome on; her click as she
  * steps off closes the window, smoothly, to frame 7's crop (the interface cuts away, the blue
- * selection rides in from past the edges), and it is still easing into frame 7 when it snaps onto
- * the mark and cuts to frame 1 as it lands. The loop is 8 s (the brief): the close gets whatever
- * time is left after Mei, so nothing stops to wait.
+ * selection on the window's edge), it holds there, then snaps onto the mark and cuts to frame 1 as
+ * it lands. The loop is 8 s (the brief).
  *
  * Values measured from her frames (1920x1080): the mark 106 px, corners 8, glyph 61% of it,
  * centred (tldraw's watermark semicolon); the selection 5 px black, handles 30 px (a 5 px
@@ -52,11 +52,21 @@ import { becoming, SETTLE, HOLD, ST, sticker, stickerSize, theirSelection } from
  * "Made with tldraw" badge on tldraw.com. Left out on purpose: "Back to content" (real
  * tldraw only shows it when no shape is in view, and the logo is).
  *
+ * Her notes on the one snap (6 Dec): the idea works, the problem is how it moves. The snap open was too
+ * quick, the close to frame 7 too slow, and then it stopped on frame 7, which she likes (the logo
+ * shows again) and wants longer. Frame 7's crop was too small ("Welcome to tldraw" must be clearly in
+ * it; with Google's wide wordmark the sticker was cut off), and the selection didn't sit on the
+ * window's edge in the snap open's first half (it was pushed out early) or while it closed (it rode
+ * in from outside). Now: the selection IS the window's edge in every frame while it moves (checked at
+ * 10 ms steps in all three formats), and its handles leave only once the window is full; frame 7 is
+ * cropped round the rectangle, the sticker and Mei with a margin; and the timing has three sliders.
+ *
  * Motion: the window is a sum of three legs, each from rest: the snap open (Apple-style spring,
- * response 450 ms, bounce 0.2: ~1.5% overshoot), the close to frame 7 (critically damped, as slow
- * as its slot), the snap onto the mark (the opening's spring again, so open and close read as one
- * gesture; the close is still moving when it starts, so the window never comes to rest). The dock
- * comes up on the iOS drawer curve (0.32, 0.72, 0, 1), 450 ms. People move as people (../hand.ts).
+ * bounce 0.2, ~1.5% overshoot; response 650 ms, a slider, was 450), the close to frame 7 on Mei's
+ * click (critically damped, 550 ms, a slider, was ~2 s), a real still on frame 7 (whatever is left,
+ * ~1.3-1.6 s; a slider can shorten it, the rest then waits on frame 6), and the snap onto the mark
+ * (response 450, bounce 0.2, landing as the loop comes round). The dock comes up on the iOS drawer
+ * curve (0.32, 0.72, 0, 1), 450 ms, as the window first reaches the screen. People move as people (../hand.ts).
  */
 
 const LOOP = 8000
@@ -76,17 +86,24 @@ const TWEAKS: Tweak[] = [
   { group: 'Opening cuts (each one’s length)', id: 'f1', label: 'Frame 1', min: 100, max: 800, step: 10, value: 300, unit: 'ms' },
   { group: 'Opening cuts (each one’s length)', id: 'f3', label: 'Frame 3', min: 100, max: 800, step: 10, value: 300, unit: 'ms' },
   { group: 'Opening cuts (each one’s length)', id: 'f4', label: 'Frame 4', min: 100, max: 800, step: 10, value: 400, unit: 'ms' },
-  // The loop is 8 s, and after Mei the close to frame 7 takes whatever time is left (~2 s). This
-  // moves some of it to a rest on frame 6 instead, before her click closes it.
-  { group: 'Ending', id: 'rest6', label: 'Frame 6 rest', min: 0, max: 1500, step: 50, value: 0, unit: 'ms' },
+  // Her notes on the one snap (6 Dec): the snap open too quick, the close to frame 7 too slow, and a
+  // longer stop on frame 7 (the logo shows again). Frame 6's rest went: frame 7's stay is the slider
+  // now, and if it asks for less than there is, the spare time waits on frame 6 instead.
+  { group: 'Timing', id: 'open', label: 'Snap open', min: 300, max: 1500, step: 25, value: 650, unit: 'ms' }, // the spring's response (was 450)
+  { group: 'Timing', id: 'close', label: 'Close to frame 7', min: 200, max: 2000, step: 25, value: 550, unit: 'ms' }, // the spring's response (was ~2000)
+  { group: 'Timing', id: 'hold7', label: 'Frame 7 stay (at most what’s left)', min: 0, max: 2500, step: 50, value: 2500, unit: 'ms' },
 ]
 
+/** The last snap, from frame 7 onto the mark (unchanged: she didn't ask). */
 const RESPONSE = 450
-/** After the first snap: the dock starts up, and how long it takes. */
-const DOCK_UP_AFTER = 280
+/** The dock comes up this long before the window first reaches the screen's size, and takes this long. */
+const DOCK_UP_EARLY = 20
 const DOCK_UP_DUR = 450
-/** The spring first reaches its target (bounce 0.2: (π - atan(0.75)) / ωd ≈ 298 ms). */
-const CROSS = ((Math.PI - Math.atan(0.75)) / ((2 * Math.PI) / RESPONSE)) / 0.6
+/** A spring with bounce 0.2 first reaches its target here: (π - atan(0.75)) / ωd, ≈ 0.66 of its response. */
+const crossing = (response: number) => (Math.PI - Math.atan(0.75)) / (((2 * Math.PI) / response) * 0.6)
+const CROSS = crossing(RESPONSE)
+/** A critically damped spring is within 0.5% of its target here (ωt ≈ 7.4): from then on it's still. */
+const settled = (response: number) => (7.4 * response) / (2 * Math.PI)
 
 const BLUE = '#0084f6'
 const BLACK = '#000000'
@@ -369,7 +386,9 @@ function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const c = ['f1', 'f3', 'f4'].map((id) => tweak(env, TWEAKS, id))
   const CUT = [0, c[0], c[0] + c[1]]
   const SNAP1 = c[0] + c[1] + c[2]
-  const DOCK_UP = SNAP1 + DOCK_UP_AFTER
+  const OPEN = tweak(env, TWEAKS, 'open')
+  const CROSS1 = crossing(OPEN)
+  const DOCK_UP = SNAP1 + CROSS1 - DOCK_UP_EARLY
 
   // The logo: Pull it in's fit to half the screen, capped at her frame's size (Replit 532 px
   // wide at 1920, where Pull it in would give it 634).
@@ -404,19 +423,35 @@ function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const logo: Box = { x: W / 2 - lw / 2, y: cy - lh / 2, w: lw, h: lh }
   const box: Box = { x: logo.x - pl, y: logo.y - pt, w: lw + 2 * pl, h: lh + 2 * pt }
   const objMid = box.y + box.h
-  const objX = Math.min(box.x + box.w - 0.36 * objW, W - 24 * u - objW / 2)
+  // The stuck sticker's reach from its centre, tilted (and its shadow below it).
+  const sw = st.w * z
+  const sh = st.h * z
+  const hx = (sw / 2) * Math.cos(ST.tilt) + (sh / 2) * Math.abs(Math.sin(ST.tilt))
+  const hy = (sw / 2) * Math.abs(Math.sin(ST.tilt)) + (sh / 2) * Math.cos(ST.tilt)
+  // Frame 7 is at most this much of the screen, with this margin round what it shows.
+  const CAP7 = 0.94
+  const margin = 0.03 * m
+  // On the rectangle's corner, kept clear of the screen's edge, and of frame 7's (in 9:16 the
+  // rectangle is most of the width, so the sticker would hang past any crop of the screen's shape).
+  const objX = Math.min(box.x + box.w - 0.36 * objW, W - 24 * u - objW / 2, W / 2 + (CAP7 * W) / 2 - margin - hx)
 
   const full: Box = { x: 0, y: 0, w: W, h: H }
 
-  // The window in frame 7: the screen's shape, centred, as wide as the rectangle (hers: 906 at
-  // 1920 round an 897 rectangle, so its top and bottom edges crop it a little).
-  let w7 = Math.min(box.w * 1.01, 0.92 * W)
-  let h7 = (w7 * H) / W
-  if (h7 > 0.9 * H) {
-    h7 = 0.9 * H
-    w7 = (h7 * W) / H
-  }
-  const C7: Box = { x: W / 2 - w7 / 2, y: H / 2 - h7 / 2, w: w7, h: h7 }
+  // The window in frame 7: the screen's shape, round the rectangle AND the sticker with a margin
+  // (her note, 6 Dec: "Welcome to tldraw" must be clearly in it; with Google's wide wordmark it was
+  // cropped out). Hers was 906 at 1920, as wide as the rectangle, which left no room for the sticker.
+  // Centred across the screen, as hers; up and down, on what it shows, so the margins match.
+  // Mei rests just under the sticker after her click, so her cursor and name tag (and their idle
+  // drift) are in it too, rather than cut off by its bottom edge.
+  const meiRestAt: P = [objX - objW / 2 + objW * 0.68, objMid + objH / 2 + 2 * S]
+  const meiReach = { x: meiRestAt[0] + 64 * S, y: meiRestAt[1] + 41 * S }
+  const top = Math.min(box.y, objMid - hy) - margin
+  const bot = Math.max(box.y + box.h, objMid + hy + 6 * z, meiReach.y) + margin
+  const halfW = Math.max(W / 2 - (box.x - margin), Math.max(box.x + box.w, objX + hx, meiReach.x) + margin - W / 2)
+  const w7 = Math.min(CAP7 * W, Math.max(2 * halfW, ((bot - top) * W) / H))
+  const h7 = (w7 * H) / W
+  const y7 = clamp((top + bot) / 2 - h7 / 2, ((1 - CAP7) / 2) * H, H - ((1 - CAP7) / 2) * H - h7)
+  const C7: Box = { x: W / 2 - w7 / 2, y: y7, w: w7, h: h7 }
 
   // The dock: at frame 6's size, up from below the screen as the window lands.
   const dockBelow = H + (48 + 42 + 12) * ud
@@ -442,7 +477,6 @@ function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const meiFrom: P = land ? [W + 30 * S, H * 0.7] : [W + 30 * S, H * 0.8]
   const held: P = [-objW * 0.3, st.h * z * 0.22]
   const dropTo: P = [objX + held[0], objMid + held[1]]
-  const meiRestAt: P = [objX - objW / 2 + objW * 0.68, objMid + objH / 2 + 2 * S]
   const toOpts = { width: 40 * ud, short: 0.05, side: -0.02, bow: 0.08 }
   const dropOpts = { width: objH, drag: true, short: -0.03, side: 0.015, bow: 0.06 }
   const restOpts = { width: 40 * S, short: 0.04 }
@@ -458,15 +492,15 @@ function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const meiDeselect = meiRest.t1 + SETTLE
 
   // The ending, backwards from the loop's end: the last snap lands on the mark as the loop comes
-  // round (frame 1 is the white mark on black, her new frame 8). The close to frame 7 starts on
-  // Mei's click (after frame 6's rest, a slider, 0 by default) and takes the rest of the time, critically damped and as slow as its slot allows,
-  // so it is still easing into frame 7 when the last snap takes it. (If long cuts push Mei late,
-  // it starts before her click: the loop's end doesn't move.)
+  // round (frame 1 is the white mark on black). Before it, frame 7 stays still for its slider's
+  // time; before that the close (critically damped, a slider) settles into it. The close starts on
+  // Mei's click, never before, so frame 7 gets at most what's left after her; if its slider asks for
+  // less, the spare time waits on frame 6. (If long cuts push Mei late, the loop's end still doesn't move.)
   const SNAP4 = LOOP - CROSS
-  const SNAP3 = Math.min(meiDeselect + tweak(env, TWEAKS, 'rest6'), SNAP4 - 450)
-  const R3 = 0.9 * (SNAP4 - SNAP3)
+  const R3 = tweak(env, TWEAKS, 'close')
+  const SNAP3 = Math.min(Math.max(meiDeselect, SNAP4 - tweak(env, TWEAKS, 'hold7') - settled(R3)), SNAP4 - 300)
 
-  return { u, land, uf, ud, S, z, lw, lh, T, tile, B4, C7, full, logo, box, objW, objMid, objX, dockBelow, bottom, CUT, SNAP1, DOCK_UP, corner, kofiPress, rdrag, release, esc, kofiRest, noor, held, toBtn, meiPress, dropAt, drop, released, meiRest, meiDeselect, SNAP3, SNAP4, R3 }
+  return { u, land, uf, ud, S, z, lw, lh, T, tile, B4, C7, full, logo, box, objW, objMid, objX, dockBelow, bottom, CUT, SNAP1, DOCK_UP, corner, kofiPress, rdrag, release, esc, kofiRest, noor, held, toBtn, meiPress, dropAt, drop, released, meiRest, meiDeselect, SNAP3, SNAP4, R3, OPEN, CROSS1 }
 }
 
 /* ---------------------------------------------------------------- drawing */
@@ -512,7 +546,7 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
   // The window: three legs added together, each from rest. Snapped open from the mark straight to
   // the screen (through frame 5's size); closed down to frame 7's crop after Mei's click; snapped
   // onto the mark as the loop comes round.
-  const s1 = spring(ms - SNAP1)
+  const s1 = spring(ms - SNAP1, G.OPEN)
   const s3 = spring(ms - G.SNAP3, G.R3, 0)
   const s4 = spring(ms - G.SNAP4)
   let wb = lerpBox(G.B4, G.full, s1)
@@ -604,17 +638,18 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
     ctx.restore()
   }
 
-  // Selected until it's the screen: over the snap's last stretch the box is pushed out past the
-  // screen's edges with it, so the handles leave rather than sit in the corners.
-  if (ms < SNAP1 + 600) {
-    const o = 40 * u * smooth(clamp((s1 - 0.6) / 0.4))
+  // Selected, ON the window's edge in every frame while it moves (her note, 6 Dec: it ran ahead of
+  // the edge halfway through the snap). Only once the window has reached the screen's size do the
+  // handles leave, pushed out past the corners.
+  const LEAVE = SNAP1 + G.CROSS1
+  if (ms < LEAVE + 300) {
+    const o = 40 * u * smooth(win(ms, LEAVE, 300))
     bigSelection(ctx, { x: wb.x - o, y: wb.y - o, w: wb.w + 2 * o, h: wb.h + 2 * o }, u, env)
   }
-  // And selected again at the end, in her blue: it rides in from past the edges as the window
-  // closes (the reverse of that), and stays on the window down to the mark.
+  // And selected again at the end, in her blue: on the window's edge from her click (its handles in
+  // the screen's corners) all the way down to the mark.
   if (ending) {
-    const o = 40 * u * clamp(1 - s3)
-    bigSelection(ctx, { x: wb.x - o, y: wb.y - o, w: wb.w + 2 * o, h: wb.h + 2 * o }, u, env, BLUE)
+    bigSelection(ctx, wb, u, env, BLUE)
     return
   }
 
