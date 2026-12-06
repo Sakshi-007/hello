@@ -96,7 +96,7 @@ export interface Layout {
   across: [number, number]
 }
 
-function layout(W: number, H: number, env: Env): Layout {
+export function layout(W: number, H: number, env: Env): Layout {
   const u = Math.min(W, H) / 1080
   const land = W >= H
   const theirs: Box = land ? { x: 0, y: 0, w: W / 2, h: H } : { x: 0, y: 0, w: W, h: H / 2 }

@@ -77,7 +77,7 @@ import { crew, type Layout } from './split'
 const TAG_H = 12 * 1.35 + 6 // a collaborator's name tag, in UI units (kit.cursor)
 const THEIRS = '#000000' // their world: black, the logo in white
 
-const ENTER = 120 // the pointer comes in
+export const ENTER = 120 // the pointer comes in
 export const SETTLE = 110 // on the target, before pressing
 export const HOLD = 90 // button down before the hand moves (tldraw starts a drag after a few pixels)
 const OUT_START = 6700
@@ -91,14 +91,14 @@ const FRICTION = 0.09 // cameraSlideFriction, a 60 Hz frame
 const SLIDE_STOP = 0.01 // speedThreshold
 // The hand's top speed while it holds the canvas: the distance the canvas must go over this, so
 // the throw takes the same time in every format (16:9 with Replit: ~2.9 px/ms, the pull's edge ~3.8).
-const THROW_PACE = 540
-const END_REST = 250 // your pointer is still on the divider's handle this long before the loop ends
-const SLIDE_LEAD = 350 // the divider starts this long after Kofi lets go, while the canvas still coasts
+export const THROW_PACE = 540
+export const END_REST = 250 // your pointer is still on the divider's handle this long before the loop ends
+export const SLIDE_LEAD = 350 // the divider starts this long after Kofi lets go, while the canvas still coasts
 
 const win = (ms: number, start: number, dur: number) => clamp((ms - start) / dur)
 
 // macOS split view, in points, from her screenshot (1.5 px a point).
-const MAC = {
+export const MAC = {
   gap: 10, // the black gap between the windows (15 px)
   pillW: 3.5, // the divider handle: a grey pill (5 x 85 px), at the screen's middle
   pillH: 57,
@@ -111,7 +111,7 @@ const MAC = {
 }
 
 /** Where the two windows are. v2 has none of the Mac's furniture (all zero). */
-interface Screen {
+export interface Screen {
   mac: boolean
   ui: number
   g: number // the gap
@@ -121,7 +121,7 @@ interface Screen {
   y0: number // the canvas's top, once the window has the screen
 }
 
-function screenOf(L: Layout, mac: boolean, env: Env): { L: Layout; M: Screen } {
+export function screenOf(L: Layout, mac: boolean, env: Env): { L: Layout; M: Screen } {
   const ui = uiScale(L.ours.w, L.S)
   if (!mac) return { L, M: { mac, ui, g: 0, bar: 0, e0: L.land ? L.W / 2 : L.H / 2, eEnd: 0, y0: 0 } }
   const { W, H, land } = L
@@ -142,7 +142,7 @@ function screenOf(L: Layout, mac: boolean, env: Env): { L: Layout; M: Screen } {
 }
 
 /** Inactive traffic lights, at a window's top-left corner. */
-function trafficLights(ctx: Ctx, x: number, y: number, ui: number) {
+export function trafficLights(ctx: Ctx, x: number, y: number, ui: number) {
   ctx.save()
   ctx.fillStyle = 'rgba(0,0,0,0.13)'
   for (let i = 0; i < 3; i++) {
@@ -291,7 +291,7 @@ function throwOf(from: P, t0: number, L: number, T: number, r: number, ui: numbe
  * (px/ms). Kofi's hand must also leave the screen after letting go (`exitX`): if a throw doesn't
  * reach, he lets go a little earlier in a longer stroke.
  */
-function throwFor(from: P, t0: number, need: number, peak: number, ui: number, exitX: number) {
+export function throwFor(from: P, t0: number, need: number, peak: number, ui: number, exitX: number) {
   let best = null as ReturnType<typeof throwOf> | null
   for (const r of [0.55, 0.5, 0.45, 0.4]) {
     let L = need

@@ -54,6 +54,11 @@ export type LayoutOptions = {
   topBar: number
   /** Long logos: 1 keeps Google's height (her rule), 0.5 is the same area. */
   long: number
+  /** tldraw's interface scale once its window is the screen (default: tldraw's own at this width). Pull it in
+   * keeps the bigger one it has in the split, where its window is half the screen. */
+  ui?: number
+  /** The cursors' size (default: as her frame has them, 1.4 a 1080p pixel). Pull it in keeps its own. */
+  cursor?: number
 }
 
 export type Layout = {
@@ -101,10 +106,10 @@ export type Layout = {
 export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOptions): Layout {
   const u = Math.min(W, H) / 1080
   const land = W >= H
-  const uf = uiScale(W, u)
+  const uf = o.ui ?? uiScale(W, u)
   const ud = uf * o.dock
   const m = Math.min(W, H)
-  const S = 1.4 * u // the cursors, as her frame has them
+  const S = o.cursor ?? 1.4 * u // the cursors, as her frame has them
   const z = (land ? 0.95 : 1.2) * u
 
   // The logo (her note, 6 Dec: "for Playground the logo is becoming smaller, we don't want that";
@@ -191,7 +196,12 @@ export type Beat = {
   rests: number
   /** When they've left the screen, if this beat takes them off it. */
   gone?: number
+  /** Waves hello (the wave beat): a shake of the cursor from `at`, `dur` ms. */
+  waves?: Wave[]
 }
+
+/** A wave: the quick side-to-side shake people give a cursor to say hello, dying away. */
+export type Wave = { at: number; dur: number }
 
 /** A person's whole part: who (their place in the crew, which sets how their hand drifts), where and
  * when they first appear, their moves and clicks, and the stretches where their hand drifts at rest. */
@@ -203,6 +213,7 @@ export type Part = {
   moves: Move[]
   presses: number[]
   drift: { since: number; until: number }[]
+  waves: Wave[]
 }
 
 /**
@@ -212,15 +223,17 @@ export type Part = {
 export function person(i: number, start: P, from: number, ...beats: Beat[]): Part {
   const moves: Move[] = []
   const presses: number[] = []
+  const waves: Wave[] = []
   const spells = [{ since: from, until: beats.length ? beats[0].begins : Infinity }]
   let until = Infinity
   beats.forEach((b, j) => {
     moves.push(...b.moves)
     presses.push(...b.presses)
+    if (b.waves) waves.push(...b.waves)
     spells.push({ since: b.rests, until: j + 1 < beats.length ? beats[j + 1].begins : Infinity })
     if (b.gone !== undefined) until = b.gone
   })
-  return { i, start, from, until, moves, presses, drift: spells }
+  return { i, start, from, until, moves, presses, drift: spells, waves }
 }
 
 /** Where a person's pointer is at `ms` (null while they're not on the screen): on the move under way, or
@@ -234,6 +247,10 @@ export function where(part: Part, ms: number, S: number): P | null {
       break
     }
   }
+  for (const w of part.waves) {
+    const s = shake(ms, w, S)
+    p = [p[0] + s[0], p[1] + s[1]]
+  }
   for (const s of part.drift) {
     if (ms >= s.since && ms < s.until) {
       const d = drift(ms, s.since, part.i, S)
@@ -241,6 +258,14 @@ export function where(part: Part, ms: number, S: number): P | null {
     }
   }
   return p
+}
+
+/** How far a wave has the cursor off its spot at `ms`: 2.5 quick shakes, mostly sideways, dying away. */
+function shake(ms: number, w: Wave, S: number): P {
+  const f = clamp((ms - w.at) / w.dur)
+  if (f <= 0 || f >= 1) return [0, 0]
+  const amp = (1 - f) * (1 - f) * 10 * S
+  return [Math.sin(f * Math.PI * 2 * 2.5) * amp, Math.sin(f * Math.PI * 2 * 2.5 + 0.6) * amp * 0.25]
 }
 
 /** The cursor's dip as they click, 0 at rest. */
@@ -368,6 +393,11 @@ export function arrive(L: Layout, enter: P, to: P, t: number): Beat {
   return { begins: t, moves: [m], presses: [], rests: m.t1 + 300 }
 }
 
+/** Waving hello where they are, from `t` (Pull it in: the waver, as they arrive by the logo). Their hand drifts again once it's done. */
+export function wave(t: number): Beat {
+  return { begins: t, moves: [], presses: [], rests: t + 720, waves: [{ at: t, dur: 700 }] }
+}
+
 /** Leaving, at `t`, from where they rest (`from`) to `exit`, off the screen. */
 export function leave(L: Layout, from: P, exit: P, t: number): Beat {
   const m = aim(from, exit, t, { width: 80 * L.S, short: 0 })
@@ -391,24 +421,37 @@ export type Who = { name: string; color: string }
 /** Someone in the making: their part, who they are, and whether they work OVER the interface (they use
  * the toolbar, so they're drawn above it) rather than among the shapes under it. `become`, if given, is
  * how far their pointer has become a collaborator's at `ms` (Pull it in: your own black pointer, 0,
- * turns into theirs, coloured and named, 1); they're drawn as Pull it in draws its puller (becoming). */
-export type Player = { part: Part; who: Who; over?: boolean; become?: (ms: number) => number }
+ * turns into theirs, coloured and named, 1); they're drawn as Pull it in draws its puller (becoming).
+ * `away`, if given, says when they aren't in tldraw at all (Pull it in: your own pointer, out in their
+ * world until it crosses back into tldraw's window): the making leaves them out then, and the film draws
+ * them itself, above everything (drawPlayer). From `holdsView` on, they're moving the view (the hand
+ * tool): their cursor stays with their hand as the canvas pans, instead of riding on the page. */
+export type Player = { part: Part; who: Who; over?: boolean; become?: (ms: number) => number; away?: (ms: number) => boolean; holdsView?: number }
 
-/** Someone's cursor at `ms`, if they're on the screen. */
-function drawPlayer(ctx: Ctx, p: Player, ms: number, S: number) {
-  const q = where(p.part, ms, S)
+/** Someone's cursor at `ms`, if they're on the screen. Inside a pan, `pan` keeps a view-holder's cursor
+ * with their hand. */
+export function drawPlayer(ctx: Ctx, p: Player, ms: number, S: number, pan?: P) {
+  let q = where(p.part, ms, S)
   if (!q) return
+  if (pan && p.holdsView !== undefined && ms >= p.holdsView) q = [q[0] - pan[0], q[1] - pan[1]]
   if (p.become) becoming(ctx, q[0], q[1], S, p.who.color, p.who.name, p.become(ms), dip(p.part, ms))
   else cursor(ctx, q[0], q[1], S, p.who.color, p.who.name, dip(p.part, ms))
 }
 
+/** Whether the making draws someone at `ms` in the layer `over` (above the interface) or not (among the shapes). */
+const inLayer = (p: Player, ms: number, over: boolean) => !!p.over === over && !(p.away && p.away(ms))
+
 /** A whole making: where it sits, the frame and the sticker if someone brings them (and who brings the
- * sticker: their selection on it is in their colour), and everyone in it, in the order they're drawn. */
+ * sticker: their selection on it is in their colour), and everyone in it, in the order they're drawn.
+ * `logo`, if given: where their logo is at `ms`, if it's on the move (Pull it in: dragged in from their
+ * world, growing to its size here; otherwise it's always at L.logo), and someone's selection on it from
+ * `from` until `until`, in their colour. */
 export type Making = {
   L: Layout
   frame?: FrameBeat
   sticker?: { beat: StickerBeat; by: Who }
   people: Player[]
+  logo?: { at?: (ms: number) => Box; selected?: { by: Who; from: number; until: number } }
 }
 
 /** How it's seen: through a window, and the canvas panned by `pan`. */
@@ -458,10 +501,13 @@ export function drawCanvas(ctx: Ctx, M: Making, ms: number, env: Env, view: View
       c.restore()
     }
     if (made && fb) frameShape(ctx, fb.x, fb.y, fb.w, fb.h, uf, L.name)
-    if (env.logo) inFrame(ctx, () => ctx.drawImage(logoOne(env.logo!, L.lw, L.lh, '#000000'), L.logo.x, L.logo.y, L.lw, L.lh))
+    // Their logo, wherever it is (it may be on its way in).
+    const g = M.logo?.at ? M.logo.at(ms) : L.logo
+    if (env.logo) inFrame(ctx, () => ctx.drawImage(logoOne(env.logo!, L.lw, L.lh, '#000000'), g.x, g.y, g.w, g.h))
+    const sel = M.logo?.selected
+    if (sel && ms >= sel.from && ms < sel.until) theirSelection(ctx, g, S, sel.by.color)
     if (fb && !made) {
       frameShape(ctx, fb.x, fb.y, fb.w, fb.h, uf, L.name, true)
-      const g = L.logo
       if (fb.x <= g.x && fb.y <= g.y && fb.x + fb.w >= g.x + g.w && fb.y + fb.h >= g.y + g.h) hintOutline(ctx, g.x, g.y, g.w, g.h, uf)
     }
 
@@ -480,7 +526,7 @@ export function drawCanvas(ctx: Ctx, M: Making, ms: number, env: Env, view: View
     // The frame, selected, from when they let go until they deselect: tldraw's selection, over the shapes.
     if (made && fb && ms < M.frame!.esc) selectionBox(ctx, fb.x, fb.y, fb.w, fb.h, uf)
 
-    for (const p of M.people) if (!p.over) drawPlayer(ctx, p, ms, S)
+    for (const p of M.people) if (inLayer(p, ms, false)) drawPlayer(ctx, p, ms, S, view.pan)
   })
 }
 
@@ -495,7 +541,7 @@ export function drawOver(ctx: Ctx, M: Making, ms: number, view: View = {}) {
   const { L } = M
   const st = M.sticker?.beat
   const holding = !!st && ms >= st.dropAt && ms < st.released
-  const anyone = M.people.some((p) => p.over && where(p.part, ms, L.S))
+  const anyone = M.people.some((p) => inLayer(p, ms, true) && where(p.part, ms, L.S))
   if (!holding && !anyone) return
   // In tldraw's window, like everyone else (Snap open: she comes in from the right as it reaches her).
   through(ctx, view, () => {
@@ -516,6 +562,6 @@ export function drawOver(ctx: Ctx, M: Making, ms: number, view: View = {}) {
       sticker(ctx, h[0] - st.held[0] * kk, h[1] - st.held[1] * kk, L.z * 1.035 * kk, 1)
       ctx.restore()
     }
-    for (const p of M.people) if (p.over) drawPlayer(ctx, p, ms, L.S)
+    for (const p of M.people) if (inLayer(p, ms, true)) drawPlayer(ctx, p, ms, L.S, view.pan)
   })
 }
