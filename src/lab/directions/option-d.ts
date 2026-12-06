@@ -1,7 +1,7 @@
 import { clamp, hexToRgb, lerp, madeWith, roundRect, stylePanel, STYLE_PANEL_H, STYLE_PANEL_W, TL, toolbar, TOOL, tweak, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
 import { aim, at, type Move, type P } from '../hand'
 import { brandColour } from '../brands'
-import { arrive, bringSticker, drawCanvas, drawOver, drawPlayer, frameAt, GOOGLE, layout, makeFrame, moveSticker, outside, person, type Beat, type Layout, type Making, type Player, type Who, type WelcomeArt, wholly } from '../making'
+import { arrive, bringSticker, drawCanvas, drawOver, drawPlayer, frameAt, GOOGLE, layout, makeFrame, moveSticker, outside, person, type Beat, type Layout, type Making, type Player, type StickerBeat, type Who, type WelcomeArt, wholly } from '../making'
 import { bakeFor, type Sticker } from '../../stickers/scene'
 import { drawSticker, type Baked } from '../../stickers/bake'
 import type { Look } from '../../stickers/designs'
@@ -288,26 +288,36 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const lift = t('logoUp') / 100
   const lay = (e: Env, s: number) => layout(ctx, W, H, e, { dock: 1, topBar: BROWSER.h + 46, long: 1, welcome: peelWelcome(s) })
 
-  // The sticker is one size on screen in the drop, whatever the logo (her note, 7 Dec: Canary's and
-  // BlackRock's differed). The tile fits the logo, so a long logo zoomed it out and the sticker shrank with
-  // it. Now the sticker is the size it is on Google's logo there: s times bigger on the canvas where the
-  // tile is zoomed out s times as far (V / Google's V; a few passes, as the sticker's size moves V a little).
+  // The sticker is one size on screen for every logo, in the drop and full screen (her notes, 7 Dec:
+  // Canary's and BlackRock's differed; "the sticker size on all logos should be same no matter what").
+  // Full screen it always was (it's sized by Google's wordmark, L). The drop's tile fits the logo, so a
+  // long logo zoomed it out and the sticker shrank with it. So in the drop it's the size it is on Google's
+  // logo there: s times bigger on the canvas where the tile is zoomed out s times as far (V / Google's V; a
+  // few passes, as the sticker's size moves V a little), on the same logo and frame (Ld). The zoom to full
+  // screen eases it back to its usual size (stickerAt).
+  const L = lay(env, 1)
+  const withSticker = (k: number): Layout => {
+    const Lk = k === 1 ? L : lay(env, k)
+    return { ...L, sticker: Lk.sticker, welcome: Lk.welcome }
+  }
   const Vg = dropOf(lay({ ...env, logo: GOOGLE_SHAPE }, 1), canvasW, canvasH, over, lift).V
   let s = 1
-  let L = lay(env, s)
-  let drop = dropOf(L, canvasW, canvasH, over, lift)
+  let Ld = L
+  let drop = dropOf(Ld, canvasW, canvasH, over, lift)
   for (let i = 0; env.logo && i < 4 && Math.abs(drop.V / Vg - s) > 1e-3; i++) {
     s = drop.V / Vg
-    L = lay(env, s)
-    drop = dropOf(L, canvasW, canvasH, over, lift)
+    Ld = withSticker(s)
+    drop = dropOf(Ld, canvasW, canvasH, over, lift)
   }
   const { m, S } = L
   const fr = L.frame
   const lg = L.logo
-  const { hx, hy } = L.sticker
   const { pre, lc, V } = drop
   const F: P = [lc[0], lc[1] + lift * V]
   const c0 = canvasH / V
+  // Where it sits at its usual size, by the same rule: where the zoom takes it, and where Noor finds it.
+  const pre1 = s === 1 ? pre : dropOf(L, canvasW, canvasH, over, lift).pre
+  const { hx, hy } = L.sticker
 
   // Mei brings "Welcome to tldraw" in from outside the tile, on its right, once it has become the canvas,
   // timed so her click as she steps off it lands just before the zoom's latest start: the click sets it off.
@@ -318,8 +328,8 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   // steps off to the left, under the logo, level with the sticker, clear of it: that's where she'll start
   // the frame from, once it's full screen.
   const sw = L.sticker.w
-  const meiRest: P = [Math.min(lg.x + 0.1 * lg.w, pre[0] - hx - L.tag.w - 0.01 * m), pre[1]]
-  const bring = (t: number) => bringSticker(L, { from: 'outside', enter: meiIn, t, to: pre, held: [0.38 * sw, 0.25 * L.sticker.h], rest: meiRest })
+  const meiRest: P = [Math.min(lg.x + 0.1 * lg.w, pre[0] - Ld.sticker.hx - L.tag.w - 0.01 * m), pre[1]]
+  const bring = (t: number) => bringSticker(Ld, { from: 'outside', enter: meiIn, t, to: pre, held: [0.38 * Ld.sticker.w, 0.25 * Ld.sticker.h], rest: meiRest })
   const dry = bring(0)
   const T_MEI = Math.max(LEGS[3] + 520, ZOOM_BY - 50 - dry.deselect)
   const st = bring(T_MEI)
@@ -349,7 +359,7 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   // rests just off its lower-right corner, or just under it where that's off the screen.
   const to: P = [L.sticker.x, L.sticker.y]
   const held: P = [0.3 * sw, 0.33 * L.sticker.h]
-  const grip: P = [pre[0] + held[0], pre[1] + held[1]]
+  const grip: P = [pre1[0] + held[0], pre1[1] + held[1]]
   const nIn = outside(L, 'right', wide ? 0.72 : 0.62)
   const na = arrive(L, nIn, grip, T0 + 250)
   const nRest: P = to[0] + hx + L.tag.w < W - 0.02 * m ? [to[0] + hx, to[1] + hy] : L.rests.sticker
@@ -361,12 +371,12 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   let grab = frame.release
   for (let t = frame.drag.t0; t < frame.release; t += 10) {
     const fb = frameAt(frame, t)
-    if (fb && wholly(fb, pre, sw, sh, L.welcome.tilt)) {
+    if (fb && wholly(fb, pre1, sw, sh, L.welcome.tilt)) {
       grab = t
       break
     }
   }
-  const mv = moveSticker(L, { from: pre, to, held, t: Math.max(grab, na.moves[0].t1 + SETTLE), rest: nRest })
+  const mv = moveSticker(L, { from: pre1, to, held, t: Math.max(grab, na.moves[0].t1 + SETTLE), rest: nRest })
   const noor = person(2, nIn, T0 + 250, na, mv)
 
   // Kofi: the scribble, as wide as the welcome and turned the other way, inside the frame's top left:
@@ -417,13 +427,32 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
     }
   }
   const M: Making = { L, frame, sticker: { beat: st, by: who[1], moved }, people, shapes, hints: false }
+  // The making at `ms`: in the drop, with the drop's sticker (Ld); through the zoom, the sticker eases back to
+  // its usual size, so its size on screen follows Google's all the way (s^(1 - e) against the camera's
+  // c0^(1 - e)), and from its spot in the drop to its spot at that size; then the making as laid out (L).
+  const end = at(st.drop, Infinity)
+  const stuck = (q: P): StickerBeat => ({ ...st, held: [end[0] - q[0], end[1] - q[1]] })
+  const Mdrop: Making = { ...M, L: Ld }
+  const Mfull: Making = { ...M, sticker: { beat: stuck(pre1), by: who[1], moved } }
+  const makingAt = (ms: number): Making => {
+    if (s === 1) return M
+    if (ms < ZOOM) return Mdrop
+    const e = clamp(spring(ms - ZOOM, OPEN))
+    if (e >= 1) return Mfull
+    const k = Math.pow(s, 1 - e)
+    const q = (k - 1) / (s - 1)
+    const pos: P = [lerp(pre1[0], pre[0], q), lerp(pre1[1], pre[1], q)]
+    const wl = Ld.welcome
+    const welcome = { ...wl, draw: (c: Ctx, x: number, y: number, z: number, lift: number) => wl.draw(c, x, y, (z * k) / s, lift) }
+    return { ...M, L: { ...L, welcome }, sticker: { beat: stuck(pos), by: who[1], moved } }
+  }
   // The cut (her note, 6 Dec night): their wordmark, white on their colour, stays in their tile until
   // "Welcome to tldraw" is stuck on; then, in one frame, it's tldraw's canvas with their logo black. No
   // transition. Mei carries the sticker in across their colour and the cut is her letting go: the cut
   // has a cause on screen. (First try: the cut as she came in, at 2.8 s, while the tile was still
   // settling and only a sliver of the sticker showed, which didn't read.)
   const CUT = st.released
-  return { L, u, m, S, C, wide, ST, canvasW, canvasH, F, c0, M, carries, who, ZOOM, CUT }
+  return { L, u, m, S, C, wide, ST, canvasW, canvasH, F, c0, M, makingAt, carries, who, ZOOM, CUT }
 }
 
 type Plan = ReturnType<typeof plan>
@@ -485,8 +514,9 @@ function making(ctx: Ctx, G: Plan, ms: number, env: Env, win: Box, r: number, c:
   ctx.translate(win.x + win.w / 2, win.y + win.h / 2)
   ctx.scale(c, c)
   ctx.translate(-F[0], -F[1])
-  drawCanvas(ctx, G.M, ms, env)
-  drawOver(ctx, G.M, ms)
+  const M = G.makingAt(ms)
+  drawCanvas(ctx, M, ms, env)
+  drawOver(ctx, M, ms)
   // A sticker in someone's hand, and them over it.
   for (const k of G.carries) {
     if (ms < k.begins || ms >= k.released) continue
@@ -541,6 +571,7 @@ function wordmark(ctx: Ctx, G: Plan, env: Env, b: Box & { r: number }, ms: numbe
 /** Before the cut: Mei and the sticker in her hand, over their colour, seen as the canvas will be. */
 function inHand(ctx: Ctx, G: Plan, ms: number, win: Box, r: number, c: number, F: P) {
   const mei = G.M.people.find((p) => p.who === G.who[1])
+  const M = G.makingAt(ms)
   if (!mei || ms < mei.part.from) return
   ctx.save()
   rr(ctx, win, r)
@@ -548,7 +579,7 @@ function inHand(ctx: Ctx, G: Plan, ms: number, win: Box, r: number, c: number, F
   ctx.translate(win.x + win.w / 2, win.y + win.h / 2)
   ctx.scale(c, c)
   ctx.translate(-F[0], -F[1])
-  drawOver(ctx, G.M, ms)
+  drawOver(ctx, M, ms)
   drawPlayer(ctx, mei, ms, G.L.S)
   ctx.restore()
 }
