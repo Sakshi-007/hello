@@ -20,6 +20,15 @@
         ],
         "createdAt": "2026-12-05T17:56:35.883Z",
         "reason": "Claude: the taste canvas documents tldraw's own interface font (--tl-font-sans is Inter in @tldraw/editor 5.7.0); same reason as Hello commit ffe7db6 for the lab"
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "files": [
+          "src/lib/fonts.ts"
+        ],
+        "createdAt": "2026-12-06T21:40:46.771Z",
+        "reason": "Claude (inkwell): the films draw tldraw's real interface, which is set in Inter; Sakshi's rule is that the UI match real tldraw exactly. Moved unchanged from the lab's loader."
       }
     ]
   }
