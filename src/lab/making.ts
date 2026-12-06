@@ -1,7 +1,9 @@
-import { clamp, toolCentre, TOOL, uiScale, type Box, type Ctx, type Env } from './kit'
+import { clamp, cursor, lerp, toolCentre, TOOL, uiScale, type Box, type Ctx, type Env } from './kit'
 import { aim, at, drift, press, type AimOptions, type Move, type P } from './hand'
 import { tldrawUse } from './brands'
-import { HOLD, SETTLE, ST, stickerSize } from './directions/split-pull'
+import { frameShape, hintOutline, selectionBox } from './tl-shapes'
+import { OUT } from './directions/notes'
+import { becoming, HOLD, logoOne, SETTLE, ST, sticker, stickerSize, theirSelection } from './directions/split-pull'
 
 /*
  * The making: the one scene every film in Final shares (Sakshi, 6 Dec: "one shared making scene,
@@ -370,4 +372,150 @@ export function arrive(L: Layout, enter: P, to: P, t: number): Beat {
 export function leave(L: Layout, from: P, exit: P, t: number): Beat {
   const m = aim(from, exit, t, { width: 80 * L.S, short: 0 })
   return { begins: t, moves: [m], presses: [], rests: Infinity, gone: m.t1 }
+}
+
+/* ---------------------------------------------------------------- the drawing */
+
+/*
+ * A film puts the making on the screen in two layers, with its own interface (the browser, tldraw's
+ * chrome, the toolbar) between them: the CANVAS (the shapes, and the cursors of everyone working among
+ * them), and OVER the interface (whoever is using the toolbar, and the sticker in their hand as it
+ * comes up out of it). Either can be seen through a window (clipped to it) and a pan of the canvas (a
+ * hand-tool pan: everything on it moves, the cursors too). Snap open draws the canvas inside its own
+ * window, so it passes none there.
+ */
+
+/** Who someone is on the screen: their name tag and their colour (split.ts crew). */
+export type Who = { name: string; color: string }
+
+/** Someone in the making: their part, who they are, and whether they work OVER the interface (they use
+ * the toolbar, so they're drawn above it) rather than among the shapes under it. `become`, if given, is
+ * how far their pointer has become a collaborator's at `ms` (Pull it in: your own black pointer, 0,
+ * turns into theirs, coloured and named, 1); they're drawn as Pull it in draws its puller (becoming). */
+export type Player = { part: Part; who: Who; over?: boolean; become?: (ms: number) => number }
+
+/** Someone's cursor at `ms`, if they're on the screen. */
+function drawPlayer(ctx: Ctx, p: Player, ms: number, S: number) {
+  const q = where(p.part, ms, S)
+  if (!q) return
+  if (p.become) becoming(ctx, q[0], q[1], S, p.who.color, p.who.name, p.become(ms), dip(p.part, ms))
+  else cursor(ctx, q[0], q[1], S, p.who.color, p.who.name, dip(p.part, ms))
+}
+
+/** A whole making: where it sits, the frame and the sticker if someone brings them (and who brings the
+ * sticker: their selection on it is in their colour), and everyone in it, in the order they're drawn. */
+export type Making = {
+  L: Layout
+  frame?: FrameBeat
+  sticker?: { beat: StickerBeat; by: Who }
+  people: Player[]
+}
+
+/** How it's seen: through a window, and the canvas panned by `pan`. */
+export type View = { window?: Box; pan?: P }
+
+const win = (ms: number, start: number, dur: number) => clamp((ms - start) / dur)
+
+/** Draw `f` through the view: clipped to its window, the canvas panned. */
+function through(ctx: Ctx, view: View, f: () => void) {
+  if (!view.window && !view.pan) return f()
+  ctx.save()
+  if (view.window) {
+    const b = view.window
+    ctx.beginPath()
+    ctx.rect(b.x, b.y, b.w, b.h)
+    ctx.clip()
+  }
+  if (view.pan) ctx.translate(view.pan[0], view.pan[1])
+  f()
+  ctx.restore()
+}
+
+/**
+ * The canvas at `ms`, under the interface. The frame is made the way the person making one sees it
+ * (Sakshi, 6 Dec: "people know the UX of making a frame"; tldraw 5.7.0's FrameShapeUtil): while they
+ * drag, only its outline in the selection blue, no fill, no name (isCreating), and their logo, once
+ * it's wholly inside, outlined in blue as the shape it will take in. When they let go it's a frame
+ * (white, its grey border, its name above), the logo is its child (clipped to it), and it stays
+ * selected with handles until they deselect. Its name is there from the start (her call: no renaming
+ * on camera). Every logo is black (her note, 6 Dec). The sticker, once it's down, sits on the page
+ * over the frame's corner (their pointer let go outside the frame), in their colour's selection until
+ * their click. Then the cursors of everyone not over the interface.
+ */
+export function drawCanvas(ctx: Ctx, M: Making, ms: number, env: Env, view: View = {}) {
+  const { L } = M
+  const { S, z, uf } = L
+  through(ctx, view, () => {
+    const fb = M.frame ? frameAt(M.frame, ms) : null
+    const made = fb !== null && ms >= M.frame!.release
+    const inFrame = (c: Ctx, f: () => void) => {
+      if (!made || !fb) return f()
+      c.save()
+      c.beginPath()
+      c.rect(fb.x, fb.y, fb.w, fb.h)
+      c.clip()
+      f()
+      c.restore()
+    }
+    if (made && fb) frameShape(ctx, fb.x, fb.y, fb.w, fb.h, uf, L.name)
+    if (env.logo) inFrame(ctx, () => ctx.drawImage(logoOne(env.logo!, L.lw, L.lh, '#000000'), L.logo.x, L.logo.y, L.lw, L.lh))
+    if (fb && !made) {
+      frameShape(ctx, fb.x, fb.y, fb.w, fb.h, uf, L.name, true)
+      const g = L.logo
+      if (fb.x <= g.x && fb.y <= g.y && fb.x + fb.w >= g.x + g.w && fb.y + fb.h >= g.y + g.h) hintOutline(ctx, g.x, g.y, g.w, g.h, uf)
+    }
+
+    const st = M.sticker?.beat
+    if (st && ms >= st.released) {
+      const h = at(st.drop, Infinity)
+      const lift = 1 - OUT(win(ms, st.released, 320))
+      const c: P = [h[0] - st.held[0], h[1] - st.held[1]]
+      sticker(ctx, c[0], c[1], z * lerp(1, 1.035, lift), lift)
+      if (ms < st.deselect) {
+        const sh = stickerSize(ctx).h * z
+        theirSelection(ctx, { x: c[0] - L.sticker.w / 2, y: c[1] - sh / 2, w: L.sticker.w, h: sh }, S, M.sticker!.by.color, ST.tilt)
+      }
+    }
+
+    // The frame, selected, from when they let go until they deselect: tldraw's selection, over the shapes.
+    if (made && fb && ms < M.frame!.esc) selectionBox(ctx, fb.x, fb.y, fb.w, fb.h, uf)
+
+    for (const p of M.people) if (!p.over) drawPlayer(ctx, p, ms, S)
+  })
+}
+
+/**
+ * Over the interface, at `ms` (draw it after the toolbar): the sticker in hand, then whoever works over
+ * the interface. Brought from the dock, the sticker comes up out of the toolbar, growing from the image
+ * button's size; brought from outside, it's whole in their hand already. Once their pointer has been
+ * over the frame for tldraw's drag-and-drop lag (60 ms, DragAndDropManager), the frame takes it in and
+ * clips it: it slides into the frame across its edge (and out again as they carry on to the corner).
+ */
+export function drawOver(ctx: Ctx, M: Making, ms: number, view: View = {}) {
+  const { L } = M
+  const st = M.sticker?.beat
+  const holding = !!st && ms >= st.dropAt && ms < st.released
+  const anyone = M.people.some((p) => p.over && where(p.part, ms, L.S))
+  if (!holding && !anyone) return
+  // In tldraw's window, like everyone else (Snap open: she comes in from the right as it reaches her).
+  through(ctx, view, () => {
+    if (st && holding) {
+      const fb = M.frame ? frameAt(M.frame, ms) : null
+      const made = fb !== null && ms >= M.frame!.release
+      const grow = st.from === 'dock' ? OUT(win(ms, st.dropAt, 200)) : 1
+      const h = at(st.drop, ms)
+      const kk = lerp(0.12, 1, grow)
+      const over = (q: P) => !!fb && q[0] > fb.x && q[0] < fb.x + fb.w && q[1] > fb.y && q[1] < fb.y + fb.h
+      const taken = made && fb && over(h) && over(at(st.drop, ms - 60))
+      ctx.save()
+      if (taken && fb) {
+        ctx.beginPath()
+        ctx.rect(fb.x, fb.y, fb.w, fb.h)
+        ctx.clip()
+      }
+      sticker(ctx, h[0] - st.held[0] * kk, h[1] - st.held[1] * kk, L.z * 1.035 * kk, 1)
+      ctx.restore()
+    }
+    for (const p of M.people) if (p.over) drawPlayer(ctx, p, ms, L.S)
+  })
 }

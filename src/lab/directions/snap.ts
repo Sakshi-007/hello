@@ -1,10 +1,7 @@
 import { clamp, cursor, lerp, madeWith, makeCanvas, ctx2d, memo, rng, roundRect, smooth, stylePanel, tlIcon, toolbar, toolCentre, TOOL, TL, tweak, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
-import { at, type P } from '../hand'
-import { frameShape, hintOutline, selectionBox } from '../tl-shapes'
 import { OUT } from './notes'
 import { crew } from './split'
-import { becoming, logoOne, ST, sticker, stickerSize, theirSelection } from './split-pull'
-import { bringSticker, dip, frameAt, layout, makeFrame, outside, person, where } from '../making'
+import { bringSticker, drawCanvas, drawOver, layout, makeFrame, outside, person, where, type Making } from '../making'
 
 /*
  * "Snap open", Sakshi's own choreography (Figma, 6 Dec: hello, "Frame 2", six frames),
@@ -401,9 +398,9 @@ function plan(ctx: Ctx, W: number, H: number, env: Env) {
   // Final (../making.ts); Snap open's own are the toolbar's size, its browser above tldraw.com's top
   // bar, and how long logos grow (its sliders).
   const L = layout(ctx, W, H, env, { dock: tweak(env, TWEAKS, 'dock6'), topBar: BROWSER.h + 46, long: tweak(env, TWEAKS, 'long') / 100 })
-  const { u, land, uf, ud, m, S, z, lw, lh, logo, name, tag } = L
+  const { u, land, uf, ud, m, S, z, tag } = L
   const box = L.frame
-  const { x: objX, y: objMid, w: objW, hx, hy } = L.sticker
+  const { x: objX, y: objMid, hx, hy } = L.sticker
 
   // The cuts: how long each of frames 1, 3 and 4 shows (sliders), then the snap open.
   const c = ['f1', 'f3', 'f4'].map((id) => tweak(env, TWEAKS, id))
@@ -459,6 +456,20 @@ function plan(ctx: Ctx, W: number, H: number, env: Env) {
   // Noor: already by the logo's top right when the window opens (her frame 5), and stays.
   const noor = person(2, L.rests.watch, SNAP1)
   const meiDeselect = st.deselect
+  // Mei works over the interface (the toolbar), so she's drawn above it; Kofi and Noor among the shapes.
+  // Kofi is drawn as Pull it in draws its puller, wholly become (as he always was here: a plain cursor
+  // puts his name tag a rounding apart, a pixel or two at its edge).
+  const who = crew(env)
+  const M: Making = {
+    L,
+    frame,
+    sticker: { beat: st, by: who[1] },
+    people: [
+      { part: kofi, who: who[0], become: () => 1 },
+      { part: mei, who: who[1], over: true },
+      { part: noor, who: who[2] },
+    ],
+  }
 
   // The ending, backwards from the loop's end: the last snap lands on the mark as the loop comes
   // round (frame 1 is the white mark on black). Before it, frame 7 stays still for its slider's
@@ -469,7 +480,7 @@ function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const R3 = tweak(env, TWEAKS, 'close')
   const SNAP3 = Math.min(Math.max(meiDeselect, SNAP4 - tweak(env, TWEAKS, 'hold7') - settled(R3)), SNAP4 - 300)
 
-  return { u, land, uf, ud, S, z, lw, lh, T, tile, B4, C7, full, logo, box, name, objW, dockBelow, bottom, CUT, SNAP1, DOCK_UP, frame, st, kofi, mei, noor, SNAP3, SNAP4, R3, OPEN, CROSS1 }
+  return { u, uf, ud, S, T, tile, B4, C7, full, dockBelow, bottom, CUT, SNAP1, DOCK_UP, st, mei, meiWho: who[1], M, SNAP3, SNAP4, R3, OPEN, CROSS1 }
 }
 
 /* ---------------------------------------------------------------- drawing */
@@ -492,7 +503,7 @@ const addLeg = (a: Box, from: Box, to: Box, t: number): Box => ({ x: a.x + (to.x
 function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
   const ms = p * LOOP
   const G = plan(ctx, W, H, env)
-  const { u, S, z, uf, CUT, SNAP1, DOCK_UP } = G
+  const { u, S, uf, CUT, SNAP1, DOCK_UP } = G
 
   // 1, 3, 4: the cuts.
   if (ms < SNAP1) {
@@ -509,7 +520,6 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
     return
   }
 
-  const [kofi, mei, noor] = crew(env)
   const ending = ms >= G.SNAP3
 
   // The window: three legs added together, each from rest. Snapped open from the mark straight to
@@ -536,54 +546,9 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
   ctx.fillStyle = TL.canvas
   ctx.fillRect(wb.x, wb.y, wb.w, wb.h)
 
-  // The canvas: nothing on it scales or moves with the window.
-  // Kofi makes a tldraw FRAME round the logo (her note, 6 Dec: "people know the UX of making a
-  // frame"), and it's shown the way the person making one sees it: while he drags, only its outline
-  // in the selection blue, no fill, no name (FrameShapeUtil's isCreating), and the logo, once it's
-  // wholly inside, outlined in blue as the shape it will take in; when he lets go it's a frame (white,
-  // its grey border, its name above), the logo is its child, and it stays selected with handles
-  // until he deselects. Its name appears already (her call, 6 Dec: no renaming on camera).
-  const fb = frameAt(G.frame, ms)
-  const made = fb !== null && ms >= G.frame.release
-  const inFrame = (c: Ctx, f: () => void) => {
-    // A frame's children are clipped to it.
-    if (!made || !fb) return f()
-    c.save()
-    c.beginPath()
-    c.rect(fb.x, fb.y, fb.w, fb.h)
-    c.clip()
-    f()
-    c.restore()
-  }
-  if (made && fb) frameShape(ctx, fb.x, fb.y, fb.w, fb.h, uf, G.name)
-  // Every logo in black, no colours (her note, 6 Dec).
-  if (env.logo) inFrame(ctx, () => ctx.drawImage(logoOne(env.logo!, G.lw, G.lh, '#000000'), G.logo.x, G.logo.y, G.lw, G.lh))
-  if (fb && !made) {
-    frameShape(ctx, fb.x, fb.y, fb.w, fb.h, uf, G.name, true)
-    const L = G.logo
-    if (fb.x <= L.x && fb.y <= L.y && fb.x + fb.w >= L.x + L.w && fb.y + fb.h >= L.y + L.h) hintOutline(ctx, L.x, L.y, L.w, L.h, uf)
-  }
-
-  // The sticker, once it's down: on the page, over the frame's corner (her pointer let go outside the frame).
-  if (ms >= G.st.released) {
-    const h = at(G.st.drop, Infinity)
-    const lift = 1 - OUT(win(ms, G.st.released, 320))
-    const c: P = [h[0] - G.st.held[0], h[1] - G.st.held[1]]
-    sticker(ctx, c[0], c[1], z * lerp(1, 1.035, lift), lift)
-    if (ms < G.st.deselect) {
-      const sh = stickerSize(ctx).h * z
-      theirSelection(ctx, { x: c[0] - G.objW / 2, y: c[1] - sh / 2, w: G.objW, h: sh }, S, mei.color, ST.tilt)
-    }
-  }
-
-  // Kofi's frame, selected, from when he lets go until he deselects: tldraw's selection, over the shapes.
-  if (made && fb && ms < G.frame.esc) selectionBox(ctx, fb.x, fb.y, fb.w, fb.h, uf)
-
-  // Collaborators' cursors, over the shapes and under the interface.
-  const kp = where(G.kofi, ms, S)!
-  becoming(ctx, kp[0], kp[1], S, kofi.color, kofi.name, 1, dip(G.kofi, ms))
-  const np = where(G.noor, ms, S)!
-  cursor(ctx, np[0], np[1], S, noor.color, noor.name)
+  // The canvas: nothing on it scales or moves with the window. The making draws it (../making.ts):
+  // the frame Kofi makes, their logo, the sticker once it's down, the selections, Kofi's and Noor's cursors.
+  drawCanvas(ctx, G.M, ms, env)
 
   // Mei, where she is.
   const mp = where(G.mei, ms, S)
@@ -599,7 +564,7 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
     zoomTab(ctx, wb, k)
     madeWith(ctx, wb.x + wb.w, wb.y + wb.h, k)
     ctx.globalAlpha = 1
-  } else if (mp) cursor(ctx, mp[0], mp[1], S, mei.color, mei.name)
+  } else if (mp) cursor(ctx, mp[0], mp[1], S, G.meiWho.color, G.meiWho.name) // (no dip: her click's dip is cut off as the window closes, as before; a nit for later)
   ctx.restore()
 
   // The mark gives way to the window as it opens.
@@ -643,33 +608,8 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
   }
   if (ms >= DOCK_UP) toolbar(ctx, W / 2, dockBottom, dockScale, TOOL.select, 1, false, { hover, pressed })
 
-  // The sticker in Mei's hand comes up out of the toolbar, growing from the button's size.
-  // Once her pointer has been over the frame for tldraw's drag-and-drop lag (60 ms, DragAndDropManager),
-  // the frame takes the sticker in, and clips it: it slides into the frame across its bottom edge.
-  if (ms >= G.st.dropAt && ms < G.st.released) {
-    const grow = OUT(win(ms, G.st.dropAt, 200))
-    const h = at(G.st.drop, ms)
-    const kk = lerp(0.12, 1, grow)
-    const over = (q: P) => !!fb && q[0] > fb.x && q[0] < fb.x + fb.w && q[1] > fb.y && q[1] < fb.y + fb.h
-    const taken = made && fb && over(h) && over(at(G.st.drop, ms - 60))
-    ctx.save()
-    if (taken && fb) {
-      ctx.beginPath()
-      ctx.rect(fb.x, fb.y, fb.w, fb.h)
-      ctx.clip()
-    }
-    sticker(ctx, h[0] - G.st.held[0] * kk, h[1] - G.st.held[1] * kk, z * 1.035 * kk, 1)
-    ctx.restore()
-  }
-  if (mp) {
-    // In tldraw's window, like everyone else: she comes in from the right as the window reaches it.
-    ctx.save()
-    ctx.beginPath()
-    ctx.rect(wb.x, wb.y, wb.w, wb.h)
-    ctx.clip()
-    cursor(ctx, mp[0], mp[1], S, mei.color, mei.name, dip(G.mei, ms))
-    ctx.restore()
-  }
+  // Over the toolbar: the sticker in Mei's hand, coming up out of it, and Mei, in tldraw's window.
+  drawOver(ctx, G.M, ms, { window: wb })
 }
 
 export const snap: Direction = {
