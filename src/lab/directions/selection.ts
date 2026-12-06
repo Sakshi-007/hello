@@ -39,8 +39,8 @@ import { BROWSER, browserBar, crossing, drawer, semicolonPath, spring, topBar, z
  * push-in from the moment the mark lands to the open, so the holds never stand still. The open is
  * Snap open's spring (650 ms, bounce 0.2), geometric so its speed reads even. The close is Option D's
  * (the window down onto the mark) on her spring (775 ms), with white handles on its corners; inside it their
- * canvas blurs out as the mark blurs in, quick, as it moves fastest; its last overshoot plays into the
- * next loop, so the seam is a landing.
+ * canvas blurs out as the mark blurs in, heavily and overlapping, the mark coming into focus as it lands;
+ * its last overshoot plays into the next loop, so the seam is a landing.
  */
 
 const WHITE = '#ffffff'
@@ -69,11 +69,18 @@ const STRETCH_B = 0.15
  * with everyone at rest (as Option D's), so the close starts at about 7.2 s. */
 const STAY6 = 100
 const HANDLES_GO = 200
-/** The swap inside the closing window (her note, 7 Dec): between these shares of the close spring, their
- * canvas blurs out and tldraw's mark blurs in, at most this blurred (1080p px). */
-const SWAP_FROM = 0.15
-const SWAP_TO = 0.65
-const SWAP_BLUR = 14
+/** The swap inside the closing window: their canvas blurs out as tldraw's mark blurs in. Her second
+ * note (7 Dec): the mark came too soon (all there by 7.4 s), theirs went too soon, the blur was too
+ * light, and the two should overlap more. Now, at her defaults: theirs blurs and fades from 7.30 to
+ * 7.54 s; the mark fades in from 7.36 and is all there at 7.60 (the "Mark fully in" slider), heavily
+ * blurred while they overlap, then comes into focus as it lands (7.70). Both fades are as long, and
+ * overlap for 180 of their 240 ms. The blur is a share of the window's short side (the "Blur" slider):
+ * a fixed 40 px washed the small window out to a blank white box mid-swap; this stays heavy at every size
+ * and still leaves a soft shape. The fades are equal-power (each ~71% at the middle, not 50%), so there
+ * is always ink in the window. */
+const MARK_FADE = 240
+const THEIRS_LEAD = 60
+const THEIRS_FADE = 240
 const HANDLES_COME = 280
 const BLUE_TURN = 160
 const DOCK_UP_DUR = 450
@@ -85,6 +92,8 @@ const TWEAKS: Tweak[] = [
   { group: 'Timing (when each starts)', id: 'open', label: 'Open to tldraw', min: 600, max: 3000, step: 25, value: 1650, unit: 'ms' },
   { group: 'Timing (when each starts)', id: 'openR', label: 'Open: spring', min: 300, max: 1500, step: 25, value: 650, unit: 'ms' },
   { group: 'Timing (when each starts)', id: 'closeR', label: 'Close: spring', min: 300, max: 1200, step: 25, value: 775, unit: 'ms' },
+  { group: 'The swap (in the close)', id: 'markIn', label: 'Mark fully in', min: 7350, max: 7700, step: 10, value: 7600, unit: 'ms' },
+  { group: 'The swap (in the close)', id: 'swapBlur', label: 'Blur (of the window)', min: 0, max: 30, step: 1, value: 12, unit: '%' },
 ]
 
 /** The loop, by variant: both 8 s, the brief's length, unless the making runs long (see plan). */
@@ -153,7 +162,11 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const LAND = CLOSE + crossing(RC)
   const loop = Math.max(LOOP, LAND + STAY6 + HANDLES_GO)
   const GO = loop - HANDLES_GO
-  return { L, u, S, uf, C, HIN, BLUE_AT, STRETCH, OPEN, OPEN_R, DOCK_UP, plate, lw, lh, F, M, st, mei, RC, CLOSE, LAND, GO, loop }
+  // The swap: the mark all there at her time (moved with the landing, if the making ran long), never
+  // before the close has room for both fades, nor after the landing.
+  const MARK_IN = clamp(t('markIn') + LAND - (LOOP - STAY6 - HANDLES_GO), CLOSE + THEIRS_LEAD + MARK_FADE, LAND)
+  const SWAP_BLUR = t('swapBlur') / 100
+  return { L, u, S, uf, C, HIN, BLUE_AT, STRETCH, OPEN, OPEN_R, DOCK_UP, plate, lw, lh, F, M, st, mei, RC, CLOSE, LAND, GO, MARK_IN, SWAP_BLUR, loop }
 }
 
 type Plan = ReturnType<typeof plan>
@@ -393,36 +406,39 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
     }
     onCanvas(x, wb, r, c, C, () => drawOver(x, G.M, ms))
   }
-  // The swap (her note, 7 Dec: "a blur transition, really quick, so no one can spot it"): their canvas
-  // blurs out as tldraw's mark blurs in, while the window moves fastest (15% to 65% of the way down:
-  // 80 to 240 ms at her 775 ms spring). The mark starts a beat after theirs starts going, so the two are
-  // never both half there (the old fade showed a grey semicolon over their logo). The window's edges and
-  // the handles stay sharp: only what's inside it swaps.
-  const sw = clamp((s - SWAP_FROM) / (SWAP_TO - SWAP_FROM))
-  const go = clamp(sw / 0.7)
-  const come = ease.out(clamp((sw - 0.3) / 0.7))
+  // The swap (her notes, 7 Dec: a blur, so no one can spot it; then: later, heavier, more overlap). Their
+  // canvas blurs as it fades (the blur growing with the fade), and the mark fades in a beat later, fully
+  // blurred, so while the two overlap both are soft shapes, never a readable double image. The mark is
+  // all there at MARK_IN and comes into focus until it lands. The window's edges and the handles stay
+  // sharp: only what's inside it swaps.
+  const B = G.SWAP_BLUR * Math.min(w, h)
+  const markFrom = G.MARK_IN - MARK_FADE
+  const theirsFrom = markFrom - THEIRS_LEAD
+  const pOut = clamp((ms - theirsFrom) / THEIRS_FADE)
+  const out = smoothA(pOut)
+  const come = Math.sin((Math.PI / 2) * clamp((ms - markFrom) / MARK_FADE))
+  const focus = ease.inOut(clamp((ms - markFrom) / (G.LAND - markFrom)))
   ctx.save()
   rr(ctx, wb, r)
-  ctx.fillStyle = mix(TL.canvas, WHITE, sw)
+  ctx.fillStyle = mix(TL.canvas, WHITE, out)
   ctx.fill()
   ctx.clip()
-  if (sw <= 0) theirs(ctx)
-  else if (go < 1) {
+  if (out <= 0) theirs(ctx)
+  else if (out < 1) {
     const [layer, lx] = scratchCanvas('selection-close', W, H)
     theirs(lx)
-    const b = SWAP_BLUR * u
-    const x0 = Math.max(0, Math.floor(wb.x - b))
-    const y0 = Math.max(0, Math.floor(wb.y - b))
-    const x1 = Math.min(W, Math.ceil(wb.x + wb.w + b))
-    const y1 = Math.min(H, Math.ceil(wb.y + wb.h + b))
-    ctx.globalAlpha = 1 - ease.out(go)
-    ctx.filter = `blur(${b * go}px)`
+    const x0 = Math.max(0, Math.floor(wb.x - B))
+    const y0 = Math.max(0, Math.floor(wb.y - B))
+    const x1 = Math.min(W, Math.ceil(wb.x + wb.w + B))
+    const y1 = Math.min(H, Math.ceil(wb.y + wb.h + B))
+    ctx.globalAlpha = Math.cos((Math.PI / 2) * pOut)
+    ctx.filter = `blur(${B * out}px)`
     ctx.drawImage(layer, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0)
     ctx.filter = 'none'
   }
   if (come > 0) {
     ctx.globalAlpha = come
-    ctx.filter = come < 1 ? `blur(${SWAP_BLUR * u * (1 - come)}px)` : 'none'
+    ctx.filter = focus < 1 ? `blur(${B * (1 - focus)}px)` : 'none'
     ctx.fillStyle = BLACK
     ctx.fill(semicolonPath(C[0], C[1], Math.min(w, h) * 0.61))
     ctx.filter = 'none'
