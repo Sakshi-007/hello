@@ -11,12 +11,11 @@
  *
  * Round 3 (her ask: more shapes, less rectangular, and a better sticky note): tldraw's
  * own geo shapes (star, right arrow) with the words in them, drawn in its
- * hand-drawn "draw" line; the words as an arrow's label, as letters on their own, and
- * gone over with its yellow highlighter; the note redone as two notes, the front one curling.
+ * hand-drawn "draw" line; the words as an arrow's label and as letters on their own; the note redone as two notes, the front one curling.
  * Extras: the semicolon alone, a star drawn with the draw tool, two collaborators'
  * cursors, and two shapes bound by an arrow. Geometry from tldraw 5.7.0's source.
- * After she saw it: the heart went, and two light blues (the third cursor, and the
- * highlighter's cyan: it is tldraw's yellow now); the sheet sits on tldraw's canvas.
+ * After she saw it: the heart, the highlighter and the third (light blue) cursor
+ * went, and the sheet sits on tldraw's canvas.
  */
 import { getStroke } from 'perfect-freehand'
 import { TL_ICONS } from '../lab/tldraw-ui'
@@ -516,21 +515,6 @@ function holds(path: Path2D, x: number, y: number, w: number, h: number): boolea
   return true
 }
 
-/** A highlighter stroke as tldraw makes one: an even width, no pressure (getHighlightFreehandSettings). */
-function highlighterStroke(points: P[], sw: number): Path2D {
-  const outline = getStroke(points, { size: 1 + sw, thinning: 0, streamline: 0.5, smoothing: 0.5, simulatePressure: false, easing: easeOutSine, last: true })
-  const path = new Path2D()
-  if (!outline.length) return path
-  path.moveTo(outline[0][0], outline[0][1])
-  for (let i = 1; i < outline.length; i++) {
-    const [x0, y0] = outline[i]
-    const [x1, y1] = outline[(i + 1) % outline.length]
-    path.quadraticCurveTo(x0, y0, (x0 + x1) / 2, (y0 + y1) / 2)
-  }
-  path.closePath()
-  return path
-}
-
 /** React's name for the words: "Build on top" → "BuildOnTop". */
 function componentName(text: string): string {
   const name = text
@@ -593,10 +577,9 @@ export type DesignId =
   | 'pointing'
   | 'labelled'
   | 'letters'
-  | 'highlight'
 export type IconId = 'mark' | 'pointer' | 'ink' | 'scribble' | 'handles' | 'pen' | 'hand' | 'sdk' | 'semicolon' | 'doodle' | 'cursors' | 'bound'
 
-/** Round 3 adds the shapes after `cursor`: tldraw's star and right arrow, an arrow's label, letters, the highlighter. */
+/** Round 3 adds the shapes after `cursor`: tldraw's star and right arrow, an arrow's label, letters. */
 export const DESIGNS: { id: DesignId; label: string }[] = [
   { id: 'badge', label: 'Badge' },
   { id: 'arrow', label: 'Arrow' },
@@ -610,7 +593,6 @@ export const DESIGNS: { id: DesignId; label: string }[] = [
   { id: 'pointing', label: 'Right arrow' },
   { id: 'labelled', label: 'Arrow label' },
   { id: 'letters', label: 'Letters' },
-  { id: 'highlight', label: 'Highlighter' },
 ]
 
 export const ICONS: { id: IconId; label: string }[] = [
@@ -1083,48 +1065,6 @@ export function design(id: DesignId, text: string, t: Type, c: Colours): Art {
         edge: 12,
         draw(ctx) {
           drawBlock(ctx, t, b, (b.w + 8) / 2, 4, c.blue, 'center')
-        },
-      }
-    }
-    case 'highlight': {
-      // The words gone over with tldraw's highlighter in yellow (her pick over its cyan
-      // blue, round 3): one quick swipe per line,
-      // laid under the text as tldraw lays it. A hand swipes, so each one starts a little
-      // late, runs low across the letters (their tops show above it), climbs as it goes
-      // and flicks up past the last letter. Where two swipes cross, the colour doubles.
-      const b = block(t, text, 46, 420, 2)
-      const hw = b.size * 1.0
-      const lead = 10
-      const flick = 30
-      const mx = hw / 2 + Math.max(lead, flick) + 6
-      const w = b.w + mx * 2
-      const h = b.h + hw + 22
-      const top = (h - b.h) / 2 - 4
-      return {
-        w,
-        h,
-        edge: 10,
-        draw(ctx) {
-          setType(ctx, t, b.size)
-          const r = rng(17 + text.length)
-          b.lines.forEach((line, i) => {
-            const lw = ctx.measureText(line).width
-            const y = top + i * b.lead + b.capH * 0.72
-            const x0 = w / 2 - lw / 2 + lead * (0.4 + r() * 0.6)
-            const x1 = w / 2 + lw / 2 + flick * (0.7 + r() * 0.3)
-            const pts: P[] = []
-            for (let j = 0; j <= 30; j++) {
-              const u = j / 30
-              // climbs a little across, then lifts at the very end as the hand flicks off
-              pts.push([x0 + (x1 - x0) * u, y + 4 - u * 7 - Math.pow(Math.max(0, u - 0.82) / 0.18, 2) * 9])
-            }
-            ctx.save()
-            ctx.globalAlpha = 0.82
-            ctx.fillStyle = '#fddd00' // tldraw's yellow highlighter (light theme, sRGB)
-            ctx.fill(highlighterStroke(pts, hw))
-            ctx.restore()
-          })
-          drawBlock(ctx, t, b, w / 2, top, c.ink, 'center')
         },
       }
     }
