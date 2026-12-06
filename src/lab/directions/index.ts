@@ -12,13 +12,27 @@ import { splitArt } from './split-art'
 
 /**
  * In the order of Sakshi's notes on the board (top to bottom, then the two on
- * the right), then her split-screen idea. Whatever she has shortlisted goes
- * first, so the lab opens on it.
+ * the right), then her split-screen idea.
  */
 const BOARD_ORDER: Direction[] = [emboss, dots, cutout, cyanotype, riso, notes, builder, split, splitArt]
+
 /**
- * Sakshi's final three (5 Dec), in the order she's working through them. The rest stay below, playable.
- * 6 Dec: her own "Snap open" replaces the cutout as the third (the cutout stays playable below).
+ * The films going to tldraw. 6 Dec: Sakshi moved to one shared "making" scene with four films that
+ * differ only in their intro and outro: Snap open (she's happy with it), Pull it in (outro), and two
+ * of her own from Figma. Only Snap open is its own direction so far; the others join as they're built.
  */
-const SHORTLIST: Direction[] = [notes, split, snap]
-export const DIRECTIONS: Direction[] = [...SHORTLIST, ...BOARD_ORDER.filter((d) => !SHORTLIST.includes(d))]
+const FINAL: Direction[] = [snap]
+
+/**
+ * Everything else, still playable; nothing is deleted. First the two that were in her final three
+ * until 6 Dec: the welcome wall (promising, to be improved, 5 Dec) and the split screen (Pull it in
+ * lives in its variants). Then the rest, in board order.
+ */
+const EXPLORATIONS: Direction[] = [notes, split, ...BOARD_ORDER.filter((d) => d !== notes && d !== split)]
+
+/** The lab's list, under these headings. */
+export const GROUPS: { title: string; directions: Direction[] }[] = [
+  { title: 'Final', directions: FINAL },
+  { title: 'Explorations', directions: EXPLORATIONS },
+]
+export const DIRECTIONS: Direction[] = GROUPS.flatMap((g) => g.directions)

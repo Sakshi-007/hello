@@ -66,8 +66,6 @@ export interface Direction {
   /** Other notes it mixes in, if any. */
   combines?: string
   variants: string[]
-  /** Sakshi kept it: listed first, in the lab's shortlist. */
-  shortlisted?: boolean
   /** Sliders the lab shows under the player, read back through env.tweaks. */
   tweaks?: Tweak[]
   /** The lab shows a "Frame name" field (what the customer uses tldraw for), read back through env.frame. */

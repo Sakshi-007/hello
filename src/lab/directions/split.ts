@@ -62,7 +62,6 @@ export const split: Direction = {
   idea: 'Their half holds only their logo. Our half is a tldraw canvas where the making happens: a team building beside it, or a pointer that pulls their logo in.',
   combines: 'ink (tldraw’s own reveal), multiplayer cursors, sticky notes',
   variants: ['Busy building', 'Busy building: real tldraw', 'Pull it in: rectangle + sticker', 'Pull it in: Mac split view', 'Pull it in: outro'],
-  shortlisted: true, // Sakshi, 5 Dec: one of the final three
   draw,
 }
 

@@ -808,7 +808,6 @@ export const snap: Direction = {
   note: 'her Figma choreography (6 Dec): cuts of the mark, then one snap open into tldraw, full screen',
   idea: 'tldraw’s mark cuts through three colourways, gets selected, and snaps open, in one go, into a full-screen browser window with their logo on the canvas; the dock comes up, Kofi makes a frame round the logo, named for what they use tldraw for, and Mei sticks the welcome inside it. Her click closes it, smoothly, to the logo on black, selected in blue, and it snaps down onto the white mark, where the loop starts.',
   variants: ['Snap open'],
-  shortlisted: true, // Sakshi, 6 Dec: replaces the cutout as the third of the three
   tweaks: TWEAKS,
   frameName: true,
   draw,

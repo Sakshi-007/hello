@@ -3,7 +3,7 @@ import { prepareLogo, type PreparedLogo } from '../lib/logo'
 import { SAMPLE_LOGOS } from '../lib/samples'
 import { LOOP_SECONDS } from '../lib/types'
 import { tldrawUse } from './brands'
-import { DIRECTIONS } from './directions'
+import { DIRECTIONS, GROUPS } from './directions'
 import { hash, type Direction, type Env, type Tweak } from './kit'
 import './lab.css'
 
@@ -235,8 +235,11 @@ export function LabPage() {
         <ol className="lab-list">
           {DIRECTIONS.map((d, i) => (
             <li key={d.id}>
-              {i === 0 && d.shortlisted && <h2 className="lab-group">Shortlist</h2>}
-              {i > 0 && !d.shortlisted && DIRECTIONS[i - 1].shortlisted && <h2 className="lab-group">Everything else</h2>}
+              {GROUPS.filter((g) => g.directions[0] === d).map((g) => (
+                <h2 key={g.title} className="lab-group">
+                  {g.title}
+                </h2>
+              ))}
               <button
                 className={d.id === dir.id ? 'on' : ''}
                 onClick={() => {
