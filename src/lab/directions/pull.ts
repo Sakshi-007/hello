@@ -1,6 +1,6 @@
 import { clamp, lerp, madeWith, pageMenu, roundRect, TL, toolbar, toolCentre, TOOL, type Box, type Ctx, type Direction, type Env } from '../kit'
 import { aim, at, minJerk, press, type Move, type P } from '../hand'
-import { arrive, bringSticker, drawCanvas, drawOver, drawPlayer, layout, makeFrame, outside, person, wave, where, type Beat, type Making } from '../making'
+import { arrive, bringSticker, drawCanvas, drawOver, drawPlayer, layout, makeFrame, outside, person, wave, where, type Beat, type Making, type StickerBeat } from '../making'
 import { OUT } from './notes'
 import { crew, layout as splitLayout } from './split'
 import { becoming, END_REST, ENTER, HOLD, logoWhite, MAC, screenOf, SETTLE, SLIDE_LEAD, THROW_PACE, throwFor, trafficLights } from './split-pull'
@@ -23,8 +23,14 @@ import { becoming, END_REST, ENTER, HOLD, logoWhite, MAC, screenOf, SETTLE, SLID
  *   Middle  the making: the puller goes to the frame's top-left corner and drags a real tldraw
  *           frame round the logo (named for what they use tldraw for); the welcomer takes
  *           "Welcome to tldraw" from the toolbar's image button and sticks it over the frame's
- *           corner, about half a second after the frame is made; the waver comes in as the window
- *           fills and waves by the logo's top right. Everyone rests where the making rests them.
+ *           corner, about a second after the frame is made; the waver comes in as the window fills,
+ *           watches by the logo's top right, and waves as the sticker lands. Everyone rests where the
+ *           making rests them, and the finished making is held still for one READ (~0.55 s).
+ *
+ * The smoothness pass (task 3c, her rule: always moving, no dead holds): in 3b the waver waved as they
+ * arrived and the sticker landed half a second after the frame, so all three finished at ~4.4 s and only
+ * resting hands drifted for 1.3 to 1.6 s before the throw. Now the wave greets the sticker, and the
+ * sticker takes the time to spare, so the only still moment is the read. Variant 2 keeps 3b's timing.
  *   Outro   the puller throws the canvas off to the right with the hand tool (tldraw's own slide),
  *           and your pointer comes in at the left edge and drags the divider back to the middle,
  *           uncovering their white logo: the first frame.
@@ -35,6 +41,11 @@ import { becoming, END_REST, ENTER, HOLD, logoWhite, MAC, screenOf, SETTLE, SLID
 
 const LOOP = 8000
 const THEIRS = '#000000' // their world: black, their logo in white
+/** The one still moment (task 3c, her motion rule): the making done and everyone settled, held for this
+ * long before the throw, to be read. The Config film's one near-still moment is 0.55 s. */
+const READ = 550
+/** The waver waves this long after the sticker lands: a "welcome!" to it. */
+const CHEER = 180
 const win = (ms: number, start: number, dur: number) => clamp((ms - start) / dur)
 
 /** The split's own fit kept as the most their window takes: a logo this wide or tall of it at most. */
@@ -50,6 +61,9 @@ function clip(ctx: Ctx, b: Box) {
 /* ---------------------------------------------------------------- the plan */
 
 export function plan(ctx: Ctx, W: number, H: number, env: Env) {
+  // Variant 2 keeps 3b's timing, to compare with the smoothness pass (task 3c): the wave as the waver
+  // arrives, and the throw as late as the divider allows (about 1.5 s where only resting hands drift).
+  const smooth = env.variant !== 1
   // The Mac split view, as the split has it: the windows, the gap and its handle, tldraw's interface scale
   // and the cursors' size.
   const { L: SL, M: mac } = screenOf(splitLayout(W, H, env), true, env)
@@ -118,19 +132,6 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   // (No rest between the pull and the frame: the hand goes straight on.)
   const pull: Beat = { begins: 0, moves: [reach, drag, toCorner], presses: [GRAB], rests: frame.begins }
 
-  // The welcomer brings the sticker from the toolbar's image button, in from an edge that's already
-  // canvas (never from under the dock). It lands about half a second after the frame is made, and never
-  // starts before the window is full.
-  const enter1 = land ? outside(L, 'right', 0.7) : outside(L, 'left', 0.8)
-  const probe = bringSticker(L, { from: 'dock', enter: enter1, t: 0 })
-  const st = bringSticker(L, { from: 'dock', enter: enter1, t: Math.max(FULL, frame.release + 480 - probe.released) })
-  const welcomer = person(1, enter1, st.begins, st)
-
-  // The waver comes in as the window fills, to the logo's top right, and waves.
-  const waverFrom = outside(L, 'right', land ? 0.14 : 0.68)
-  const comes = arrive(L, waverFrom, L.rests.watch, FULL)
-  const waver = person(2, waverFrom, FULL, comes, wave(comes.moves[0].t1 + 80))
-
   // The outro, worked out backwards from the loop's end. Your pointer has the divider's handle back in
   // the middle END_REST before the loop ends: that's when its drag lands. It comes in at the left (top,
   // in 9:16) edge, a little off the handle's line, and presses right at the edge, where the divider is
@@ -166,8 +167,35 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const peak = need / THROW_PACE
   const exitX = W + 40 * S
   const out = div.t0 - SLIDE_LEAD - throwFor(L.rests.frame, 0, need, peak, ui, exitX).let0 - HOLD
-  // From wherever their resting hand has drifted to: it holds still there for the press, then throws.
-  const d = where(person(0, onHandle, 0, pull, frame), out, S)!
+
+  // The welcomer brings the sticker from the toolbar's image button, in from an edge that's already
+  // canvas (never from under the dock). It lands about half a second after the frame is made (later if
+  // there's time to spare, below), and never starts before the window is full.
+  const enter1 = land ? outside(L, 'right', 0.7) : outside(L, 'left', 0.8)
+  const probe = bringSticker(L, { from: 'dock', enter: enter1, t: 0 })
+  const stickerAt = (after: number) => bringSticker(L, { from: 'dock', enter: enter1, t: Math.max(FULL, frame.release + after - probe.released) })
+
+  // The waver comes in as the window fills, to the logo's top right, watches, and waves as the sticker
+  // lands: a welcome. (In 3b their wave came as they arrived, while everyone else was busy, so all three
+  // finished together, and nothing but resting hands moved for 1.3 to 1.6 s before the throw.)
+  const waverFrom = outside(L, 'right', land ? 0.14 : 0.68)
+  const comes = arrive(L, waverFrom, L.rests.watch, FULL)
+  const cheerFor = (s: StickerBeat) => wave(smooth ? Math.max(comes.rests, s.released + CHEER) : comes.moves[0].t1 + 80)
+  // Everyone has settled once the welcomer has deselected, the wave is over and the puller has pressed Escape.
+  const settledFor = (s: StickerBeat) => Math.max(s.deselect + 110, cheerFor(s).begins + 700, frame.esc, frame.off.t1)
+
+  // The smoothness pass (task 3c, her rule: no dead holds): any time to spare before the throw goes to
+  // the sticker landing a little later (at most 0.9 s more), so all that's left is one READ: the making,
+  // done, held still for a moment. (Throwing sooner instead left the canvas empty after the throw, since
+  // the throw is tied to the divider.)
+  let st = stickerAt(480)
+  if (smooth) st = stickerAt(480 + clamp(out - READ - settledFor(st), 0, 900))
+  const welcomer = person(1, enter1, st.begins, st)
+  const cheer = cheerFor(st)
+  const waver = person(2, waverFrom, FULL, comes, cheer)
+
+  // From where they rest: their drifting hand settles back onto it, holds still for the press, then throws.
+  const d = frame.off.to
   const fling = throwFor(d, out + HOLD, need, peak, ui, exitX)
   const still: Move = { from: d, to: d, t0: out, t1: out, strokes: [] }
   const toss: Beat = { begins: out, moves: [still, fling.hand], presses: [out], rests: Infinity }
@@ -287,7 +315,7 @@ export const pull: Direction = {
   title: 'Pull it in: their logo comes into tldraw',
   note: 'her split-screen idea (5 Dec, night), with the outro she picked from the motion review (6 Dec), on the shared making (6 Dec)',
   idea: 'Your pointer reaches out of tldraw’s window, grabs their logo and pulls it in; the window grows with the pull until it fills the screen and people join. The puller makes a frame round the logo, named for what they use tldraw for, and the welcomer sticks “Welcome to tldraw” over its corner. Then the puller throws the canvas off with the hand tool, and your pointer drags the split-view divider back to the middle, where the loop starts.',
-  variants: ['Pull it in: outro'],
+  variants: ['Pull it in', 'Before the smoothness pass (3b’s timing)'],
   frameName: true,
   draw,
 }

@@ -1,5 +1,5 @@
 import { clamp, cursor, lerp, toolCentre, TOOL, uiScale, type Box, type Ctx, type Env } from './kit'
-import { aim, at, drift, press, type AimOptions, type Move, type P } from './hand'
+import { aim, at, drift, minJerk, press, type AimOptions, type Move, type P } from './hand'
 import { tldrawUse } from './brands'
 import { frameShape, hintOutline, selectionBox } from './tl-shapes'
 import { OUT } from './directions/notes'
@@ -236,8 +236,12 @@ export function person(i: number, start: P, from: number, ...beats: Beat[]): Par
   return { i, start, from, until, moves, presses, drift: spells, waves }
 }
 
+/** How long a resting hand takes to settle back onto its spot before its next beat (task 3c): the drift
+ * dies away instead of stopping dead, so the beat starts from the spot without a jump (it was up to ~4 px). */
+const SETTLE_OUT = 250
+
 /** Where a person's pointer is at `ms` (null while they're not on the screen): on the move under way, or
- * the last one done, drifting when at rest. `S` is the cursors' size. */
+ * the last one done, drifting when at rest, and settling before their next beat. `S` is the cursors' size. */
 export function where(part: Part, ms: number, S: number): P | null {
   if (ms < part.from || ms >= part.until) return null
   let p: P = part.start
@@ -254,17 +258,20 @@ export function where(part: Part, ms: number, S: number): P | null {
   for (const s of part.drift) {
     if (ms >= s.since && ms < s.until) {
       const d = drift(ms, s.since, part.i, S)
-      return [p[0] + d[0], p[1] + d[1]]
+      const k = s.until === Infinity ? 1 : minJerk((s.until - ms) / SETTLE_OUT)
+      return [p[0] + d[0] * k, p[1] + d[1] * k]
     }
   }
   return p
 }
 
-/** How far a wave has the cursor off its spot at `ms`: 2.5 quick shakes, mostly sideways, dying away. */
+/** How far a wave has the cursor off its spot at `ms`: 2.5 quick shakes, mostly sideways, dying away.
+ * It builds up over its first ~100 ms, as a hand starts a shake from rest (task 3c: it used to start at
+ * full speed, and 2 px down in one frame). */
 function shake(ms: number, w: Wave, S: number): P {
   const f = clamp((ms - w.at) / w.dur)
   if (f <= 0 || f >= 1) return [0, 0]
-  const amp = (1 - f) * (1 - f) * 10 * S
+  const amp = minJerk(f / 0.15) * (1 - f) * (1 - f) * 12 * S
   return [Math.sin(f * Math.PI * 2 * 2.5) * amp, Math.sin(f * Math.PI * 2 * 2.5 + 0.6) * amp * 0.25]
 }
 
