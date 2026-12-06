@@ -26,6 +26,8 @@ export interface IdeaEnv {
 
 export interface Idea {
   id: string
+  /** Its number across the quill session (ideas 1 and 2 are dropped and off the page). */
+  num?: number
   title: string
   /** Sakshi's words, from the board or the session. */
   note: string

@@ -2,8 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { prepareLogo, type PreparedLogo } from '../lib/logo'
 import { SAMPLE_LOGOS } from '../lib/samples'
 import { FPS } from '../lib/types'
-import { canvasful } from './canvasful'
-import { guides } from './guides'
+import { light } from './light'
 import { LOOP, knobDefaults, multiValue, type Idea, type IdeaEnv, type Knob, type KnobValues } from './idea'
 import '../lab/lab.css'
 import './ideas.css'
@@ -16,7 +15,8 @@ import './ideas.css'
  * sets `body[data-ready]` once fonts and the logo are in, for headless Chrome.
  */
 
-const IDEAS: Idea[] = [guides, canvasful]
+// Ideas 1 (guides.ts) and 2 (canvasful.ts) are dropped: off the page, their code kept.
+const IDEAS: Idea[] = [light]
 
 const FORMATS = [
   { id: 'landscape', label: '16:9', w: 1920, h: 1080 },
@@ -58,7 +58,7 @@ function loadFonts(): Promise<{ neue: boolean }> {
     }
   })
   const google = sheet.then(() =>
-    Promise.all(["600 20px 'Shantell Sans'", '400 20px Inter', '500 20px Inter', '600 20px Inter', "400 20px 'IBM Plex Mono'", "500 20px 'IBM Plex Mono'"].map((f) => document.fonts.load(f).catch(() => null))),
+    Promise.all(["400 20px 'Shantell Sans'", "600 20px 'Shantell Sans'", '400 20px Inter', '500 20px Inter', '600 20px Inter', "400 20px 'IBM Plex Mono'", "500 20px 'IBM Plex Mono'"].map((f) => document.fonts.load(f).catch(() => null))),
   )
   const neue = Promise.all(
     NEUE_HAAS.map(async ([file, weight]) => {
@@ -212,7 +212,7 @@ export function IdeasPage() {
                   setKnobs(knobDefaults(d))
                 }}
               >
-                <span className="num">{String(i + 1).padStart(2, '0')}</span>
+                <span className="num">{String(d.num ?? i + 1).padStart(2, '0')}</span>
                 <span className="txt">
                   <span className="title">{d.title}</span>
                   <span className="note">“{d.note}”</span>
