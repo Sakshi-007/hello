@@ -1,4 +1,4 @@
-import { clamp, cursor, fitLogo, lerp, madeWith, makeCanvas, ctx2d, memo, rng, roundRect, smooth, stylePanel, tlIcon, toolbar, toolCentre, TOOL, TL, tweak, uiScale, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
+import { clamp, cursor, lerp, madeWith, makeCanvas, ctx2d, memo, rng, roundRect, smooth, stylePanel, tlIcon, toolbar, toolCentre, TOOL, TL, tweak, uiScale, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
 import { aim, at, drift, press, type P } from '../hand'
 import { tldrawUse } from '../brands'
 import { frameShape, hintOutline, selectionBox } from '../tl-shapes'
@@ -111,6 +111,9 @@ const TWEAKS: Tweak[] = [
   { group: 'Timing', id: 'open', label: 'Snap open', min: 300, max: 1500, step: 25, value: 650, unit: 'ms' }, // the spring's response (was 450)
   { group: 'Timing', id: 'close', label: 'Close to frame 7', min: 200, max: 2000, step: 25, value: 550, unit: 'ms' }, // the spring's response (was ~2000)
   { group: 'Timing', id: 'hold7', label: 'Frame 7 stay (at most what’s left)', min: 0, max: 2500, step: 50, value: 2500, unit: 'ms' },
+  // Her rule (6 Dec): every logo Google's height, long ones wider. The slider tries the textbook
+  // alternative on the long ones: 100 = same height (hers), 50 = same area (they get shorter).
+  { group: 'Logo size', id: 'long', label: 'Long logos: 100 = same height, 50 = same area', min: 50, max: 100, step: 5, value: 100, unit: '' },
 ]
 
 /** The last snap, from frame 7 onto the mark (unchanged: she didn't ask). */
@@ -390,6 +393,35 @@ function zoomTab(ctx: Ctx, b: Box, k: number) {
   })
 }
 
+/* ---------------------------------------------------------------- the logo's size */
+
+/** Google's wordmark, its inked box (2031 x 670 when the file is drawn 2048 wide): the shape every logo's height is set by. */
+const GOOGLE = 3.03
+/** Every sample logo used to come out this wide (of the half screen): the size she liked, Replit 532 px at 1920. */
+const WIDTH0 = 0.555
+
+/**
+ * Her rule (6 Dec): "the height of every logo can stay fixed unless there is a very tiny logo, in which
+ * case you can adjust", and Walter P Moore keeps the size she liked (at Google's height it would look tiny).
+ *
+ * Measured in the old fit: every sample hit the same width cap, so they were all as wide as each other and
+ * a long logo (Playground, 5.2 to 1) came out barely half as tall as a short one (Walter P Moore, 2.9 to 1).
+ * Now, by its shape r (width over height), with Google's (3.03) as the line:
+ * - Longer than Google: it keeps Google's height and grows wider (`long` = 1, her rule). Below 1 it's Nick
+ *   Sherman's proportional sizing, width = base x r^s: 0.5 is "same area", where a long logo gets a bit shorter.
+ * - Shorter than Google (stacked, or an icon over words, like Walter P Moore): same area as Google, so it
+ *   comes out a little taller rather than tiny, as before.
+ * - Only when it would push the frame past the screen does it shrink (9:16 is the narrow one), and never taller
+ *   than 40% of its half of the screen.
+ */
+function logoSize(r: number, half: { w: number; h: number }, maxW: number, long: number): { w: number; h: number } {
+  const w0 = WIDTH0 * half.w
+  const w = r >= GOOGLE ? w0 * Math.pow(r / GOOGLE, long) : w0 * Math.sqrt(r / GOOGLE)
+  const h = w / r
+  const k = Math.min(1, maxW / w, (0.4 * half.h) / h)
+  return { w: w * k, h: h * k }
+}
+
 /* ---------------------------------------------------------------- the plan */
 
 function plan(ctx: Ctx, W: number, H: number, env: Env) {
@@ -409,10 +441,12 @@ function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const CROSS1 = crossing(OPEN)
   const DOCK_UP = SNAP1 + CROSS1 - DOCK_UP_EARLY
 
-  // The logo: Pull it in's fit to half the screen, capped at her frame's size (Replit 532 px
-  // wide at 1920, where Pull it in would give it 634).
+  // The logo (her note, 6 Dec: "for Playground the logo is becoming smaller, we don't want that";
+  // make the frame wider, not taller). Every logo now gets Google's height; a longer one keeps it and
+  // grows wider, and the frame widens with it. See logoSize().
   const half = land ? { w: W / 2, h: H } : { w: W, h: H / 2 }
-  const { w: lw, h: lh } = env.logo ? fitLogo(env.logo, half.w, half.h, 0.46, 0.555, 0.4) : { w: 0, h: 0 }
+  const sidesMin = 0.06 * m // the frame's side padding never goes below this; past it the logo shrinks
+  const { w: lw, h: lh } = env.logo ? logoSize(env.logo.width / env.logo.height, half, W * 0.86 - 2 * sidesMin, tweak(env, TWEAKS, 'long') / 100) : { w: 0, h: 0 }
 
   // The mark, and the box the selection starts on (the tile less the selection's own edge).
   const T = (106 / 1080) * m
@@ -445,7 +479,7 @@ function plan(ctx: Ctx, W: number, H: number, env: Env) {
   let pl = 0.169 * m
   let pt = 0.178 * m
   const room = W * 0.86 - lw
-  if (2 * pl > room) pl = Math.max(0.15 * pl, room / 2)
+  if (2 * pl > room) pl = Math.max(sidesMin, room / 2)
   const pbMin = hy + up + gap
   let pb = Math.max(pt, pbMin)
   const avail = floor - topUI - 30 * u
