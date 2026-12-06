@@ -22,9 +22,9 @@ import { BROWSER, browserBar, crossing, drawer, semicolonPath, spring, topBar, z
  *   1.6 s  3 x 2 at 200 px: a photo joins (her land-06, a stand-in: see PHOTO), and the partner's tile
  *          stretches to 2 x 1.
  *   2.6 s  the partner's tile moves to the middle and becomes the canvas (16:9, 620 px, corners 20),
- *          two tiles each side, their wordmark sliding to where the canvas will show it. As one cursor
- *          (Mei) brings "Welcome to tldraw" in from outside the tile, it cuts (one frame, no transition)
- *          to tldraw's canvas with their logo black. No frame, no interface yet (her story).
+ *          two tiles each side, their wordmark sliding to where the canvas will show it. One cursor
+ *          (Mei) carries "Welcome to tldraw" in across their colour; as she lets go it cuts (one frame,
+ *          no transition) to tldraw's canvas with their logo black. No frame, no interface yet (her story).
  *   4.6 s  Mei's click as she steps off sets off the zoom: the canvas scales up to the full screen
  *          ("they were on a canvas all this time"), the tiles ride off past the edges, tldraw.com's
  *          interface comes in on the window's edges and the toolbar comes up. Then more people come in
@@ -283,9 +283,11 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   people.unshift({ part: mei, who: who[1] })
   const M: Making = { L, frame, sticker: { beat: st, by: who[1] }, people }
   // The cut (her note, 6 Dec night): their wordmark, white on their colour, stays in their tile until
-  // "Welcome to tldraw" pops up (Mei and the sticker come into the tile together); then, in one frame,
-  // it's tldraw's canvas with their logo black. No transition.
-  const CUT = T_MEI
+  // "Welcome to tldraw" is stuck on; then, in one frame, it's tldraw's canvas with their logo black. No
+  // transition. Mei carries the sticker in across their colour and the cut is her letting go: the cut
+  // has a cause on screen. (First try: the cut as she came in, at 2.8 s, while the tile was still
+  // settling and only a sliver of the sticker showed, which didn't read.)
+  const CUT = st.released
   return { L, u, m, S, C, wide, ST, canvasW, canvasH, F, c0, M, carries, who, ZOOM, CUT }
 }
 
@@ -406,6 +408,21 @@ function wordmark(ctx: Ctx, G: Plan, env: Env, b: Box & { r: number }, ms: numbe
   ctx.restore()
 }
 
+/** Before the cut: Mei and the sticker in her hand, over their colour, seen as the canvas will be. */
+function inHand(ctx: Ctx, G: Plan, ms: number, win: Box, r: number, c: number, F: P) {
+  const mei = G.M.people.find((p) => p.who === G.who[1])
+  if (!mei || ms < mei.part.from) return
+  ctx.save()
+  rr(ctx, win, r)
+  ctx.clip()
+  ctx.translate(win.x + win.w / 2, win.y + win.h / 2)
+  ctx.scale(c, c)
+  ctx.translate(-F[0], -F[1])
+  drawOver(ctx, G.M, ms)
+  drawPlayer(ctx, mei, ms, G.L.S)
+  ctx.restore()
+}
+
 /** tldraw.com's interface on the window's edges, at scale `k`; the toolbar's bottom at `dockY`. */
 function chrome(ctx: Ctx, G: Plan, wb: Box, k: number, dockY: number, alpha: number) {
   if (alpha <= 0) return
@@ -469,7 +486,10 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
       ctx.restore()
       // The canvas: c0 in the tile (drifting in with the grid), to 1 as it fills the screen; geometric, like the window.
       const cT = G.c0 * P
-      if (!isCanvas) return wordmark(ctx, G, env, pb, ms, cT, brand)
+      if (!isCanvas) {
+        wordmark(ctx, G, env, pb, ms, cT, brand)
+        return inHand(ctx, G, ms, pb, pb.r, cT, G.F)
+      }
       const c = cT * Math.pow(1 / cT, s)
       const Fs: P = [lerp(G.F[0], C[0], s), lerp(G.F[1], C[1], s)]
       making(ctx, G, ms, env, pb, pb.r, c, Fs, 1)
