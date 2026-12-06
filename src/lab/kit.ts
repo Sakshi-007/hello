@@ -26,6 +26,11 @@ export interface Env {
   photo: HTMLImageElement | null
   /** Draw only these layers, on a transparent frame (a direction that supports it): for exporting pieces. */
   layers?: string[]
+  /**
+   * What the customer uses tldraw for, as marketing types it (the name on Snap open's frame).
+   * Missing = the researched one for a sample logo (brands.ts tldrawUse), else tldraw's "Frame".
+   */
+  frame?: string
   /** The lab's sliders for this direction, by tweak id (missing = the tweak's default). */
   tweaks?: Record<string, number>
 }
@@ -65,6 +70,8 @@ export interface Direction {
   shortlisted?: boolean
   /** Sliders the lab shows under the player, read back through env.tweaks. */
   tweaks?: Tweak[]
+  /** The lab shows a "Frame name" field (what the customer uses tldraw for), read back through env.frame. */
+  frameName?: boolean
   draw(ctx: Ctx, W: number, H: number, p: number, env: Env): void
 }
 

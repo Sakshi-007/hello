@@ -581,6 +581,78 @@ export function collaboratorOutline(ctx: Ctx, path: Path2D, color: string, ui: n
   ctx.restore()
 }
 
+/*
+ * tldraw's frame (5.7.0, default options: showColors off), from
+ *   shapes/frame/FrameShapeUtil.tsx, frameHelpers.ts, components/FrameHeading.tsx,
+ *   tldraw.css "Frame shape", ThemeManager/defaultThemes.ts (light, 'black').
+ * The body: white, a 1px #717171 border, 1px ON SCREEN whatever the zoom
+ * (stroke-width: 1px × --tl-scale), drawn on a rect 1px bigger than the frame and
+ * moved back half a pixel, so the line sits just outside the frame's box.
+ * The heading: the name in Inter 12px, black, above the top-left corner; its box
+ * (24px tall, 4px above the frame, radius 4) is negativeSpace #f9fafb, the canvas
+ * colour, so it doesn't show; it starts 7px left of the frame, the text 6px into it.
+ * Like the border, it stays 12px on screen at any zoom (scale min(1/zoom, 3.5)).
+ * It truncates with an ellipsis past the frame's width + 16px. An empty name reads "Frame".
+ * While the person making it drags (FrameShapeUtil's isCreating, tl-frame__creating):
+ * no fill, the border in the selection blue, and no heading.
+ */
+export const FRAME = { fill: '#ffffff', stroke: '#717171', text: '#000000', heading: '#f9fafb' }
+
+/** The frame's heading text (the name, or tldraw's "Frame" when it has none). */
+export const frameTitle = (name: string) => (name.trim() ? name : 'Frame')
+
+/** A tldraw frame on screen at (x, y, w, h); `ui` = screen pixels per CSS pixel. */
+export function frameShape(ctx: Ctx, x: number, y: number, w: number, h: number, ui: number, name: string, creating = false) {
+  ctx.save()
+  if (!creating) {
+    ctx.fillStyle = FRAME.fill
+    ctx.fillRect(x, y, w, h)
+  }
+  ctx.strokeStyle = creating ? TLC.selection : FRAME.stroke
+  ctx.lineWidth = ui
+  ctx.strokeRect(x - ui / 2, y - ui / 2, w + ui, h + ui)
+  ctx.restore()
+  if (!creating) frameHeading(ctx, x, y, w, ui, name)
+}
+
+/** The frame's name above its top-left corner, as FrameHeading draws it. */
+export function frameHeading(ctx: Ctx, x: number, y: number, w: number, ui: number, name: string) {
+  ctx.save()
+  ctx.font = `400 ${12 * ui}px Inter, sans-serif`
+  let text = frameTitle(name)
+  const maxText = w + 16 * ui - 12 * ui // .tl-frame-heading max-width, less the label's padding
+  if (ctx.measureText(text).width > maxText) {
+    while (text.length > 1 && ctx.measureText(text + '…').width > maxText) text = text.slice(0, -1)
+    text = text.trimEnd() + '…'
+  }
+  const tw = ctx.measureText(text).width
+  const bx = x - 7 * ui
+  const bw = Math.max(32 * ui, tw + 12 * ui)
+  ctx.fillStyle = FRAME.heading
+  ctx.beginPath()
+  ctx.roundRect(bx, y - 28 * ui, bw, 24 * ui, 4 * ui)
+  ctx.fill()
+  ctx.fillStyle = FRAME.text
+  ctx.textBaseline = 'middle'
+  ctx.textAlign = 'left'
+  ctx.fillText(text, bx + 6 * ui, y - 16 * ui)
+  ctx.restore()
+}
+
+/**
+ * What tldraw shows on shapes a frame being drawn would take in (Resizing.ts
+ * updateEnclosureHints → ShapeIndicatorOverlayUtil): their outline in the selection
+ * blue, 2px on screen (hintedLineWidth; the selection's is 1.5).
+ */
+export function hintOutline(ctx: Ctx, x: number, y: number, w: number, h: number, ui: number) {
+  ctx.save()
+  ctx.strokeStyle = TLC.selection
+  ctx.lineWidth = 2 * ui
+  ctx.lineJoin = 'round'
+  ctx.strokeRect(x, y, w, h)
+  ctx.restore()
+}
+
 /** tldraw's laser trail: red at 70%, 4px on screen whatever the zoom, no taper. */
 export function laserTrail(ctx: Ctx, pts: [number, number][], ui: number) {
   if (pts.length < 2) return

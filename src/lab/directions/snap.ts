@@ -1,7 +1,7 @@
 import { clamp, cursor, fitLogo, lerp, logoAt, madeWith, makeCanvas, ctx2d, memo, rng, roundRect, smooth, stylePanel, tlIcon, toolbar, toolCentre, TOOL, TL, tweak, uiScale, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
 import { aim, at, drift, press, type P } from '../hand'
-import { brandColour } from '../brands'
-import { geoShape, nearestTl } from '../tl-shapes'
+import { tldrawUse } from '../brands'
+import { frameShape, hintOutline, selectionBox } from '../tl-shapes'
 import { OUT } from './notes'
 import { crew } from './split'
 import { becoming, SETTLE, HOLD, ST, sticker, stickerSize, theirSelection } from './split-pull'
@@ -60,6 +60,17 @@ import { becoming, SETTLE, HOLD, ST, sticker, stickerSize, theirSelection } from
  * in from outside). Now: the selection IS the window's edge in every frame while it moves (checked at
  * 10 ms steps in all three formats), and its handles leave only once the window is full; frame 7 is
  * cropped round the rectangle, the sticker and Mei with a margin; and the timing has three sliders.
+ *
+ * Her note on the rectangle (6 Dec): make it a REAL tldraw frame, "people know the UX of making a
+ * frame". Kofi drags one round the logo, drawn from tldraw 5.7.0's frame (tl-shapes frameShape): while
+ * he drags, its blue outline and no fill, the logo outlined in blue as it comes wholly inside; when
+ * he lets go, white with its grey border and its name, selected with handles until he deselects. The
+ * name is what that customer uses tldraw for (brands.ts tldrawUse, every one with a source; else
+ * tldraw's "Frame"), typed in the lab's "Frame name" field; it appears already named (her call: no
+ * renaming on camera; a liberty). The making is shown as the person making it sees it (the blue
+ * outline, the hint and the handles are his screen's); everyone else on the board would only see the
+ * frame and his coloured outline. A frame clips its children, so the sticker now lands inside its
+ * lower-right corner (on the corner it would be cut in half), and frame 7 holds the frame's name too.
  *
  * Motion: the window is a sum of three legs, each from rest: the snap open (Apple-style spring,
  * bounce 0.2, ~1.5% overshoot; response 650 ms, a slider, was 450), the close to frame 7 on Mei's
@@ -401,53 +412,77 @@ function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const inner = T - 2 * 4 * u
   const B4: Box = { x: W / 2 - inner / 2, y: H / 2 - inner / 2, w: inner, h: inner }
 
-  // The rectangle round the logo: her frame 6's padding (161 / 203 left and right, 198 / 187 top
-  // and bottom at 1080), evened out so the logo sits in its middle; centred between tldraw.com's
-  // top bar and the toolbar's tray, so the sticker clears the tray.
+  // The frame round the logo (her note, 6 Dec: a real tldraw frame, not the hatched rectangle):
+  // her frame 6's padding (161 / 203 left and right, 198 / 187 top and bottom at 1080), evened out
+  // so the logo sits in its middle. "Welcome to tldraw" lands INSIDE it, in its lower-right corner:
+  // tldraw clips whatever hangs over a frame's edge (a shape dropped on a frame becomes its child),
+  // so on the corner, as the rectangle had it, half the sticker would be cut off. The bottom
+  // padding grows if the tilted sticker needs more room under the logo. The whole frame is centred
+  // between tldraw.com's top bar (plus the frame's name above it) and the toolbar's tray.
   const st = stickerSize(ctx)
   const objW = st.w * z
   const objH = st.h * z + objW * Math.abs(Math.sin(ST.tilt))
-  const topUI = (BROWSER.h + 46) * uf
-  const trayTop = H - (8 + 48 + 42) * ud
-  let pl = 0.169 * m
-  let pt = 0.178 * m
-  const room = W * 0.86 - lw
-  if (2 * pl > room) pl = Math.max(0.15 * pl, room / 2)
-  const floor = trayTop - 16 * ud - objH / 2
-  let cy = (topUI + trayTop) / 2
-  if (cy + lh / 2 + pt > floor) {
-    const k = Math.max(0.3, (floor - topUI - 30 * u - lh) / (2 * pt))
-    pt *= k
-    cy = Math.min(cy, floor - pt - lh / 2)
-  }
-  const logo: Box = { x: W / 2 - lw / 2, y: cy - lh / 2, w: lw, h: lh }
-  const box: Box = { x: logo.x - pl, y: logo.y - pt, w: lw + 2 * pl, h: lh + 2 * pt }
-  const objMid = box.y + box.h
-  // The stuck sticker's reach from its centre, tilted (and its shadow below it).
+  // The stuck sticker's reach from its centre, tilted.
   const sw = st.w * z
   const sh = st.h * z
   const hx = (sw / 2) * Math.cos(ST.tilt) + (sh / 2) * Math.abs(Math.sin(ST.tilt))
   const hy = (sw / 2) * Math.abs(Math.sin(ST.tilt)) + (sh / 2) * Math.cos(ST.tilt)
+  const inset = 0.03 * m // the sticker's tilted corners clear the frame's edges by this much
+  const gap = 0.025 * m // and the logo by this much
+  const topUI = (BROWSER.h + 46) * uf + 28 * uf // tldraw.com's bars, and the frame's name above it
+  const trayTop = H - (8 + 48 + 42) * ud
+  const floor = trayTop - 16 * ud // the frame's bottom edge clears the toolbar's tray
+  let pl = 0.169 * m
+  let pt = 0.178 * m
+  const room = W * 0.86 - lw
+  if (2 * pl > room) pl = Math.max(0.15 * pl, room / 2)
+  pl = Math.max(pl, (2 * hx + 2 * inset - lw) / 2) // wide enough for the sticker
+  const pbMin = 2 * hy + inset + gap
+  let pb = Math.max(pt, pbMin)
+  const avail = floor - topUI - 30 * u
+  if (pt + lh + pb > avail) {
+    // Too tall: the top padding gives first (down to 30% of hers), then the bottom (down to the sticker's room).
+    pt = Math.max(0.3 * pt, avail - lh - pb)
+    pb = Math.max(pbMin, avail - lh - pt)
+  }
+  const fh = pt + lh + pb
+  const fy = clamp((topUI + floor) / 2 - fh / 2, topUI + 30 * u, floor - fh)
+  const logo: Box = { x: W / 2 - lw / 2, y: fy + pt, w: lw, h: lh }
+  const box: Box = { x: logo.x - pl, y: fy, w: lw + 2 * pl, h: fh }
+  // The sticker's centre, in the frame's lower-right corner.
+  const objX = box.x + box.w - inset - hx
+  const objMid = box.y + box.h - inset - hy
   // Frame 7 is at most this much of the screen, with this margin round what it shows.
   const CAP7 = 0.94
   const margin = 0.03 * m
-  // On the rectangle's corner, kept clear of the screen's edge, and of frame 7's (in 9:16 the
-  // rectangle is most of the width, so the sticker would hang past any crop of the screen's shape).
-  const objX = Math.min(box.x + box.w - 0.36 * objW, W - 24 * u - objW / 2, W / 2 + (CAP7 * W) / 2 - margin - hx)
+  const name = env.frame ?? tldrawUse(env.name)
 
   const full: Box = { x: 0, y: 0, w: W, h: H }
 
-  // The window in frame 7: the screen's shape, round the rectangle AND the sticker with a margin
-  // (her note, 6 Dec: "Welcome to tldraw" must be clearly in it; with Google's wide wordmark it was
-  // cropped out). Hers was 906 at 1920, as wide as the rectangle, which left no room for the sticker.
+  // The window in frame 7: the screen's shape, round the frame (its name too) and the sticker with a
+  // margin (her note, 6 Dec: "Welcome to tldraw" must be clearly in it; with Google's wide wordmark it
+  // was cropped out). Hers was 906 at 1920, as wide as the rectangle, which left no room for the sticker.
   // Centred across the screen, as hers; up and down, on what it shows, so the margins match.
   // Mei rests just under the sticker after her click, so her cursor and name tag (and their idle
   // drift) are in it too, rather than cut off by its bottom edge.
   const meiRestAt: P = [objX - objW / 2 + objW * 0.68, objMid + objH / 2 + 2 * S]
   const meiReach = { x: meiRestAt[0] + 64 * S, y: meiRestAt[1] + 41 * S }
-  const top = Math.min(box.y, objMid - hy) - margin
-  const bot = Math.max(box.y + box.h, objMid + hy + 6 * z, meiReach.y) + margin
-  const halfW = Math.max(W / 2 - (box.x - margin), Math.max(box.x + box.w, objX + hx, meiReach.x) + margin - W / 2)
+  // Kofi rests under the left of the logo (her frame 6), clear of the sticker. Where the sticker
+  // leaves him no room beside it (the square's frame is narrow, so the sticker spans most of it),
+  // he rests just under the frame's bottom-left corner instead.
+  const tagW = 64 * S
+  const tagH = 41 * S
+  const stL = objX - hx
+  const stT = objMid - hy
+  let kofiRestAt: P = [logo.x + lw * 0.18, logo.y + lh + pb * 0.3]
+  if (kofiRestAt[0] + tagW > stL - 0.01 * m && kofiRestAt[1] + tagH > stT - 0.01 * m && kofiRestAt[1] < objMid + hy) {
+    const x = stL - 0.01 * m - tagW
+    kofiRestAt = x >= box.x + 0.02 * m ? [Math.min(kofiRestAt[0], x), kofiRestAt[1]] : [kofiRestAt[0], box.y + box.h + 0.02 * m]
+  }
+  const kofiReach = { x: kofiRestAt[0] + tagW, y: kofiRestAt[1] + tagH }
+  const top = box.y - 28 * uf - margin // the frame's name sits above it
+  const bot = Math.max(box.y + box.h, objMid + hy + 6 * z, meiReach.y, kofiReach.y) + margin
+  const halfW = Math.max(W / 2 - (box.x - margin), Math.max(box.x + box.w, objX + hx, meiReach.x, kofiReach.x) + margin - W / 2)
   const w7 = Math.min(CAP7 * W, Math.max(2 * halfW, ((bot - top) * W) / H))
   const h7 = (w7 * H) / W
   const y7 = clamp((top + bot) / 2 - h7 / 2, ((1 - CAP7) / 2) * H, H - ((1 - CAP7) / 2) * H - h7)
@@ -464,8 +499,8 @@ function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const rdrag = aim(corner, [box.x + box.w, box.y + box.h], kofiPress + HOLD, { width: box.h / 3, drag: true, short: -0.025, side: 0.012, bow: 0.05 })
   const release = rdrag.t1 + 70
   const esc = release + 870
-  // Then he moves off to rest under the left of the logo (her frame 6).
-  const kofiRest = aim([box.x + box.w, box.y + box.h], [logo.x + lw * 0.18, logo.y + lh + (box.y + box.h - logo.y - lh) * 0.3], release + 150, { width: 40 * S, short: 0.05, bow: -0.06 })
+  // Then he moves off to rest under the left of the logo (her frame 6), clear of where the sticker lands.
+  const kofiRest = aim([box.x + box.w, box.y + box.h], kofiRestAt, release + 150, { width: 40 * S, short: 0.05, bow: -0.06 })
 
   // Noor: already by the logo's top right when the window opens (her frame 5).
   const noor: P = [W / 2 + lw * 0.28, logo.y - 42 * S]
@@ -500,7 +535,7 @@ function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const R3 = tweak(env, TWEAKS, 'close')
   const SNAP3 = Math.min(Math.max(meiDeselect, SNAP4 - tweak(env, TWEAKS, 'hold7') - settled(R3)), SNAP4 - 300)
 
-  return { u, land, uf, ud, S, z, lw, lh, T, tile, B4, C7, full, logo, box, objW, objMid, objX, dockBelow, bottom, CUT, SNAP1, DOCK_UP, corner, kofiPress, rdrag, release, esc, kofiRest, noor, held, toBtn, meiPress, dropAt, drop, released, meiRest, meiDeselect, SNAP3, SNAP4, R3, OPEN, CROSS1 }
+  return { u, land, uf, ud, S, z, lw, lh, T, tile, B4, C7, full, logo, box, name, objW, objMid, objX, dockBelow, bottom, CUT, SNAP1, DOCK_UP, corner, kofiPress, rdrag, release, esc, kofiRest, noor, held, toBtn, meiPress, dropAt, drop, released, meiRest, meiDeselect, SNAP3, SNAP4, R3, OPEN, CROSS1 }
 }
 
 /* ---------------------------------------------------------------- drawing */
@@ -568,28 +603,52 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
   ctx.fillRect(wb.x, wb.y, wb.w, wb.h)
 
   // The canvas: nothing on it scales or moves with the window.
-  const rectCol = nearestTl(brandColour(env))
-  if (ms >= G.kofiPress + HOLD) {
-    const h = at(G.rdrag, ms)
+  // Kofi makes a tldraw FRAME round the logo (her note, 6 Dec: "people know the UX of making a
+  // frame"), and it's shown the way the person making one sees it: while he drags, only its outline
+  // in the selection blue, no fill, no name (FrameShapeUtil's isCreating), and the logo, once it's
+  // wholly inside, outlined in blue as the shape it will take in; when he lets go it's a frame (white,
+  // its grey border, its name above), the logo is its child, and it stays selected with handles
+  // until he deselects. Its name appears already (her call, 6 Dec: no renaming on camera).
+  const kofiDown = ms >= G.kofiPress + HOLD
+  const fb: Box | null = (() => {
+    if (!kofiDown) return null
+    const h = at(G.rdrag, Math.min(ms, G.release))
     const b: Box = { x: Math.min(G.corner[0], h[0]), y: Math.min(G.corner[1], h[1]), w: Math.abs(h[0] - G.corner[0]), h: Math.abs(h[1] - G.corner[1]) }
-    if (b.w > 1 && b.h > 1) {
-      geoShape(ctx, b.x, b.y, b.w, b.h, z, { geo: 'rectangle', dash: 'solid', fill: 'pattern', size: 's', color: rectCol, seed: 7 })
-      if (ms < G.esc) theirSelection(ctx, b, S, kofi.color)
-    }
+    return b.w > 1 && b.h > 1 ? b : null
+  })()
+  const made = fb !== null && ms >= G.release
+  const inFrame = (c: Ctx, f: () => void) => {
+    // A frame's children are clipped to it.
+    if (!made || !fb) return f()
+    c.save()
+    c.beginPath()
+    c.rect(fb.x, fb.y, fb.w, fb.h)
+    c.clip()
+    f()
+    c.restore()
   }
-  if (env.logo) ctx.drawImage(logoAt(env.logo, G.lw, G.lh), G.logo.x, G.logo.y, G.lw, G.lh)
+  if (made && fb) frameShape(ctx, fb.x, fb.y, fb.w, fb.h, uf, G.name)
+  if (env.logo) inFrame(ctx, () => ctx.drawImage(logoAt(env.logo!, G.lw, G.lh), G.logo.x, G.logo.y, G.lw, G.lh))
+  if (fb && !made) {
+    frameShape(ctx, fb.x, fb.y, fb.w, fb.h, uf, G.name, true)
+    const L = G.logo
+    if (fb.x <= L.x && fb.y <= L.y && fb.x + fb.w >= L.x + L.w && fb.y + fb.h >= L.y + L.h) hintOutline(ctx, L.x, L.y, L.w, L.h, uf)
+  }
 
-  // The sticker, once it's down on the canvas.
+  // The sticker, once it's down: in the frame, so it's the frame's child too.
   if (ms >= G.released) {
     const h = at(G.drop, Infinity)
     const lift = 1 - OUT(win(ms, G.released, 320))
     const c: P = [h[0] - G.held[0], h[1] - G.held[1]]
-    sticker(ctx, c[0], c[1], z * lerp(1, 1.035, lift), lift)
+    inFrame(ctx, () => sticker(ctx, c[0], c[1], z * lerp(1, 1.035, lift), lift))
     if (ms < G.meiDeselect) {
       const sh = stickerSize(ctx).h * z
       theirSelection(ctx, { x: c[0] - G.objW / 2, y: c[1] - sh / 2, w: G.objW, h: sh }, S, mei.color, ST.tilt)
     }
   }
+
+  // Kofi's frame, selected, from when he lets go until he deselects: tldraw's selection, over the shapes.
+  if (made && fb && ms < G.esc) selectionBox(ctx, fb.x, fb.y, fb.w, fb.h, uf)
 
   // Collaborators' cursors, over the shapes and under the interface.
   {
@@ -668,11 +727,22 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
   if (ms >= DOCK_UP) toolbar(ctx, W / 2, dockBottom, dockScale, TOOL.select, 1, false, { hover, pressed })
 
   // The sticker in Mei's hand comes up out of the toolbar, growing from the button's size.
+  // Once her pointer has been over the frame for tldraw's drag-and-drop lag (60 ms, DragAndDropManager),
+  // the frame takes the sticker in, and clips it: it slides into the frame across its bottom edge.
   if (ms >= G.dropAt && ms < G.released) {
     const grow = OUT(win(ms, G.dropAt, 200))
     const h = at(G.drop, ms)
     const kk = lerp(0.12, 1, grow)
+    const over = (q: P) => !!fb && q[0] > fb.x && q[0] < fb.x + fb.w && q[1] > fb.y && q[1] < fb.y + fb.h
+    const taken = made && fb && over(h) && over(at(G.drop, ms - 60))
+    ctx.save()
+    if (taken && fb) {
+      ctx.beginPath()
+      ctx.rect(fb.x, fb.y, fb.w, fb.h)
+      ctx.clip()
+    }
     sticker(ctx, h[0] - G.held[0] * kk, h[1] - G.held[1] * kk, z * 1.035 * kk, 1)
+    ctx.restore()
   }
   if (mp) {
     // In tldraw's window, like everyone else: she comes in from the right as the window reaches it.
@@ -689,9 +759,10 @@ export const snap: Direction = {
   id: 'snap',
   title: 'Snap open: the mark becomes the canvas',
   note: 'her Figma choreography (6 Dec): cuts of the mark, then one snap open into tldraw, full screen',
-  idea: 'tldraw’s mark cuts through three colourways, gets selected, and snaps open, in one go, into a full-screen browser window with their logo on the canvas; the dock comes up, Kofi draws a box round the logo, Mei sticks the welcome on. Her click closes it, smoothly, to the logo on black, selected in blue, and it snaps down onto the white mark, where the loop starts.',
+  idea: 'tldraw’s mark cuts through three colourways, gets selected, and snaps open, in one go, into a full-screen browser window with their logo on the canvas; the dock comes up, Kofi makes a frame round the logo, named for what they use tldraw for, and Mei sticks the welcome inside it. Her click closes it, smoothly, to the logo on black, selected in blue, and it snaps down onto the white mark, where the loop starts.',
   variants: ['Snap open'],
   shortlisted: true, // Sakshi, 6 Dec: replaces the cutout as the third of the three
   tweaks: TWEAKS,
+  frameName: true,
   draw,
 }

@@ -285,3 +285,48 @@
   opacity: 0.4;
   cursor: default;
 }
+
+/* The frame's name (Snap open): a text field above the sliders. */
+.lab-frame-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: #6b6b68;
+}
+.lab-frame-name label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lab-frame-name .name {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #9a9893;
+}
+.lab-frame-name input {
+  font: inherit;
+  font-size: 13px;
+  width: 220px;
+  padding: 4px 8px;
+  border: 1px solid #cfcdc7;
+  border-radius: 5px;
+  color: #1a1a1a;
+  background: #fff;
+}
+.lab-frame-name .reset {
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 10px;
+  border: 1px solid #cfcdc7;
+  border-radius: 5px;
+  background: #fff;
+  cursor: pointer;
+}
+.lab-frame-name .reset:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

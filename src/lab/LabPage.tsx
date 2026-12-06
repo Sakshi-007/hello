@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { prepareLogo, type PreparedLogo } from '../lib/logo'
 import { SAMPLE_LOGOS } from '../lib/samples'
 import { LOOP_SECONDS } from '../lib/types'
+import { tldrawUse } from './brands'
 import { DIRECTIONS } from './directions'
 import { hash, type Direction, type Env, type Tweak } from './kit'
 import './lab.css'
@@ -126,6 +127,8 @@ function readParams() {
     k: Number(q.get('k') ?? 1),
     /** The direction's sliders, as `id:value` pairs (only the ones moved from their defaults). */
     tw: parseTweaks(q.get('tw')),
+    /** The frame's name, as typed (missing = the researched one, or tldraw's "Frame"). */
+    fn: q.get('fn'),
   }
 }
 
@@ -137,6 +140,8 @@ export function LabPage() {
   const [dirId, setDirId] = useState(initial.d)
   const [variant, setVariant] = useState(initial.v)
   const [logoName, setLogoName] = useState(initial.logo)
+  // The frame's name per logo, once someone types one (until then, what that customer is known to use tldraw for).
+  const [frames, setFrames] = useState<Record<string, string>>(() => (initial.fn !== null ? { [initial.logo]: initial.fn } : {}))
   const [formatId, setFormatId] = useState<FormatId>(initial.f)
   const [sheet, setSheet] = useState(initial.sheet)
   const [playing, setPlaying] = useState(initial.t === null)
@@ -155,6 +160,7 @@ export function LabPage() {
   const name = (SAMPLE_LOGOS.find((s) => s.fileName === logoName)?.name ?? 'Acme').replace(/ AI$/, '')
 
   const tweaks = allTweaks[dir.id]
+  const frame = frames[logoName]
   const twParam = formatTweaks(dir.tweaks, tweaks)
   useEffect(() => {
     const q = new URLSearchParams()
@@ -164,8 +170,9 @@ export function LabPage() {
     q.set('f', formatId)
     if (sheet) q.set('sheet', '1')
     if (twParam) q.set('tw', twParam)
+    if (frame !== undefined) q.set('fn', frame)
     history.replaceState(null, '', `${location.pathname}?${q}`)
-  }, [dir.id, v, logoName, formatId, sheet, twParam])
+  }, [dir.id, v, logoName, formatId, sheet, twParam, frame])
 
   useEffect(() => {
     localStorage.setItem(TWEAKS_KEY, JSON.stringify(allTweaks))
@@ -200,7 +207,7 @@ export function LabPage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [dir])
 
-  const env: Omit<Env, 'variant'> = { logo, name, seed: hash(name), photo }
+  const env: Omit<Env, 'variant'> = { logo, name, seed: hash(name), photo, frame }
 
   if (initial.bare) {
     // One frame at full output size, for screenshots and stills (headless Chrome).
@@ -316,6 +323,19 @@ export function LabPage() {
               </div>
               <p className="idea">{dir.idea}</p>
               {dir.combines && <p className="combines">{dir.combines}</p>}
+              {dir.frameName && (
+                <FrameName
+                  value={frame}
+                  known={tldrawUse(name)}
+                  onChange={(t) => setFrames((m) => ({ ...m, [logoName]: t }))}
+                  onReset={() =>
+                    setFrames((m) => {
+                      const { [logoName]: _, ...rest } = m
+                      return rest
+                    })
+                  }
+                />
+              )}
               {dir.tweaks && <Tweaks defs={dir.tweaks} values={tweaks ?? {}} onChange={setTweak} onReset={resetTweaks} />}
             </section>
           </>
@@ -550,6 +570,26 @@ function Tweaks({ defs, values, onChange, onReset }: { defs: Tweak[]; values: Tw
       ))}
       <button className="reset" onClick={onReset} disabled={!moved}>
         Reset all
+      </button>
+    </div>
+  )
+}
+
+/**
+ * The frame's name (Snap open): what the customer uses tldraw for. Marketing knows it from the deal;
+ * for the sample logos it starts as what each one is publicly known to use tldraw for (brands.ts,
+ * with sources), and empty means tldraw's own name for a frame, "Frame".
+ */
+function FrameName({ value, known, onChange, onReset }: { value: string | undefined; known: string; onChange: (t: string) => void; onReset: () => void }) {
+  return (
+    <div className="lab-frame-name">
+      <label>
+        <span className="name">Frame name</span>
+        <input type="text" value={value ?? known} placeholder="Frame" spellCheck={false} onChange={(e) => onChange(e.target.value)} />
+      </label>
+      <span className="hint">What they use tldraw for. Left empty, tldraw calls it “Frame”.</span>
+      <button className="reset" onClick={onReset} disabled={value === undefined}>
+        Reset
       </button>
     </div>
   )
