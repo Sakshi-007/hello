@@ -41,7 +41,15 @@ function useFonts() {
         document.head.appendChild(link)
       }
     })
-    const want = ["400 20px 'Shantell Sans'", "600 20px 'Shantell Sans'", '400 20px Inter', '700 20px Inter', '800 20px Inter', "500 20px 'IBM Plex Mono'", "20px 'Instrument Serif'", "20px 'Archivo Black'"]
+    // Every weight FONTS_URL offers. A weight left out loads only when the canvas first asks for it,
+    // so that first drawing falls back to another font; a still frame (?t=) never redraws to heal it.
+    const want = [
+      ...[400, 600, 700].map((w) => `${w} 20px 'Shantell Sans'`),
+      ...[400, 500, 600, 700, 800].map((w) => `${w} 20px Inter`),
+      ...[400, 500, 600].map((w) => `${w} 20px 'IBM Plex Mono'`),
+      "20px 'Instrument Serif'",
+      "20px 'Archivo Black'",
+    ]
     sheetLoaded
       .then(() => Promise.all(want.map((f) => document.fonts.load(f).catch(() => null))))
       .then(() => document.fonts.ready)
