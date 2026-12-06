@@ -134,6 +134,35 @@
 .stk-btn:active {
   transform: scale(0.97);
 }
+/* The light: sweep or pause, and where it is, left to right. */
+.stk-play {
+  min-width: 44px;
+  text-align: center;
+  flex-shrink: 0;
+}
+.stk-light {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.stk-range {
+  width: 100%;
+  margin: 0;
+  accent-color: #1a1a1a;
+}
+.stk-range:focus-visible {
+  outline: 2px solid #3182ed;
+  outline-offset: 2px;
+}
+.stk-ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #9a9893;
+}
+
 .stk-count {
   min-width: 24px;
   text-align: center;

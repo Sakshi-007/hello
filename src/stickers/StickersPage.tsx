@@ -1,15 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { loadTextures } from './bake'
 import { type Face, type Look, type Material } from './designs'
-import { LIGHT_PLAY, type Side } from './materials'
+import { LIGHT_PLAY, SIDE_AT, type Side } from './materials'
 import { drawSheet, exportSheet, hitTest, layoutSheet, W, type SheetItem } from './scene'
 import './stickers.css'
 
 /**
  * The sticker lab, round 3: one sheet of stickers made from tldraw itself, for three
  * words. Change the words, the material and the type; double-click a sticker to
- * change its words in place.
+ * change its words in place. The light sweeps across on its own, from the left, past
+ * the front, to the right and back (her ask, 6 Dec: to see the materials moving);
+ * pause it, or drag across the sheet to move it by hand.
  */
+
+/** One sweep there and back, in ms: slow, like turning a sticker in your hand. */
+const SWEEP_MS = 10000
+const TAU = Math.PI * 2
 
 const FONTS_URL =
   'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@600;700&family=IBM+Plex+Mono:wght@600&family=Shantell+Sans:wght@600;700&family=Inter:wght@400;500;600;700&display=block'
@@ -51,16 +57,27 @@ const WORD_SETS: { name: string; words: string[] }[] = [
   { name: 'BlackRock', words: ['Map it out', 'Plan together', 'Own your data'] },
 ]
 
+/** ?light=left|right|front, or a point of the sweep (-1 left … 1 right); none means it sweeps. */
+function readLight(v: string | null): number | null {
+  if (v === null) return null
+  if (v in SIDE_AT) return SIDE_AT[v as Side]
+  const n = Number(v)
+  return Number.isFinite(n) ? Math.max(-1, Math.min(1, n)) : null
+}
+
 function readParams() {
   const q = new URLSearchParams(location.search)
+  const held = readLight(q.get('light'))
   const words = (q.get('words') ?? WORD_SETS[0].words.join('|')).split('|')
   while (words.length < 3) words.push('')
   return {
     words: words.slice(0, 3),
     material: (q.get('material') as Material) ?? 'shiny',
     face: (q.get('face') as Face) ?? 'plex',
-    /** ?light=left|right|front: where the light comes from (the light-play materials answer it). */
-    light: (q.get('light') as Side) ?? 'left',
+    /** Where the light is held (the export and bare frames: the left if none). */
+    light: held ?? -1,
+    /** No ?light= in the lab: the light sweeps, unless the system asks for less motion. */
+    sweep: held === null && !matchMedia('(prefers-reduced-motion: reduce)').matches,
     bare: q.get('bare') === '1',
     /** ?only=id,id: export just these stickers (ids as in stickers.json, e.g. s0-star). */
     only: q.get('only')?.split(',').filter(Boolean),
@@ -102,10 +119,18 @@ function StickerLab() {
   const [face, setFace] = useState<Face>(initial.face)
   const [editing, setEditing] = useState<{ id: string; word: number } | null>(null)
   const [frameW, setFrameW] = useState(0)
-  const look: Look = useMemo(() => ({ material, face, light: initial.light }), [material, face, initial.light])
+  // The stickers are baked once for the left; the light moves when they're drawn.
+  const look: Look = useMemo(() => ({ material, face }), [material, face])
+  const [sweep, setSweep] = useState(initial.sweep && !initial.bare)
+  /** Where the light is held while it isn't sweeping. */
+  const [held, setHeld] = useState(initial.light)
+  /** Where the light is right now (moves every frame while it sweeps). */
+  const atRef = useRef(initial.light)
 
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
+  const sliderRef = useRef<HTMLInputElement>(null)
+  const redrawRef = useRef<() => void>(() => {})
 
   const sheet = useMemo(() => (ready ? layoutSheet(words, look) : null), [ready, words, look])
 
@@ -113,8 +138,44 @@ function StickerLab() {
     const c = canvasRef.current
     if (!c || !sheet) return
     if (c.width !== W || c.height !== sheet.height) [c.width, c.height] = [W, sheet.height]
-    drawSheet(c.getContext('2d')!, sheet, (it) => ({ x: it.x, y: it.y, rot: 0, scale: 1, lift: 0, opacity: 1 }))
-  }, [sheet])
+    const ctx = c.getContext('2d')!
+    // Only the stickers in view are lit again each frame; the rest catch up on scroll.
+    const view = (): [number, number] | undefined => {
+      if (initial.bare) return undefined
+      const r = c.getBoundingClientRect()
+      const k = r.width / W
+      return [Math.max(0, -r.top) / k - 40, (innerHeight - r.top) / k + 40]
+    }
+    const draw = () => {
+      drawSheet(ctx, sheet, (it) => ({ x: it.x, y: it.y, rot: 0, scale: 1, lift: 0, opacity: 1 }), atRef.current, view())
+      if (sliderRef.current) sliderRef.current.value = String(atRef.current)
+    }
+    redrawRef.current = draw
+    if (!sweep) {
+      draw()
+      return
+    }
+    // Pick the sweep up from where the light is, heading right.
+    let phase = Math.acos(-Math.max(-1, Math.min(1, atRef.current))) / TAU
+    let last = performance.now()
+    let raf = 0
+    const tick = (now: number) => {
+      phase += (now - last) / SWEEP_MS
+      last = now
+      atRef.current = -Math.cos(phase * TAU)
+      draw()
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [sheet, sweep, held, initial.bare])
+
+  /** Stop the sweep and hold the light at a point (-1 left … 1 right). */
+  const holdAt = (at: number) => {
+    atRef.current = at
+    setSweep(false)
+    setHeld(at)
+  }
 
   useEffect(() => {
     if (initial.bare) return
@@ -122,9 +183,9 @@ function StickerLab() {
     q.set('words', words.join('|'))
     q.set('material', material)
     q.set('face', face)
-    if (initial.light !== 'left') q.set('light', initial.light)
+    if (!sweep) q.set('light', held === -1 ? 'left' : held === 1 ? 'right' : held === 0 ? 'front' : held.toFixed(2))
     history.replaceState(null, '', `${location.pathname}?${q}`)
-  }, [initial.bare, initial.light, words, material, face])
+  }, [initial.bare, sweep, held, words, material, face])
 
   useEffect(() => {
     const el = frameRef.current
@@ -154,12 +215,37 @@ function StickerLab() {
     return { left: p.x * k, top: (p.y + p.b.h / 2 - p.b.shadows[0].pad) * k + 12 }
   })()
 
+  /** Dragging across the sheet moves the light: where the pointer is, left to right. */
+  const drag = useRef<{ x: number; on: boolean } | null>(null)
+  const lightAtPointer = (e: React.PointerEvent) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    return Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1))
+  }
+
   const canvasEl = (
     <canvas
       ref={canvasRef}
       width={W}
       height={1080}
-      onPointerMove={(e) => (e.currentTarget.style.cursor = wordAt(e) ? 'text' : 'default')}
+      onPointerDown={(e) => {
+        if (e.button === 0 && !initial.bare) drag.current = { x: e.clientX, on: false }
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current
+        if (d && (d.on || Math.abs(e.clientX - d.x) > 4)) {
+          if (!d.on) e.currentTarget.setPointerCapture(e.pointerId)
+          d.on = true
+          e.currentTarget.style.cursor = 'grabbing'
+          holdAt(Math.round(lightAtPointer(e) * 100) / 100)
+          return
+        }
+        e.currentTarget.style.cursor = wordAt(e) ? 'text' : 'default'
+      }}
+      onPointerUp={(e) => {
+        if (drag.current?.on) e.currentTarget.style.cursor = 'default'
+        drag.current = null
+      }}
+      onPointerCancel={() => (drag.current = null)}
       onDoubleClick={(e) => {
         const hit = wordAt(e)
         if (hit) setEditing({ id: hit.s.id, word: hit.s.word! })
@@ -212,14 +298,40 @@ function StickerLab() {
           </div>
         </div>
         <div className="stk-group">
+          <span className="stk-label">Light</span>
+          <div className="stk-row">
+            <button className="stk-btn ghost stk-play" aria-pressed={sweep} onClick={() => (sweep ? holdAt(atRef.current) : setSweep(true))}>
+              {sweep ? 'Pause' : 'Sweep'}
+            </button>
+            <div className="stk-light">
+              <input
+                ref={sliderRef}
+                className="stk-range"
+                type="range"
+                min={-1}
+                max={1}
+                step={0.01}
+                defaultValue={initial.light}
+                aria-label="Where the light is, from the left to the right"
+                onInput={(e) => holdAt(Number(e.currentTarget.value))}
+              />
+              <div className="stk-ticks" aria-hidden="true">
+                <span>Left</span>
+                <span>Front</span>
+                <span>Right</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="stk-group">
           <span className="stk-label">Type</span>
           <Seg value={face} onChange={setFace} options={[['plex', 'IBM Plex Sans'], ['shantell', 'Shantell Sans']]} />
         </div>
 
-        <p className="stk-hint">Double-click a sticker to change its words.</p>
+        <p className="stk-hint">Double-click a sticker to change its words. Drag across the sheet to move the light.</p>
       </aside>
 
-      <main className="stk-stage">
+      <main className="stk-stage" onScroll={() => !sweep && redrawRef.current()}>
         <div className="stk-frame" ref={frameRef}>
           {canvasEl}
           {editing && editAt && (

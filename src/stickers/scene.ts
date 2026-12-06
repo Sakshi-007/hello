@@ -8,7 +8,7 @@
  */
 import { bake, drawSticker, hits, type Baked, type Light, type Pose } from './bake'
 import { colours, design, DESIGNS, icon, ICONS, typeOf, type DesignId, type IconId, type Look } from './designs'
-import { type Side } from './materials'
+import { atOf, type Side } from './materials'
 
 export const W = 1920
 
@@ -44,7 +44,7 @@ export function bakeFor(s: Sticker, text: string, look: Look, k: number, rot = s
   const c = colours(look)
   const t = typeOf(look.face)
   const art = s.word === undefined ? icon(s.design as IconId, c) : design(s.design as DesignId, text, t, c)
-  b = bake(art, { k, material: look.material, colours: c, rot, seed: s.seed, side: look.light })
+  b = bake(art, { k, material: look.material, colours: c, rot, seed: s.seed, at: atOf(look.light) })
   baked.set(key, b)
   if (baked.size > 200) baked.delete(baked.keys().next().value!)
   return b
@@ -70,7 +70,7 @@ export interface Sheet {
   items: SheetItem[]
   labels: { text: string; x: number; y: number }[]
   height: number
-  side: Side
+  side: Side | number
 }
 
 /** Every design for every word, then the extras (tldraw's mark first), in rows. */
@@ -116,11 +116,18 @@ export function layoutSheet(words: string[], look: Look): Sheet {
   return { items, labels, height: Math.ceil(y + SHEET_M - 30), side: look.light ?? 'left' }
 }
 
-export function sheetLight(height: number, side: Side = 'left'): Light {
-  // Lit from the right, the glossy streak runs the other way.
-  const dx = side === 'right' ? -0.6 : 0.6
-  return { band: 0.6 * 760 + 0.8 * height * 0.33, dir: [dx, 0.8] }
+/**
+ * The light over the sheet, at a point of its sweep (-1 left … 1 right): where the
+ * shadows fall, and the shiny stickers' glossy streak, which travels across the
+ * sheet as the light swings round. At the left it is where it always was.
+ */
+export function sheetLight(height: number, at: number | Side = 'left'): Light {
+  const t = atOf(at)
+  return { band: 0.6 * 760 + 0.8 * height * 0.33 + (t + 1) * SWEEP_BAND, dir: [0.6, 0.8], at: t }
 }
+
+/** How far the glossy streak travels over the whole sweep, in sheet pixels. */
+const SWEEP_BAND = 520
 
 /**
  * tldraw's canvas (its light theme's background, #f9fafb), so each sticker is seen
@@ -130,7 +137,12 @@ const SHEET_BG = '#f9fafb'
 /** tldraw's quiet UI text (--tl-color-text-3), for the sheet's own labels. */
 const LABEL = 'hsl(204, 4%, 45%)'
 
-export function drawSheet(ctx: CanvasRenderingContext2D, sheet: Sheet, poseOf: (it: SheetItem) => Pose) {
+/**
+ * Draw the sheet with the light at `at` (its own still if left out). Only the
+ * stickers between `view`'s two heights are lit again; the rest wait until they
+ * come into view.
+ */
+export function drawSheet(ctx: CanvasRenderingContext2D, sheet: Sheet, poseOf: (it: SheetItem) => Pose, at?: number, view?: [number, number]) {
   ctx.fillStyle = SHEET_BG
   ctx.fillRect(0, 0, W, sheet.height)
   ctx.font = `500 22px Inter, sans-serif`
@@ -138,8 +150,12 @@ export function drawSheet(ctx: CanvasRenderingContext2D, sheet: Sheet, poseOf: (
   ctx.fillStyle = LABEL
   ctx.textBaseline = 'top'
   for (const l of sheet.labels) ctx.fillText(l.text, l.x, l.y)
-  const light = sheetLight(sheet.height, sheet.side)
-  for (const it of sheet.items) drawSticker(ctx, it.b, poseOf(it), light, 1)
+  const light = sheetLight(sheet.height, at ?? sheet.side)
+  for (const it of sheet.items) {
+    const hh = it.b.h / 2
+    const inView = !view || (it.y + hh > view[0] && it.y - hh < view[1])
+    drawSticker(ctx, it.b, poseOf(it), light, 1, inView)
+  }
 }
 
 /* ---------------------------------------------------------------- export */

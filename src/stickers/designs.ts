@@ -28,8 +28,8 @@ export type Material = 'digital' | 'paper' | 'shiny' | LightPlay
 export interface Look {
   face: Face
   material: Material
-  /** Which side the light comes from (default: the top left). */
-  light?: Side
+  /** Where the light comes from: a named still, or a point of its sweep, -1 left … 1 right (default: the top left). */
+  light?: Side | number
 }
 
 export interface Colours {

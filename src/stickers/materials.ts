@@ -11,22 +11,35 @@
  * Foil is the other way round: the print sits on white vinyl and only the blue parts
  * are stamped in metal. Cracked ice and lenticular are clear plastic over the print.
  *
- * The light is a side (left, right, or head-on) so the same sticker can be shown
- * twice, lit from each side, and the surface answers: different flakes catch, the
- * rainbow shifts, the reflection moves.
+ * The light moves (her ask, 6 Dec: to see them moving). It sweeps from the left,
+ * past the front (where you stand), to the right, and a sticker can be lit again for
+ * any point of that sweep. The five she liked (mirror, foil, brushed aluminium,
+ * reflective, cracked ice) work out once what doesn't change with the light, so they
+ * can be lit again every frame; the other five work it all out each time, slower.
  */
 import { type Ctx } from '../lab/kit'
 
 const TAU = Math.PI * 2
 
+/** The three stills the first round showed, by name (the URL's ?light=). */
 export type Side = 'left' | 'right' | 'front'
 
-/** Where the light is, seen from above (x right, y down). Shadows fall the other way. */
-export const LIGHTS: Record<Side, { x: number; y: number }> = {
-  left: { x: -0.42, y: -0.91 },
-  right: { x: 0.42, y: -0.91 },
-  // From where you stand, like a flash: the shadow tucks in under the sticker.
-  front: { x: 0, y: -0.45 },
+/**
+ * Where the light is along its sweep: -1 is the left (the light every sticker had
+ * before), 0 straight in front, where you stand, 1 the right.
+ */
+export const SIDE_AT: Record<Side, number> = { left: -1, front: 0, right: 1 }
+
+/** A light given either way, as a point of the sweep. */
+export const atOf = (light: Side | number = 'left') => (typeof light === 'number' ? light : SIDE_AT[light])
+
+/**
+ * Where the light is, seen from above (x right, y down), at a point of its sweep;
+ * shadows fall the other way. From the front, like a flash, the shadow tucks in
+ * under the sticker.
+ */
+export function lightFrom(at: number): { x: number; y: number } {
+  return { x: 0.42 * at, y: -0.45 - 0.46 * at * at }
 }
 
 export type LightPlay = 'holo' | 'prism' | 'ice' | 'glitter' | 'pixie' | 'chrome' | 'foil' | 'brushed' | 'reflective' | 'lenticular'
@@ -126,10 +139,18 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t)
 }
 
-/** The light in 3D (z toward you), and the half-way vector a mirror-like spot needs to face to flash. */
-function lightVectors(side: Side) {
-  const l = LIGHTS[side]
-  const L = side === 'front' ? norm(0, -0.22, 1) : norm(l.x * 0.8, l.y * 0.8, 0.6)
+/** The light in 3D (z toward you) from the right, and from the front, as the stills had them. */
+const L_RIGHT = norm(0.42 * 0.8, -0.91 * 0.8, 0.6)
+const L_FRONT = norm(0, -0.22, 1)
+
+/**
+ * The light in 3D at a point of its sweep, and the half-way vector a mirror-like spot
+ * needs to face to flash. It swings across in front of the sticker, nearest you in
+ * the middle, so the left, right and front stills are where they always were.
+ */
+function lightVectors(at: number) {
+  const q = at * at
+  const L = norm(L_RIGHT[0] * at, L_FRONT[1] + (L_RIGHT[1] - L_FRONT[1]) * q, L_FRONT[2] + (L_RIGHT[2] - L_FRONT[2]) * q)
   const H = norm(L[0], L[1], L[2] + 1)
   return { L, H }
 }
@@ -173,20 +194,20 @@ function studio(t: number): number {
   return STUDIO[STUDIO.length - 1][1]
 }
 
-/* ---------------------------------------------------------------- surfaces */
+/** The studio looked up from a table, for lighting every pixel every frame. */
+const STUDIO_N = 2048
+const STUDIO_LUT = Float32Array.from({ length: STUDIO_N + 1 }, (_, i) => studio(i / STUDIO_N))
+function studioAt(t: number): number {
+  return STUDIO_LUT[t <= 0 ? 0 : t >= 1 ? STUDIO_N : (t * STUDIO_N + 0.5) | 0]
+}
+
+/* ---------------------------------------------------------------- the slower five */
 
 /** What the surface looks like at a spot (u, v in sticker units), before any ink. */
 interface Surface {
   at(u: number, v: number): V3
   /** How the ink sits on it: coloured ink is see-through, black stays dark. */
   inkOn(ink: V3, s: V3, u: number, v: number): V3
-}
-
-interface SurfaceInfo {
-  w: number
-  h: number
-  seed: number
-  side: Side
 }
 
 /** Coloured ink printed straight onto a surface, with no white under it. */
@@ -197,11 +218,13 @@ function seeThrough(lift: number, gain: number, shine = 0): Surface['inkOn'] {
   }
 }
 
-function surface(m: LightPlay, o: SurfaceInfo): Surface {
-  const { w, h, seed, side } = o
-  const { L, H } = lightVectors(side)
-  const s = side === 'right' ? 1 : side === 'left' ? -1 : 0
-  const diag = Math.hypot(w, h)
+/**
+ * Holographic, prismatic, glitter and pixie dust: worked out whole for each light,
+ * every pixel. Out after round one ("too playful"); kept as chips in the lab.
+ */
+function surface(m: 'holo' | 'prism' | 'glitter' | 'pixie', seed: number, at: number): Surface {
+  const { L, H } = lightVectors(at)
+  const s = at
 
   switch (m) {
     case 'holo':
@@ -293,95 +316,21 @@ function surface(m: LightPlay, o: SurfaceInfo): Surface {
           return [ink[0] + (sf[0] - b[0]) * 0.8, ink[1] + (sf[1] - b[1]) * 0.8, ink[2] + (sf[2] - b[2]) * 0.8]
         },
       }
-
-    case 'chrome':
-      // A mirror: it shows the room, walls and soft-boxes, laid across the sticker;
-      // vinyl is never perfectly flat, so the reflection wavers. From the other side,
-      // the room is seen the other way round.
-      return {
-        at(u, v) {
-          const wob = (vnoise(u / 30, v / 30, seed + 61) - 0.5) * 0.07 + (vnoise(u / 9, v / 9, seed + 62) - 0.5) * 0.012
-          const t = ((u - w / 2) * (s >= 0 ? -0.5 : 0.5) + (v - h / 2) * 0.86) / (diag * 0.62) + 0.5 + wob
-          const e = studio(side === 'front' ? t * 0.8 + 0.12 : t)
-          const g = 0.14 + 0.86 * e
-          return [g * 0.97, g * 0.985, g * 1.02]
-        },
-        // Black printed on chrome: a dark mirror, the room faint in it.
-        inkOn: (ink, sf) => {
-          const l = (sf[0] + sf[1] + sf[2]) / 3
-          return [ink[0] * (0.4 + 0.6 * l) + 0.13 * l * l, ink[1] * (0.4 + 0.6 * l) + 0.13 * l * l, ink[2] * (0.4 + 0.6 * l) + 0.14 * l * l]
-        },
-      }
-
-    case 'foil':
-      // Silver foil stamped onto the blue parts only: a softer mirror than chrome,
-      // crinkled a little where it was pressed on.
-      return {
-        at(u, v) {
-          const cr = vnoise(u / 2.6, v / 2.6, seed + 71) - 0.5
-          const cr2 = vnoise(u / 0.9, v / 0.9, seed + 72) - 0.5
-          const t = ((u - w / 2) * (s >= 0 ? -0.55 : 0.55) + (v - h / 2) * 0.83) / (diag * 0.7) + 0.5 + cr * 0.06
-          const e = studio(side === 'front' ? t * 0.8 + 0.12 : t)
-          const g = 0.3 + 0.62 * e + cr * 0.1 + cr2 * 0.05
-          return [g * 0.97, g * 0.985, g * 1.02]
-        },
-        inkOn: (ink) => ink,
-      }
-
-    case 'brushed':
-      // Aluminium brushed side to side: fine straight lines, and a soft highlight
-      // stretched across them that slides with the light.
-      return {
-        at(u, v) {
-          const grain = (vnoise(u / 60, v * 1.7, seed + 81) - 0.5) * 0.09 + (vnoise(u / 14, v * 4.5, seed + 82) - 0.5) * 0.06 + (hash2(Math.floor(u / 3), Math.floor(v * 6), seed + 83) - 0.5) * 0.025
-          const cx = w * (0.5 + 0.3 * s)
-          const band = Math.exp(-(((u - cx) / (w * 0.2)) ** 2)) * 0.32 + Math.exp(-(((u - cx + s * w * 0.4) / (w * 0.12)) ** 2)) * 0.1
-          const g = 0.56 + band + grain
-          return [g * 0.97, g * 0.985, g * 1.01]
-        },
-        // Ink on brushed metal: the grain still shows through, even under black.
-        inkOn: (ink, sf) => {
-          const l = (sf[0] + sf[1] + sf[2]) / 3
-          return [ink[0] * (0.45 + 0.75 * sf[0]) + (l - 0.56) * 0.35, ink[1] * (0.45 + 0.75 * sf[1]) + (l - 0.56) * 0.35, ink[2] * (0.45 + 0.75 * sf[2]) + (l - 0.56) * 0.37]
-        },
-      }
-
-    case 'reflective': {
-      // Road-sign film: tiny glass beads that send light straight back where it came
-      // from. Lit from the side it's a dull grey-white; lit from where you stand, it
-      // lights up.
-      const back = Math.pow(Math.max(0, L[2]), 8)
-      return {
-        at(u, v) {
-          const c = cell(u / 0.8, v / 0.8, seed + 91)
-          const bead = c.d1 < 0.3 ? 1 : 0
-          const glint = bead * Math.pow(c.id, 5) * back
-          const g = 0.79 + 0.2 * back + bead * (0.03 + 0.04 * back) + (c.id2 - 0.5) * 0.04 + glint * 0.3
-          return [g, g, g * 1.005]
-        },
-        inkOn: (ink, sf) => {
-          const l = (sf[0] + sf[1] + sf[2]) / 3
-          const k = 0.72 + 0.4 * back
-          return [ink[0] * k * (l / 0.9) + 0.02, ink[1] * k * (l / 0.9) + 0.02, ink[2] * k * (l / 0.9) + 0.02]
-        },
-      }
-    }
-
-    default:
-      // Cracked ice and lenticular keep the plain print; their plastic goes on top.
-      return { at: () => [1, 1, 1], inkOn: (ink) => ink }
   }
 }
 
-/* ---------------------------------------------------------------- finishing */
+/* ---------------------------------------------------------------- lighting a sticker */
 
-export interface FinishInput {
+export interface LightPlayInput {
   material: LightPlay
+  /** The cut filled with stock and the art printed on it; lit in place. */
   body: Ctx
   /** The printed art, alone, on a clear canvas the body's size. */
   ink: Ctx
   /** The second picture, for lenticular (its other frame). */
   inkB?: Ctx
+  /** The solid cut, for the edge facing away from the light. */
+  cut: HTMLCanvasElement
   w: number
   h: number
   /** Pixels per sticker unit, and the art's offset in the canvas. */
@@ -390,139 +339,494 @@ export interface FinishInput {
   artW: number
   artH: number
   seed: number
-  side: Side
+  /** The rotation it is drawn at, so its edge faces the world's light. */
+  rot: number
 }
 
-/**
- * Paint the material across the sticker, under and through the print. The body
- * already holds the cut filled with stock and the art on it; this replaces it.
- */
-export function finishLightPlay(o: FinishInput) {
-  const { material: m, body, w, h, k, pad, seed, side } = o
-  const bd = body.getImageData(0, 0, w, h)
-  const ad = o.ink.getImageData(0, 0, w, h).data
-  const bdB = o.inkB?.getImageData(0, 0, w, h).data
-  const sf = surface(m, { w: o.artW, h: o.artH, seed, side })
-  const { L, H } = lightVectors(side)
-  const s = side === 'right' ? 1 : side === 'left' ? -1 : 0
-  const glints: [number, number, number][] = []
-  const ice = m === 'ice' ? crackedIce(o.artW, o.artH, seed, L, H, s) : null
+/** Light a sticker's body again for a point of the sweep (-1 left … 1 right). */
+export type Relight = (at: number) => void
 
+/** Paint the material into the body's pixels (d) for a light; glitter also lists its brightest flakes. */
+type Frame = (at: number, d: Uint8ClampedArray, glints: [number, number, number][]) => void
+
+/** The pixels inside the cut, and what's printed on each. */
+interface Prints {
+  n: number
+  /** Pixel index in the canvas, and its place in sticker units. */
+  P: Int32Array
+  X: Uint16Array
+  Y: Uint16Array
+  U: Float32Array
+  V: Float32Array
+  /** The ink's colour and cover, 0–1. */
+  IR: Float32Array
+  IG: Float32Array
+  IB: Float32Array
+  IA: Float32Array
+  /** Ink cover with white ink counted as none (the surface shows through white). */
+  IW: Float32Array
+  /** The print: ink on the white stock. */
+  PR: Float32Array
+  PG: Float32Array
+  PB: Float32Array
+}
+
+function readPrints(o: LightPlayInput, body: Uint8ClampedArray, ink: Uint8ClampedArray): Prints {
+  const { w, h, k, pad } = o
+  let n = 0
+  for (let i = 3; i < body.length; i += 4) if (body[i] > 0) n++
+  const f = () => new Float32Array(n)
+  const p: Prints = { n, P: new Int32Array(n), X: new Uint16Array(n), Y: new Uint16Array(n), U: f(), V: f(), IR: f(), IG: f(), IB: f(), IA: f(), IW: f(), PR: f(), PG: f(), PB: f() }
+  let j = 0
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 4
-      if (bd.data[i + 3] === 0) continue
-      const u = (x - pad) / k
-      const v = (y - pad) / k
-
-      // The print: the art's colour where it has ink, the white stock elsewhere.
-      let a = ad[i + 3] / 255
-      let ink: V3 = [ad[i] / 255, ad[i + 1] / 255, ad[i + 2] / 255]
-      if (m === 'lenticular' && bdB) {
-        // Two pictures cut into thin strips under ridged plastic: from one side
-        // you see one, from the other side the other, and always a ghost of both.
-        const see = side === 'left' ? 0.9 : side === 'right' ? 0.1 : 0.5
-        const aB = bdB[i + 3] / 255
-        const inkB: V3 = [bdB[i] / 255, bdB[i + 1] / 255, bdB[i + 2] / 255]
-        const pa: V3 = mix3([1, 1, 1], ink, a)
-        const pb: V3 = mix3([1, 1, 1], inkB, aB)
-        ink = mix3(pb, pa, see)
-        a = 1
-      }
-      const print: V3 = mix3([1, 1, 1], ink, a)
-
-      let out: V3
-      if (m === 'foil') {
-        // Only the blue is foil: a pixel counts as much as it is tldraw's blue.
-        const blueness = clamp01((ink[2] - Math.max(ink[0], ink[1]) - 0.25) / 0.3) * a
-        out = blueness > 0 ? mix3(print, sf.at(u, v), blueness) : print
-      } else if (ice) {
-        out = ice(print, u, v)
-      } else if (m === 'lenticular') {
-        out = ridges(print, u, v, s)
-      } else {
-        // White ink counts as no ink: the surface shows there.
-        const white = smooth(0.8, 0.95, Math.min(ink[0], ink[1], ink[2]))
-        const ia = a * (1 - white)
-        const bare = sf.at(u, v)
-        out = ia > 0 ? mix3(bare, sf.inkOn(ink, bare, u, v), ia) : bare
-        if (m === 'glitter' && (x + y * 7) % 2 === 0) {
-          const l = (bare[0] + bare[1] + bare[2]) / 3
-          if (l > 1.15) glints.push([x, y, l])
-        }
-      }
-      bd.data[i] = out[0] * 255
-      bd.data[i + 1] = out[1] * 255
-      bd.data[i + 2] = out[2] * 255
+      const i = y * w + x
+      if (body[i * 4 + 3] === 0) continue
+      const r = ink[i * 4] / 255
+      const g = ink[i * 4 + 1] / 255
+      const b = ink[i * 4 + 2] / 255
+      const a = ink[i * 4 + 3] / 255
+      p.P[j] = i
+      p.X[j] = x
+      p.Y[j] = y
+      p.U[j] = (x - pad) / k
+      p.V[j] = (y - pad) / k
+      p.IR[j] = r
+      p.IG[j] = g
+      p.IB[j] = b
+      p.IA[j] = a
+      p.IW[j] = a * (1 - smooth(0.8, 0.95, Math.min(r, g, b)))
+      p.PR[j] = 1 + (r - 1) * a
+      p.PG[j] = 1 + (g - 1) * a
+      p.PB[j] = 1 + (b - 1) * a
+      j++
     }
   }
-  body.putImageData(bd, 0, 0)
-  if (glints.length) drawGlints(body, glints, k, seed)
+  return p
 }
 
 /**
- * Cracked ice: a clear laminate shattered like a pane of glass. Long straight cracks
- * run right across it and cut it into angular shards; shorter ones splinter them.
- * Each shard is tilted its own way: the ones that face the light flash a rainbow.
+ * Get a light-play sticker ready to be lit from anywhere along the sweep, and return
+ * what lights it. The body already holds the cut filled with stock and the art on it;
+ * each call paints the material across it, under and through the print, and the
+ * faint dark lip along the edge facing away from the light.
  */
-function crackedIce(w: number, h: number, seed: number, L: V3, H: V3, s: number) {
-  const r = (i: number) => hash2(i, 7, seed + 101)
-  const lines: { px: number; py: number; nx: number; ny: number; half: number }[] = []
-  const long = 22
-  for (let i = 0; i < 64; i++) {
-    const a = r(i * 3) * Math.PI
-    lines.push({
-      px: r(i * 3 + 1) * w,
-      py: r(i * 3 + 2) * h,
-      nx: -Math.sin(a),
-      ny: Math.cos(a),
-      // The first ones run right across; the rest are splinters, 10–40 units long.
-      half: i < long ? 1e9 : 5 + r(i * 3 + 200) * 15,
-    })
-  }
-  return (print: V3, u: number, v: number): V3 => {
-    let bits = 0
-    let near = 9
-    for (let i = 0; i < lines.length; i++) {
-      const l = lines[i]
-      const dx = u - l.px
-      const dy = v - l.py
-      const d = dx * l.nx + dy * l.ny
-      if (i < long) {
-        if (d > 0) bits |= 1 << i
-      }
-      const along = Math.abs(dx * l.ny - dy * l.nx)
-      if (along < l.half) {
-        // Splinters taper off toward their ends.
-        const fade = l.half > 1e8 ? 1 : 1 - along / l.half
-        const nd = Math.abs(d) / Math.max(0.2, fade)
-        if (nd < near) near = nd
-      }
+export function lightPlay(o: LightPlayInput): Relight {
+  const { material: m, body, w, h, k, seed } = o
+  const img = body.getImageData(0, 0, w, h)
+  const d = img.data
+  const ink = o.ink.getImageData(0, 0, w, h).data
+  const p = readPrints(o, d, ink)
+  const frame = shader(m, o, p, o.inkB?.getImageData(0, 0, w, h).data)
+
+  // The edge's thickness (as edgeShade in bake.ts): the cut, a touch blurred, less
+  // itself moved toward the light, leaves a lip on the far side.
+  const lipPx = Math.max(1.2, k * 1.1)
+  const blurred = document.createElement('canvas')
+  blurred.width = w
+  blurred.height = h
+  const bc = blurred.getContext('2d', { willReadFrequently: true })!
+  bc.filter = `blur(${lipPx * 0.5}px)`
+  bc.drawImage(o.cut, 0, 0)
+  const cd = bc.getImageData(0, 0, w, h).data
+  const CA = new Float32Array(w * h)
+  for (let i = 0; i < CA.length; i++) CA[i] = cd[i * 4 + 3] / 255
+  const cutAt = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : CA[y * w + x])
+  // Only pixels this near the edge can get any lip: the rest are left as painted.
+  const near = nearEdge(CA, w, h, Math.ceil(lipPx) + 2)
+  const edge: number[] = []
+  for (let j = 0; j < p.n; j++) if (near[p.P[j]]) edge.push(p.P[j])
+  const EDGE = Int32Array.from(edge)
+  const cos = Math.cos(-o.rot)
+  const sin = Math.sin(-o.rot)
+
+  const glints: [number, number, number][] = []
+  const LIP = 0.16
+  const [lr, lg, lb] = [20, 22, 30]
+
+  return (at) => {
+    frame(at, d, glints)
+    const l = lightFrom(at)
+    // Where to look for the cut, in this sticker's own frame: toward the light.
+    const ox = -(l.x * cos - l.y * sin) * lipPx
+    const oy = -(l.x * sin + l.y * cos) * lipPx
+    const ix = Math.floor(ox)
+    const iy = Math.floor(oy)
+    const fx = ox - ix
+    const fy = oy - iy
+    for (let e = 0; e < EDGE.length; e++) {
+      const q = EDGE[e]
+      const x0 = q % w
+      const x = x0 + ix
+      const y = (q - x0) / w + iy
+      const there = (cutAt(x, y) * (1 - fx) + cutAt(x + 1, y) * fx) * (1 - fy) + (cutAt(x, y + 1) * (1 - fx) + cutAt(x + 1, y + 1) * fx) * fy
+      const rim = CA[q] * (1 - there) * LIP
+      if (rim <= 0) continue
+      const i = q * 4
+      d[i] += (lr - d[i]) * rim
+      d[i + 1] += (lg - d[i + 1]) * rim
+      d[i + 2] += (lb - d[i + 2]) * rim
     }
-    const id = hash2(bits, 3, seed + 103)
-    const id2 = hash2(bits, 4, seed + 103)
-    const n = tilted(id * TAU, 0.12 + 0.4 * id2)
-    const flash = Math.pow(Math.max(0, dot(n, H)), 9)
-    const hue = id * 2 + (n[0] * L[0] + n[1] * L[1]) * 1.5 + s * 0.2
-    const tint = mix3([1, 1, 1], rainbow(hue), 0.6)
-    const shard = 0.08 + 0.62 * flash
-    const crack = 1 - smooth(0.1, 0.55, near)
-    return [0, 1, 2].map((c) => {
-      const tinted = print[c] * (1 + (tint[c] * 1.08 - 1) * shard)
-      const lit = tinted + (1 - tinted) * (0.04 + flash * 0.28)
-      return lit * (1 - crack * 0.22) + crack * (0.2 + flash * 0.5)
-    }) as V3
+    body.putImageData(img, 0, 0)
+    if (glints.length) drawGlints(body, glints, k, seed)
   }
 }
 
-/** Lenticular: fine upright ridges, each with its own bright line that moves with the light. */
-function ridges(print: V3, u: number, _v: number, s: number): V3 {
-  const P = 1.4
-  const ph = (u / P + s * 0.22) % 1
-  const r = 0.5 + 0.5 * Math.cos(TAU * ph)
-  const line = Math.pow(r, 14) * 0.22
-  const shade = 0.94 + 0.06 * r
-  return print.map((c) => c * shade + line * (1 - c * 0.5)) as V3
+/** Which pixels lie within r of anywhere the (blurred) cut isn't solid. */
+function nearEdge(CA: Float32Array, w: number, h: number, r: number): Uint8Array {
+  const open = new Uint8Array(w * h)
+  for (let i = 0; i < open.length; i++) open[i] = CA[i] < 0.995 ? 1 : 0
+  // Grow it by r across, then down.
+  const across = new Uint8Array(w * h)
+  for (let y = 0; y < h; y++) {
+    let last = -1e9
+    for (let x = 0; x < w; x++) {
+      if (open[y * w + x]) last = x
+      if (x - last <= r) across[y * w + x] = 1
+    }
+    last = 1e9
+    for (let x = w - 1; x >= 0; x--) {
+      if (open[y * w + x]) last = x
+      if (last - x <= r) across[y * w + x] = 1
+    }
+  }
+  const out = new Uint8Array(w * h)
+  for (let x = 0; x < w; x++) {
+    let last = -1e9
+    for (let y = 0; y < h; y++) {
+      if (across[y * w + x]) last = y
+      if (y - last <= r) out[y * w + x] = 1
+    }
+    last = 1e9
+    for (let y = h - 1; y >= 0; y--) {
+      if (across[y * w + x]) last = y
+      if (last - y <= r) out[y * w + x] = 1
+    }
+  }
+  return out
+}
+
+/**
+ * Each material: what it works out once, and what it makes of a pixel for a given
+ * light. The five she liked keep everything that doesn't move with the light in
+ * arrays, so a frame is a few sums a pixel.
+ */
+function shader(m: LightPlay, o: LightPlayInput, p: Prints, inkB?: Uint8ClampedArray): Frame {
+  const { artW: w, artH: h, seed } = o
+  const { n, P, U, V, IR, IG, IB, IW, PR, PG, PB } = p
+  const diag = Math.hypot(w, h)
+
+  switch (m) {
+    case 'chrome': {
+      // A mirror: it shows the room, walls and soft-boxes, laid across the sticker;
+      // vinyl is never perfectly flat, so the reflection wavers. As the light swings
+      // across, the room's reflection slides along and turns with it.
+      const A = new Float32Array(n)
+      const B = new Float32Array(n)
+      for (let j = 0; j < n; j++) {
+        const u = U[j]
+        const v = V[j]
+        const wob = (vnoise(u / 30, v / 30, seed + 61) - 0.5) * 0.07 + (vnoise(u / 9, v / 9, seed + 62) - 0.5) * 0.012
+        A[j] = (u - w / 2) / (diag * 0.62)
+        B[j] = ((v - h / 2) * 0.86) / (diag * 0.62) + 0.5 + wob
+      }
+      return (at, d) => {
+        const { slant, off } = mirrorMove(at)
+        for (let j = 0; j < n; j++) {
+          const i = P[j] * 4
+          const e = studioAt(A[j] * slant + B[j] + off)
+          const g = 0.14 + 0.86 * e
+          const br = g * 0.97
+          const bg = g * 0.985
+          const bb = g * 1.02
+          const ia = IW[j]
+          if (ia <= 0) {
+            d[i] = (br) * 255
+            d[i + 1] = (bg) * 255
+            d[i + 2] = (bb) * 255
+            continue
+          }
+          // Black printed on chrome: a dark mirror, the room faint in it.
+          const l = (br + bg + bb) / 3
+          const f = 0.4 + 0.6 * l
+          const sh = 0.13 * l * l
+          d[i] = (br + (IR[j] * f + sh - br) * ia) * 255
+          d[i + 1] = (bg + (IG[j] * f + sh - bg) * ia) * 255
+          d[i + 2] = (bb + (IB[j] * f + 0.14 * l * l - bb) * ia) * 255
+        }
+      }
+    }
+
+    case 'foil': {
+      // Silver foil stamped onto the blue parts only: a softer mirror than chrome,
+      // crinkled a little where it was pressed on. Its reflection moves as chrome's
+      // does. (A glint on each crinkle was tried, 6 Dec: it showed the noise's square
+      // grid, so it went.)
+      const A = new Float32Array(n)
+      const B = new Float32Array(n)
+      const C = new Float32Array(n)
+      const BL = new Float32Array(n)
+      for (let j = 0; j < n; j++) {
+        const blue = clamp01((IB[j] - Math.max(IR[j], IG[j]) - 0.25) / 0.3) * p.IA[j]
+        BL[j] = blue
+        if (blue <= 0) continue
+        const u = U[j]
+        const v = V[j]
+        const cr = vnoise(u / 2.6, v / 2.6, seed + 71) - 0.5
+        const cr2 = vnoise(u / 0.9, v / 0.9, seed + 72) - 0.5
+        A[j] = (u - w / 2) / (diag * 0.7)
+        B[j] = ((v - h / 2) * 0.83) / (diag * 0.7) + 0.5 + cr * 0.06
+        C[j] = cr * 0.1 + cr2 * 0.05
+      }
+      return (at, d) => {
+        const { slant, off } = mirrorMove(at, 0.55)
+        for (let j = 0; j < n; j++) {
+          const i = P[j] * 4
+          const blue = BL[j]
+          if (blue <= 0) {
+            d[i] = (PR[j]) * 255
+            d[i + 1] = (PG[j]) * 255
+            d[i + 2] = (PB[j]) * 255
+            continue
+          }
+          const g = 0.3 + 0.62 * studioAt(A[j] * slant + B[j] + off) + C[j]
+          d[i] = (PR[j] + (g * 0.97 - PR[j]) * blue) * 255
+          d[i + 1] = (PG[j] + (g * 0.985 - PG[j]) * blue) * 255
+          d[i + 2] = (PB[j] + (g * 1.02 - PB[j]) * blue) * 255
+        }
+      }
+    }
+
+    case 'brushed': {
+      // Aluminium brushed side to side: fine straight lines, and a soft highlight
+      // stretched across them that slides with the light.
+      const G = new Float32Array(n)
+      for (let j = 0; j < n; j++) {
+        const u = U[j]
+        const v = V[j]
+        G[j] = (vnoise(u / 60, v * 1.7, seed + 81) - 0.5) * 0.09 + (vnoise(u / 14, v * 4.5, seed + 82) - 0.5) * 0.06 + (hash2(Math.floor(u / 3), Math.floor(v * 6), seed + 83) - 0.5) * 0.025
+      }
+      // The highlight only changes across, so one value per column.
+      const band = new Float32Array(o.w)
+      return (at, d) => {
+        const cx = w * (0.5 + 0.3 * at)
+        for (let x = 0; x < o.w; x++) {
+          const u = (x - o.pad) / o.k
+          band[x] = Math.exp(-(((u - cx) / (w * 0.2)) ** 2)) * 0.32 + Math.exp(-(((u - cx + at * w * 0.4) / (w * 0.12)) ** 2)) * 0.1
+        }
+        const X = p.X
+        for (let j = 0; j < n; j++) {
+          const i = P[j] * 4
+          const g = 0.56 + band[X[j]] + G[j]
+          const br = g * 0.97
+          const bg = g * 0.985
+          const bb = g * 1.01
+          const ia = IW[j]
+          if (ia <= 0) {
+            d[i] = (br) * 255
+            d[i + 1] = (bg) * 255
+            d[i + 2] = (bb) * 255
+            continue
+          }
+          // Ink on brushed metal: the grain still shows through, even under black.
+          const l = (br + bg + bb) / 3 - 0.56
+          d[i] = (br + (IR[j] * (0.45 + 0.75 * br) + l * 0.35 - br) * ia) * 255
+          d[i + 1] = (bg + (IG[j] * (0.45 + 0.75 * bg) + l * 0.35 - bg) * ia) * 255
+          d[i + 2] = (bb + (IB[j] * (0.45 + 0.75 * bb) + l * 0.37 - bb) * ia) * 255
+        }
+      }
+    }
+
+    case 'reflective': {
+      // Road-sign film: tiny glass beads that send light straight back where it came
+      // from. Lit from the side it's a dull grey-white; as the light comes round in
+      // front, where you stand, it lights up.
+      const G0 = new Float32Array(n)
+      const GB = new Float32Array(n)
+      for (let j = 0; j < n; j++) {
+        const c = cell(U[j] / 0.8, V[j] / 0.8, seed + 91)
+        const bead = c.d1 < 0.3 ? 1 : 0
+        G0[j] = 0.79 + bead * 0.03 + (c.id2 - 0.5) * 0.04
+        GB[j] = 0.2 + bead * 0.04 + bead * Math.pow(c.id, 5) * 0.3
+      }
+      return (at, d) => {
+        const { L } = lightVectors(at)
+        const back = Math.pow(Math.max(0, L[2]), 8)
+        const kk = 0.72 + 0.4 * back
+        for (let j = 0; j < n; j++) {
+          const i = P[j] * 4
+          const g = G0[j] + GB[j] * back
+          const ia = IW[j]
+          const f = (kk * (g * 1.00167)) / 0.9
+          d[i] = (g + (IR[j] * f + 0.02 - g) * ia) * 255
+          d[i + 1] = (g + (IG[j] * f + 0.02 - g) * ia) * 255
+          d[i + 2] = (g * 1.005 + (IB[j] * f + 0.02 - g * 1.005) * ia) * 255
+        }
+      }
+    }
+
+    case 'ice': {
+      // Cracked ice: a clear laminate shattered like a pane of glass. Long straight
+      // cracks run right across it and cut it into angular shards; shorter ones
+      // splinter them. Each shard is tilted its own way: the ones that face the light
+      // flash a rainbow, and as the light moves, shard after shard catches.
+      const r = (i: number) => hash2(i, 7, seed + 101)
+      const lines: { px: number; py: number; nx: number; ny: number; half: number }[] = []
+      const long = 22
+      for (let i = 0; i < 64; i++) {
+        const a = r(i * 3) * Math.PI
+        lines.push({
+          px: r(i * 3 + 1) * w,
+          py: r(i * 3 + 2) * h,
+          nx: -Math.sin(a),
+          ny: Math.cos(a),
+          // The first ones run right across; the rest are splinters, 10–40 units long.
+          half: i < long ? 1e9 : 5 + r(i * 3 + 200) * 15,
+        })
+      }
+      const SH = new Int32Array(n)
+      const CR = new Float32Array(n)
+      const shardOf = new Map<number, number>()
+      const ids: number[] = []
+      const id2s: number[] = []
+      for (let j = 0; j < n; j++) {
+        const u = U[j]
+        const v = V[j]
+        let bits = 0
+        let near = 9
+        for (let i = 0; i < lines.length; i++) {
+          const l = lines[i]
+          const dx = u - l.px
+          const dy = v - l.py
+          const dd = dx * l.nx + dy * l.ny
+          if (i < long && dd > 0) bits |= 1 << i
+          const along = Math.abs(dx * l.ny - dy * l.nx)
+          if (along < l.half) {
+            // Splinters taper off toward their ends.
+            const fade = l.half > 1e8 ? 1 : 1 - along / l.half
+            const nd = Math.abs(dd) / Math.max(0.2, fade)
+            if (nd < near) near = nd
+          }
+        }
+        let s = shardOf.get(bits)
+        if (s === undefined) {
+          s = ids.length
+          shardOf.set(bits, s)
+          ids.push(hash2(bits, 3, seed + 103))
+          id2s.push(hash2(bits, 4, seed + 103))
+        }
+        SH[j] = s
+        CR[j] = 1 - smooth(0.1, 0.55, near)
+      }
+      const ns = ids.length
+      const normals = ids.map((id, s) => tilted(id * TAU, 0.12 + 0.4 * id2s[s]))
+      // Per shard, for this light: how much it flashes, and its tint.
+      const FL = new Float32Array(ns)
+      const TR = new Float32Array(ns)
+      const TG = new Float32Array(ns)
+      const TB = new Float32Array(ns)
+      return (at, d) => {
+        const { L, H } = lightVectors(at)
+        for (let s = 0; s < ns; s++) {
+          const nn = normals[s]
+          const flash = Math.pow(Math.max(0, dot(nn, H)), 9)
+          const hue = ids[s] * 2 + (nn[0] * L[0] + nn[1] * L[1]) * 1.5 + at * 0.2
+          const tint = mix3([1, 1, 1], rainbow(hue), 0.6)
+          const shard = 0.08 + 0.62 * flash
+          FL[s] = flash
+          TR[s] = (tint[0] * 1.08 - 1) * shard
+          TG[s] = (tint[1] * 1.08 - 1) * shard
+          TB[s] = (tint[2] * 1.08 - 1) * shard
+        }
+        for (let j = 0; j < n; j++) {
+          const i = P[j] * 4
+          const s = SH[j]
+          const flash = FL[s]
+          const crack = CR[j]
+          const glow = 0.04 + flash * 0.28
+          const keep = 1 - crack * 0.22
+          const line = crack * (0.2 + flash * 0.5)
+          const r0 = PR[j] * (1 + TR[s])
+          const g0 = PG[j] * (1 + TG[s])
+          const b0 = PB[j] * (1 + TB[s])
+          d[i] = ((r0 + (1 - r0) * glow) * keep + line) * 255
+          d[i + 1] = ((g0 + (1 - g0) * glow) * keep + line) * 255
+          d[i + 2] = ((b0 + (1 - b0) * glow) * keep + line) * 255
+        }
+      }
+    }
+
+    case 'lenticular':
+      // Two pictures cut into thin strips under ridged plastic: from one side you see
+      // one, from the other side the other, and always a ghost of both. Fine upright
+      // ridges, each with its own bright line that moves with the light.
+      return (at, d) => {
+        const see = 0.5 - 0.4 * at
+        for (let j = 0; j < n; j++) {
+          const i = P[j] * 4
+          let pr = PR[j]
+          let pg = PG[j]
+          let pb = PB[j]
+          if (inkB) {
+            const aB = inkB[i + 3] / 255
+            const qr = 1 + (inkB[i] / 255 - 1) * aB
+            const qg = 1 + (inkB[i + 1] / 255 - 1) * aB
+            const qb = 1 + (inkB[i + 2] / 255 - 1) * aB
+            pr = qr + (pr - qr) * see
+            pg = qg + (pg - qg) * see
+            pb = qb + (pb - qb) * see
+          }
+          const ph = (((U[j] / 1.4 + at * 0.22) % 1) + 1) % 1
+          const rr = 0.5 + 0.5 * Math.cos(TAU * ph)
+          const line = Math.pow(rr, 14) * 0.22
+          const shade = 0.94 + 0.06 * rr
+          d[i] = (pr * shade + line * (1 - pr * 0.5)) * 255
+          d[i + 1] = (pg * shade + line * (1 - pg * 0.5)) * 255
+          d[i + 2] = (pb * shade + line * (1 - pb * 0.5)) * 255
+        }
+      }
+
+    default: {
+      // Holographic, prismatic, glitter, pixie dust: the whole surface again, each frame.
+      return (at, d, glints) => {
+        const sf = surface(m as 'holo' | 'prism' | 'glitter' | 'pixie', seed, at)
+        glints.length = 0
+        const inkV: V3 = [0, 0, 0]
+        for (let j = 0; j < n; j++) {
+          const i = P[j] * 4
+          const ia = IW[j]
+          const bare = sf.at(U[j], V[j])
+          let res = bare
+          if (ia > 0) {
+            inkV[0] = IR[j]
+            inkV[1] = IG[j]
+            inkV[2] = IB[j]
+            res = mix3(bare, sf.inkOn(inkV, bare, U[j], V[j]), ia)
+          }
+          d[i] = (res[0]) * 255
+          d[i + 1] = (res[1]) * 255
+          d[i + 2] = (res[2]) * 255
+          if (m === 'glitter') {
+            const x = p.X[j]
+            const y = p.Y[j]
+            if ((x + y * 7) % 2 === 0) {
+              const l = (bare[0] + bare[1] + bare[2]) / 3
+              if (l > 1.15) glints.push([x, y, l])
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+/**
+ * How a mirror's reflection moves with the light: at the left the room is laid
+ * across at a slant, as the first stills had it; as the light swings right it turns
+ * through level to the other slant, so the stills at either end are as before.
+ */
+function mirrorMove(at: number, slant0 = 0.5) {
+  return { slant: -slant0 * at, off: 0 }
 }
 
 /** The few flakes that flash brightest get a little four-point star, as a camera sees them. */
