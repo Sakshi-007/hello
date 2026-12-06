@@ -1,7 +1,7 @@
 import { clamp, hexToRgb, lerp, madeWith, roundRect, stylePanel, STYLE_PANEL_H, STYLE_PANEL_W, TL, toolbar, TOOL, tweak, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
 import { aim, at, type Move, type P } from '../hand'
 import { brandColour } from '../brands'
-import { arrive, bringSticker, drawCanvas, drawOver, drawPlayer, frameAt, layout, makeFrame, moveSticker, outside, person, type Beat, type Layout, type Making, type Player, type Who, type WelcomeArt, wholly } from '../making'
+import { arrive, bringSticker, drawCanvas, drawOver, drawPlayer, frameAt, GOOGLE, layout, makeFrame, moveSticker, outside, person, type Beat, type Layout, type Making, type Player, type Who, type WelcomeArt, wholly } from '../making'
 import { bakeFor, type Sticker } from '../../stickers/scene'
 import { drawSticker, type Baked } from '../../stickers/bake'
 import type { Look } from '../../stickers/designs'
@@ -135,9 +135,11 @@ const FIT = 0.8
 /** Turned clockwise a little, as in her frames; the third sticker the other way, so the two balance. */
 const TILT = 0.12
 
-const peelWelcome: WelcomeArt = (_ctx, { z, google, u }) => {
-  const x = { b: bakeFor(WELCOME, WELCOME_TEXT, WELCOME_LOOK, 2 * u), k: 2 * u }
-  const w = (STICK_W * google) / z
+/** The welcome, `s` times its size on the making (STICK_W of Google's wordmark); baked sharper when bigger. */
+const peelWelcome = (s = 1): WelcomeArt => (_ctx, { z, google, u }) => {
+  const k = 2 * u * Math.max(1, s)
+  const x = { b: bakeFor(WELCOME, WELCOME_TEXT, WELCOME_LOOK, k), k }
+  const w = (s * STICK_W * google) / z
   return {
     w,
     h: (w * cutH(x)) / cutW(x),
@@ -234,10 +236,39 @@ function carry(L: Layout, what: Sticker, by: Who, enter: P, to: P, w: number, ro
   return { begins: t, moves: [drop, off], presses: [deselect], rests: off.t1 + 300, what, drop, held, to, rot, w, released, off, deselect, by }
 }
 
+/**
+ * The drop: where Mei sticks "Welcome to tldraw" on their logo, and how much of the canvas the tile shows.
+ *
+ * Where (her note, 7 Dec: "not centred and not off-centre" read as no place at all): centred under the
+ * logo, its top over the logo's bottom by `over` of its height, always wholly inside the frame that will
+ * be drawn round them both. The tile: the logo's centre sits `lift` of the tile's height above the middle,
+ * across from its middle, and the scale is the largest that keeps both inside FIT of the tile (each
+ * extent, from that point, within FIT / 2 of it). V: how much of the canvas (its height) the tile shows.
+ */
+function dropOf(L: Layout, canvasW: number, canvasH: number, over: number, lift: number): { pre: P; lc: P; V: number } {
+  const fr = L.frame
+  const lg = L.logo
+  const { hx, hy } = L.sticker
+  const e = 0.02 * L.m
+  const pre: P = [
+    clamp(lg.x + lg.w / 2, fr.x + hx + e, fr.x + fr.w - hx - e),
+    Math.min(lg.y + lg.h + hy * (1 - 2 * over), fr.y + fr.h - hy - e),
+  ]
+  const lc: P = [lg.x + lg.w / 2, lg.y + lg.h / 2]
+  const left = Math.min(lg.x, pre[0] - hx)
+  const top = Math.min(lg.y, pre[1] - hy)
+  const right = Math.max(lg.x + lg.w, pre[0] + hx)
+  const bot = Math.max(lg.y + lg.h, pre[1] + hy)
+  const half = FIT / 2
+  const V = Math.max((lc[1] - top) / (half - lift), (bot - lc[1]) / (half + lift), ((canvasH / canvasW) * Math.max(lc[0] - left, right - lc[0])) / half)
+  return { pre, lc, V }
+}
+
+/** A stand-in logo of Google's shape: the drop's sticker is the size it is on Google's. */
+const GOOGLE_SHAPE = { width: GOOGLE, height: 1 } as Env['logo']
+
 export function plan(ctx: Ctx, W: number, H: number, env: Env) {
-  // The making, laid out as tldraw.com fills the screen (Snap open's interface: the browser, tldraw.com's bar).
-  const L = layout(ctx, W, H, env, { dock: 1, topBar: BROWSER.h + 46, long: 1, welcome: peelWelcome })
-  const { u, m, S } = L
+  const u = Math.min(W, H) / 1080
   const C: P = [W / 2, H / 2]
   const wide = W >= H
   const ratio = Math.max(W, H) / Math.min(W, H)
@@ -250,33 +281,31 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const canvasW = (wide ? cl : ch) * u
   const canvasH = (wide ? ch : cl) * u
 
-  // Where Mei sticks "Welcome to tldraw": on their logo, for someone else to clear off to the frame's
-  // corner later (her note, 7 Dec: "not centred and not off-centre" read as no place at all). Centred
-  // under the logo, its top over the logo's bottom by `overlap` of its height, always wholly inside the
-  // frame that will be drawn round them both.
+  // The making, laid out as tldraw.com fills the screen (Snap open's interface: the browser, tldraw.com's bar),
+  // with the welcome `s` times its usual size.
   const t = (id: string) => tweak(env, TWEAKS, id)
+  const over = t('overlap') / 100
+  const lift = t('logoUp') / 100
+  const lay = (e: Env, s: number) => layout(ctx, W, H, e, { dock: 1, topBar: BROWSER.h + 46, long: 1, welcome: peelWelcome(s) })
+
+  // The sticker is one size on screen in the drop, whatever the logo (her note, 7 Dec: Canary's and
+  // BlackRock's differed). The tile fits the logo, so a long logo zoomed it out and the sticker shrank with
+  // it. Now the sticker is the size it is on Google's logo there: s times bigger on the canvas where the
+  // tile is zoomed out s times as far (V / Google's V; a few passes, as the sticker's size moves V a little).
+  const Vg = dropOf(lay({ ...env, logo: GOOGLE_SHAPE }, 1), canvasW, canvasH, over, lift).V
+  let s = 1
+  let L = lay(env, s)
+  let drop = dropOf(L, canvasW, canvasH, over, lift)
+  for (let i = 0; env.logo && i < 4 && Math.abs(drop.V / Vg - s) > 1e-3; i++) {
+    s = drop.V / Vg
+    L = lay(env, s)
+    drop = dropOf(L, canvasW, canvasH, over, lift)
+  }
+  const { m, S } = L
   const fr = L.frame
   const lg = L.logo
   const { hx, hy } = L.sticker
-  const e = 0.02 * m
-  const over = t('overlap') / 100
-  const pre: P = [
-    clamp(lg.x + lg.w / 2, fr.x + hx + e, fr.x + fr.w - hx - e),
-    Math.min(lg.y + lg.h + hy * (1 - 2 * over), fr.y + fr.h - hy - e),
-  ]
-
-  // What the canvas tile shows: their logo and the sticker on it (no frame yet). The logo's centre sits
-  // `logoUp` of the tile's height above the middle, across from its middle; the scale is the largest
-  // that keeps both inside FIT of the tile (each extent, from that point, within FIT / 2 of it).
-  const lift = t('logoUp') / 100
-  const lc: P = [lg.x + lg.w / 2, lg.y + lg.h / 2]
-  const left = Math.min(lg.x, pre[0] - hx)
-  const top = Math.min(lg.y, pre[1] - hy)
-  const right = Math.max(lg.x + lg.w, pre[0] + hx)
-  const bot = Math.max(lg.y + lg.h, pre[1] + hy)
-  const half = FIT / 2
-  // V: how much of the canvas (its height) the tile shows.
-  const V = Math.max((lc[1] - top) / (half - lift), (bot - lc[1]) / (half + lift), ((canvasH / canvasW) * Math.max(lc[0] - left, right - lc[0])) / half)
+  const { pre, lc, V } = drop
   const F: P = [lc[0], lc[1] + lift * V]
   const c0 = canvasH / V
 

@@ -35,7 +35,7 @@ export const OLD_WELCOME: WelcomeArt = (ctx) => {
 /* ---------------------------------------------------------------- the logo's size */
 
 /** Google's wordmark, its inked box (2031 x 670 when the file is drawn 2048 wide): the shape every logo's height is set by. */
-const GOOGLE = 3.03
+export const GOOGLE = 3.03
 /** Every sample logo used to come out this wide (of the half screen): the size she liked, Replit 532 px at 1920. */
 const WIDTH0 = 0.555
 
