@@ -1,10 +1,10 @@
-import { clamp, cursor, lerp, madeWith, makeCanvas, ctx2d, memo, rng, roundRect, smooth, stylePanel, tlIcon, toolbar, toolCentre, TOOL, TL, tweak, uiScale, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
+import { clamp, cursor, lerp, madeWith, makeCanvas, ctx2d, memo, rng, roundRect, smooth, stylePanel, tlIcon, toolbar, toolCentre, TOOL, TL, tweak, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
 import { aim, at, drift, press, type P } from '../hand'
-import { tldrawUse } from '../brands'
 import { frameShape, hintOutline, selectionBox } from '../tl-shapes'
 import { OUT } from './notes'
 import { crew } from './split'
 import { becoming, SETTLE, HOLD, logoOne, ST, sticker, stickerSize, theirSelection } from './split-pull'
+import { layout } from '../making'
 
 /*
  * "Snap open", Sakshi's own choreography (Figma, 6 Dec: hello, "Frame 2", six frames),
@@ -393,45 +393,17 @@ function zoomTab(ctx: Ctx, b: Box, k: number) {
   })
 }
 
-/* ---------------------------------------------------------------- the logo's size */
-
-/** Google's wordmark, its inked box (2031 x 670 when the file is drawn 2048 wide): the shape every logo's height is set by. */
-const GOOGLE = 3.03
-/** Every sample logo used to come out this wide (of the half screen): the size she liked, Replit 532 px at 1920. */
-const WIDTH0 = 0.555
-
-/**
- * Her rule (6 Dec): "the height of every logo can stay fixed unless there is a very tiny logo, in which
- * case you can adjust", and Walter P Moore keeps the size she liked (at Google's height it would look tiny).
- *
- * Measured in the old fit: every sample hit the same width cap, so they were all as wide as each other and
- * a long logo (Playground, 5.2 to 1) came out barely half as tall as a short one (Walter P Moore, 2.9 to 1).
- * Now, by its shape r (width over height), with Google's (3.03) as the line:
- * - Longer than Google: it keeps Google's height and grows wider (`long` = 1, her rule). Below 1 it's Nick
- *   Sherman's proportional sizing, width = base x r^s: 0.5 is "same area", where a long logo gets a bit shorter.
- * - Shorter than Google (stacked, or an icon over words, like Walter P Moore): same area as Google, so it
- *   comes out a little taller rather than tiny, as before.
- * - Only when it would push the frame past the screen does it shrink (9:16 is the narrow one), and never taller
- *   than 40% of its half of the screen.
- */
-function logoSize(r: number, half: { w: number; h: number }, maxW: number, long: number): { w: number; h: number } {
-  const w0 = WIDTH0 * half.w
-  const w = r >= GOOGLE ? w0 * Math.pow(r / GOOGLE, long) : w0 * Math.sqrt(r / GOOGLE)
-  const h = w / r
-  const k = Math.min(1, maxW / w, (0.4 * half.h) / h)
-  return { w: w * k, h: h * k }
-}
-
 /* ---------------------------------------------------------------- the plan */
 
 function plan(ctx: Ctx, W: number, H: number, env: Env) {
-  const u = Math.min(W, H) / 1080
-  const land = W >= H
-  const uf = uiScale(W, u) // tldraw's interface once the window is the screen
-  const ud = uf * tweak(env, TWEAKS, 'dock6') // the toolbar from frame 6 on (a slider; 1 = tldraw's size)
-  const m = Math.min(W, H)
-  const S = 1.4 * u // the cursors, as her frame has them
-  const z = (land ? 0.95 : 1.2) * u // the canvas zoom for the sticker and the rectangle's lines
+  // Where everything sits once tldraw fills the screen: the logo, the frame round it and its name, the
+  // sticker over its corner, where everyone rests. It's the making's layout, shared by every film in
+  // Final (../making.ts); Snap open's own are the toolbar's size, its browser above tldraw.com's top
+  // bar, and how long logos grow (its sliders).
+  const L = layout(ctx, W, H, env, { dock: tweak(env, TWEAKS, 'dock6'), topBar: BROWSER.h + 46, long: tweak(env, TWEAKS, 'long') / 100 })
+  const { u, land, uf, ud, m, S, z, lw, lh, logo, name, tag } = L
+  const box = L.frame
+  const { x: objX, y: objMid, w: objW, bh: objH, hx, hy } = L.sticker
 
   // The cuts: how long each of frames 1, 3 and 4 shows (sliders), then the snap open.
   const c = ['f1', 'f3', 'f4'].map((id) => tweak(env, TWEAKS, id))
@@ -441,64 +413,15 @@ function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const CROSS1 = crossing(OPEN)
   const DOCK_UP = SNAP1 + CROSS1 - DOCK_UP_EARLY
 
-  // The logo (her note, 6 Dec: "for Playground the logo is becoming smaller, we don't want that";
-  // make the frame wider, not taller). Every logo now gets Google's height; a longer one keeps it and
-  // grows wider, and the frame widens with it. See logoSize().
-  const half = land ? { w: W / 2, h: H } : { w: W, h: H / 2 }
-  const sidesMin = 0.06 * m // the frame's side padding never goes below this; past it the logo shrinks
-  const { w: lw, h: lh } = env.logo ? logoSize(env.logo.width / env.logo.height, half, W * 0.86 - 2 * sidesMin, tweak(env, TWEAKS, 'long') / 100) : { w: 0, h: 0 }
-
   // The mark, and the box the selection starts on (the tile less the selection's own edge).
   const T = (106 / 1080) * m
   const tile: Box = { x: W / 2 - T / 2, y: H / 2 - T / 2, w: T, h: T }
   const inner = T - 2 * 4 * u
   const B4: Box = { x: W / 2 - inner / 2, y: H / 2 - inner / 2, w: inner, h: inner }
 
-  // The frame round the logo (her note, 6 Dec: a real tldraw frame, not the hatched rectangle):
-  // her frame 6's padding (161 / 203 left and right, 198 / 187 top and bottom at 1080), evened out
-  // so the logo sits in its middle. "Welcome to tldraw" sits OVER its lower-right corner (her
-  // mock-ups, 6 Dec): its centre a quarter of its width in from the right edge and 5% of its height
-  // above the bottom edge. Where that would run off the screen (9:16), it hangs over less; the frame
-  // keeps its size. Its bottom padding grows if the sticker would reach the logo. The whole frame is centred between
-  // tldraw.com's top bar (plus the frame's name above it) and the toolbar's tray.
-  const st = stickerSize(ctx)
-  const objW = st.w * z
-  const objH = st.h * z + objW * Math.abs(Math.sin(ST.tilt))
-  // The stuck sticker's reach from its centre, tilted.
-  const sw = st.w * z
-  const sh = st.h * z
-  const hx = (sw / 2) * Math.cos(ST.tilt) + (sh / 2) * Math.abs(Math.sin(ST.tilt))
-  const hy = (sw / 2) * Math.abs(Math.sin(ST.tilt)) + (sh / 2) * Math.cos(ST.tilt)
-  const over = 0.5 * hx // the sticker's centre this far in from the frame's right edge (a quarter of its width)
-  const up = 0.1 * hy // and this far above its bottom edge (5% of its height)
-  const edge = 0.03 * m // its tilted corners stay this far inside the screen
-  const gap = 0.025 * m // and clear the logo by this much
-  const topUI = (BROWSER.h + 46) * uf + 28 * uf // tldraw.com's bars, and the frame's name above it
-  const trayTop = H - (8 + 48 + 42) * ud
-  const floor = trayTop - 16 * ud // the frame's bottom edge clears the toolbar's tray
-  let pl = 0.169 * m
-  let pt = 0.178 * m
-  const room = W * 0.86 - lw
-  if (2 * pl > room) pl = Math.max(sidesMin, room / 2)
-  const pbMin = hy + up + gap
-  let pb = Math.max(pt, pbMin)
-  const avail = floor - topUI - 30 * u
-  if (pt + lh + pb > avail) {
-    // Too tall: the top padding gives first (down to 30% of hers), then the bottom (down to clear the sticker).
-    pt = Math.max(0.3 * pt, avail - lh - pb)
-    pb = Math.max(pbMin, avail - lh - pt)
-  }
-  const fh = pt + lh + pb
-  const fy = clamp((topUI + floor) / 2 - fh / 2, topUI + 30 * u, floor - fh)
-  const logo: Box = { x: W / 2 - lw / 2, y: fy + pt, w: lw, h: lh }
-  const box: Box = { x: logo.x - pl, y: fy, w: lw + 2 * pl, h: fh }
-  // The sticker's centre, over the frame's lower-right corner (and never off the screen).
-  const objX = Math.min(box.x + box.w - over, W - edge - hx)
-  const objMid = box.y + box.h - up
   // Frame 7 is at most this much of the screen, with this margin round what it shows.
   const CAP7 = 0.94
   const margin = 0.03 * m
-  const name = env.frame ?? tldrawUse(env.name)
 
   const full: Box = { x: 0, y: 0, w: W, h: H }
 
@@ -507,22 +430,11 @@ function plan(ctx: Ctx, W: number, H: number, env: Env) {
   // was cropped out). Hers was 906 at 1920, as wide as the rectangle, which left no room for the sticker.
   // Centred across the screen, as hers; up and down, on what it shows, so the margins match.
   // Mei rests just under the sticker after her click, so her cursor and name tag (and their idle
-  // drift) are in it too, rather than cut off by its bottom edge.
-  const meiRestAt: P = [objX - objW / 2 + objW * 0.68, objMid + objH / 2 + 2 * S]
-  const meiReach = { x: meiRestAt[0] + 64 * S, y: meiRestAt[1] + 41 * S }
-  // Kofi rests under the left of the logo (her frame 6), clear of the sticker. Where the sticker
-  // leaves him no room beside it (the square's frame is narrow, so the sticker spans most of it),
-  // he rests just under the frame's bottom-left corner instead.
-  const tagW = 64 * S
-  const tagH = 41 * S
-  const stL = objX - hx
-  const stT = objMid - hy
-  let kofiRestAt: P = [logo.x + lw * 0.18, logo.y + lh + pb * 0.3]
-  if (kofiRestAt[0] + tagW > stL - 0.01 * m && kofiRestAt[1] + tagH > stT - 0.01 * m && kofiRestAt[1] < objMid + hy) {
-    const x = stL - 0.01 * m - tagW
-    kofiRestAt = x >= box.x + 0.02 * m ? [Math.min(kofiRestAt[0], x), kofiRestAt[1]] : [kofiRestAt[0], box.y + box.h + 0.02 * m]
-  }
-  const kofiReach = { x: kofiRestAt[0] + tagW, y: kofiRestAt[1] + tagH }
+  // drift) are in it too, rather than cut off by its bottom edge; Kofi's rest is in it too.
+  const meiRestAt = L.rests.mei
+  const kofiRestAt = L.rests.kofi
+  const meiReach = { x: meiRestAt[0] + tag.w, y: meiRestAt[1] + tag.h }
+  const kofiReach = { x: kofiRestAt[0] + tag.w, y: kofiRestAt[1] + tag.h }
   const top = box.y - 28 * uf - margin // the frame's name sits above it
   const bot = Math.max(box.y + box.h, objMid + hy + 6 * z, meiReach.y, kofiReach.y) + margin
   const halfW = Math.max(W / 2 - (box.x - margin), Math.max(box.x + box.w, objX + hx, meiReach.x, kofiReach.x) + margin - W / 2)
@@ -546,7 +458,7 @@ function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const kofiRest = aim([box.x + box.w, box.y + box.h], kofiRestAt, release + 150, { width: 40 * S, short: 0.05, bow: -0.06 })
 
   // Noor: already by the logo's top right when the window opens (her frame 5).
-  const noor: P = [W / 2 + lw * 0.28, logo.y - 42 * S]
+  const noor = L.rests.noor
 
   // Where Mei goes: the dock's image button, the rectangle's corner, then its lower edge (as in Pull it in).
   const bottom = H - 8 * ud
@@ -555,7 +467,7 @@ function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const meiFrom: P = land ? [W + 30 * S, H * 0.7] : [W + 30 * S, H * 0.8]
   // Where she holds it: left of its middle, low, and always so her pointer lets go below the frame's
   // bottom edge, where tldraw leaves it on the page instead of putting it in the frame.
-  const held: P = [-objW * 0.3, Math.max(st.h * z * 0.22, box.y + box.h + 8 * u - objMid)]
+  const held: P = [-objW * 0.3, Math.max(L.sticker.h * 0.22, box.y + box.h + 8 * u - objMid)]
   const dropTo: P = [objX + held[0], objMid + held[1]]
   const toOpts = { width: 40 * ud, short: 0.05, side: -0.02, bow: 0.08 }
   // Her drag bows in, away from the screen's edge (the corner is near it in 9:16).
