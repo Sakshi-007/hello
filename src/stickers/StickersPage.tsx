@@ -5,6 +5,9 @@ import { LIGHT_PLAY, SIDE_AT, type Side } from './materials'
 import { drawSheet, exportSheet, hitTest, layoutSheet, W, type SheetItem } from './scene'
 import './stickers.css'
 
+/** Every material the lab offers; an old link to one that's gone opens on shiny. */
+const MATERIALS: Material[] = ['digital', 'paper', 'shiny', ...LIGHT_PLAY.map((m) => m.id)]
+
 /**
  * The sticker lab, round 3: one sheet of stickers made from tldraw itself, for three
  * words. Change the words, the material and the type; double-click a sticker to
@@ -72,7 +75,7 @@ function readParams() {
   while (words.length < 3) words.push('')
   return {
     words: words.slice(0, 3),
-    material: (q.get('material') as Material) ?? 'shiny',
+    material: MATERIALS.includes(q.get('material') as Material) ? (q.get('material') as Material) : 'shiny',
     face: (q.get('face') as Face) ?? 'plex',
     /** Where the light is held (the export and bare frames: the left if none). */
     light: held ?? -1,

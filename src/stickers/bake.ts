@@ -168,33 +168,6 @@ function dieCut(art: HTMLCanvasElement, r: number): HTMLCanvasElement {
   return cut
 }
 
-/** A rounded card round everything drawn, `r` clear of it. */
-function cardCut(art: HTMLCanvasElement, r: number): HTMLCanvasElement {
-  const w = art.width
-  const h = art.height
-  const d = art.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, w, h).data
-  let x0 = w
-  let y0 = h
-  let x1 = 0
-  let y1 = 0
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      if (d[(y * w + x) * 4 + 3] > 90) {
-        if (x < x0) x0 = x
-        if (x > x1) x1 = x
-        if (y < y0) y0 = y
-        if (y > y1) y1 = y
-      }
-    }
-  }
-  const [cut, g] = canvas(w, h)
-  g.fillStyle = '#fff'
-  g.beginPath()
-  g.roundRect(x0 - r, y0 - r, x1 - x0 + r * 2, y1 - y0 + r * 2, r * 1.6)
-  g.fill()
-  return cut
-}
-
 /* ---------------------------------------------------------------- materials */
 
 function hexRgb(hex: string): [number, number, number] {
@@ -300,23 +273,7 @@ export function bake(art: Art, o: BakeOptions): Baked {
   art.draw(ic)
   ic.setTransform(1, 0, 0, 1, 0, 0)
 
-  // Lenticular holds two pictures; its cut goes round both.
-  let inkB: Ctx | undefined
-  let cutFrom = ink
-  if (o.material === 'lenticular' && art.drawB) {
-    const [b, bc2] = canvas(w, h)
-    bc2.translate(pad, pad)
-    bc2.scale(k, k)
-    art.drawB(bc2)
-    bc2.setTransform(1, 0, 0, 1, 0, 0)
-    inkB = bc2
-    const [both, uc] = canvas(w, h)
-    uc.drawImage(ink, 0, 0)
-    uc.drawImage(b, 0, 0)
-    cutFrom = both
-  }
-  // Lenticular plastic is thick: it's cut as a plain rounded card, not round the art.
-  const cut = o.material === 'lenticular' ? cardCut(cutFrom, art.edge * k) : dieCut(cutFrom, art.edge * k)
+  const cut = dieCut(ink, art.edge * k)
   const at = o.at ?? -1
 
   const [body, bc] = canvas(w, h)
@@ -334,7 +291,7 @@ export function bake(art: Art, o: BakeOptions): Baked {
   } else if (o.material === 'shiny') {
     edgeShade(bc, cut, o.rot, Math.max(1.2, k * 1.1), 0.16)
   } else if (isLightPlay(o.material)) {
-    relight = lightPlay({ material: o.material, body: bc, ink: ic, inkB, cut, w, h, k, pad, artW: art.w, artH: art.h, seed: o.seed, rot: o.rot })
+    relight = lightPlay({ material: o.material, body: bc, ink: ic, cut, w, h, k, pad, artW: art.w, artH: art.h, seed: o.seed, rot: o.rot })
     relight(at)
   }
 

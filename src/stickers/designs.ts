@@ -565,8 +565,6 @@ export interface Art {
   h: number
   edge: number
   draw(ctx: Ctx): void
-  /** A second picture, for a lenticular sticker to change to when tilted. */
-  drawB?(ctx: Ctx): void
 }
 
 export type DesignId =
@@ -1322,20 +1320,12 @@ export function icon(id: IconId, c: Colours): Art {
         [50, 4, c.ink],
         [6, 40, c.blue],
       ]
-      // Lenticular's other picture (peel, materials): the two have crossed, as people do.
-      const atB: [number, number, string][] = [
-        [6, 0, c.ink],
-        [50, 40, c.blue],
-      ]
       return {
         w: 50 + 16 * u,
         h: 40 + 22 * u,
         edge: 12,
         draw(ctx) {
           for (const [x, y, col] of at) tlCursor(ctx, x, y, u, col)
-        },
-        drawB(ctx) {
-          for (const [x, y, col] of atB) tlCursor(ctx, x, y, u, col)
         },
       }
     }
