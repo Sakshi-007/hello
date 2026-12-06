@@ -4,7 +4,7 @@ import { SAMPLE_LOGOS } from '../lib/samples'
 import { LOOP_SECONDS } from '../lib/types'
 import { tldrawUse } from './brands'
 import { DIRECTIONS, GROUPS } from './directions'
-import { hash, type Direction, type Env, type Tweak } from './kit'
+import { hash, loopSeconds, type Direction, type Env, type Tweak } from './kit'
 import './lab.css'
 
 /**
@@ -318,7 +318,7 @@ export function LabPage() {
                   setPhase(Number(e.target.value) / 1000)
                 }}
               />
-              <span className="sec">{(phase * LOOP_SECONDS).toFixed(1)}s</span>
+              <span className="sec">{(phase * loopSeconds(dir, v)).toFixed(1)}s</span>
             </div>
           )}
         </div>
@@ -421,7 +421,7 @@ function Player({
     const tick = (now: number) => {
       const L = live.current
       if (L.playing) {
-        L.phase = (L.phase + (now - last) / 1000 / LOOP_SECONDS) % 1
+        L.phase = (L.phase + (now - last) / 1000 / loopSeconds(L.dir, L.env.variant)) % 1
         if (now - lastUi > 100) {
           onPhase(L.phase)
           lastUi = now
@@ -519,7 +519,10 @@ function Sheet({
         if (c) {
           const ctx = c.getContext('2d')!
           ctx.save()
-          tiles[k].d.draw(ctx, c.width, c.height, p, { ...L.env, variant: tiles[k].v, tweaks: L.tweaks[tiles[k].d.id] })
+          // The sheet keeps one clock in seconds: a longer loop shows the same moment as the rest.
+          const sec = loopSeconds(tiles[k].d, tiles[k].v)
+          const pk = sec === LOOP_SECONDS ? p : ((p * LOOP_SECONDS) / sec) % 1
+          tiles[k].d.draw(ctx, c.width, c.height, pk, { ...L.env, variant: tiles[k].v, tweaks: L.tweaks[tiles[k].d.id] })
           ctx.restore()
         }
         i++

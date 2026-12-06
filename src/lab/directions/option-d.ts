@@ -1,7 +1,7 @@
 import { clamp, hexToRgb, lerp, madeWith, roundRect, stylePanel, STYLE_PANEL_H, STYLE_PANEL_W, TL, toolbar, TOOL, type Box, type Ctx, type Direction, type Env } from '../kit'
 import { aim, at, type Move, type P } from '../hand'
 import { brandColour } from '../brands'
-import { arrive, bringSticker, drawCanvas, drawOver, drawPlayer, layout, makeFrame, moveSticker, outside, person, wave, type Beat, type FrameBeat, type Layout, type Making, type Player, type Who, type WelcomeArt } from '../making'
+import { arrive, bringSticker, drawCanvas, drawOver, drawPlayer, frameAt, layout, makeFrame, moveSticker, outside, person, wave, type Beat, type FrameBeat, type Layout, type Making, type Player, type Who, type WelcomeArt, wholly } from '../making'
 import { bakeFor, type Sticker } from '../../stickers/scene'
 import { drawSticker, type Baked } from '../../stickers/bake'
 import type { Look } from '../../stickers/designs'
@@ -53,6 +53,13 @@ import { BROWSER, browserBar, crossing, drawer, semicolonPath, spring, topBar, z
  */
 
 const LOOP = 8000
+/** The three-people take is longer (her note, 7 Dec: "it feels too rushed"): a 1 s stay once the last
+ * sticker is down, before the close, everyone at rest on it (their hands drift). Her sum was 8 + 1 = 9 s,
+ * but the same note took out tldraw's blue "it will go in" outlines and had Noor's part (Ines, in her
+ * seed) move the sticker that much sooner, so everyone's last click (now Kofi's part) comes ~0.34 s
+ * earlier: 8.7 s gives the stay she asked for, 1 s longer than before. She may try 10 s next. */
+const LOOP_THREE = 8700
+const loopOf = (v: number) => (v === 3 ? LOOP_THREE : LOOP)
 /** Her beats are the times her frames show (0.4, 0.8, 1.6, 2.6 s), so each reflow starts early enough
  * to have landed (90% there) by then. */
 const LEGS = [190, 560, 1340, 2280]
@@ -66,7 +73,7 @@ const ZOOM_BY = 4350
 const OPEN = 650
 /** The close onto the mark: lands (first crossing) as the loop comes round. */
 const RC = 700
-const CLOSE = LOOP - crossing(RC)
+const closeOf = (v: number) => loopOf(v) - crossing(RC)
 /** The grid drifts in this much until the zoom. */
 const PUSH = 0.05
 /** Each tile moves this long after the one before it (the cascade), in this order. */
@@ -344,7 +351,20 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
     const nIn = outside(L, 'right', wide ? 0.72 : 0.62)
     const na = arrive(L, nIn, grip, T0 + 250)
     const nRest: P = to[0] + hx + L.tag.w < W - 0.02 * m ? [to[0] + hx, to[1] + hy] : L.rests.sticker
-    const mv = moveSticker(L, { from: pre, to, held, t: frame.release + 150, rest: nRest })
+    // She grabs it as soon as the frame Mei is drawing has it wholly inside (her note, 7 Dec: her red
+    // selection where tldraw's blue "it will go in" outline used to come, and the move straight after,
+    // not once the frame is let go): her pointer is over the frame as she picks it up, so it's on the
+    // page above the frame once she lets go outside it, at the corner.
+    const sh = L.welcome.h * L.z
+    let grab = frame.release
+    for (let t = frame.drag.t0; t < frame.release; t += 10) {
+      const fb = frameAt(frame, t)
+      if (fb && wholly(fb, pre, sw, sh, L.welcome.tilt)) {
+        grab = t
+        break
+      }
+    }
+    const mv = moveSticker(L, { from: pre, to, held, t: Math.max(grab, na.moves[0].t1 + SETTLE), rest: nRest })
     const noor = person(2, nIn, T0 + 250, na, mv)
 
     // Kofi: the scribble, as wide as the welcome and turned the other way, inside the frame's top left:
@@ -405,7 +425,7 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
       }
     }
   }
-  const M: Making = { L, frame, sticker: { beat: st, by: who[1], moved }, people, shapes }
+  const M: Making = { L, frame, sticker: { beat: st, by: who[1], moved }, people, shapes, hints: !three }
   // The cut (her note, 6 Dec night): their wordmark, white on their colour, stays in their tile until
   // "Welcome to tldraw" is stuck on; then, in one frame, it's tldraw's canvas with their logo black. No
   // transition. Mei carries the sticker in across their colour and the cut is her letting go: the cut
@@ -579,7 +599,8 @@ function chrome(ctx: Ctx, G: Plan, wb: Box, k: number, dockY: number, alpha: num
 
 function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
   photoReady()
-  const ms = p * LOOP
+  const ms = p * loopOf(env.variant)
+  const CLOSE = closeOf(env.variant)
   const G = plan(ctx, W, H, env)
   const { u, C, L } = G
   const brand = brandColour(env) ?? DARK
@@ -588,7 +609,7 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
 
   // The close's last overshoot, carried into the start of the next loop: the mark lands.
   const T = 106 * u
-  const sTail = spring(ms + LOOP - CLOSE, RC)
+  const sTail = spring(ms + crossing(RC), RC)
   const tail = Math.pow(T / W, sTail - 1)
 
   if (ms < CLOSE) {
@@ -689,5 +710,6 @@ export const optionD: Direction = {
   idea: 'tldraw’s mark; the partner’s square comes out of it; the two part into a 2×2 with two sticker tiles, grow to 3×2 with a photo, and the partner’s tile moves to the middle and becomes the canvas, where Mei brings “Welcome to tldraw” to their logo. The canvas scales up to the screen, tldraw’s interface comes in, more people join (the variants), and it snaps back onto the mark.',
   variants: ['Then a frame round it', 'Then more stickers', 'Then everyone says hi', 'Three people, three things'],
   frameName: true,
+  seconds: (v) => loopOf(v) / 1000,
   draw,
 }

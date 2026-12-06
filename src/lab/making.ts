@@ -521,6 +521,10 @@ export type Making = {
    * (Option D: a third sticker in the frame). `frame` is the frame once it's made, else null. */
   shapes?: (ctx: Ctx, ms: number, frame: Box | null) => void
   logo?: { at?: (ms: number) => Box; selected?: { by: Who; from: number; until: number } }
+  /** tldraw's blue "it will go in" outlines on what a frame being drawn has wholly inside (default: shown).
+   * Off in Option D's three-people take (her note, 7 Dec: they read as someone selecting the logo and
+   * the sticker, and the sticker's mover now grabs it at the moment its outline would have come). */
+  hints?: boolean
 }
 
 /** How it's seen: through a window, and the canvas panned by `pan`. */
@@ -603,6 +607,8 @@ export function drawCanvas(ctx: Ctx, M: Making, ms: number, env: Env, view: View
     const mv = M.sticker?.moved
     if (fb && !made) {
       frameShape(ctx, fb.x, fb.y, fb.w, fb.h, uf, L.name, true)
+    }
+    if (fb && !made && M.hints !== false) {
       if (fb.x <= g.x && fb.y <= g.y && fb.x + fb.w >= g.x + g.w && fb.y + fb.h >= g.y + g.h) hintOutline(ctx, g.x, g.y, g.w, g.h, uf)
       // The sticker too, if it's down and wholly inside (Option D's three-people take: it's on the logo).
       if (st && ms >= st.released) {

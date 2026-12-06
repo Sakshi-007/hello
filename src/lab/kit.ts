@@ -10,6 +10,7 @@
  */
 import { getStroke } from 'perfect-freehand'
 import type { PreparedLogo } from '../lib/logo'
+import { LOOP_SECONDS } from '../lib/types'
 import { TL_ICONS, TL_ICON_SIZE, TL_WATERMARK, type IconPath, type TlIcon } from './tldraw-ui'
 
 export const TAU = Math.PI * 2
@@ -70,8 +71,13 @@ export interface Direction {
   tweaks?: Tweak[]
   /** The lab shows a "Frame name" field (what the customer uses tldraw for), read back through env.frame. */
   frameName?: boolean
+  /** A variant's loop, in seconds, where it isn't the film's 8 (Option D's three people: 9, a 1 s stay before the close). */
+  seconds?: (variant: number) => number
   draw(ctx: Ctx, W: number, H: number, p: number, env: Env): void
 }
+
+/** How long a variant's loop is, in seconds. */
+export const loopSeconds = (d: Direction, variant: number) => d.seconds?.(variant) ?? LOOP_SECONDS
 
 /* ---------------------------------------------------------------- maths */
 
