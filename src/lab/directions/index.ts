@@ -4,6 +4,7 @@ import { cutout } from './cutout'
 import { cyanotype } from './cyanotype'
 import { dots } from './dots'
 import { emboss } from './emboss'
+import { figmaD, figmaOther } from './figma-slots'
 import { notes } from './notes'
 import { pull } from './pull'
 import { riso } from './riso'
@@ -21,9 +22,10 @@ const BOARD_ORDER: Direction[] = [emboss, dots, cutout, cyanotype, riso, notes, 
  * The films going to tldraw. 6 Dec: Sakshi moved to one shared "making" scene with four films that
  * differ only in their intro and outro: Snap open (she's happy with it), Pull it in (outro), and two
  * of her own from Figma. Pull it in wraps the split screen's variant 4 (task 1b) until its middle is
- * rebuilt on the shared making (tasks 3a–3c); her two Figma options join as they're built.
+ * rebuilt on the shared making (tasks 3a–3c). Her two Figma options hold a place as empty slots
+ * (task 1c) until they're built.
  */
-const FINAL: Direction[] = [snap, pull]
+const FINAL: Direction[] = [snap, pull, figmaD, figmaOther]
 
 /**
  * Everything else, still playable; nothing is deleted. First the two that were in her final three
