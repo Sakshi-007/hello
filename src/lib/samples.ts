@@ -18,11 +18,16 @@ function displayName(fileName: string): string {
     .join(' ')
 }
 
+// Sakshi, 6 Dec: for now we always use wordmarks. tldraw's Roam Research sample is the icon
+// alone, so it's left out of the list (the file stays); roam.png is its icon with its word.
+const ICON_ONLY = new Set(['roam-research.png'])
+
 export const SAMPLE_LOGOS: SampleLogo[] = Object.entries(urls)
   .map(([path, url]) => {
     const fileName = path.slice(path.lastIndexOf('/') + 1)
     return { name: displayName(fileName), fileName, url }
   })
+  .filter((s) => !ICON_ONLY.has(s.fileName))
   .sort((a, b) => a.name.localeCompare(b.name))
 
 export async function loadSampleLogo(sample: SampleLogo): Promise<File> {
