@@ -1,0 +1,410 @@
+import { clamp, ease, hexToRgb, lerp, madeWith, roundRect, stylePanel, TL, toolbar, toolCentre, TOOL, tweak, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
+import { arrive, bringSticker, drawCanvas, drawOver, layout, makeFrame, outside, person, where, type Making } from '../making'
+import { crew } from './split'
+import { logoOne } from './split-pull'
+import { BROWSER, browserBar, crossing, drawer, semicolonPath, spring, topBar, zoomTab } from './snap'
+
+/*
+ * "Selection": Sakshi's other option from Figma (her file `hello`, Frame 7's top row, 6 Dec; seven
+ * frames, no times, no name). Task 6.
+ *
+ *   1  tldraw's mark on black, 106 px (Snap open's first frame).
+ *   2  four white handles come out of its corners, 32 px, touching it corner to corner.
+ *   3  the handles turn tldraw blue (#4465e9).
+ *   4  the selection stretches round the partner's wordmark: the mark's white square becomes a white
+ *      plate with sharp corners, their wordmark black on it, the handles sharp squares.
+ *   5  "snap to multiplayer": the making, full screen (Snap open's: Kofi frames the logo, Mei brings
+ *      "Welcome to tldraw" from the toolbar, Noor watches).
+ *   6  it snaps back to black: the mark with white handles.
+ *   7  the handles go, and it loops.
+ *
+ * What her frames leave open, and what's here (my calls, all open for her):
+ *   - The times: none in her frames. Snap open's pace for the opening beats (a few hundred ms each),
+ *     the making as in Snap open, and a short rest on the mark at the seam. Every start is a slider.
+ *   - How 4 gets to 5, in two takes (the variants):
+ *       0  "Opens into tldraw": the plate IS tldraw's canvas. It springs open to the screen (Snap open's
+ *          snap) with their logo on it, growing a little as more canvas comes into view; the blue
+ *          handles ride the window's corners out past the screen's.
+ *       1  "Stays on their logo": the plate opens the same way, but the selection stays on their logo
+ *          and becomes tldraw's own (the blue line and small white handles): it was Kofi's selection
+ *          all along. It goes as he starts the frame, as tldraw's does when a new shape is made.
+ *   - The plate: her 470 x 188 round Google's 408-wide wordmark, 31 px in. Here every logo is drawn
+ *     at that same share of its size on the canvas (408 / 534, Google's on the making), so the open
+ *     only ever grows it by the same amount; the plate is the logo plus her 31 px.
+ *
+ * Motion (her rule: always moving, smooth, morphs): the handles grow out of the mark's corners and go
+ * back into them; the white turns blue in a quick ease; the square morphs into the plate on one spring
+ * (size, corners, handles' corners), the semicolon giving way to the wordmark; under it all a slow
+ * push-in from the moment the mark lands to the open, so the holds never stand still. The open is
+ * Snap open's spring (650 ms, bounce 0.2), geometric so its speed reads even. The close is Option D's
+ * (the window down onto the mark, the canvas whitening into it), with white handles on its corners.
+ */
+
+const WHITE = '#ffffff'
+const BLACK = '#000000'
+const BLUE = TL.blue // her handles' blue, #4465e9: tldraw's blue
+/** tldraw's selection blue, hsl(214, 84%, 56%) (tl-shapes TLC.selection), as hex. */
+const TL_SELECTION = '#3182ed'
+/** Her sizes at 1080p: the mark, the handles, the plate's padding round the wordmark. */
+const MARK = 106
+const HANDLE = 32
+const HANDLE_R = 6
+const PAD_X = 31
+const PAD_Y = 32
+/** The wordmark on the plate, as a share of the logo on the making (hers: 408 / Google's 534). */
+const K = 408 / 534
+/** The slow push-in, from the mark's landing to the open. */
+const PUSH = 0.04
+/** The stretch to the plate, and the close onto the mark: springs (response ms, bounce). */
+const STRETCH_R = 550
+const STRETCH_B = 0.15
+const RC = 700
+/** After the close lands: the handles stay (at least this long), then go back into the corners (this long),
+ * leaving the mark alone for the loop's last 300 ms (with the loop's own first beat, ~0.55 s of mark alone,
+ * the Config film's one near-still moment). Whatever time is left over goes to the stay on frame 6. */
+const STAY6 = 350
+const HANDLES_GO = 220
+const MARK_REST = 300
+const HANDLES_COME = 280
+const BLUE_TURN = 160
+const DOCK_UP_DUR = 450
+
+const TWEAKS: Tweak[] = [
+  { group: 'Timing (when each starts)', id: 'hin', label: 'Handles come', min: 0, max: 800, step: 10, value: 250, unit: 'ms' },
+  { group: 'Timing (when each starts)', id: 'blue', label: 'Handles turn blue', min: 100, max: 1500, step: 10, value: 600, unit: 'ms' },
+  { group: 'Timing (when each starts)', id: 'stretch', label: 'Stretch to their logo', min: 200, max: 2000, step: 10, value: 850, unit: 'ms' },
+  { group: 'Timing (when each starts)', id: 'open', label: 'Open to tldraw', min: 600, max: 3000, step: 25, value: 1650, unit: 'ms' },
+  { group: 'Timing (when each starts)', id: 'openR', label: 'Open: spring', min: 300, max: 1500, step: 25, value: 650, unit: 'ms' },
+]
+
+/** The loop, by variant: both 8 s, the brief's length, unless the making runs long (see plan). */
+const LOOP = 8000
+
+const mix = (a: string, b: string, t: number) => {
+  const x = hexToRgb(a)
+  const y = hexToRgb(b)
+  return `rgb(${x.map((v, i) => Math.round(lerp(v, y[i], clamp(t)))).join(',')})`
+}
+
+type P = [number, number]
+
+/* ---------------------------------------------------------------- the plan */
+
+export function plan(ctx: Ctx, W: number, H: number, env: Env) {
+  // The making, as Snap open lays it out (her frame 5 is Snap open's main): the browser, tldraw.com's bar.
+  const L = layout(ctx, W, H, env, { dock: 1, topBar: BROWSER.h + 46, long: 1 })
+  const { u, S, uf } = L
+  const C: P = [W / 2, H / 2]
+  const t = (id: string) => tweak(env, TWEAKS, id)
+  const HIN = t('hin')
+  const BLUE_AT = Math.max(HIN + HANDLES_COME * 0.6, t('blue'))
+  const STRETCH = Math.max(BLUE_AT + BLUE_TURN, t('stretch'))
+  const OPEN = Math.max(STRETCH + 300, t('open'))
+  const OPEN_R = t('openR')
+
+  // The plate: their logo at K of its size on the canvas, her padding round it (Google's size if there's no logo).
+  const lw = (env.logo ? L.lw : L.google) * K
+  const lh = (env.logo ? L.lh : L.google / 3) * K
+  const plate = { w: lw + 2 * PAD_X * u, h: lh + 2 * PAD_Y * u }
+  // The canvas point the plate shows at its centre: their logo's.
+  const F: P = [L.logo.x + L.logo.w / 2, L.logo.y + L.logo.h / 2]
+
+  // The making, as Snap open's (her frame 5): Kofi on the frame's first corner as it opens; he draws the
+  // frame round the logo as the toolbar lands, moves off and deselects; Mei comes in from the right to
+  // the toolbar's image button, brings "Welcome to tldraw" onto the frame's corner, steps off and clicks:
+  // that click closes it. Noor watches, by the logo's top right.
+  const DOCK_UP = OPEN + crossing(OPEN_R) - 20
+  const frame = makeFrame(L, DOCK_UP + DOCK_UP_DUR - 80)
+  const kofi = person(0, frame.corner, OPEN, frame)
+  const st = bringSticker(L, { from: 'dock', enter: outside(L, 'right', L.land ? 0.7 : 0.8), t: frame.release + 450 })
+  const mei = person(1, st.reach!.from, st.begins, st)
+  // Noor (Snap open has her by the logo's top right as it opens) comes in from the top as it opens: standing
+  // there already, she'd pop onto the plate in its last frame before the open.
+  const nIn = outside(L, 'top', 0.72)
+  const noor = person(2, nIn, OPEN - 150, arrive(L, nIn, L.rests.watch, OPEN - 150))
+  const who = crew(env)
+  const M: Making = {
+    L,
+    frame,
+    sticker: { beat: st, by: who[1] },
+    people: [
+      { part: kofi, who: who[0], become: () => 1 },
+      { part: mei, who: who[1], over: true },
+      { part: noor, who: who[2] },
+    ],
+  }
+
+  // The close: on Mei's click, onto the mark; it lands (first crossing), the handles stay, go, the mark rests.
+  const CLOSE = st.deselect + 50
+  const LAND = CLOSE + crossing(RC)
+  const loop = Math.max(LOOP, LAND + STAY6 + HANDLES_GO + MARK_REST)
+  const GO = loop - HANDLES_GO - MARK_REST
+  return { L, u, S, uf, C, HIN, BLUE_AT, STRETCH, OPEN, OPEN_R, DOCK_UP, plate, lw, lh, F, M, st, mei, CLOSE, LAND, GO, loop }
+}
+
+type Plan = ReturnType<typeof plan>
+
+/** The slow push-in: from the mark's landing (end of the loop before) to the open, wrapping round the seam. */
+function pushAt(G: Plan, ms: number): number {
+  const span = G.OPEN + G.loop - G.LAND
+  const tau = ms >= G.LAND ? ms - G.LAND : ms + G.loop - G.LAND
+  return 1 + PUSH * clamp(tau / span)
+}
+
+/* ---------------------------------------------------------------- drawing */
+
+function rr(ctx: Ctx, b: Box, r: number) {
+  ctx.beginPath()
+  roundRect(ctx, b.x, b.y, b.w, b.h, Math.max(0, r))
+}
+
+/**
+ * Her handles on box `b`'s corners, outside it, each touching it corner to corner: `size` square,
+ * corners `r`, in `color`, grown by `grow` (0 to 1) out of the corner they touch.
+ */
+function handles(ctx: Ctx, b: Box, size: number, r: number, color: string, grow = 1) {
+  if (grow <= 0) return
+  const s = size * grow
+  ctx.fillStyle = color
+  for (const [x, y, dx, dy] of [
+    [b.x, b.y, -1, -1],
+    [b.x + b.w, b.y, 1, -1],
+    [b.x, b.y + b.h, -1, 1],
+    [b.x + b.w, b.y + b.h, 1, 1],
+  ]) {
+    const hx = dx < 0 ? x - s : x
+    const hy = dy < 0 ? y - s : y
+    rr(ctx, { x: hx, y: hy, w: s, h: s }, r * grow)
+    ctx.fill()
+  }
+}
+
+/** Frames 1 to 4: the mark, its handles, the stretch to their plate (and the seam's mark, from the landing on). */
+function opening(ctx: Ctx, G: Plan, ms: number, env: Env, W: number, H: number) {
+  const { u, C } = G
+  const P = pushAt(G, ms)
+  const ending = ms >= G.LAND
+  const e = ending ? 0 : spring(ms - G.STRETCH, STRETCH_R, STRETCH_B)
+  // From the landing on, the close's spring is still settling (its overshoot): the mark keeps its last
+  // bit of motion rather than stopping dead as it lands.
+  const sc = ending ? spring(ms - G.CLOSE, RC) : 1
+  const T = MARK * u
+  const w = lerp(T, G.plate.w, e) * P * Math.pow(W / T, 1 - sc)
+  const h = lerp(T, G.plate.h, e) * P * Math.pow(H / T, 1 - sc)
+  const r = (8 / 106) * Math.min(w, h) * clamp(1 - e)
+  const b: Box = { x: C[0] - w / 2, y: C[1] - h / 2, w, h }
+  ctx.fillStyle = BLACK
+  ctx.fillRect(0, 0, W, H)
+  ctx.save()
+  rr(ctx, b, r)
+  ctx.fillStyle = WHITE
+  ctx.fill()
+  ctx.clip()
+  // The semicolon gives way to their wordmark as the square stretches.
+  const g = clamp(e / 0.4)
+  if (g < 1) {
+    ctx.globalAlpha = 1 - ease.out(g)
+    ctx.fillStyle = BLACK
+    ctx.fill(semicolonPath(C[0], C[1], Math.min(w, h) * 0.61 * (1 - 0.35 * g)))
+  }
+  // The wordmark grows with the plate, her padding round it all the way (a morph, not a wipe: revealed by
+  // the plate's edges, it showed cut-off letters for a few frames).
+  const k = clamp((e - 0.12) / 0.4)
+  if (k > 0 && env.logo) {
+    ctx.globalAlpha = ease.out(k)
+    const fit = Math.max(0, Math.min((w - 2 * PAD_X * u * P) / G.lw, (h - 2 * PAD_Y * u * P) / G.lh))
+    const lw = G.lw * fit
+    const lh = G.lh * fit
+    ctx.drawImage(logoOne(env.logo, G.L.lw, G.L.lh, BLACK), C[0] - lw / 2, C[1] - lh / 2, lw, lh)
+  }
+  ctx.restore()
+
+  // The handles: out of the corners (frame 2), blue (3), sharp on the plate (4); at the end white, back in.
+  const grow = ending ? 1 - ease.in(clamp((ms - G.GO) / HANDLES_GO)) : ease.out(clamp((ms - G.HIN) / HANDLES_COME))
+  const blue = ending ? 0 : ease.inOut(clamp((ms - G.BLUE_AT) / BLUE_TURN))
+  handles(ctx, b, HANDLE * u * P, HANDLE_R * u * P * clamp(1 - e), mix(WHITE, BLUE, blue), grow)
+}
+
+/** tldraw.com's interface on the window's edges, at scale `k` (as Option D's). */
+function chrome(ctx: Ctx, wb: Box, k: number, alpha: number) {
+  if (alpha <= 0) return
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(wb.x, wb.y, wb.w, wb.h)
+  ctx.clip()
+  ctx.globalAlpha = alpha
+  browserBar(ctx, wb, k)
+  topBar(ctx, wb, k)
+  stylePanel(ctx, wb.x + wb.w - (8 + 148) * k, wb.y + 88 * k, k, { color: 0, fill: 3, dash: 0, size: 1 })
+  zoomTab(ctx, wb, k)
+  madeWith(ctx, wb.x + wb.w, wb.y + wb.h, k)
+  ctx.restore()
+}
+
+/** Draw `f` on the canvas seen through `wb`, scaled by `c` about canvas point `F` (to the window's centre). */
+function onCanvas(ctx: Ctx, wb: Box, r: number, c: number, F: P, f: () => void) {
+  ctx.save()
+  rr(ctx, wb, r)
+  ctx.clip()
+  ctx.translate(wb.x + wb.w / 2, wb.y + wb.h / 2)
+  ctx.scale(c, c)
+  ctx.translate(-F[0], -F[1])
+  f()
+  ctx.restore()
+}
+
+/** The toolbar's image button under Mei's pointer, pressed while she pulls the sticker out (Snap open's). */
+function dockState(G: Plan, ms: number, bottom: number, scale: number) {
+  const mp = where(G.mei, ms, G.S)
+  if (!mp) return { hover: -1, pressed: false }
+  const tb = toolCentre(G.C[0], bottom, scale, TOOL.image)
+  const on = Math.abs(mp[0] - tb[0]) < 24 * scale && Math.abs(mp[1] - tb[1]) < 24 * scale
+  return { hover: on ? TOOL.image : -1, pressed: on && ms >= G.st.press && ms < G.st.released }
+}
+
+function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
+  const G0 = plan(ctx, W, H, env)
+  const ms = p * G0.loop
+  const G = G0
+  const { L, u, C, uf } = G
+  const v = env.variant
+
+  if (ms < G.OPEN || ms >= G.LAND) return opening(ctx, G, ms, env, W, H)
+
+  ctx.fillStyle = BLACK
+  ctx.fillRect(0, 0, W, H)
+
+  if (ms < G.CLOSE) {
+    // Frame 4 to 5: the plate opens to the screen, geometric; the canvas in it grows from K to 1, its
+    // centre moving from their logo's to the screen's.
+    const s = spring(ms - G.OPEN, G.OPEN_R)
+    const P = pushAt(G, G.OPEN)
+    const pw = G.plate.w * P
+    const ph = G.plate.h * P
+    const w = pw * Math.pow(W / pw, s)
+    const h = ph * Math.pow(H / ph, s)
+    const wb: Box = { x: C[0] - w / 2, y: C[1] - h / 2, w, h }
+    const c0 = K * P
+    const c = c0 * Math.pow(1 / c0, s)
+    const F: P = [lerp(G.F[0], C[0], s), lerp(G.F[1], C[1], s)]
+    ctx.save()
+    rr(ctx, wb, 0)
+    ctx.fillStyle = mix(WHITE, TL.canvas, clamp(s / 0.5))
+    ctx.fill()
+    ctx.restore()
+    onCanvas(ctx, wb, 0, c, F, () => drawCanvas(ctx, G.M, ms, env))
+
+    // tldraw.com's interface on the window's edges over the open's second half; the toolbar comes up from
+    // below the screen as the window first reaches it (Snap open's).
+    const k = uf * Math.min(wb.w / W, wb.h / H)
+    chrome(ctx, wb, k, clamp((s - 0.45) / 0.4))
+    if (ms >= G.DOCK_UP) {
+      const bottom = lerp(H + (48 + 42 + 12) * L.ud, L.dockBottom, drawer((ms - G.DOCK_UP) / DOCK_UP_DUR))
+      toolbar(ctx, C[0], bottom, L.ud, TOOL.select, 1, false, dockState(G, ms, bottom, L.ud))
+    }
+    onCanvas(ctx, wb, 0, c, F, () => drawOver(ctx, G.M, ms))
+
+    // The selection.
+    if (v === 1) {
+      // Take 1: it stays on their logo and becomes tldraw's own selection, Kofi's, until he starts the frame.
+      if (ms < G.M.frame!.press) {
+        const q = spring(ms - G.OPEN, 550, 0)
+        const lg = L.logo
+        const at = (x: number, y: number): P => [wb.x + wb.w / 2 + (x - F[0]) * c, wb.y + wb.h / 2 + (y - F[1]) * c]
+        const [x0, y0] = at(lg.x, lg.y)
+        const [x1, y1] = at(lg.x + lg.w, lg.y + lg.h)
+        // From the plate's corners (her handles outside them) to the logo's (tldraw's, centred on them).
+        const from: Box = { x: wb.x, y: wb.y, w: wb.w, h: wb.h }
+        const s0 = HANDLE * u * P
+        const s1 = (8 + 1.5) * uf // tldraw's 8 px handle with its 1.5 px line straddling the edge
+        const hs = lerp(s0, s1, q)
+        const off = lerp(hs / 2, 0, q) // her handles sit outside the corner; tldraw's are centred on it
+        const box: Box = { x: lerp(from.x, x0, q), y: lerp(from.y, y0, q), w: lerp(from.w, x1 - x0, q), h: lerp(from.h, y1 - y0, q) }
+        // Her blue turns into tldraw's selection blue; the handles go from filled to white with its line
+        // (tl-shapes selectionBox: a 1.5 px line, 8 px handles centred on the corners), the line coming in.
+        const tl = mix(BLUE, TL_SELECTION, q)
+        const inner = smoothA(clamp((q - 0.35) / 0.55))
+        ctx.save()
+        ctx.strokeStyle = tl
+        ctx.lineWidth = 1.5 * uf
+        ctx.globalAlpha = inner
+        ctx.strokeRect(box.x, box.y, box.w, box.h)
+        ctx.globalAlpha = 1
+        for (const [x, y, dx, dy] of [
+          [box.x, box.y, -1, -1],
+          [box.x + box.w, box.y, 1, -1],
+          [box.x, box.y + box.h, -1, 1],
+          [box.x + box.w, box.y + box.h, 1, 1],
+        ]) {
+          const hx = x + dx * off - hs / 2
+          const hy = y + dy * off - hs / 2
+          ctx.fillStyle = tl
+          ctx.fillRect(hx, hy, hs, hs)
+          // The white comes in from the middle, leaving tldraw's 1.5 px line round it.
+          const k = 1.5 * uf
+          const wi = Math.max(0, hs - 2 * k) * inner
+          ctx.fillStyle = TL.canvas // tldraw's handle fill (TLC.background)
+          ctx.fillRect(hx + hs / 2 - wi / 2, hy + hs / 2 - wi / 2, wi, wi)
+        }
+        ctx.restore()
+      }
+    } else {
+      // Take 0: her handles ride the window's corners, out past the screen's.
+      handles(ctx, wb, HANDLE * u * P, 0, BLUE)
+    }
+    return
+  }
+
+  // Frame 5 to 6: the close, on Mei's click: the window snaps down onto the mark, geometric, square at the
+  // end; the canvas shrinks with it and whitens into the mark as it lands. White handles on its corners.
+  const s = spring(ms - G.CLOSE, RC)
+  const T = MARK * u
+  const w = W * Math.pow(T / W, s)
+  const h = H * Math.pow(T / H, s)
+  const wb: Box = { x: C[0] - w / 2, y: C[1] - h / 2, w, h }
+  const r = (8 / 106) * Math.min(w, h) * clamp(s)
+  ctx.save()
+  rr(ctx, wb, r)
+  ctx.fillStyle = TL.canvas
+  ctx.fill()
+  ctx.restore()
+  const c = Math.max(w / W, h / H)
+  onCanvas(ctx, wb, r, c, C, () => drawCanvas(ctx, G.M, ms, env))
+  const k = uf * c
+  const fade = 1 - clamp((ms - G.CLOSE) / 120)
+  chrome(ctx, wb, k, fade)
+  if (fade > 0) {
+    ctx.save()
+    rr(ctx, wb, r)
+    ctx.clip()
+    toolbar(ctx, wb.x + wb.w / 2, wb.y + wb.h - 8 * L.ud * c, (L.ud * k) / uf, TOOL.select, fade)
+    ctx.restore()
+  }
+  onCanvas(ctx, wb, r, c, C, () => drawOver(ctx, G.M, ms))
+  const white = smoothA(clamp((s - 0.15) / 0.35))
+  if (white > 0) {
+    ctx.save()
+    ctx.globalAlpha = white
+    rr(ctx, wb, r)
+    ctx.fillStyle = WHITE
+    ctx.fill()
+    ctx.fillStyle = BLACK
+    ctx.fill(semicolonPath(C[0], C[1], Math.min(w, h) * 0.61))
+    ctx.restore()
+  }
+  handles(ctx, wb, HANDLE * u, HANDLE_R * u * clamp(s), WHITE)
+}
+
+const smoothA = (x: number) => x * x * (3 - 2 * x)
+
+export const selection: Direction = {
+  id: 'selection',
+  title: 'Selection: the mark stretches into theirs',
+  note: 'her Figma option (6 Dec, Frame 7, top row): the mark, selected, stretches round their wordmark, snaps open to the making, snaps back',
+  idea: 'tldraw’s mark on black; white handles come out of its corners and turn tldraw blue; the selection stretches the mark into a white plate with their wordmark on it; the plate snaps open into tldraw, full screen, where Kofi frames their logo and Mei sticks the welcome on; her click snaps it back down onto the mark, white handles on it, and the handles go.',
+  variants: ['Opens into tldraw (the handles ride out)', 'Stays on their logo (the selection becomes tldraw’s)'],
+  tweaks: TWEAKS,
+  frameName: true,
+  seconds: () => LOOP / 1000,
+  draw,
+}
