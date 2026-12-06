@@ -105,6 +105,22 @@ export function rng(seed: number) {
   }
 }
 
+/**
+ * `list` shuffled by `r` (Fisher-Yates): the same order every time for the same `r`. Sorting with a
+ * random comparator, as the crew's names were picked, isn't: Chrome's sort gave one order for the first
+ * few hundred calls and another once it had warmed up, so the names changed partway through playing.
+ */
+export function shuffle<T>(list: readonly T[], r: () => number): T[] {
+  const a = [...list]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1))
+    const t = a[i]
+    a[i] = a[j]
+    a[j] = t
+  }
+  return a
+}
+
 export function hash(s: string): number {
   let h = 2166136261
   for (let i = 0; i < s.length; i++) {

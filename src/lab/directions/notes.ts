@@ -1,4 +1,4 @@
-import { clamp, cursor, lerp, logoAt, madeWith, pageMenu, rng, roundRect, selection, TL, toolbar, TOOL, uiScale, type Ctx, type Direction, type Env } from '../kit'
+import { clamp, cursor, lerp, logoAt, madeWith, pageMenu, rng, roundRect, shuffle, selection, TL, toolbar, TOOL, uiScale, type Ctx, type Direction, type Env } from '../kit'
 
 /**
  * "fun and colorful", rebuilt as one idea: a welcome wall.
@@ -104,7 +104,7 @@ function people(env: Env, W: number, H: number, noteY: number): Person[] {
   const r = rng(env.seed + 7)
   const k = Math.floor(r() * PEOPLE.length)
   const f = Math.floor(r() * NOTE_FILLS.length)
-  const names = [...NAMES].sort(() => r() - 0.5)
+  const names = shuffle(NAMES, r)
   const texts = ['welcome!', `hi ${env.name} 👋`, 'so glad you’re here']
   const froms: [number, number][] = [
     [-60, noteY + H * 0.18],

@@ -10,6 +10,7 @@ import {
   madeWith,
   pageMenu,
   rng,
+  shuffle,
   strokePath,
   TL,
   toolbar,
@@ -154,7 +155,7 @@ function theirLogo(ctx: Ctx, L: Layout, env: Env, show: number, scale = 1) {
 export function crew(env: Env) {
   const r = rng(env.seed + 11)
   const k = Math.floor(r() * PEOPLE.length)
-  const names = [...NAMES].sort(() => r() - 0.5)
+  const names = shuffle(NAMES, r)
   return [0, 1, 2].map((i) => ({ color: PEOPLE[(k + i * 5) % PEOPLE.length], name: names[i] }))
 }
 
