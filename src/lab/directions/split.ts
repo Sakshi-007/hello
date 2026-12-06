@@ -61,7 +61,7 @@ export const split: Direction = {
   note: 'split-pattern screen (from your voice note)',
   idea: 'Their half holds only their logo. Our half is a tldraw canvas where the making happens: a team building beside it, or a pointer that pulls their logo in.',
   combines: 'ink (tldraw’s own reveal), multiplayer cursors, sticky notes',
-  variants: ['Busy building', 'Busy building: real tldraw', 'Pull it in: rectangle + sticker', 'Pull it in: Mac split view'],
+  variants: ['Busy building', 'Busy building: real tldraw', 'Pull it in: rectangle + sticker', 'Pull it in: Mac split view', 'Pull it in: outro'],
   shortlisted: true, // Sakshi, 5 Dec: one of the final three
   draw,
 }
@@ -465,7 +465,7 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
   const ms = (((p % 1) + 1) % 1) * LOOP
   const L = layout(W, H, env)
   // Pull it in draws its own worlds and interface (tldraw's window moves).
-  if (env.variant === 2 || env.variant === 3) return pullItIn(ctx, ms, env, L, env.variant === 3)
+  if (env.variant >= 2 && env.variant <= 4) return pullItIn(ctx, ms, env, L, env.variant >= 3, env.variant === 4)
   // Layers, for exporting the end state piece by piece (lab ?layers=bg,card,logo,welcome,selection; variant 1).
   const bg = !env.layers || env.layers.includes('bg')
   if (bg) background(ctx, L)

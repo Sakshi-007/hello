@@ -1,5 +1,5 @@
 import { clamp, ctx2d, cursor, fitLogo, hexToRgb, idOf, lerp, logoTinted, madeWith, makeCanvas, memo, mixHex, pageMenu, roundRect, TL, tldrawMark, toolbar, toolCentre, TOOL, uiScale, type Box, type Ctx, type Env } from '../kit'
-import { aim, at, drift, minJerk, press, type P } from '../hand'
+import { aim, at, drift, minJerk, press, type Move, type P } from '../hand'
 import { brandColour } from '../brands'
 import { geoShape, nearestTl } from '../tl-shapes'
 import { MOVE, OUT } from './notes'
@@ -45,6 +45,21 @@ import { crew, type Layout } from './split'
  * the gap and handle ride with its edge and slide off. Everything in points, at tldraw's
  * interface scale: one screen, one scale.
  *
+ * The outro with causes (her pick from the motion review, 6 Dec, task 1; v4, v3 kept to
+ * compare). v3's outro was the only move with no hand behind it, and the loudest: the canvas
+ * panned off at ~8000 px/s on a hesitate-then-whip curve. In v4, Kofi takes the hand tool and
+ * throws the canvas off to the right: it follows his hand while he holds it, then coasts on
+ * with tldraw's own friction (HandTool Dragging.complete → editor.slideCamera, tldraw 5.7.0:
+ * the pointer velocity smoothed by half every 16 ms, 0.09 friction a 60 Hz frame, stopping
+ * under 0.01). Noor and Mei go with the canvas (their cursors sit on the page); Kofi's hand
+ * follows through off the screen. Your own black pointer then comes in at the left edge and
+ * drags the split-view divider back to the middle; their window uncovers their white logo as
+ * its edge passes (the pull in reverse, no fade). It starts while the canvas is still coasting
+ * (the choreograph skill: overlap, so the two read as one rightward move). The pointer rests
+ * on the divider's handle: the first frame, and the opening reach starts from there.
+ * (Liberty: in real tldraw a collaborator's pan moves only their own view unless you follow
+ * them.) In 9:16 the throw is sideways too; its axis is task 5.
+ *
  * Choreography (the choreograph skill; times in ms, worked out per logo and format):
  *   Lead      the logo: still until the hand has it, then dragged 1:1 with the hand, as
  *             tldraw drags a shape.
@@ -67,6 +82,18 @@ export const SETTLE = 110 // on the target, before pressing
 export const HOLD = 90 // button down before the hand moves (tldraw starts a drag after a few pixels)
 const OUT_START = 6700
 const OUT_DUR = 900
+const LOOP = 8000
+
+// v4's throw (tldraw 5.7.0: InputsManager.updatePointerVelocity, Editor.slideCamera, options).
+const TICK = 1000 / 60
+const VEL_SMOOTH = 1 - Math.pow(0.5, TICK / 16) // the pointer velocity's smoothing a tick
+const FRICTION = 0.09 // cameraSlideFriction, a 60 Hz frame
+const SLIDE_STOP = 0.01 // speedThreshold
+// The hand's top speed while it holds the canvas: the distance the canvas must go over this, so
+// the throw takes the same time in every format (16:9 with Replit: ~2.9 px/ms, the pull's edge ~3.8).
+const THROW_PACE = 540
+const END_REST = 250 // your pointer is still on the divider's handle this long before the loop ends
+const SLIDE_LEAD = 350 // the divider starts this long after Kofi lets go, while the canvas still coasts
 
 const win = (ms: number, start: number, dur: number) => clamp((ms - start) / dur)
 
@@ -216,10 +243,74 @@ export function sticker(ctx: Ctx, cx: number, cy: number, k: number, lift: numbe
   ctx.restore()
 }
 
+/* ---------------------------------------------------------------- v4's throw */
+
+/**
+ * A hand throwing the canvas (v4): one fast stroke from `from`, `L` long, `T` ms, the button let
+ * go at `r` of the way through (just past its top speed, as a throw is). Returns the hand's move,
+ * when it lets go, and where the canvas has got to at any time: 1:1 with the hand while held,
+ * then tldraw's slide.
+ */
+function throwOf(from: P, t0: number, L: number, T: number, r: number, ui: number) {
+  const hand: Move = { from, to: [from[0] + L, from[1] - 0.02 * L], t0, t1: t0 + T, strokes: [{ at: t0, dur: T, d: [L, -0.02 * L], bow: -0.03 }] }
+  const let0 = t0 + r * T
+  // tldraw's pointer velocity on each 60 Hz tick up to the release, in screen (CSS) px a ms.
+  let v: P = [0, 0]
+  const n = Math.floor((let0 - t0) / TICK)
+  let prev = at(hand, let0 - n * TICK)
+  for (let i = n - 1; i >= 0; i--) {
+    const p = at(hand, let0 - i * TICK)
+    v = [v[0] + ((p[0] - prev[0]) / ui / TICK - v[0]) * VEL_SMOOTH, v[1] + ((p[1] - prev[1]) / ui / TICK - v[1]) * VEL_SMOOTH]
+    prev = p
+  }
+  // slideCamera: the camera moves by velocity × speed each tick, the speed (at most 1) losing
+  // 9% a tick, until it's under 0.01. Back in frame pixels (× ui).
+  const c0 = Math.min(Math.hypot(v[0], v[1]), 1)
+  const f = 1 - FRICTION
+  const ticks = c0 > SLIDE_STOP ? Math.floor(Math.log(SLIDE_STOP / c0) / Math.log(f)) : 0
+  const slide = (dt: number) => {
+    const k = Math.min(Math.max(0, dt), ticks * TICK) / TICK
+    const s = (TICK * c0 * (1 - Math.pow(f, k))) / (1 - f)
+    return [v[0] * ui * s, v[1] * ui * s] as P
+  }
+  const held = at(hand, let0)
+  const shift = (t: number): P => {
+    if (t <= t0) return [0, 0]
+    if (t < let0) {
+      const h = at(hand, t)
+      return [h[0] - from[0], h[1] - from[1]]
+    }
+    const s = slide(t - let0)
+    return [held[0] - from[0] + s[0], held[1] - from[1] + s[1]]
+  }
+  return { hand, let0, shift, total: shift(Infinity), speed: Math.hypot(v[0], v[1]) * ui, stopAt: let0 + ticks * TICK }
+}
+
+/**
+ * The throw that carries the canvas `need` px to the right, with the hand's top speed `peak`
+ * (px/ms). Kofi's hand must also leave the screen after letting go (`exitX`): if a throw doesn't
+ * reach, he lets go a little earlier in a longer stroke.
+ */
+function throwFor(from: P, t0: number, need: number, peak: number, ui: number, exitX: number) {
+  let best = null as ReturnType<typeof throwOf> | null
+  for (const r of [0.55, 0.5, 0.45, 0.4]) {
+    let L = need
+    let th = throwOf(from, t0, L, (1.875 * L) / peak, r, ui)
+    for (let i = 0; i < 12; i++) {
+      const slid = th.total[0] - (at(th.hand, th.let0)[0] - from[0])
+      L = Math.max(40, (need - slid) / minJerk(r))
+      th = throwOf(from, t0, L, (1.875 * L) / peak, r, ui)
+    }
+    best = th
+    if (from[0] + L >= exitX) break
+  }
+  return best!
+}
+
 /* ---------------------------------------------------------------- the plan */
 
 /** Everything the timeline needs, worked out from the layout. */
-function plan(ctx: Ctx, L: Layout, M: Screen) {
+function plan(ctx: Ctx, L: Layout, M: Screen, outro: boolean) {
   const { W, H, S, u, land } = L
   // The split's interface size, kept as the window grows: tldraw's UI doesn't scale with its window.
   const ui = M.ui
@@ -271,8 +362,11 @@ function plan(ctx: Ctx, L: Layout, M: Screen) {
   // name tag the pointer gains on the way in hangs under the logo rather than over its letters.
   const grab: P = land ? [lw * 0.12, lh * 0.4] : [lw * 0.06, lh * 0.4]
 
-  // The puller: reaches for the logo, settles, presses, drags it in, lets go.
-  const enter: P = land ? [W + 30 * S, H * 0.78] : [W * 0.8, H + 30 * S]
+  // The puller: reaches for the logo, settles, presses, drags it in, lets go. In v4 the pointer
+  // starts on the split-view divider's handle, where it came to rest at the end of the last loop:
+  // on the grey pill, a little off its middle, as a hand leaves it.
+  const onHandle: P = land ? [W / 2, H / 2 + 9 * ui] : [W / 2 + 9 * ui, H / 2]
+  const enter: P = outro ? onHandle : land ? [W + 30 * S, H * 0.78] : [W * 0.8, H + 30 * S]
   const reach = aim(enter, [P0[0] + grab[0], P0[1] + grab[1]], ENTER, { width: Math.min(lw, lh), short: 0.07, side: 0.02, bow: 0.07 })
   const GRAB = reach.t1 + SETTLE
   const DRAG = GRAB + HOLD
@@ -287,7 +381,11 @@ function plan(ctx: Ctx, L: Layout, M: Screen) {
   const main = drag.strokes[0]
   const FULL = main.at + main.dur
   const span = M.e0 - M.eEnd
-  const edgeAt = (t: number) => M.eEnd + (t < OUT_START ? span * (1 - minJerk((t - main.at) / main.dur)) : span * MOVE(win(t, OUT_START, OUT_DUR)))
+  // (v4: from the moment your pointer starts dragging the divider back, the edge is wherever it is.)
+  let divFrom = Infinity
+  let divEdge = (t: number) => t
+  const edgeAt = (t: number) =>
+    t >= divFrom ? divEdge(t) : M.eEnd + (t < OUT_START || outro ? span * (1 - minJerk((t - main.at) / main.dur)) : span * MOVE(win(t, OUT_START, OUT_DUR)))
   // The pointer is in the canvas again once it's past the moving edge.
   let cross = RELEASE
   for (let t = DRAG; t <= RELEASE; t += 5) {
@@ -346,17 +444,66 @@ function plan(ctx: Ctx, L: Layout, M: Screen) {
   const objLeft = objX - objW / 2 - 6 * z
   const nearest = Math.min(end.x, objLeft - 4 * S, at(rest, Infinity)[0] - 4 * S, at(rest1, Infinity)[0] - 4 * S, waverRest[0] - 4 * S, box.x - 2 * z)
   const D = W - nearest + 8 * S
-  const shiftAt = (t: number) => D * MOVE(win(t, OUT_START, OUT_DUR))
+  let shiftAt = (t: number): P => [D * MOVE(win(t, OUT_START, OUT_DUR)), 0]
   // Their logo is back once the canvas copy has gone.
   let back = OUT_START + OUT_DUR
   for (let t = OUT_START; t <= OUT_START + OUT_DUR; t += 10) {
-    if (end.x + shiftAt(t) >= W) {
+    if (end.x + shiftAt(t)[0] >= W) {
       back = t
       break
     }
   }
 
-  return { ui, z, lw, lh, objW, P0, P1, grab, reach, GRAB, DRAG, RELEASE, logoAtT, edgeAt, cross, after, DESELECT, box, rect, ...w1, held, rest1, deselect1, wave, shiftAt, back }
+  // v4's outro, worked out backwards from the loop's end. Your pointer has the divider's handle
+  // back in the middle END_REST before the loop ends: that's when its drag lands.
+  const drift0 = Math.max(DESELECT, rest.t1) + 200 // when Kofi's resting hand starts to drift
+  let out = OUT_START
+  let you: Move | null = null
+  let div: Move | null = null
+  let fling: ReturnType<typeof throwFor> | null = null
+  if (outro) {
+    const g = M.g
+    // In at the left (top, in 9:16) edge, a little off the handle's line; a press right at the
+    // edge, where the divider is (tldraw has the whole screen, so the handle is just off it).
+    const pressAt: P = land ? [2 * S, onHandle[1] + 5 * S] : [onHandle[0] + 5 * S, 2 * S]
+    const youFrom: P = land ? [-30 * S, H * 0.64] : [W * 0.64, -30 * S]
+    // Back to the middle: a loose target (nothing marks the middle), a drag, a little short, then
+    // nudged onto it.
+    const dv = (t0: number) => aim(pressAt, onHandle, t0, { width: 160 * u, drag: true, short: 0.05, side: 0, bow: -0.015 })
+    const divDur = dv(0).t1
+    div = dv(LOOP - END_REST - divDur)
+    const youPress = div.t0 - HOLD
+    const yd = aim(youFrom, pressAt, 0, { width: 60 * S, short: 0.04, bow: 0.05 })
+    you = aim(youFrom, pressAt, youPress - SETTLE - yd.t1, { width: 60 * S, short: 0.04, bow: 0.05 })
+    // The divider follows the hand 1:1. It's grabbed a few pixels off the handle's middle (the
+    // handle is just off the screen); the handle catches up under the hand in its first ~50 pt.
+    const ax = land ? 0 : 1
+    const h0 = M.eEnd - g / 2 // the handle's middle while tldraw has the screen
+    const p0 = pressAt[ax]
+    const p1 = onHandle[ax]
+    const hm = land ? W / 2 : H / 2
+    const dm = div
+    divFrom = div.t0
+    divEdge = (t: number) => {
+      const p = at(dm, t)[ax]
+      const catchUp = clamp((p - p0) / (50 * ui))
+      return p + (h0 - p0) * (1 - catchUp) + (hm - p1) * clamp((p - p0) / (p1 - p0)) + g / 2
+    }
+    // Kofi's throw: he lets go SLIDE_LEAD before the divider starts, so the canvas is still
+    // coasting as your pointer takes the divider. It must carry everything but his own cursor off
+    // the right edge.
+    const far = Math.min(end.x, objLeft - 4 * S, at(rest1, Infinity)[0] - 4 * S, waverRest[0] - 4 * S, box.x - 2 * z)
+    const need = W - far + 40 * S
+    const kofi = at(rest, Infinity)
+    const peak = need / THROW_PACE
+    const probe = throwFor(kofi, 0, need, peak, ui, W + 40 * S)
+    out = div.t0 - SLIDE_LEAD - probe.let0 - HOLD
+    const d0 = drift(out, drift0, 0, S)
+    fling = throwFor([kofi[0] + d0[0], kofi[1] + d0[1]], out + HOLD, need, peak, ui, W + 40 * S)
+    shiftAt = fling.shift
+  }
+
+  return { ui, z, lw, lh, objW, P0, P1, grab, reach, GRAB, DRAG, RELEASE, logoAtT, edgeAt, cross, after, DESELECT, box, rect, ...w1, held, rest1, deselect1, wave, shiftAt, back, drift0, out, you, div, fling }
 }
 
 /* ---------------------------------------------------------------- drawing */
@@ -398,7 +545,7 @@ export function theirSelection(ctx: Ctx, b: Box, S: number, color: string, rot =
   ctx.restore()
 }
 
-export function pullItIn(ctx: Ctx, ms: number, env: Env, L0: Layout, mac = false) {
+export function pullItIn(ctx: Ctx, ms: number, env: Env, L0: Layout, mac = false, outro = false) {
   const { L, M } = screenOf(L0, mac, env)
   const { W, H, S, land } = L
   const ui0 = M.ui
@@ -410,7 +557,7 @@ export function pullItIn(ctx: Ctx, ms: number, env: Env, L0: Layout, mac = false
     madeWith(ctx, W, H, ui0)
     return
   }
-  const G = plan(ctx, L, M)
+  const G = plan(ctx, L, M, outro && mac)
   const { ui, z, lw, lh, P1, grab } = G
   const [puller, welcomer, waver] = crew(env)
   // Layers, for exporting the pieces one by one (lab ?layers=bg,ui,logo,welcome,people:0,people:1,people:2).
@@ -442,7 +589,7 @@ export function pullItIn(ctx: Ctx, ms: number, env: Env, L0: Layout, mac = false
   }
 
   const d = G.shiftAt(ms)
-  const sh = (p: P): P => [p[0] + d, p[1]]
+  const sh = (p: P): P => [p[0] + d[0], p[1] + d[1]]
   const clip = (b: Box) => {
     ctx.beginPath()
     ctx.rect(b.x, b.y, b.w, b.h)
@@ -464,24 +611,39 @@ export function pullItIn(ctx: Ctx, ms: number, env: Env, L0: Layout, mac = false
     dl(logoOne(env.logo!, lw, lh, '#000000'), view)
     dl(logoWhite(env.logo!, lw, lh), outside)
   }
+  /** v4: their logo back in their window, in white, wherever the window has uncovered it. */
+  const homeLogo = () => {
+    if (!want('logo')) return
+    const g = Math.max(0, e - M.g)
+    const b: Box = land ? { x: 0, y: 0, w: g, h: H } : { x: 0, y: 0, w: W, h: g }
+    if (b.w <= 0 || b.h <= 0) return
+    ctx.save()
+    clip(b)
+    ctx.drawImage(logoWhite(env.logo!, lw, lh), G.P0[0] - lw / 2, G.P0[1] - lh / 2)
+    ctx.restore()
+  }
 
   // The puller: your own pointer until it's back in the canvas, then a collaborator.
   let pc: P | null = null
-  if (ms >= ENTER && ms < G.DRAG) pc = at(G.reach, ms)
+  // (v4: from the first frame, resting on the divider's handle.)
+  if (ms >= (G.you ? 0 : ENTER) && ms < G.DRAG) pc = at(G.reach, ms)
   else if (ms >= G.DRAG && ms < G.RELEASE) {
     const c = G.logoAtT(ms)
     pc = [c[0] + grab[0], c[1] + grab[1]]
+  } else if (G.fling && ms >= G.out) {
+    // v4: Kofi throws the canvas, and his hand follows through off the screen. His cursor is
+    // where his hand is (he's moving the view), not on the page.
+    pc = at(G.fling.hand, ms)
   } else if (ms >= G.RELEASE) {
     // The latest of the hand's moves since letting go that has started.
     let m = G.after[0]
     for (const n of G.after) if (ms >= n.t0) m = n
     const a = at(m, ms)
-    const last = G.after[G.after.length - 1]
-    const b = drift(ms, Math.max(G.DESELECT, last.t1) + 200, 0, S)
+    const b = drift(ms, G.drift0, 0, S)
     pc = sh([a[0] + b[0], a[1] + b[1]])
   }
   const become = OUT(win(ms, G.cross, 240))
-  const pullerPress = press(ms, G.GRAB) + press(ms, G.DESELECT)
+  const pullerPress = press(ms, G.GRAB) + press(ms, G.DESELECT) + (G.fling ? press(ms, G.out) : 0)
 
   // The welcomer's hand.
   let wc: P | null = null
@@ -521,7 +683,7 @@ export function pullItIn(ctx: Ctx, ms: number, env: Env, L0: Layout, mac = false
   clip(view)
 
   drawRect() // behind the logo, from the start
-  if (ms >= OUT_START) drawLogo(sh(P1))
+  if (ms >= G.out) drawLogo(sh(P1))
   // The puller's selection, from the moment they're a collaborator until they click away.
   if (want('people:0') && ms >= G.cross && ms < G.DESELECT) {
     const c = G.logoAtT(Math.min(ms, G.RELEASE))
@@ -535,7 +697,8 @@ export function pullItIn(ctx: Ctx, ms: number, env: Env, L0: Layout, mac = false
   ctx.restore()
 
   // Their logo: in their world, in the hand, or back in their world for the next loop.
-  if (ms < OUT_START) drawLogo(G.logoAtT(ms))
+  if (ms < G.out) drawLogo(G.logoAtT(ms))
+  else if (G.you) homeLogo()
   else if (ms >= G.back) {
     const t = OUT(win(ms, G.back, 300))
     drawLogo(G.P0, t, lerp(0.97, 1, t))
@@ -592,4 +755,9 @@ export function pullItIn(ctx: Ctx, ms: number, env: Env, L0: Layout, mac = false
 
   // Your own pointer is the system's: above everything, until it joins the canvas.
   if (want('people:0') && pc && become <= 0) becoming(ctx, pc[0], pc[1], S, puller.color, puller.name, 0, pullerPress)
+  // v4: your pointer comes back in at the edge, takes the divider and rests on its handle.
+  if (want('people:0') && G.you && G.div && ms >= G.you.t0) {
+    const p = ms < G.div.t0 ? at(G.you, ms) : at(G.div, ms)
+    becoming(ctx, p[0], p[1], S, puller.color, puller.name, 0, press(ms, G.div.t0 - HOLD))
+  }
 }
