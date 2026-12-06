@@ -1,0 +1,152 @@
+/**
+ * The sticker sheet: every design for each of the three words, then the extras,
+ * laid out like a printed sheet, to judge the stickers one by one.
+ *
+ * Round 2: the sheet is the only view. The canvas view (her Replit screenshot with
+ * the stickers popping up around the logo) is gone for now, since composition isn't
+ * what this round is about. It lives in commit 79d8cf7 if it's wanted again.
+ */
+import { bake, drawSticker, hits, type Baked, type Light, type Pose } from './bake'
+import { colours, design, DESIGNS, icon, ICONS, typeOf, type DesignId, type IconId, type Look } from './designs'
+
+export const W = 1920
+
+export interface Sticker {
+  id: string
+  /** Which of the three words it carries; none for an extra. */
+  word?: number
+  design: DesignId | IconId
+  rot: number
+  seed: number
+}
+
+export interface Placed {
+  s: Sticker
+  b: Baked
+  x: number
+  y: number
+  scale: number
+}
+
+/* ---------------------------------------------------------------- baking, cached */
+
+const baked = new Map<string, Baked>()
+
+export function bakeFor(s: Sticker, text: string, look: Look, k: number, rot = s.rot): Baked {
+  const key = [s.design, text, look.face, look.material, k.toFixed(3), rot.toFixed(3), s.seed].join('|')
+  let b = baked.get(key)
+  if (b) {
+    baked.delete(key)
+    baked.set(key, b)
+    return b
+  }
+  const c = colours(look)
+  const t = typeOf(look.face)
+  const art = s.word === undefined ? icon(s.design as IconId, c) : design(s.design as DesignId, text, t, c)
+  b = bake(art, { k, material: look.material, colours: c, rot, seed: s.seed })
+  baked.set(key, b)
+  if (baked.size > 200) baked.delete(baked.keys().next().value!)
+  return b
+}
+
+/** The cut's extent in the sticker's own pixels, about its centre. */
+function halfSize(b: Baked): [number, number] {
+  return [b.w / 2 - b.shadows[0].pad, b.h / 2 - b.shadows[0].pad]
+}
+
+/* ---------------------------------------------------------------- the sheet */
+
+export const K_SHEET = 1.0
+const SHEET_M = 70
+const SHEET_GAP = 46
+
+export interface SheetItem extends Placed {
+  /** Which group (word 0–2, or 3 for the extras). */
+  group: number
+}
+
+export interface Sheet {
+  items: SheetItem[]
+  labels: { text: string; x: number; y: number }[]
+  height: number
+}
+
+/** Every design for every word, then the extras (tldraw's mark first), in rows. */
+export function layoutSheet(words: string[], look: Look): Sheet {
+  const items: SheetItem[] = []
+  const labels: Sheet['labels'] = []
+  let y = SHEET_M
+  const groups: { title: string; stickers: Sticker[] }[] = [
+    ...words.map((w, i) => ({
+      title: w || ' ',
+      stickers: DESIGNS.map((d, j) => ({ id: `s${i}-${d.id}`, word: i, design: d.id, rot: 0, seed: 100 + i * 10 + j })),
+    })),
+    { title: 'Extras', stickers: ICONS.map((d, j) => ({ id: `s3-${d.id}`, design: d.id, rot: 0, seed: 200 + j })) },
+  ]
+  groups.forEach((g, gi) => {
+    labels.push({ text: `${String(gi + 1).padStart(3, '0')}  ${g.title}`, x: SHEET_M, y })
+    y += 44
+    let x = SHEET_M
+    let rowH = 0
+    // Each row is laid out first, then its stickers are centred on the row's middle line.
+    let row: { s: Sticker; b: Baked; x: number; hh: number }[] = []
+    const flush = () => {
+      for (const it of row) items.push({ s: it.s, b: it.b, x: it.x, y: y + rowH / 2, scale: 1, group: gi })
+      row = []
+    }
+    for (const s of g.stickers) {
+      const text = s.word === undefined ? '' : words[s.word]
+      const b = bakeFor(s, text, look, K_SHEET, 0)
+      const [hw, hh] = halfSize(b)
+      if (x + hw * 2 > W - SHEET_M && x > SHEET_M) {
+        flush()
+        x = SHEET_M
+        y += rowH + SHEET_GAP
+        rowH = 0
+      }
+      row.push({ s, b, x: x + hw, hh })
+      x += hw * 2 + SHEET_GAP
+      rowH = Math.max(rowH, hh * 2)
+    }
+    flush()
+    y += rowH + SHEET_GAP + 30
+  })
+  return { items, labels, height: Math.ceil(y + SHEET_M - 30) }
+}
+
+export function sheetLight(height: number): Light {
+  return { band: 0.6 * 760 + 0.8 * height * 0.33, dir: [0.6, 0.8] }
+}
+
+/**
+ * tldraw's canvas (its light theme's background, #f9fafb), so each sticker is seen
+ * as it would sit on the canvas. Round 3, her call: the grey didn't work.
+ */
+const SHEET_BG = '#f9fafb'
+/** tldraw's quiet UI text (--tl-color-text-3), for the sheet's own labels. */
+const LABEL = 'hsl(204, 4%, 45%)'
+
+export function drawSheet(ctx: CanvasRenderingContext2D, sheet: Sheet, poseOf: (it: SheetItem) => Pose) {
+  ctx.fillStyle = SHEET_BG
+  ctx.fillRect(0, 0, W, sheet.height)
+  ctx.font = `500 22px Inter, sans-serif`
+  ctx.letterSpacing = '0px'
+  ctx.fillStyle = LABEL
+  ctx.textBaseline = 'top'
+  for (const l of sheet.labels) ctx.fillText(l.text, l.x, l.y)
+  const light = sheetLight(sheet.height)
+  for (const it of sheet.items) drawSticker(ctx, it.b, poseOf(it), light, 1)
+}
+
+/* ---------------------------------------------------------------- hit tests */
+
+export function hitTest<T extends Placed>(items: T[], x: number, y: number): T | null {
+  for (const p of [...items].reverse()) {
+    const dx = x - p.x
+    const dy = y - p.y
+    const c = Math.cos(-p.s.rot)
+    const s = Math.sin(-p.s.rot)
+    if (hits(p.b, (dx * c - dy * s) / p.scale, (dx * s + dy * c) / p.scale)) return p
+  }
+  return null
+}
