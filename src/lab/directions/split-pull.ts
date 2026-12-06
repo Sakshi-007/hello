@@ -98,7 +98,9 @@ function screenOf(L: Layout, mac: boolean, env: Env): { L: Layout; M: Screen } {
   const ui = uiScale(L.ours.w, L.S)
   if (!mac) return { L, M: { mac, ui, g: 0, bar: 0, e0: L.land ? L.W / 2 : L.H / 2, eEnd: 0, y0: 0 } }
   const { W, H, land } = L
-  const g = MAC.gap * ui
+  // A whole, even number of pixels, so the gap sits exactly on the middle with crisp edges
+  // and the two windows come out the same width to the pixel.
+  const g = Math.max(2, Math.round((MAC.gap * ui) / 2) * 2)
   const bar = MAC.bar * ui
   const theirs: Box = land ? { x: 0, y: 0, w: W / 2 - g / 2, h: H } : { x: 0, y: 0, w: W, h: H / 2 - g / 2 }
   const ours: Box = land ? { x: W / 2 + g / 2, y: 0, w: W / 2 - g / 2, h: H } : { x: 0, y: H / 2 + g / 2, w: W, h: H / 2 - g / 2 }
@@ -428,7 +430,7 @@ export function pullItIn(ctx: Ctx, ms: number, env: Env, L0: Layout, mac = false
       if (land) ctx.fillRect(0, 0, Math.max(0, e - M.g), H)
       else ctx.fillRect(0, 0, W, Math.max(0, e - M.g))
       // The divider handle, in the middle of the gap, at the screen's middle.
-      const pw = MAC.pillW * M.ui
+      const pw = Math.max(2, Math.round((MAC.pillW * M.ui) / 2) * 2) // whole pixels, centred on the gap
       const ph = MAC.pillH * M.ui
       ctx.fillStyle = MAC.pill
       if (land) roundRect(ctx, e - M.g / 2 - pw / 2, H / 2 - ph / 2, pw, ph, pw / 2)
