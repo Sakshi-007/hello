@@ -229,3 +229,59 @@
   color: #9a9893;
   margin-right: 4px;
 }
+
+/* Sliders a direction offers (Kit Tweak): live, in groups. Double-click a slider for its default. */
+.lab-tweaks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 20px;
+  margin-top: 10px;
+}
+.lab-tweaks fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.lab-tweaks legend {
+  padding: 0;
+  margin-bottom: 2px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #9a9893;
+}
+.lab-tweaks label {
+  display: grid;
+  grid-template-columns: 72px 92px 46px;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #6b6b68;
+}
+.lab-tweaks label.moved .name,
+.lab-tweaks label.moved .val {
+  color: #1a1a1a;
+  font-weight: 600;
+}
+.lab-tweaks .val {
+  font: 500 11px var(--mono);
+  text-align: right;
+}
+.lab-tweaks .reset {
+  align-self: flex-end;
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 10px;
+  border: 1px solid #cfcdc7;
+  border-radius: 5px;
+  background: #fff;
+  cursor: pointer;
+}
+.lab-tweaks .reset:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

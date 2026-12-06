@@ -26,6 +26,29 @@ export interface Env {
   photo: HTMLImageElement | null
   /** Draw only these layers, on a transparent frame (a direction that supports it): for exporting pieces. */
   layers?: string[]
+  /** The lab's sliders for this direction, by tweak id (missing = the tweak's default). */
+  tweaks?: Record<string, number>
+}
+
+/** A lab slider: a number a direction reads from env.tweaks, so Sakshi can tune it live. */
+export interface Tweak {
+  id: string
+  label: string
+  /** Sliders are shown in groups, in order. */
+  group: string
+  min: number
+  max: number
+  step: number
+  /** The default: what the direction does with the slider untouched. */
+  value: number
+  unit?: string
+}
+
+/** A tweak's value: the slider's if it has moved, else its default. */
+export function tweak(env: Env, tweaks: Tweak[], id: string): number {
+  const v = env.tweaks?.[id]
+  if (typeof v === 'number' && Number.isFinite(v)) return v
+  return tweaks.find((t) => t.id === id)?.value ?? 0
 }
 
 export interface Direction {
@@ -40,6 +63,8 @@ export interface Direction {
   variants: string[]
   /** Sakshi kept it: listed first, in the lab's shortlist. */
   shortlisted?: boolean
+  /** Sliders the lab shows under the player, read back through env.tweaks. */
+  tweaks?: Tweak[]
   draw(ctx: Ctx, W: number, H: number, p: number, env: Env): void
 }
 

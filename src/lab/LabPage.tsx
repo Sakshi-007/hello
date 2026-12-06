@@ -3,7 +3,7 @@ import { prepareLogo, type PreparedLogo } from '../lib/logo'
 import { SAMPLE_LOGOS } from '../lib/samples'
 import { LOOP_SECONDS } from '../lib/types'
 import { DIRECTIONS } from './directions'
-import { hash, type Direction, type Env } from './kit'
+import { hash, type Direction, type Env, type Tweak } from './kit'
 import './lab.css'
 
 /**
@@ -80,6 +80,37 @@ function usePhoto(url: string) {
   return img
 }
 
+type TweakValues = Record<string, number>
+const TWEAKS_KEY = 'hello-lab-tweaks'
+
+/** `tw=handle:20,dock5:1.6` → { handle: 20, dock5: 1.6 } */
+function parseTweaks(s: string | null): TweakValues | null {
+  if (!s) return null
+  const out: TweakValues = {}
+  for (const pair of s.split(',')) {
+    const [k, v] = pair.split(':')
+    if (k && v !== undefined && Number.isFinite(Number(v))) out[k] = Number(v)
+  }
+  return out
+}
+
+/** Only the sliders that have moved from their defaults, for the URL. */
+function formatTweaks(defs: Tweak[] | undefined, vals: TweakValues | undefined): string {
+  if (!defs || !vals) return ''
+  return defs
+    .filter((t) => vals[t.id] !== undefined && vals[t.id] !== t.value)
+    .map((t) => `${t.id}:${vals[t.id]}`)
+    .join(',')
+}
+
+function loadTweaks(): Record<string, TweakValues> {
+  try {
+    return JSON.parse(localStorage.getItem(TWEAKS_KEY) ?? '{}') ?? {}
+  } catch {
+    return {}
+  }
+}
+
 function readParams() {
   const q = new URLSearchParams(location.search)
   return {
@@ -93,6 +124,8 @@ function readParams() {
     /** Bare only: draw just these layers (comma-separated), at k× the format, and print the PNG for --dump-dom. */
     layers: q.get('layers')?.split(',') ?? null,
     k: Number(q.get('k') ?? 1),
+    /** The direction's sliders, as `id:value` pairs (only the ones moved from their defaults). */
+    tw: parseTweaks(q.get('tw')),
   }
 }
 
@@ -108,6 +141,12 @@ export function LabPage() {
   const [sheet, setSheet] = useState(initial.sheet)
   const [playing, setPlaying] = useState(initial.t === null)
   const [phase, setPhase] = useState(initial.t ?? 0)
+  // Slider values per direction: kept in this browser, and the current direction's in the URL
+  // (a link carries them; the URL wins over what's stored).
+  const [allTweaks, setAllTweaks] = useState<Record<string, TweakValues>>(() => {
+    const stored = loadTweaks()
+    return initial.tw ? { ...stored, [initial.d]: initial.tw } : stored
+  })
 
   const dir = DIRECTIONS.find((d) => d.id === dirId) ?? DIRECTIONS[0]
   const v = Math.min(variant, dir.variants.length - 1)
@@ -115,6 +154,8 @@ export function LabPage() {
   const logo = logos[logoName] ?? null
   const name = (SAMPLE_LOGOS.find((s) => s.fileName === logoName)?.name ?? 'Acme').replace(/ AI$/, '')
 
+  const tweaks = allTweaks[dir.id]
+  const twParam = formatTweaks(dir.tweaks, tweaks)
   useEffect(() => {
     const q = new URLSearchParams()
     q.set('d', dir.id)
@@ -122,8 +163,16 @@ export function LabPage() {
     q.set('logo', logoName)
     q.set('f', formatId)
     if (sheet) q.set('sheet', '1')
+    if (twParam) q.set('tw', twParam)
     history.replaceState(null, '', `${location.pathname}?${q}`)
-  }, [dir.id, v, logoName, formatId, sheet])
+  }, [dir.id, v, logoName, formatId, sheet, twParam])
+
+  useEffect(() => {
+    localStorage.setItem(TWEAKS_KEY, JSON.stringify(allTweaks))
+  }, [allTweaks])
+
+  const setTweak = (id: string, value: number) => setAllTweaks((m) => ({ ...m, [dir.id]: { ...m[dir.id], [id]: value } }))
+  const resetTweaks = () => setAllTweaks((m) => ({ ...m, [dir.id]: {} }))
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -160,7 +209,7 @@ export function LabPage() {
     return (
       <Bare
         dir={dir}
-        env={{ ...env, variant: v, layers: initial.layers ?? undefined }}
+        env={{ ...env, variant: v, layers: initial.layers ?? undefined, tweaks: initial.tw ?? undefined }}
         format={{ w: format.w * k, h: format.h * k }}
         phase={initial.t ?? 0.6}
         ready={ready}
@@ -256,7 +305,7 @@ export function LabPage() {
 
         {fontsReady && !sheet && (
           <>
-            <Player dir={dir} env={{ ...env, variant: v }} format={format} playing={playing} phase={phase} onPhase={setPhase} />
+            <Player dir={dir} env={{ ...env, variant: v, tweaks }} format={format} playing={playing} phase={phase} onPhase={setPhase} />
             <section className="lab-info">
               <div className="lab-variants">
                 {dir.variants.map((name, i) => (
@@ -267,12 +316,14 @@ export function LabPage() {
               </div>
               <p className="idea">{dir.idea}</p>
               {dir.combines && <p className="combines">{dir.combines}</p>}
+              {dir.tweaks && <Tweaks defs={dir.tweaks} values={tweaks ?? {}} onChange={setTweak} onReset={resetTweaks} />}
             </section>
           </>
         )}
         {fontsReady && sheet && (
           <Sheet
             env={env}
+            tweaks={allTweaks}
             format={format}
             playing={playing}
             phase={phase}
@@ -387,6 +438,7 @@ function Bare({ dir, env, format, phase, ready, dump = false }: { dir: Direction
 /** Every direction and variant at once, each tile redrawn in turn to keep the page responsive. */
 function Sheet({
   env,
+  tweaks,
   format,
   playing,
   phase,
@@ -394,6 +446,7 @@ function Sheet({
   onPick,
 }: {
   env: Omit<Env, 'variant'>
+  tweaks: Record<string, TweakValues>
   format: { w: number; h: number }
   playing: boolean
   phase: number
@@ -402,8 +455,9 @@ function Sheet({
 }) {
   const tiles = useMemo(() => DIRECTIONS.flatMap((d) => d.variants.map((name, v) => ({ d, v, name }))), [])
   const refs = useRef<(HTMLCanvasElement | null)[]>([])
-  const live = useRef({ env, playing, phase })
+  const live = useRef({ env, tweaks, playing, phase })
   live.current.env = env
+  live.current.tweaks = tweaks
   live.current.playing = playing
   if (!playing) live.current.phase = phase
 
@@ -432,7 +486,7 @@ function Sheet({
         if (c) {
           const ctx = c.getContext('2d')!
           ctx.save()
-          tiles[k].d.draw(ctx, c.width, c.height, p, { ...L.env, variant: tiles[k].v })
+          tiles[k].d.draw(ctx, c.width, c.height, p, { ...L.env, variant: tiles[k].v, tweaks: L.tweaks[tiles[k].d.id] })
           ctx.restore()
         }
         i++
@@ -463,6 +517,40 @@ function Sheet({
           </figcaption>
         </figure>
       ))}
+    </div>
+  )
+}
+
+/** The direction's sliders, in their groups; each shows its value, and a moved one is marked. */
+function Tweaks({ defs, values, onChange, onReset }: { defs: Tweak[]; values: TweakValues; onChange: (id: string, v: number) => void; onReset: () => void }) {
+  const groups = [...new Set(defs.map((t) => t.group))]
+  const moved = defs.some((t) => values[t.id] !== undefined && values[t.id] !== t.value)
+  return (
+    <div className="lab-tweaks">
+      {groups.map((g) => (
+        <fieldset key={g}>
+          <legend>{g}</legend>
+          {defs
+            .filter((t) => t.group === g)
+            .map((t) => {
+              const val = values[t.id] ?? t.value
+              const changed = val !== t.value
+              return (
+                <label key={t.id} className={changed ? 'moved' : ''} title={`default ${t.value}${t.unit ?? ''}`}>
+                  <span className="name">{t.label}</span>
+                  <input type="range" min={t.min} max={t.max} step={t.step} value={val} onChange={(e) => onChange(t.id, Number(e.target.value))} onDoubleClick={() => onChange(t.id, t.value)} />
+                  <span className="val">
+                    {val}
+                    {t.unit}
+                  </span>
+                </label>
+              )
+            })}
+        </fieldset>
+      ))}
+      <button className="reset" onClick={onReset} disabled={!moved}>
+        Reset all
+      </button>
     </div>
   )
 }
