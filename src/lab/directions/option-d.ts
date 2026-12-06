@@ -59,7 +59,8 @@ const LOOP = 8000
  * seed) move the sticker that much sooner, so everyone's last click (now Kofi's part) comes ~0.34 s
  * earlier: 8.7 s gives the stay she asked for, 1 s longer than before. She may try 10 s next. */
 const LOOP_THREE = 8700
-const loopOf = (v: number) => (v === 3 ? LOOP_THREE : LOOP)
+/** Variant 4 is the same take at her own 9 s (her ask, 7 Dec: "try 9 seconds as well"), a 1.3 s stay. */
+const loopOf = (v: number) => (v === 3 ? LOOP_THREE : v === 4 ? 9000 : LOOP)
 /** Her beats are the times her frames show (0.4, 0.8, 1.6, 2.6 s), so each reflow starts early enough
  * to have landed (90% there) by then. */
 const LEGS = [190, 560, 1340, 2280]
@@ -250,7 +251,7 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   // the logo: its right edge in line with the logo's, its top over the logo's bottom by 15% of its height,
   // and always wholly inside the frame that will be drawn round them both.
   const v = env.variant
-  const three = v === 3
+  const three = v === 3 || v === 4 // 4: the same take, a longer loop
   const fr = L.frame
   const lg = L.logo
   const { hx, hy } = L.sticker
@@ -708,7 +709,7 @@ export const optionD: Direction = {
   title: 'Option D: tidy grid that reflows',
   note: 'her Figma option (6 Dec, Frame 7, bottom row): the mark, a grid that reflows, the partner’s tile becomes the canvas',
   idea: 'tldraw’s mark; the partner’s square comes out of it; the two part into a 2×2 with two sticker tiles, grow to 3×2 with a photo, and the partner’s tile moves to the middle and becomes the canvas, where Mei brings “Welcome to tldraw” to their logo. The canvas scales up to the screen, tldraw’s interface comes in, more people join (the variants), and it snaps back onto the mark.',
-  variants: ['Then a frame round it', 'Then more stickers', 'Then everyone says hi', 'Three people, three things'],
+  variants: ['Then a frame round it', 'Then more stickers', 'Then everyone says hi', 'Three people, three things (8.7 s)', 'Three people, three things (9 s)'],
   frameName: true,
   seconds: (v) => loopOf(v) / 1000,
   draw,
