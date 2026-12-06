@@ -6,3 +6,7 @@ dist
 
 # Stand-in images for the lab that we have no right to publish
 public/lab-local/
+
+# HyperFrames and design-hook state, local to this machine
+films/*/.hyperframes/
+films/*/.impeccable/

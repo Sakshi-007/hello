@@ -20,6 +20,15 @@
         ],
         "createdAt": "2026-12-05T18:42:06.478Z",
         "reason": "Claude: the ideas page loads Inter only so the canvas copies of tldraw's own toolbar and Made with tldraw badge (src/lab/kit.ts, set in Inter) render true; same exception as the lab's (commit ffe7db6)"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "films/canvas/index.html"
+        ],
+        "createdAt": "2026-12-06T02:47:59.960Z",
+        "reason": "Claude: the film copies tldraw.com's real UI (white Share on tldraw's primary blue, its zoom readout); Sakshi's rule is to copy tldraw's real look"
       }
     ]
   }
