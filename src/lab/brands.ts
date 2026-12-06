@@ -20,7 +20,7 @@ const BRANDS: Record<string, string | null> = {
   'colab software': null, // colabsoftware.com: black and white logo
   endless: null, // endless.app: black keycap logo
   geniolearn: '#bf72fd', // genio.co: black logo, its icon is a pink → violet → blue gradient; violet (my call)
-  google: '#4285f4', // Google blue, the first of its four
+  google: '#34a853', // Google green, one of its four (Sakshi, 7 Dec: not the blue, so the blue hand tile stands apart; was #4285f4)
   honeycomb: '#0298ec', // honeycomb.io: the logo's blue hexagon, also its site's link colour
   lovart: null, // lovart.ai: black
   luma: null, // lumalabs.ai: black
