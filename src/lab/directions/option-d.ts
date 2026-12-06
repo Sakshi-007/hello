@@ -1,4 +1,4 @@
-import { clamp, hexToRgb, lerp, madeWith, roundRect, stylePanel, STYLE_PANEL_H, STYLE_PANEL_W, TL, toolbar, TOOL, type Box, type Ctx, type Direction, type Env } from '../kit'
+import { clamp, hexToRgb, lerp, madeWith, roundRect, stylePanel, STYLE_PANEL_H, STYLE_PANEL_W, TL, toolbar, TOOL, tweak, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
 import { aim, at, type Move, type P } from '../hand'
 import { brandColour } from '../brands'
 import { arrive, bringSticker, drawCanvas, drawOver, drawPlayer, frameAt, layout, makeFrame, moveSticker, outside, person, type Beat, type Layout, type Making, type Player, type Who, type WelcomeArt, wholly } from '../making'
@@ -98,6 +98,7 @@ const DARK = '#2e2e2e'
  *   - tldraw's pale blue (#dce1f8, the blue "semi" fill): quietest, nearly white beside the grey tile.
  */
 const HAND_BLUES = ['#8aa3ff', '#8aa3ff', TL.blue, '#dce1f8']
+// Her pick (7 Dec): the sticky-note blue (v0). v2 and v3 stay for reference until she says.
 const handBlueOf = (v: number) => HAND_BLUES[v] ?? HAND_BLUES[0]
 
 /* ---------------------------------------------------------------- peel's stickers */
@@ -118,6 +119,19 @@ const WELCOME_LOOK: Look = { face: 'shantell', material: 'digital' }
 const WELCOME_TEXT = 'Welcome to tldraw'
 /** Both of peel's stickers on the making are this wide, of Google's wordmark (her frames: 0.52). */
 const STICK_W = 0.52
+
+/*
+ * The drop (her note, 7 Dec): the logo sat too high while Mei stuck "Welcome to tldraw" on it (the tile
+ * was centred on the logo and the sticker together, and the sticker hangs below). Now the logo is nearly
+ * in the middle, a little above, and the sticker is centred under it, overlapping its bottom edge: a
+ * clear place, not "nearly centred", and in the way, so Noor clearing it off to the frame's corner reads.
+ */
+const TWEAKS: Tweak[] = [
+  { group: 'The drop (on their logo)', id: 'logoUp', label: 'Logo above the middle', min: 0, max: 20, step: 1, value: 6, unit: '%' },
+  { group: 'The drop (on their logo)', id: 'overlap', label: 'Sticker over the logo', min: 0, max: 50, step: 1, value: 20, unit: '%' },
+]
+/** The logo and the sticker keep at least this much of the tile clear round them (each side: half of 1 - FIT). */
+const FIT = 0.8
 /** Turned clockwise a little, as in her frames; the third sticker the other way, so the two balance. */
 const TILT = 0.12
 
@@ -236,23 +250,35 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const canvasW = (wide ? cl : ch) * u
   const canvasH = (wide ? ch : cl) * u
 
-  // Where Mei sticks "Welcome to tldraw": on their logo (her left frame), for someone else to move to the
-  // frame's corner later: its right edge in line with the logo's, its top over the logo's bottom by 15%
-  // of its height, and always wholly inside the frame that will be drawn round them both.
+  // Where Mei sticks "Welcome to tldraw": on their logo, for someone else to clear off to the frame's
+  // corner later (her note, 7 Dec: "not centred and not off-centre" read as no place at all). Centred
+  // under the logo, its top over the logo's bottom by `overlap` of its height, always wholly inside the
+  // frame that will be drawn round them both.
+  const t = (id: string) => tweak(env, TWEAKS, id)
   const fr = L.frame
   const lg = L.logo
   const { hx, hy } = L.sticker
   const e = 0.02 * m
-  const pre: P = [Math.min(Math.max(lg.x + lg.w - hx, lg.x + lg.w / 2), fr.x + fr.w - hx - e), Math.min(lg.y + lg.h + 0.7 * hy, fr.y + fr.h - hy - e)]
+  const over = t('overlap') / 100
+  const pre: P = [
+    clamp(lg.x + lg.w / 2, fr.x + hx + e, fr.x + fr.w - hx - e),
+    Math.min(lg.y + lg.h + hy * (1 - 2 * over), fr.y + fr.h - hy - e),
+  ]
 
-  // What the canvas tile shows: their logo and the sticker by it (no frame yet), at 72% of the tile,
-  // centred on them (her 2.6 s frame has the logo about this big).
+  // What the canvas tile shows: their logo and the sticker on it (no frame yet). The logo's centre sits
+  // `logoUp` of the tile's height above the middle, across from its middle; the scale is the largest
+  // that keeps both inside FIT of the tile (each extent, from that point, within FIT / 2 of it).
+  const lift = t('logoUp') / 100
+  const lc: P = [lg.x + lg.w / 2, lg.y + lg.h / 2]
   const left = Math.min(lg.x, pre[0] - hx)
-  const top = lg.y
+  const top = Math.min(lg.y, pre[1] - hy)
   const right = Math.max(lg.x + lg.w, pre[0] + hx)
   const bot = Math.max(lg.y + lg.h, pre[1] + hy)
-  const F: P = [(left + right) / 2, (top + bot) / 2]
-  const c0 = Math.min((0.72 * canvasW) / (right - left), (0.72 * canvasH) / (bot - top))
+  const half = FIT / 2
+  // V: how much of the canvas (its height) the tile shows.
+  const V = Math.max((lc[1] - top) / (half - lift), (bot - lc[1]) / (half + lift), ((canvasH / canvasW) * Math.max(lc[0] - left, right - lc[0])) / half)
+  const F: P = [lc[0], lc[1] + lift * V]
+  const c0 = canvasH / V
 
   // Mei brings "Welcome to tldraw" in from outside the tile, on its right, once it has become the canvas,
   // timed so her click as she steps off it lands just before the zoom's latest start: the click sets it off.
@@ -629,6 +655,7 @@ export const optionD: Direction = {
   idea: 'tldraw’s mark; the partner’s square comes out of it; the two part into a 2×2 with two sticker tiles, grow to 3×2 with tldraw’s hand on blue, and the partner’s tile moves to the middle and becomes the canvas, where Mei brings “Welcome to tldraw” to their logo. The canvas scales up to the screen, tldraw’s interface comes in, and three people do three things: Mei frames it, Noor moves the sticker to the frame’s corner, Kofi adds a scribble. A moment at rest, and it snaps back onto the mark.',
   variants: ['Three people, three things (9 s)', 'Before: three people at 8.7 s', 'Hand on tldraw’s blue', 'Hand on pale blue'],
   frameName: true,
+  tweaks: TWEAKS,
   seconds: (v) => loopOf(v) / 1000,
   draw,
 }
