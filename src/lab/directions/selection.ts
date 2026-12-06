@@ -1,4 +1,4 @@
-import { clamp, ease, hexToRgb, lerp, madeWith, roundRect, stylePanel, TL, toolbar, toolCentre, TOOL, tweak, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
+import { clamp, ease, hexToRgb, lerp, madeWith, roundRect, scratchCanvas, stylePanel, TL, toolbar, toolCentre, TOOL, tweak, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
 import { arrive, bringSticker, drawCanvas, drawOver, layout, makeFrame, outside, person, where, type Making } from '../making'
 import { crew } from './split'
 import { logoOne } from './split-pull'
@@ -38,8 +38,9 @@ import { BROWSER, browserBar, crossing, drawer, semicolonPath, spring, topBar, z
  * (size, corners, handles' corners), the semicolon giving way to the wordmark; under it all a slow
  * push-in from the moment the mark lands to the open, so the holds never stand still. The open is
  * Snap open's spring (650 ms, bounce 0.2), geometric so its speed reads even. The close is Option D's
- * (the window down onto the mark, the canvas whitening into it) on a quicker spring (500 ms), with white
- * handles on its corners; its last overshoot plays into the next loop, so the seam is a landing.
+ * (the window down onto the mark) on her spring (775 ms), with white handles on its corners; inside it their
+ * canvas blurs out as the mark blurs in, quick, as it moves fastest; its last overshoot plays into the
+ * next loop, so the seam is a landing.
  */
 
 const WHITE = '#ffffff'
@@ -62,12 +63,17 @@ const STRETCH_R = 550
 const STRETCH_B = 0.15
 /** The close (her note, 7 Dec): it ran from 6.3 s to the end, 1.7 s for what the opening does in about
  * half a second, and its last 0.3 s stood still. Now it is as quick as the opening: the window snaps
- * down onto the mark (the "Close: spring" slider, 500 ms: lands in 0.33 s), the white handles stay a
+ * down onto the mark (the "Close: spring" slider; her pick, 7 Dec: 775 ms, lands in 0.51 s), the white handles stay a
  * beat (frame 6), then go back into the corners, gone as the loop comes round. No rest after: the
  * loop's own first 250 ms are the mark alone. The time it gave back goes to the making, a stay on it
- * with everyone at rest (as Option D's), so the close starts at about 7.4 s. */
+ * with everyone at rest (as Option D's), so the close starts at about 7.2 s. */
 const STAY6 = 100
 const HANDLES_GO = 200
+/** The swap inside the closing window (her note, 7 Dec): between these shares of the close spring, their
+ * canvas blurs out and tldraw's mark blurs in, at most this blurred (1080p px). */
+const SWAP_FROM = 0.15
+const SWAP_TO = 0.65
+const SWAP_BLUR = 14
 const HANDLES_COME = 280
 const BLUE_TURN = 160
 const DOCK_UP_DUR = 450
@@ -78,7 +84,7 @@ const TWEAKS: Tweak[] = [
   { group: 'Timing (when each starts)', id: 'stretch', label: 'Stretch to their logo', min: 200, max: 2000, step: 10, value: 850, unit: 'ms' },
   { group: 'Timing (when each starts)', id: 'open', label: 'Open to tldraw', min: 600, max: 3000, step: 25, value: 1650, unit: 'ms' },
   { group: 'Timing (when each starts)', id: 'openR', label: 'Open: spring', min: 300, max: 1500, step: 25, value: 650, unit: 'ms' },
-  { group: 'Timing (when each starts)', id: 'closeR', label: 'Close: spring', min: 300, max: 1200, step: 25, value: 500, unit: 'ms' },
+  { group: 'Timing (when each starts)', id: 'closeR', label: 'Close: spring', min: 300, max: 1200, step: 25, value: 775, unit: 'ms' },
 ]
 
 /** The loop, by variant: both 8 s, the brief's length, unless the making runs long (see plan). */
@@ -371,35 +377,57 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
   const h = H * Math.pow(T / H, s)
   const wb: Box = { x: C[0] - w / 2, y: C[1] - h / 2, w, h }
   const r = (8 / 106) * Math.min(w, h) * clamp(s)
-  ctx.save()
-  rr(ctx, wb, r)
-  ctx.fillStyle = TL.canvas
-  ctx.fill()
-  ctx.restore()
   const c = Math.max(w / W, h / H)
-  onCanvas(ctx, wb, r, c, C, () => drawCanvas(ctx, G.M, ms, env))
   const k = uf * c
   const fade = 1 - clamp((ms - G.CLOSE) / 120)
-  chrome(ctx, wb, k, fade)
-  if (fade > 0) {
-    ctx.save()
-    rr(ctx, wb, r)
-    ctx.clip()
-    toolbar(ctx, wb.x + wb.w / 2, wb.y + wb.h - 8 * L.ud * c, (L.ud * k) / uf, TOOL.select, fade)
-    ctx.restore()
+  // Their canvas, all of it (logo, sticker, people, tldraw.com's interface), on `x`.
+  const theirs = (x: Ctx) => {
+    onCanvas(x, wb, r, c, C, () => drawCanvas(x, G.M, ms, env))
+    chrome(x, wb, k, fade)
+    if (fade > 0) {
+      x.save()
+      rr(x, wb, r)
+      x.clip()
+      toolbar(x, wb.x + wb.w / 2, wb.y + wb.h - 8 * L.ud * c, (L.ud * k) / uf, TOOL.select, fade)
+      x.restore()
+    }
+    onCanvas(x, wb, r, c, C, () => drawOver(x, G.M, ms))
   }
-  onCanvas(ctx, wb, r, c, C, () => drawOver(ctx, G.M, ms))
-  const white = smoothA(clamp((s - 0.15) / 0.35))
-  if (white > 0) {
-    ctx.save()
-    ctx.globalAlpha = white
-    rr(ctx, wb, r)
-    ctx.fillStyle = WHITE
-    ctx.fill()
+  // The swap (her note, 7 Dec: "a blur transition, really quick, so no one can spot it"): their canvas
+  // blurs out as tldraw's mark blurs in, while the window moves fastest (15% to 65% of the way down:
+  // 80 to 240 ms at her 775 ms spring). The mark starts a beat after theirs starts going, so the two are
+  // never both half there (the old fade showed a grey semicolon over their logo). The window's edges and
+  // the handles stay sharp: only what's inside it swaps.
+  const sw = clamp((s - SWAP_FROM) / (SWAP_TO - SWAP_FROM))
+  const go = clamp(sw / 0.7)
+  const come = ease.out(clamp((sw - 0.3) / 0.7))
+  ctx.save()
+  rr(ctx, wb, r)
+  ctx.fillStyle = mix(TL.canvas, WHITE, sw)
+  ctx.fill()
+  ctx.clip()
+  if (sw <= 0) theirs(ctx)
+  else if (go < 1) {
+    const [layer, lx] = scratchCanvas('selection-close', W, H)
+    theirs(lx)
+    const b = SWAP_BLUR * u
+    const x0 = Math.max(0, Math.floor(wb.x - b))
+    const y0 = Math.max(0, Math.floor(wb.y - b))
+    const x1 = Math.min(W, Math.ceil(wb.x + wb.w + b))
+    const y1 = Math.min(H, Math.ceil(wb.y + wb.h + b))
+    ctx.globalAlpha = 1 - ease.out(go)
+    ctx.filter = `blur(${b * go}px)`
+    ctx.drawImage(layer, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0)
+    ctx.filter = 'none'
+  }
+  if (come > 0) {
+    ctx.globalAlpha = come
+    ctx.filter = come < 1 ? `blur(${SWAP_BLUR * u * (1 - come)}px)` : 'none'
     ctx.fillStyle = BLACK
     ctx.fill(semicolonPath(C[0], C[1], Math.min(w, h) * 0.61))
-    ctx.restore()
+    ctx.filter = 'none'
   }
+  ctx.restore()
   handles(ctx, wb, HANDLE * u, HANDLE_R * u * clamp(s), WHITE)
 }
 
