@@ -119,7 +119,7 @@ const RESPONSE = 450
 const DOCK_UP_EARLY = 20
 const DOCK_UP_DUR = 450
 /** A spring with bounce 0.2 first reaches its target here: (π - atan(0.75)) / ωd, ≈ 0.66 of its response. */
-const crossing = (response: number) => (Math.PI - Math.atan(0.75)) / (((2 * Math.PI) / response) * 0.6)
+export const crossing = (response: number) => (Math.PI - Math.atan(0.75)) / (((2 * Math.PI) / response) * 0.6)
 const CROSS = crossing(RESPONSE)
 /** A critically damped spring is within 0.5% of its target here (ωt ≈ 7.4): from then on it's still. */
 const settled = (response: number) => (7.4 * response) / (2 * Math.PI)
@@ -129,7 +129,7 @@ const BLACK = '#000000'
 const WHITE = '#ffffff'
 
 /** Apple-style spring (SwiftUI's response + damping = 1 - bounce), from rest to 1. */
-function spring(t: number, response = RESPONSE, bounce = 0.2): number {
+export function spring(t: number, response = RESPONSE, bounce = 0.2): number {
   if (t <= 0) return 0
   const zeta = 1 - bounce
   const w = (2 * Math.PI) / response
@@ -140,7 +140,7 @@ function spring(t: number, response = RESPONSE, bounce = 0.2): number {
 }
 
 /** The iOS drawer curve (Ionic): cubic-bezier(0.32, 0.72, 0, 1). */
-function drawer(t: number): number {
+export function drawer(t: number): number {
   t = clamp(t)
   let lo = 0
   let hi = 1
@@ -166,7 +166,7 @@ const SEMICOLON = new Path2D(
 )
 
 /** The semicolon `h` tall centred on (cx, cy), as a path in frame pixels. */
-function semicolonPath(cx: number, cy: number, h: number): Path2D {
+export function semicolonPath(cx: number, cy: number, h: number): Path2D {
   const k = h / 600
   const p = new Path2D()
   p.addPath(SEMICOLON, new DOMMatrix([k, 0, 0, k, cx - 500.656 * k, cy - 510.449 * k]))
@@ -226,7 +226,7 @@ function bigSelection(ctx: Ctx, b: Box, u: number, env: Env, color = BLACK) {
 /* ---------------------------------------------------------------- tldraw.com in a browser */
 
 // Measured from her screenshot (frame 6, 1920 wide, tldraw at 1 CSS px a pixel).
-const BROWSER = { h: 35, bg: '#f5f9f8', line: '#edf0f1', icon: '#6e6f6f', faint: '#b4b6b6' }
+export const BROWSER = { h: 35, bg: '#f5f9f8', line: '#edf0f1', icon: '#6e6f6f', faint: '#b4b6b6' }
 const FILE = ['Hello · video ideas', 'fresh mind'] // her board's name, as in her frame
 const SHARE = '#4880e6'
 
@@ -256,7 +256,7 @@ function arrowIcon(ctx: Ctx, cx: number, cy: number, k: number, dir: 1 | -1, col
 }
 
 /** The browser's bar along the window's top, `k` its scale. */
-function browserBar(ctx: Ctx, b: Box, k: number) {
+export function browserBar(ctx: Ctx, b: Box, k: number) {
   const y = b.y
   const cy = y + 17 * k
   ctx.fillStyle = BROWSER.bg
@@ -333,7 +333,7 @@ function browserBar(ctx: Ctx, b: Box, k: number) {
 }
 
 /** tldraw.com's own top bar under the browser's: the file, and Share. */
-function topBar(ctx: Ctx, b: Box, k: number) {
+export function topBar(ctx: Ctx, b: Box, k: number) {
   const cy = b.y + 59 * k
   strokeIcon(ctx, k, TL.black, (c) => {
     roundRect(c, b.x + 17 * k, cy - 8 * k, 16 * k, 16 * k, 2.5 * k)
@@ -371,7 +371,7 @@ function topBar(ctx: Ctx, b: Box, k: number) {
 }
 
 /** tldraw.com's zoom, bottom left: a grey tab with "37%" and the minimap's chevron. */
-function zoomTab(ctx: Ctx, b: Box, k: number) {
+export function zoomTab(ctx: Ctx, b: Box, k: number) {
   const y = b.y + b.h - 42 * k
   ctx.fillStyle = '#eef0f2'
   ctx.beginPath()

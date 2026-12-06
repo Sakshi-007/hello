@@ -1,7 +1,8 @@
 import type { Direction } from '../kit'
 
 /**
- * Two empty slots in the lab's Final group for Sakshi's own options from Figma (task 1c, 6 Dec).
+ * Empty slots in the lab's Final group for Sakshi's own options from Figma (task 1c, 6 Dec). Option D
+ * has been built (task 5, option-d.ts); her other option still waits here.
  *
  * They hold the place of the four films she plans (Snap open, Pull it in, and these two), so the
  * Final list shows what's still to come. Each draws a still card saying what will go there; nothing
@@ -38,13 +39,6 @@ function slot(id: string, title: string, note: string, idea: string): Direction 
     },
   }
 }
-
-export const figmaD = slot(
-  'figma-d',
-  'Option D: tidy grid that reflows (to come)',
-  'her Figma option (6 Dec), not built yet',
-  'One cursor brings the sticker to their logo from outside; a snap reveals the canvas and more people join; it ends snapping back to tldraw’s mark. Built once her Figma frame is ready.'
-)
 
 export const figmaOther = slot(
   'figma-other',

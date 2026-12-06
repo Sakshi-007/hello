@@ -21,7 +21,7 @@ const FORMATS = [
 type FormatId = (typeof FORMATS)[number]['id']
 
 const FONTS_URL =
-  'https://fonts.googleapis.com/css2?family=Shantell+Sans:wght@400;600;700&family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif&family=Archivo+Black&display=block'
+  'https://fonts.googleapis.com/css2?family=Shantell+Sans:wght@400;600;700&family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@600;700&family=Instrument+Serif&family=Archivo+Black&display=block'
 
 function useFonts() {
   const [ready, setReady] = useState(false)
@@ -47,6 +47,8 @@ function useFonts() {
       ...[400, 600, 700].map((w) => `${w} 20px 'Shantell Sans'`),
       ...[400, 500, 600, 700, 800].map((w) => `${w} 20px Inter`),
       ...[400, 500, 600].map((w) => `${w} 20px 'IBM Plex Mono'`),
+      // peel's stickers set their words in IBM Plex Sans (Option D's tiles).
+      ...[600, 700].map((w) => `${w} 20px 'IBM Plex Sans'`),
       "20px 'Instrument Serif'",
       "20px 'Archivo Black'",
     ]
