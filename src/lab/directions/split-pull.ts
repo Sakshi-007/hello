@@ -36,11 +36,12 @@ import { crew, type Layout } from './split'
  *
  * Mac split view (her note, 6 Dec, task (c); v3, v2 kept to compare): the same story on a
  * Mac screen in split view, the structure measured from her screenshot (2380x1546 at 1.5 px
- * a point: WhatsApp left, Chrome right), not its apps' looks. A black strip along the top;
- * two windows with square corners under it; a black gap between them with a grey pill
- * handle at the screen's middle; inactive grey traffic lights on tldraw's window. Their
- * world is the left (top, in 9:16) window, in macOS's dark window grey so the black gap and
- * strip still read; tldraw is the other. Pulling it in, tldraw's window takes the screen:
+ * a point: WhatsApp left, Chrome right), not its apps' looks: two windows with square
+ * corners; a black gap between them with a grey pill handle at the screen's middle;
+ * inactive grey traffic lights on tldraw's window. The black strip her screenshot has
+ * along the top is left out (her note, 6 Dec: it read as a bar of nothing). Their
+ * world is the left (top, in 9:16) window, in macOS's dark window grey so the black gap
+ * still reads; tldraw is the other. Pulling it in, tldraw's window takes the screen:
  * the gap and handle ride with its edge and slide off. Everything in points, at tldraw's
  * interface scale: one screen, one scale.
  *
@@ -71,7 +72,6 @@ const win = (ms: number, start: number, dur: number) => clamp((ms - start) / dur
 
 // macOS split view, in points, from her screenshot (1.5 px a point).
 const MAC = {
-  strip: 35, // the black strip along the top (52 px)
   gap: 10, // the black gap between the windows (15 px)
   pillW: 3.5, // the divider handle: a grey pill (5 x 85 px), at the screen's middle
   pillH: 57,
@@ -80,14 +80,13 @@ const MAC = {
   light: 12, // traffic lights: 12 pt across, 20 apart, the first centred 18 in and 18 down
   pitch: 20,
   lightAt: 18,
-  dark: '#1e1e1e', // their window: macOS's dark window grey, so the black gap and strip show
+  dark: '#1e1e1e', // their window: macOS's dark window grey, so the black gap shows
 }
 
 /** Where the two windows are. v2 has none of the Mac's furniture (all zero). */
 interface Screen {
   mac: boolean
   ui: number
-  T: number // the top strip
   g: number // the gap
   bar: number // tldraw's title bar
   e0: number // tldraw window's leading edge (x, or y in 9:16) at rest
@@ -97,13 +96,12 @@ interface Screen {
 
 function screenOf(L: Layout, mac: boolean, env: Env): { L: Layout; M: Screen } {
   const ui = uiScale(L.ours.w, L.S)
-  if (!mac) return { L, M: { mac, ui, T: 0, g: 0, bar: 0, e0: L.land ? L.W / 2 : L.H / 2, eEnd: 0, y0: 0 } }
+  if (!mac) return { L, M: { mac, ui, g: 0, bar: 0, e0: L.land ? L.W / 2 : L.H / 2, eEnd: 0, y0: 0 } }
   const { W, H, land } = L
-  const T = MAC.strip * ui
   const g = MAC.gap * ui
   const bar = MAC.bar * ui
-  const theirs: Box = land ? { x: 0, y: T, w: W / 2 - g / 2, h: H - T } : { x: 0, y: T, w: W, h: (H + T) / 2 - g / 2 - T }
-  const ours: Box = land ? { x: W / 2 + g / 2, y: T, w: W / 2 - g / 2, h: H - T } : { x: 0, y: theirs.y + theirs.h + g, w: W, h: H - theirs.y - theirs.h - g }
+  const theirs: Box = land ? { x: 0, y: 0, w: W / 2 - g / 2, h: H } : { x: 0, y: 0, w: W, h: H / 2 - g / 2 }
+  const ours: Box = land ? { x: W / 2 + g / 2, y: 0, w: W / 2 - g / 2, h: H } : { x: 0, y: H / 2 + g / 2, w: W, h: H / 2 - g / 2 }
   let logo: Box | null = null
   if (env.logo) {
     // As the split fits it (split.ts), in their window now.
@@ -111,8 +109,7 @@ function screenOf(L: Layout, mac: boolean, env: Env): { L: Layout; M: Screen } {
     logo = { x: theirs.x + (theirs.w - w) / 2, y: theirs.y + (theirs.h - h) / 2, w, h }
   }
   const e0 = land ? ours.x : ours.y
-  const eEnd = land ? 0 : T
-  return { L: { ...L, theirs, ours, logo }, M: { mac, ui, T, g, bar, e0, eEnd, y0: T + bar } }
+  return { L: { ...L, theirs, ours, logo }, M: { mac, ui, g, bar, e0, eEnd: 0, y0: bar } }
 }
 
 /** Inactive traffic lights, at a window's top-left corner. */
@@ -419,30 +416,24 @@ export function pullItIn(ctx: Ctx, ms: number, env: Env, L0: Layout, mac = false
 
   // The two worlds: theirs black, tldraw's window wherever its edge is.
   const e = G.edgeAt(ms)
-  const view: Box = land ? { x: e, y: M.T, w: W - e, h: H - M.T } : { x: 0, y: e, w: W, h: H - e }
-  // Everything that isn't tldraw's window (their window, and the Mac's black gap and strip).
+  const view: Box = land ? { x: e, y: 0, w: W - e, h: H } : { x: 0, y: e, w: W, h: H - e }
+  // Everything that isn't tldraw's window (their window, and the Mac's black gap).
   const outside: Box = land ? { x: 0, y: 0, w: e, h: H } : { x: 0, y: 0, w: W, h: e }
   if (want('bg')) {
     ctx.fillStyle = THEIRS
     ctx.fillRect(0, 0, W, H)
     if (M.mac) {
       ctx.fillStyle = MAC.dark
-      // (never a negative size: canvas would paint it the other way, into the strip)
-      if (land) ctx.fillRect(0, M.T, Math.max(0, e - M.g), H - M.T)
-      else ctx.fillRect(0, M.T, W, Math.max(0, e - M.g - M.T))
-      // The divider handle, in the middle of the gap, at the screen's middle. In 9:16 the gap
-      // ends up under the top strip, so the handle slides under it and is gone.
+      // (never a negative size: canvas would paint it the other way)
+      if (land) ctx.fillRect(0, 0, Math.max(0, e - M.g), H)
+      else ctx.fillRect(0, 0, W, Math.max(0, e - M.g))
+      // The divider handle, in the middle of the gap, at the screen's middle.
       const pw = MAC.pillW * M.ui
       const ph = MAC.pillH * M.ui
-      ctx.save()
-      ctx.beginPath()
-      ctx.rect(0, M.T, W, H - M.T)
-      ctx.clip()
       ctx.fillStyle = MAC.pill
       if (land) roundRect(ctx, e - M.g / 2 - pw / 2, H / 2 - ph / 2, pw, ph, pw / 2)
       else roundRect(ctx, W / 2 - ph / 2, e - M.g / 2 - pw / 2, ph, pw, pw / 2)
       ctx.fill()
-      ctx.restore()
     }
     ctx.fillStyle = TL.canvas // tldraw's default canvas: no grid
     ctx.fillRect(view.x, view.y, view.w, view.h)

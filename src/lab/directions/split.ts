@@ -43,8 +43,8 @@ import { pullItIn } from './split-pull'
  *                       pulls their logo in, and tldraw's window grows to fill the
  *                       screen as more people join; the puller draws a rectangle round
  *                       it and a sticker says welcome (split-pull.ts).
- *   3 Pull it in,       the same on a Mac screen in split view (her note, 6 Dec): a black
- *     Mac split view    strip on top, a black gap with a handle between two windows.
+ *   3 Pull it in,       the same on a Mac screen in split view (her note, 6 Dec): two
+ *     Mac split view    windows, a black gap with a handle between them.
  *
  * Removed at Sakshi's request, all in the history: "Makes their logo" (5 Dec; a
  * collaborator traced the logo in ink at an inhuman speed, Hello 091c5cd), "Hands it
