@@ -1,27 +1,28 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { PreparedLogo } from '../lib/logo'
-import { renderFrame } from '../lib/render'
-import { LOOP_SECONDS, type Format, type Settings } from '../lib/types'
+import { filmOf, filmSeconds } from '../lib/films'
+import { renderFrame, type Scene } from '../lib/render'
+import type { Format } from '../lib/types'
 
 const PADDING = 48
 
 /**
- * Live preview of the loop at the chosen format. Owns playback state so the
+ * Live preview of the film at the chosen format. Owns playback state so the
  * sidebar doesn't re-render every frame.
  */
 export function Stage({
-  settings,
-  logo,
+  scene,
   format,
-  onScaleLogo,
+  frozen = false,
   onDropFile,
 }: {
-  settings: Settings
-  logo: PreparedLogo | null
+  scene: Scene
   format: Format
-  onScaleLogo: (delta: number) => void
+  /** Stop drawing (while exporting: the export draws the same film, and they'd share its scratch canvases). */
+  frozen?: boolean
   onDropFile: (file: File) => void
 }) {
+  const logo = scene.logo
+  const seconds = filmSeconds(filmOf(scene.settings.film))
   const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [box, setBox] = useState({ w: 0, h: 0 })
@@ -30,11 +31,19 @@ export function Stage({
   const [dragOver, setDragOver] = useState(false)
 
   // Latest values for the animation loop without restarting it.
-  const live = useRef({ settings, logo, format, time: 0, playing: true })
-  live.current.settings = settings
-  live.current.logo = logo
+  const live = useRef({ scene, format, seconds, time: 0, playing: true, frozen })
+  live.current.scene = scene
   live.current.format = format
+  live.current.seconds = seconds
   live.current.playing = playing
+  live.current.frozen = frozen
+
+  // A new film starts from its beginning.
+  const filmId = scene.settings.film
+  useEffect(() => {
+    live.current.time = 0
+    setTime(0)
+  }, [filmId])
 
   useLayoutEffect(() => {
     const el = wrapRef.current!
@@ -55,18 +64,19 @@ export function Stage({
   const draw = () => {
     const canvas = canvasRef.current
     if (!canvas || !cssW || !cssH) return
-    const dpr = window.devicePixelRatio || 1
-    const pw = Math.round(cssW * dpr)
-    const ph = Math.round(cssH * dpr)
+    const { scene, format, time, seconds } = live.current
+    // Drawn at display size, as the lab does (never bigger than the export): the films size
+    // everything from the frame's short side, so this is the exported frame, smaller.
+    const dpr = Math.min(2, window.devicePixelRatio || 1)
+    const pw = Math.min(format.width, Math.round(cssW * dpr))
+    const ph = Math.round((pw * format.height) / format.width)
     if (canvas.width !== pw || canvas.height !== ph) {
       canvas.width = pw
       canvas.height = ph
     }
     const ctx = canvas.getContext('2d')!
-    const { settings, logo, format, time } = live.current
-    const scale = pw / format.width
-    ctx.setTransform(scale, 0, 0, scale, 0, 0)
-    renderFrame(ctx, format.width, format.height, time / LOOP_SECONDS, settings, logo)
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    renderFrame(ctx, pw, ph, time / seconds, scene)
   }
 
   useEffect(() => {
@@ -76,8 +86,12 @@ export function Stage({
     const tick = (now: number) => {
       const dt = (now - last) / 1000
       last = now
+      if (live.current.frozen) {
+        raf = requestAnimationFrame(tick)
+        return
+      }
       if (live.current.playing) {
-        live.current.time = (live.current.time + dt) % LOOP_SECONDS
+        live.current.time = (live.current.time + dt) % live.current.seconds
       }
       draw()
       const rounded = Math.round(live.current.time * 20) / 20
@@ -91,20 +105,6 @@ export function Stage({
     return () => cancelAnimationFrame(raf)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cssW, cssH])
-
-  // Scroll / pinch over the frame to resize the logo.
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const onWheel = (e: WheelEvent) => {
-      if (!live.current.logo) return
-      e.preventDefault()
-      const factor = e.ctrlKey ? 0.01 : 0.0015
-      onScaleLogo(-e.deltaY * factor)
-    }
-    canvas.addEventListener('wheel', onWheel, { passive: false })
-    return () => canvas.removeEventListener('wheel', onWheel)
-  }, [onScaleLogo])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -145,7 +145,6 @@ export function Stage({
         </div>
         <div className="stage-caption">
           {format.label} · {format.ratio} · {format.width}×{format.height}
-          {logo && <span className="stage-tip"> · Scroll over the frame to resize the logo</span>}
         </div>
       </div>
 
@@ -157,7 +156,7 @@ export function Stage({
           className="transport-scrub"
           type="range"
           min={0}
-          max={LOOP_SECONDS}
+          max={seconds}
           step={1 / 30}
           value={time}
           onChange={(e) => {
@@ -168,7 +167,7 @@ export function Stage({
           aria-label="Timeline"
         />
         <span className="transport-time mono">
-          {time.toFixed(1)}s / {LOOP_SECONDS.toFixed(1)}s
+          {time.toFixed(1)}s / {seconds.toFixed(1)}s
         </span>
       </div>
     </div>

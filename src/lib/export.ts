@@ -1,7 +1,8 @@
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer'
-import type { PreparedLogo } from './logo'
-import { renderFrame } from './render'
-import { FPS, FRAME_COUNT, type Format, type Settings } from './types'
+import { filmFrames, filmOf } from './films'
+import { loadFonts } from './fonts'
+import { renderFrame, type Scene } from './render'
+import { FPS, type Format } from './types'
 
 export function canExportVideo(): boolean {
   return typeof window !== 'undefined' && 'VideoEncoder' in window && 'VideoFrame' in window
@@ -28,8 +29,7 @@ async function pickConfig(width: number, height: number): Promise<VideoEncoderCo
 const nextTick = () => new Promise((r) => setTimeout(r, 0))
 
 export async function exportVideo(
-  settings: Settings,
-  logo: PreparedLogo | null,
+  scene: Scene,
   format: Format,
   onProgress: (fraction: number) => void,
   signal?: AbortSignal,
@@ -39,6 +39,12 @@ export async function exportVideo(
   canvas.width = width
   canvas.height = height
   const ctx = canvas.getContext('2d', { alpha: false })!
+  const frames = filmFrames(filmOf(scene.settings.film))
+
+  // Text drawn before its font arrives falls back to another one, and a frame never redraws.
+  await loadFonts()
+  // A first pass builds what the film caches lazily (textures, masks), so frame 0 is like the rest.
+  renderFrame(ctx, width, height, 0, scene)
 
   const config = await pickConfig(width, height)
   const muxer = new Muxer({
@@ -58,11 +64,11 @@ export async function exportVideo(
 
   const frameDuration = 1_000_000 / FPS
   try {
-    for (let i = 0; i < FRAME_COUNT; i++) {
+    for (let i = 0; i < frames; i++) {
       if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError')
       if (encodeError) throw encodeError
 
-      renderFrame(ctx, width, height, i / FRAME_COUNT, settings, logo)
+      renderFrame(ctx, width, height, i / frames, scene)
       const frame = new VideoFrame(canvas, { timestamp: Math.round(i * frameDuration), duration: Math.round(frameDuration) })
       encoder.encode(frame, { keyFrame: i % FPS === 0 })
       frame.close()
@@ -70,7 +76,7 @@ export async function exportVideo(
       // Apply back-pressure and keep the UI responsive.
       while (encoder.encodeQueueSize > 6) await nextTick()
       if (i % 4 === 0) {
-        onProgress(i / FRAME_COUNT)
+        onProgress(i / frames)
         await nextTick()
       }
     }
@@ -85,16 +91,22 @@ export async function exportVideo(
   return new Blob([muxer.target.buffer], { type: 'video/mp4' })
 }
 
-export async function renderThumbnail(settings: Settings, logo: PreparedLogo | null): Promise<Blob | null> {
+/** Where the dashboard's thumbnail is taken: the lab's "end state" (its E key), when the logo is in. */
+const THUMBNAIL_PHASE = 0.72
+
+export async function renderThumbnail(scene: Scene): Promise<Blob | null> {
+  // 16:9 like the landscape export. The films size everything from the short side, so this small
+  // frame is the 1920×1080 one, smaller.
   const width = 640
   const height = 360
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
   const ctx = canvas.getContext('2d')!
-  // Render a 1920×1080 composition at a third of the size so it matches the landscape export.
-  ctx.scale(width / 1920, height / 1080)
-  renderFrame(ctx, 1920, 1080, 0.5, settings, logo)
+  await loadFonts()
+  renderFrame(ctx, width, height, THUMBNAIL_PHASE, scene)
+  ctx.clearRect(0, 0, width, height)
+  renderFrame(ctx, width, height, THUMBNAIL_PHASE, scene)
   return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.85))
 }
 

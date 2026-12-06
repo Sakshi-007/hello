@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { downloadBlob, exportVideo, fileNameFor } from '../lib/export'
-import type { PreparedLogo } from '../lib/logo'
-import { LOOP_SECONDS, type Format, type Settings } from '../lib/types'
+import { filmOf, filmSeconds } from '../lib/films'
+import type { Scene } from '../lib/render'
+import type { Format } from '../lib/types'
 import { Modal } from './Modal'
 
 type JobState =
@@ -12,14 +13,12 @@ type JobState =
 
 export function ExportDialog({
   projectName,
-  settings,
-  logo,
+  scene,
   formats,
   onClose,
 }: {
   projectName: string
-  settings: Settings
-  logo: PreparedLogo | null
+  scene: Scene
   formats: Format[]
   onClose: () => void
 }) {
@@ -32,7 +31,7 @@ export function ExportDialog({
     const controller = new AbortController()
     abortRef.current = controller
     // Snapshot settings so edits during export don't change the output.
-    const snapshot = structuredClone(settings)
+    const snapshot: Scene = { ...scene, settings: structuredClone(scene.settings) }
 
     ;(async () => {
       for (const format of formats) {
@@ -41,7 +40,6 @@ export function ExportDialog({
           setJobs((j) => ({ ...j, [format.id]: { status: 'rendering', progress: 0 } }))
           const blob = await exportVideo(
             snapshot,
-            logo,
             format,
             (progress) => setJobs((j) => ({ ...j, [format.id]: { status: 'rendering', progress } })),
             controller.signal,
@@ -71,7 +69,7 @@ export function ExportDialog({
       footer={
         <>
           <span className="muted">
-            {LOOP_SECONDS}s loop · 30 fps · H.264 MP4
+            {filmSeconds(filmOf(scene.settings.film))}s loop · 30 fps · H.264 MP4
           </span>
           <button className={`button ${finished ? 'primary' : ''}`} onClick={onClose}>
             {finished ? 'Done' : 'Cancel'}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { prepareLogo, type PreparedLogo } from '../lib/logo'
-import { SAMPLE_LOGOS } from '../lib/samples'
+import { loadFonts } from '../lib/fonts'
+import { SAMPLE_LOGOS, sampleCustomer } from '../lib/samples'
 import { LOOP_SECONDS } from '../lib/types'
 import { tldrawUse } from './brands'
 import { DIRECTIONS, GROUPS } from './directions'
@@ -20,42 +21,11 @@ const FORMATS = [
 ] as const
 type FormatId = (typeof FORMATS)[number]['id']
 
-const FONTS_URL =
-  'https://fonts.googleapis.com/css2?family=Shantell+Sans:wght@400;600;700&family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@600;700&family=Instrument+Serif&family=Archivo+Black&display=block'
-
+/** Waits for the film fonts (lib/fonts.ts, shared with the tool). */
 function useFonts() {
   const [ready, setReady] = useState(false)
   useEffect(() => {
-    // Wait for the stylesheet first: before its @font-face rules exist,
-    // document.fonts.load resolves at once with nothing loaded.
-    const sheetLoaded = new Promise<void>((resolve) => {
-      const existing = document.querySelector<HTMLLinkElement>('link[data-lab-fonts]')
-      if (existing?.sheet) return resolve()
-      const link = existing ?? document.createElement('link')
-      link.addEventListener('load', () => resolve(), { once: true })
-      link.addEventListener('error', () => resolve(), { once: true })
-      if (!existing) {
-        link.rel = 'stylesheet'
-        link.href = FONTS_URL
-        link.dataset.labFonts = '1'
-        document.head.appendChild(link)
-      }
-    })
-    // Every weight FONTS_URL offers. A weight left out loads only when the canvas first asks for it,
-    // so that first drawing falls back to another font; a still frame (?t=) never redraws to heal it.
-    const want = [
-      ...[400, 600, 700].map((w) => `${w} 20px 'Shantell Sans'`),
-      ...[400, 500, 600, 700, 800].map((w) => `${w} 20px Inter`),
-      ...[400, 500, 600].map((w) => `${w} 20px 'IBM Plex Mono'`),
-      // peel's stickers set their words in IBM Plex Sans (Option D's tiles).
-      ...[600, 700].map((w) => `${w} 20px 'IBM Plex Sans'`),
-      "20px 'Instrument Serif'",
-      "20px 'Archivo Black'",
-    ]
-    sheetLoaded
-      .then(() => Promise.all(want.map((f) => document.fonts.load(f).catch(() => null))))
-      .then(() => document.fonts.ready)
-      .then(() => setReady(true))
+    loadFonts().then(() => setReady(true))
   }, [])
   return ready
 }
@@ -167,7 +137,7 @@ export function LabPage() {
   const v = Math.min(variant, dir.variants.length - 1)
   const format = FORMATS.find((f) => f.id === formatId) ?? FORMATS[0]
   const logo = logos[logoName] ?? null
-  const name = (SAMPLE_LOGOS.find((s) => s.fileName === logoName)?.name ?? 'Acme').replace(/ AI$/, '')
+  const name = sampleCustomer(logoName) ?? 'Acme'
 
   const tweaks = allTweaks[dir.id]
   const frame = frames[logoName]

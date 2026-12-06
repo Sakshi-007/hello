@@ -36,3 +36,12 @@ export async function loadSampleLogo(sample: SampleLogo): Promise<File> {
   const blob = await response.blob()
   return new File([blob], sample.fileName, { type: blob.type })
 }
+
+/**
+ * The customer's name for a sample logo's file, as the films use it (no " AI": "Tooning AI" →
+ * "Tooning"), so a sample finds its brand colour and its tldraw use. null = not a sample.
+ */
+export function sampleCustomer(fileName: string | null): string | null {
+  const sample = SAMPLE_LOGOS.find((s) => s.fileName === fileName)
+  return sample ? sample.name.replace(/ AI$/, '') : null
+}

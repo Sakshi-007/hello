@@ -1,10 +1,14 @@
+/** A film's usual loop; one can be longer (films.ts filmSeconds). */
 export const LOOP_SECONDS = 8
 export const FPS = 30
-export const FRAME_COUNT = LOOP_SECONDS * FPS
 
 export type CaptionSize = 'small' | 'medium' | 'large'
 
 export interface Settings {
+  /** Which film (films.ts FILMS, by id). */
+  film: string
+  /** What the customer uses tldraw for, as typed: the frame's name in the film. Empty = the known one for a sample, else "Frame". */
+  frameName: string
   /** Logo size relative to the short side of the frame, 0.2 – 0.6 */
   logoScale: number
   /** Background colours are picked automatically from the logo. */
@@ -49,6 +53,8 @@ export interface Palette {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
+  film: 'snap',
+  frameName: '',
   logoScale: 0.34,
   bgColor: '#f7f7f5',
   bgColor2: '#e6e6e1',

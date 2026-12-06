@@ -1,21 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Field, Section, Segmented, Slider } from '../components/controls'
+import { Field, Section } from '../components/controls'
 import { ExportDialog } from '../components/ExportDialog'
 import { Stage } from '../components/Stage'
 import { hexToRgb } from '../lib/color'
 import { getLogo, getProject, putLogo, updateProject } from '../lib/db'
 import { canExportVideo, renderThumbnail } from '../lib/export'
+import { FILMS } from '../lib/films'
+import { tldrawUse } from '../lab/brands'
 import { ACCEPTED_TYPES, isAcceptedFile, logoPalettes, NEUTRAL_PALETTES, lowContrastShare, prepareLogo, type PreparedLogo } from '../lib/logo'
-import { loadSampleLogo, SAMPLE_LOGOS } from '../lib/samples'
-import {
-  FORMATS,
-  getFormat,
-  type CaptionSize,
-  type Palette,
-  type ProjectRecord,
-  type Settings,
-} from '../lib/types'
+import type { Scene } from '../lib/render'
+import { loadSampleLogo, sampleCustomer, SAMPLE_LOGOS } from '../lib/samples'
+import { FORMATS, getFormat, type Palette, type ProjectRecord, type Settings } from '../lib/types'
 
 type SaveState = 'saved' | 'saving' | 'error'
 
@@ -79,7 +75,7 @@ export function Editor() {
     const save = async () => {
       pendingSave.current = null
       try {
-        const thumbnail = await renderThumbnail(settings, logo)
+        const thumbnail = await renderThumbnail({ settings, logo, name: customerOf(name, logoName) })
         await updateProject(id, { settings, name: name.trim() || 'Untitled', logoName, thumbnail })
         setSaveState('saved')
       } catch {
@@ -97,10 +93,6 @@ export function Editor() {
 
   const update = useCallback(<K extends keyof Settings>(key: K, value: Settings[K]) => {
     setSettings((s) => (s ? { ...s, [key]: value } : s))
-  }, [])
-
-  const scaleLogo = useCallback((delta: number) => {
-    setSettings((s) => (s ? { ...s, logoScale: clamp(s.logoScale + delta, 0.2, 0.6) } : s))
   }, [])
 
   const handleFile = useCallback(
@@ -154,6 +146,8 @@ export function Editor() {
   const previewFormat = selectedFormats.find((f) => f.id === settings.previewFormat) ?? selectedFormats[0] ?? getFormat('square')
 
   const exportSupported = canExportVideo()
+  const customer = customerOf(name, logoName)
+  const scene: Scene = { settings, logo, name: customer }
 
   return (
     <div className="editor">
@@ -238,42 +232,31 @@ export function Editor() {
                 This image has a solid background. A transparent PNG or SVG will look much better.
               </p>
             )}
-
-            <Field label="Size">
-              <Slider
-                value={settings.logoScale}
-                min={0.2}
-                max={0.6}
-                onChange={(v) => update('logoScale', v)}
-                format={(v) => `${Math.round(((v - 0.2) / 0.4) * 100)}%`}
-                disabled={!logo}
-              />
-            </Field>
           </Section>
 
-          <Section title="Caption">
-            <Field label="Text" hint="Optional. Keep it short — one line.">
+          {/* Temporary, until Sakshi's design of the tool replaces it: pick a film, name the frame. */}
+          <Section title="Film">
+            <select
+              className="input"
+              aria-label="Film"
+              value={settings.film}
+              onChange={(e) => update('film', e.target.value)}
+            >
+              {FILMS.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.label}
+                </option>
+              ))}
+            </select>
+            <Field label="What they use tldraw for" hint="The frame's name in the film.">
               <input
                 className="input"
-                placeholder="e.g. Welcome, Acme!"
-                value={settings.captionText}
-                maxLength={48}
-                onChange={(e) => update('captionText', e.target.value)}
+                placeholder={tldrawUse(customer) || 'Frame'}
+                value={settings.frameName}
+                maxLength={40}
+                onChange={(e) => update('frameName', e.target.value)}
               />
             </Field>
-            {settings.captionText.trim() && (
-              <Field label="Size">
-                <Segmented<CaptionSize>
-                  value={settings.captionSize}
-                  onChange={(v) => update('captionSize', v)}
-                  options={[
-                    { value: 'small', label: 'Small' },
-                    { value: 'medium', label: 'Medium' },
-                    { value: 'large', label: 'Large' },
-                  ]}
-                />
-              </Field>
-            )}
           </Section>
 
           <Section title="Export sizes" aside={<span className="muted small">{selectedFormats.length} selected</span>}>
@@ -328,15 +311,14 @@ export function Editor() {
               ))
             )}
           </div>
-          <Stage settings={settings} logo={logo} format={previewFormat} onScaleLogo={scaleLogo} onDropFile={handleFile} />
+          <Stage scene={scene} format={previewFormat} frozen={exporting} onDropFile={handleFile} />
         </main>
       </div>
 
       {exporting && (
         <ExportDialog
           projectName={name}
-          settings={settings}
-          logo={logo}
+          scene={scene}
           formats={selectedFormats}
           onClose={() => setExporting(false)}
         />
@@ -384,6 +366,7 @@ function withLogoColors(settings: Settings, logo: PreparedLogo): Settings {
   return { ...settings, bgColor: palette.bgColor, bgColor2: palette.bgColor2, accentColor: palette.accentColor }
 }
 
-function clamp(v: number, min: number, max: number) {
-  return Math.max(min, Math.min(max, v))
+/** The customer's name for the film: a sample's own name, else the video's name (usually the customer's). */
+function customerOf(videoName: string, logoName: string | null): string {
+  return sampleCustomer(logoName) ?? (videoName.trim() || 'Untitled')
 }
