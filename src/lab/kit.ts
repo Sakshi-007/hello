@@ -52,8 +52,20 @@ export interface Env {
   stickersDraft?: boolean
   /** What peel's stickers in the film are made of: the tool's Sticker style (T10). Missing = digital, the films' own. */
   stickers?: Material
-  /** The words on Option D's "Build on top" sticker: the tool's Sticker text (T10). Missing = "Build on top". */
-  stickerText?: string
+  /**
+   * The stickers picked for the slots that can change (N9a, lib/sticker-slots.ts): slot id → a shelf item's id. A slot
+   * missing is at its start (Option D's own Select tool, Hand and "Build on top").
+   */
+  stickerPicks?: Record<string, string>
+  /**
+   * Stickers arriving (N9a, Pop + Press): slot id → the one it's replacing (null: none) and how far in, ms. Only the
+   * tool's stage sets it, for the 460 ms after a pick; exports never.
+   */
+  stickerSwaps?: Record<string, { from: string | null; ms: number }>
+  /** The stage's dim (N9a): every tile but this slot's under black, 0–1 of the way in. Only the tool's stage sets it. */
+  stickerDim?: { slot: string; v: number }
+  /** Reduced motion: a sticker's arrival is a cross-fade (N9a). */
+  reduceMotion?: boolean
   /**
    * The three people's names, as typed in the tool's Cursors (N3), in the crew's order (split.ts crew). A missing or
    * empty one is the film's own, seeded from the customer's name.

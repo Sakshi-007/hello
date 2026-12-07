@@ -21,8 +21,6 @@ export interface Film {
   direction: Direction
   /** The take she picked, in the lab's list of variants. */
   variant: number
-  /** It has the "Build on top" sticker, so the Stickers group offers its text (T10). */
-  stickerText?: boolean
 }
 
 const film = (direction: Direction, variant = 0, more: Partial<Film> = {}): Film => ({
@@ -35,7 +33,7 @@ const film = (direction: Direction, variant = 0, more: Partial<Film> = {}): Film
 
 /** 7 Dec night: she kept two, "we are only going with 3 and 5". */
 export const FILMS: Film[] = [
-  film(optionD, 0, { stickerText: true }), // Recommended (Option D): three people, three things, the hand on tldraw's sticky-note blue (her pick, 7 Dec)
+  film(optionD), // Recommended (Option D): three people, three things, the hand on tldraw's sticky-note blue (her pick, 7 Dec)
   film(selection), // Selection: opens into tldraw (take 0)
 ]
 
