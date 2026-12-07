@@ -38,9 +38,9 @@
 }
 
 /*
-  The rail cards' lift (her idea, 7 Dec; Rail.tsx): under the pointer a card's face rises by --vid-rise and takes
-  --vid-shadow, both from the card look (cardLook.ts), in 200 ms on a strong ease-out. Only where there's a pointer
-  that hovers; with reduced motion, the shadow without the rise.
+  The rail cards' lift (her idea, 7 Dec; her values from the card lab, 7 Dec night; Rail.tsx): under the pointer a
+  card's face rises 4 and takes tldraw's shadow-2 (the lab's kit, `shadow`), in 200 ms on a strong ease-out. Only
+  where there's a pointer that hovers; with reduced motion, the shadow without the rise.
 */
 .tool .vid-card .vid-face {
   transition:
@@ -49,8 +49,11 @@
 }
 @media (hover: hover) {
   .tool .vid-card:hover .vid-face {
-    translate: 0 var(--vid-rise);
-    box-shadow: var(--vid-shadow);
+    translate: 0 -4px;
+    box-shadow:
+      0 0 2px hsl(0 0% 0% / 16%),
+      0 2px 3px hsl(0 0% 0% / 24%),
+      0 2px 6px hsl(0 0% 0% / 10%);
   }
 }
 @media (prefers-reduced-motion: reduce) {

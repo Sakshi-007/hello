@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { cn } from 'cn'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { Scene } from '../lib/render'
@@ -6,7 +6,6 @@ import { SegmentedControl } from '../tool/designme'
 import { FilmLoop } from '../tool/FilmLoop'
 import { Star } from '../tool/icons'
 import { RAIL, type Card, type Tab } from './cards'
-import { SHADOWS, EASES, sheetColor, useCardLook, type CardLook } from './cardLook'
 import { TABS } from './words'
 
 /** A card's picture: rail A's 288 × 162 (280:1477). */
@@ -25,12 +24,16 @@ const CARD =
   'vid-card w-[288px] overflow-visible rounded text-[14px]/5 [&_canvas]:rounded-none data-[state=on]:bg-transparent'
 
 /**
- * The picked card's sheet and the hover's lift (her idea, 7 Dec), in the look of `cardLook.ts` (CARD_LOOK, or the card
- * lab's on the dev server): a blue sheet behind the picked card, showing `inset` past it all round, corners 4 plus
- * that. Blue, not ink: ink is everywhere on the page, the blue only here. When another card is picked, the sheet slides
- * to it, behind the cards in between; when the pick was on the other tab, it comes in as the look's `enter` says.
- * Opening a tab, it's already in place. A card under the pointer rises `rise` with the look's shadow (videos.css).
+ * The picked card's sheet (her idea, 7 Dec; her values from the card lab, 7 Dec night, the lab was 5c20245): a sheet
+ * behind the picked card, 6 past it all round, corners 10 (the card's 4, plus the 6), tldraw's selection blue
+ * (#3182ed, the lab's kit `TL.selection`) at 35% over the white. When another card is picked, the sheet slides to it,
+ * behind the cards in between, in 450 ms "in and out"; when the pick was on the other tab, it comes in from that tab's
+ * side: on Selected from the right (Behind the scenes' side), on Behind the scenes from the left. Opening a tab, it's
+ * already in place. The hover's lift (a card rising 4 with tldraw's shadow-2) is in videos.css.
  */
+const SHEET_INSET = 6
+const SHEET_COLOUR = 'color-mix(in srgb, #3182ed 35%, transparent)'
+const SHEET_MOTION = 'transform 450ms cubic-bezier(0.77, 0, 0.175, 1)'
 
 /**
  * The rail (V3, restyled as rail A: 280:1441 in the design session's final handoff, 280:1164): 320 wide, docked on the
@@ -63,15 +66,10 @@ export function Rail({
 }) {
   // Kept here, not on the page, so a pointer moving over the cards never re-renders the stage.
   const [hovered, setHovered] = useState<string | null>(null)
-  const look = useCardLook()
-  const sheet = useSheet(tab, picked, look)
+  const sheet = useSheet(tab, picked)
 
   return (
-    <aside
-      className="flex w-80 shrink-0 flex-col bg-background"
-      aria-label="Videos"
-      style={{ '--vid-rise': `${-look.rise}px`, '--vid-shadow': SHADOWS[look.shadow] } as CSSProperties}
-    >
+    <aside className="flex w-80 shrink-0 flex-col bg-background" aria-label="Videos">
       <div className="shrink-0 p-4">
         <SegmentedControl
           id="vid-rail"
@@ -109,8 +107,8 @@ export function Rail({
           <span
             ref={sheet.sheet}
             aria-hidden
-            className="pointer-events-none absolute top-0 left-0 -z-10 origin-center opacity-0"
-            style={{ borderRadius: 4 + look.inset, background: sheetColor(look) }}
+            className="pointer-events-none absolute top-0 left-0 -z-10 opacity-0"
+            style={{ borderRadius: 4 + SHEET_INSET, background: SHEET_COLOUR }}
           />
           {RAIL[tab].map((group, i) => (
             <div
@@ -204,62 +202,42 @@ function Picture({
 /**
  * Puts the sheet behind the picked card, measured from the list, so it scrolls with the cards. A new pick on the same
  * tab slides it there (a CSS transition, so a quick second pick turns it mid-way); a pick from the other tab brings it
- * in as `look.enter` says; opening a tab, a change of inset, or the list changing size puts it in place with no motion.
- * No card picked on this tab: no sheet. Reduced motion: it always jumps.
+ * in from that tab's side; opening a tab, or the list changing size, puts it in place with no motion. No card picked
+ * on this tab: no sheet. Reduced motion: it always jumps.
  */
-function useSheet(tab: Tab, picked: string, look: CardLook) {
+function useSheet(tab: Tab, picked: string) {
   const group = useRef<HTMLDivElement>(null)
   const sheet = useRef<HTMLSpanElement>(null)
   // What the sheet was last placed for: a new tab means the list just opened, so no motion.
   const last = useRef<{ tab: Tab; shown: boolean } | null>(null)
-  // The look, read when the sheet moves, so a change in the lab doesn't count as a pick.
-  const lookNow = useRef(look)
-  lookNow.current = look
 
   const place = useRef<(moving: boolean) => boolean>(() => false)
   place.current = (moving: boolean) => {
     const list = group.current
     const el = sheet.current
     if (!list || !el) return false
-    const { inset, duration, ease, enter } = lookNow.current
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-    const motion = still ? 'none' : `transform ${duration}ms ${EASES[ease]}, opacity ${duration}ms ${EASES[ease]}`
-
     const card = list.querySelector<HTMLElement>(`[data-card="${CSS.escape(picked)}"]`)
     if (!card) {
-      el.style.transition = 'none'
       el.style.opacity = '0'
       return false
     }
     const l = list.getBoundingClientRect()
     const c = card.getBoundingClientRect()
-    const w = c.width + 2 * inset
-    const h = c.height + 2 * inset
-    const x = c.left - l.left - inset
-    const y = c.top - l.top - inset
+    const w = c.width + 2 * SHEET_INSET
+    const x = c.left - l.left - SHEET_INSET
+    const y = c.top - l.top - SHEET_INSET
     el.style.width = `${w}px`
-    el.style.height = `${h}px`
-    const at = (dx: number, dy: number, scale = 1) => `translate(${dx}px, ${dy}px) scale(${scale})`
-    const jump = (transform: string, opacity: number) => {
+    el.style.height = `${c.height + 2 * SHEET_INSET}px`
+    const jump = (dx: number) => {
       el.style.transition = 'none'
-      el.style.transform = transform
-      el.style.opacity = String(opacity)
+      el.style.transform = `translate(${dx}px, ${y}px)`
       void el.offsetWidth // commit it before the motion comes back
     }
-
-    if (moving && !last.current?.shown) {
-      // In from somewhere: the panel (the list's scroller) clips it, so it comes out from behind the rail's edges.
-      const panel = list.parentElement!
-      const side = enter === "Tab's side" ? (tab === 'selected' ? 'Right' : 'Left') : enter
-      if (side === 'Right') jump(at(l.width, y), 1)
-      else if (side === 'Left') jump(at(-w, y), 1)
-      else if (side === 'Top') jump(at(x, panel.scrollTop - h), 1)
-      else if (side === 'Bottom') jump(at(x, panel.scrollTop + panel.clientHeight), 1)
-      else if (side === 'Grow') jump(at(x, y, 0.9), 0)
-      else jump(at(x, y), 0)
-    } else if (!moving) jump(at(x, y), 1)
-    el.style.transition = motion
-    el.style.transform = at(x, y)
+    // From the other tab: in from its side, past the rail's edge (the panel clips it).
+    if (moving && !last.current?.shown) jump(tab === 'selected' ? l.width : -w)
+    else if (!moving) jump(x)
+    el.style.transition = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : SHEET_MOTION
+    el.style.transform = `translate(${x}px, ${y}px)`
     el.style.opacity = '1'
     return true
   }
@@ -268,11 +246,6 @@ function useSheet(tab: Tab, picked: string, look: CardLook) {
     const moving = last.current?.tab === tab
     last.current = { tab, shown: place.current(moving) }
   }, [tab, picked])
-
-  // The inset changing (the lab) resizes the sheet in place.
-  useLayoutEffect(() => {
-    if (last.current) last.current.shown = place.current(false)
-  }, [look.inset])
 
   // The list's size changing (the fonts arriving) moves the cards: follow them, with no motion. The observer's first
   // call, on observing, is the size it already has, and mustn't stop a slide just begun.

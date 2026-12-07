@@ -97,6 +97,10 @@ P Moore)
   `src/videos/cardLook.ts` (CARD_LOOK), with a floating **card lab** (`CardLab.tsx`, dev server only) to try colour,
   strength, inset, the slide's time and ease, where it comes from, and the lift's shadow and rise. Her pick from the
   lab becomes CARD_LOOK; the lab can stay (it never ships) or go, her call.
+  **Locked (7 Dec, night), her values from the lab:** the sheet tldraw's selection blue `#3182ed` at 35%, 6 past the
+  card; the slide 450 ms "in and out" (`cubic-bezier(0.77, 0, 0.175, 1)`); from the other tab's side; the lift 4 with
+  tldraw's shadow-2. Now plain constants in Rail.tsx and videos.css; the lab and `cardLook.ts` are gone (in `5c20245`
+  if she wants them back).
 
 **V4 · The sticker sheet (M)** · 216:1268 (V3)
 - The stage becomes a page that scrolls: the sheet 880 wide, 40 from the top and 40 past its end, corners 4, the paper
