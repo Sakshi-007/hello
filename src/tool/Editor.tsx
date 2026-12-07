@@ -88,8 +88,11 @@ export function Editor() {
   // group stays open. Shutting the group hides them too, and leaves the film where it is.
   const preview = useRef<PreviewHandle>(null)
   const [editing, setEditing] = useState<string | null>(null)
-  // The panel's open group (N8, N12): the panel opens and shuts it, a mark on the player's track opens it too.
-  const [openGroup, setOpenGroup] = useState('')
+  // The panel's open group (N8, N12): the panel opens and shuts it, a mark on the player's track opens it too. `at`
+  // changes on every opening, even of the group already open (a click on its mark), so Use case can take the focus.
+  const [opened, setOpened] = useState({ group: '', at: 0 })
+  const openGroup = opened.group
+  const setOpenGroup = (group: string) => setOpened({ group, at: performance.now() })
   const filmId = settings ? filmOf(settings.film).id : null
   const jumpTo = (film: string | null, group: string | null) => {
     const slot = film && group ? slotOf(film, group) : undefined
@@ -319,6 +322,7 @@ export function Editor() {
             onCursorColours={(v) => update('cursorColours', v)}
             onEdit={edit}
             openGroup={openGroup}
+            openedAt={opened.at}
             onOpenGroup={setOpenGroup}
             exportFormats={settings.formats}
             onExportFormats={(ids) => update('formats', ids)}

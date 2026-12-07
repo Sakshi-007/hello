@@ -280,6 +280,10 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
     name, not the zoom).
   - **Calls for her:** that opening Use case doesn't zoom by itself, only clicking into the field (her two
     notes differ: "typing… zooms" and "when they click on Use case"); the stickers a little soft when landed close.
+  - **Her answer** (Mon 7 Dec, late night, after N12): opening Use case means editing it, so save the click.
+    Opening it, from its header or its mark on the track (again too, while it's open), now puts the focus in "What
+    they're building", caret at the end: the stage zooms at once and typing renames. `openedAt` in Panel; Enter and
+    Escape still hand the focus back to the header.
 
 **N7 · A click on the film plays and pauses it (S)**
 - Her Notion: clicking the logo, the frame's name or a sticker on the film pauses it. Asked whether it also opens

@@ -799,6 +799,7 @@ export function Panel({
   onCursorColours,
   onEdit,
   openGroup,
+  openedAt,
   onOpenGroup,
   exportFormats,
   onExportFormats,
@@ -857,6 +858,8 @@ export function Panel({
   onEdit: (group: string | null) => void
   /** The open group, or '' (held by the editor since N12: a mark on the player's track opens its group too). */
   openGroup: string
+  /** When it was last opened (from the panel or a mark), so opening Use case again focuses its field again. */
+  openedAt: number
   onOpenGroup: (group: string) => void
   /** The sizes ticked in Export (Settings.formats). */
   exportFormats: string[]
@@ -882,8 +885,24 @@ export function Panel({
     // Only a new error opens it; shutting Logo afterwards is hers.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [logoErrorAt])
+  // Opening Use case (its header or its mark) goes straight into its field, so the stage zooms onto the frame's name
+  // at once (N6) and typing renames it: opening it means editing it (her ask, 7 Dec, late night). The caret goes at
+  // the end of the name. Once the field is in, after the commit that opened it.
+  const aside = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (openGroup !== 'frame-name') return
+    const raf = requestAnimationFrame(() => {
+      const field = aside.current?.querySelector<HTMLInputElement>('[data-film-text="frame-name"]')
+      if (!field || document.activeElement === field) return
+      field.focus({ preventScroll: true })
+      field.setSelectionRange(field.value.length, field.value.length)
+    })
+    return () => cancelAnimationFrame(raf)
+    // Each opening, not each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openedAt])
   return (
-    <aside className="relative flex w-80 shrink-0 flex-col bg-background" aria-label="Video settings">
+    <aside ref={aside} className="relative flex w-80 shrink-0 flex-col bg-background" aria-label="Video settings">
       {/* Under the open Export sheet the groups are faded back and out of reach. */}
       <div className="min-h-0 flex-1 overflow-y-auto" inert={exportOpen}>
         <StyleGroup scene={scene} onFilm={onFilm} />
