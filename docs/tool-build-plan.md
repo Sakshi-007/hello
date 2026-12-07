@@ -28,6 +28,9 @@ list from where the build stands. One task per session, as before.
   text in sakshi-assets, `hello/tool-polish-options/final-handoff-design-polish.md`. **Build from this section
   only:** the rounds above it (254:1164, 264:1164, 272:1164) hold options she didn't pick. Read each frame with
   `get_design_context` before building it.
+- **New design, Mon 7 Dec, late night:** Figma section **"For the tool session · Timeline marks on the editor's
+  player · Sakshi's four picks"** (307:1600),
+  from two rounds in the design session. It's N12 below, no longer "if there's time" now that it's drawn.
 - **The interaction design:** her Notion ("Editor interaction prompt (latest)", "Plan, next steps and parked
   ideas"), read twice; every note not yet built is a task below.
 - **Done so far:** T1 to T10 (T3 is `d8ebf8b`, T7a, T9 + T10), then N1, N2, N3, N4, N5 and N6. The old tasks still open (T9b, T11, T12, T13,
@@ -53,7 +56,8 @@ list from where the build stands. One task per session, as before.
 | N9 | The extra sticker | M–L | T11 |
 | N10 | Home and New video, and the first run | M–L | T15, Notion |
 | N11 | Checks | M | T14 |
-| N12 | If there's time: timeline markers, Undo | S–M | T14's cut-first list |
+| N12 | Timeline marks on the player: her four options, O, P, Q, R | M | T14's cut-first list; drawn 307:1600 |
+| N13 | If there's time: Undo | S | T14's cut-first list |
 
 Not on this list: handoff 6, the Videos page's rail A (280:1441). It's the Videos page's side panel, which the
 Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it the prompt.
@@ -226,7 +230,8 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
 
 **N7 · A click on an editable thing in the film pauses it (S–M)**
 - Her Notion: clicking the logo, the frame's name or a sticker on the film pauses it (her note is about the
-  editable things, not any click). Ask her when we get here whether it also opens that thing's group.
+  editable things, not any click). Ask her when we get here whether it also opens that thing's group. (The marks'
+  design, N12, says yes for its own clicks: a mark opens its group. Worth naming when asking.)
 
 **N8 · The error states (S–M)**
 - Her checklist: a broken or unsupported file. Not drawn: build from the panel's existing error line and amber
@@ -248,8 +253,40 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
 - As T14 below. The palette's motion is now drawn (the Flood); the accordion opening and the export sheet still
   aren't: two or three options each for her to pick.
 
-**N12 · If there's time: timeline markers, Undo (S–M)**
-- Markers on the player's track that light up when a group is focused; Undo (ask her whether it's needed).
+**N12 · Timeline marks on the player: her four options (M)** · 307:1600
+- One mark on the player's track per panel group (Logo, Use case, Stickers, Cursors) at that group's slot
+  (`src/lib/slots.ts`): a little bigger under the pointer, a clear open state while its group is open. The extra
+  sticker has no mark in the drawings.
+- **Four options, not narrowed yet:** build all four, switchable on the live tool (as N6's A and B were), for her to
+  pick by feel; then take the others out.
+  - **O · Peak, then it stands:** a 6 px dot; under the pointer it pulls up into a peak 8 × 20 (pointed top, square
+    base); open, a 6 × 40 bar, the track's full height.
+  - **P · Dot in a window:** a 6 px dot; under the pointer 8 px, with its window (0.3 s of film, 17 px, the track's
+    height) fading in behind at 16%; open, the window at 24%, a 1 px line at the moment, the 8 px dot at its foot.
+  - **Q · Dot with a name tag:** a 6 px dot; under the pointer 8 px, and tldraw's name tag rises from it on a 2 px
+    stem, "Edit logo"; open, a 6 × 40 bar, the tag above it saying "Logo".
+  - **R · Name tag, open in a window:** 2 × 10 ticks hanging from the track's top; under the pointer the tick runs
+    2 × 40 with the name tag on it, "Edit logo"; open, a 17 px window at 24% round the line, the tag saying "Logo".
+- **What all four share** (the section's "Calls to check"): x = slot ÷ film length × 514 from the track's left edge;
+  tldraw's selection blue #3182ed, windows at 16% (pointer) and 24% (open); dots' centres 34 down the 40 track, under
+  the time, and peaks, bars and stems grow up from the base line (37); words say what a click does ("Edit logo",
+  "Edit use case", "Edit stickers", "Edit cursors"), in O and P the tool's own tooltip (as "Pause · Space"), in Q
+  and R tldraw's collaborator name tag (#3182ed, radius 6, white Inter 12, padding 3 / 6), which says just the
+  group's name while it's open; a click does what opening the group does (jump, pause, open it), and the open state
+  lasts while the group is open; each mark answers over a 16 px column, the track's height; nothing needs hover,
+  and they aren't Tab stops (the groups reach the same moments); motion 150 ms ease-out from the base, back in
+  120 ms, reduced motion swaps with no grow.
+- **The slots move:** her drawing spreads Recommended's three marks that now sit on one moment (7.75 s) through
+  the stay: Logo 7.5, Use case 7.9, Cursors 8.3; Stickers stays 2.0. This also moves where opening those groups
+  pauses, so check at each new moment that what the group changes is in view and at rest (Use case's name zoom from
+  N6 at 7.9; all three cursors at 8.3, before the close at about 8.6).
+- **Open, to ask her when we get here:** Calm (8 s) has the same clash (Stickers and Cursors both 6.75 s) and the
+  drawing gives it no new moments; and what a press on a mark does to the scrub (today a press anywhere on the track
+  scrubs; on a mark's 16 px column, the click should open the group, a drag should still scrub).
+- `src/tool/Player.tsx` (the pill: 530, the track 514, already the Figma's).
+
+**N13 · If there's time: Undo (S)**
+- Ask her whether it's needed.
 
 **At the end, remind her:** play wins mid-resize (confirm it); grey for multi-colour logos (T8, still open);
 whether a copy of the journey log goes in the public repo.
@@ -682,7 +719,7 @@ Still open from before: grey for multi-colour logos (T8), Undo (ask), play mid-r
 
 ### Phase 3: finish
 
-**T14 · Checks (M), then her cut-first list if there's time** · *now N11 and N12* (timeline markers that light up on focus, a click on
+**T14 · Checks (M), then her cut-first list if there's time** · *now N11, N12 and N13* (timeline markers that light up on focus, a click on
 the film pauses it, hover play on Home, Rename and Delete, Undo: ask her whether it's needed)
 - Keyboard and focus, screen-reader names, reduced motion (better-accessibility).
 - Worst-case data: long names, empty fields, every sticker combination (break-ui).
