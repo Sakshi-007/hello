@@ -28,6 +28,9 @@ import type { FilmWords } from './words'
  *
  * It owns the clock, as the editor's stage does (src/tool/Preview.tsx), so the rail doesn't re-render every frame.
  * Space plays and pauses from anywhere but a field or a focused button.
+ *
+ * With reduced motion a film doesn't play by itself (V6): it opens paused on its rail card's still (`still`, the
+ * moment she picked for each card), and plays only when asked.
  */
 
 /** The ratio switch's four, in the editor's order (src/tool/Preview.tsx). */
@@ -52,6 +55,8 @@ const FIXED_H = SWITCH_H + GAP + GAP + PILL_H + TEXT_GAP + TEXT_H
 /** Dev only: `?t=2.2` opens the film paused at 2.2 s, to set beside the Figma's stills (2.2 s). */
 const START_AT = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('t')) || null : null
 
+const stillMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
 export function Stage({
   film,
   scene,
@@ -59,6 +64,7 @@ export function Stage({
   sizeId,
   onSize,
   logoSwitcher,
+  still,
 }: {
   film: Film
   /** The logo, the customer's name and the settings the film reads (its own film is `film`). */
@@ -68,6 +74,8 @@ export function Stage({
   onSize: (id: string) => void
   /** The logo switcher, at the right end of the switch's row (V2). */
   logoSwitcher?: ReactNode
+  /** The rail card's still, 0 to 1 of the film: where it opens, paused, with reduced motion. */
+  still: number
 }) {
   const format = getFormat(sizeId)
   const seconds = filmSeconds(film)
@@ -75,28 +83,36 @@ export function Stage({
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const playedRef = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState({ w: 0, h: 0 })
-  const [playing, setPlaying] = useState(START_AT === null)
-  const [time, setTime] = useState(START_AT ?? 0)
+  // Where a film opens: playing from its start, or with reduced motion paused on its still (`?t=` first, in dev).
+  const openAt = () => (stillMotion() ? still * seconds : 0)
+  const [playing, setPlaying] = useState(START_AT === null && !stillMotion())
+  const [time, setTime] = useState(() => START_AT ?? openAt())
 
   // Latest values for the animation loop without restarting it.
-  const live = useRef({ scene, film, format, seconds, time: START_AT ?? 0, playing: START_AT === null, scrubbing: false })
+  const live = useRef({ scene, film, format, seconds, time, playing, scrubbing: false })
   live.current.scene = scene
   live.current.film = film
   live.current.format = format
   live.current.seconds = seconds
   live.current.playing = playing
 
-  // A new film starts from its beginning (not the first one: it may open at ?t=).
+  // A new film starts from its beginning, or with reduced motion paused on its still (not the first one: it may open
+  // at ?t=).
   const firstFilm = useRef(film.id)
   useEffect(() => {
     if (film.id === firstFilm.current) return
     firstFilm.current = ''
-    live.current.time = 0
-    setTime(0)
+    const at = openAt()
+    live.current.time = at
+    setTime(at)
+    if (stillMotion()) setPlaying(false)
   }, [film.id])
 
   useLayoutEffect(() => {
     const el = wrapRef.current!
+    // Measured now, before the first paint (V6): waiting for the observer's first call drew one frame at zero width,
+    // the text a word to a line, for a quarter of a second on every load and every return from a sheet.
+    setBox({ w: el.clientWidth, h: el.clientHeight })
     const ro = new ResizeObserver(([entry]) => {
       setBox({ w: entry.contentRect.width, h: entry.contentRect.height })
     })

@@ -127,6 +127,7 @@ function VideosOnDesktop() {
             words={FILM_WORDS[card.film.id] ?? { title: card.name, text: '' }}
             sizeId={sizeId}
             onSize={setSizeId}
+            still={card.from}
             logoSwitcher={<LogoSwitcher value={logoName} onChange={setLogoName} />}
           />
         ) : card.id === 'sticker-sheet' ? (

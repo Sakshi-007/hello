@@ -164,6 +164,22 @@ Hers to give:
   Built `db8e420`: the column starts 40 from the top (the sticker sheet's switch), the stage line 20 under the text;
   everything shows at 760, 800 and 900 tall.
 
+**V6 checks, done (7 Dec, night),** after merging main in (`ac21793`):
+- **Every sample logo on every film:** 18 logos × 5 films × 4 ratios, at two of each film's logo moments (720 stills,
+  looked at as grids): every logo draws, none clipped or spilling, Walter P Moore's long name and BlackRock's wide
+  mark included. The samples have no truly tall mark (the most compact are Walter P Moore and Baidu, about 3:1).
+- **Keyboard and names:** Tab goes ratio, logo, time, play, the rail's tab, the picked card; arrows move through the
+  cards and Space picks (the sheet follows); the sticker sheet's material switch and the art direction's credit
+  links are reached too. Every stop has a name and a visible focus ring.
+- **Reduced motion:** the cards stay on their stills and the sheet jumps (as built); the film played by itself, so
+  now it opens paused on its card's still and plays only when asked (fixed in V6).
+- **Slow network:** the art direction photos hold their boxes (no layout shift); the page's first frame drew the
+  stage at zero width, the text a word to a line, for about a quarter second on every load and every return from a
+  sheet, on any network: now measured before the first paint (fixed in V6).
+- **Small windows:** under 1024 her message; 1024 × 640 and 1280 × 720 fit with nothing cut and no sideways scroll.
+- **The lab, the stickers page and the tool:** load clean; the branch's changes to shared code add only optional
+  arguments that default to the old behaviour. Typecheck and build pass.
+
 Claude's, before the merge (V6):
 - **The checks** as listed in V6, plus her hand-in checklist's logo cases on the page's switcher: a colour logo on
   white, very wide and very tall marks, long names (Walter P Moore). Roam isn't in the samples (her call, 6 Dec).
@@ -181,8 +197,8 @@ Lands here through shared code (no task, a recheck):
   tldraw" from fully outside the tile, the reverse-peel sticker drop, Recommended's end blur, the edge bend, 9:16's
   phone UI) is made in the lab's films, so the page shows it once main is merged in. After it lands: recheck every
   film on the page at every ratio, and recapture the Sticker sheet card's still if the stickers' look changed.
-- **The tool still says "Calm"** on its Style card (`src/tool/Panel.tsx`, inkwell's); this page says Lite. For
-  inkwell to rename, if she wants them to match.
+- ~~**The tool still says "Calm"** on its Style card (`src/tool/Panel.tsx`, inkwell's); this page says Lite.~~
+  **Done on main** (`ac21793`, Tool N15), merged into stickers 7 Dec night.
 
 Parked (hers, 7 Dec): Behind the scenes keeps its three dropped films; more may come later if there's time.
 
