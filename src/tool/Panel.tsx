@@ -798,6 +798,8 @@ export function Panel({
   cursorColours,
   onCursorColours,
   onEdit,
+  openGroup,
+  onOpenGroup,
   exportFormats,
   onExportFormats,
   onExport,
@@ -853,6 +855,9 @@ export function Panel({
   /** A group is being edited (opened, or a control in it focused or reset): the film jumps to its slot. Null when
    * the open group shuts. */
   onEdit: (group: string | null) => void
+  /** The open group, or '' (held by the editor since N12: a mark on the player's track opens its group too). */
+  openGroup: string
+  onOpenGroup: (group: string) => void
   /** The sizes ticked in Export (Settings.formats). */
   exportFormats: string[]
   onExportFormats: (ids: string[]) => void
@@ -865,11 +870,11 @@ export function Panel({
 }) {
   const fileInput = useRef<HTMLInputElement>(null)
   const [exportOpen, setExportOpen] = useState(false)
-  // The open group, held here (N8) so a file that can't be used can open Logo to say why, even when it was dropped on
-  // the stage with another group open, or none. Opening it so is an edit like any (the film goes to the logo's slot).
-  const [openGroup, setOpenGroup] = useState('')
+  // The open group (N8) is held by the editor, so a file that can't be used can open Logo to say why, even when it
+  // was dropped on the stage with another group open, or none, and so a mark on the track can open its group (N12).
+  // Opening one is an edit like any (the film goes to its slot).
   const openTo = (group: string) => {
-    setOpenGroup(group)
+    onOpenGroup(group)
     onEdit(group || null)
   }
   useEffect(() => {

@@ -32,7 +32,7 @@ decisions and she wants them done):
 | # | Task | Size |
 |---|---|---|
 | N15 | "Calm" becomes "Lite" · **built** | S |
-| N12 | Timeline marks on the player: her four options, O, P, Q, R (moved up: it needs her decisions) | M |
+| N12 | Timeline marks on the player: her four options, O, P, Q, R · **built, all four; she picks** | M |
 | N9a | Stickers: one list of slots and shelves, Recommended's rows in the panel, Pop + Press | M–L |
 | N9b | Stickers: Calm's extra sticker, its place, Size and Angle | M |
 | N9c | Stickers on the film: badges, the docked shelf, the + spot | M |
@@ -459,6 +459,29 @@ checks, and each is run with the skills
   - **A press on a mark:** a click opens its group; a press that moves more than about 3 px becomes the usual scrub,
     so the whole track still scrubs.
 - `src/tool/Player.tsx` (the pill: 530, the track 514, already the Figma's).
+- **Built** (Mon 7 Dec, late night), all four, for her to pick by feel: the dev switch in the stage's bottom-left
+  corner ("Marks O P Q R") flips between them, and `?marks=o` (or p, q, r) picks one; the pick is kept in this
+  browser. O until she picks; then the others and the switch come out.
+  - `src/tool/Marks.tsx` draws them. O's dot, peak and bar (and P's and Q's dots) are one path of six curves in the
+    same order, so each morphs point by point into the next from wherever it is (her peak is her own vector,
+    `307:1631`). Windows, P's line, R's ticks and Q's and R's tags are plain boxes, growing from their base. In 150 ms
+    and out in 120 ms on the tool's ease-out; with reduced motion the shapes swap and only fades stay.
+  - `slots.ts`: Recommended's Logo 7.5, Use case 7.9, Cursors 8.3 (Stickers 2.0); Lite's Stickers 6.5, Cursors 7.0.
+    Checked at each moment and 0.2 s either side: at rest (under 0.4% of the picture changes; Lite's close starts
+    only after 7.0). Use case's name zoom lands at 7.9.
+  - The open group is held by the editor now (it was the panel's, N8), so a mark opens it as the panel does.
+  - Checked headless at 1440 × 900 against the Figma's frames: every mark within half a pixel of her x (rounded to
+    the half pixel so the 1 px line and 2 px ticks stay crisp); a click on a mark opens its group, jumps and pauses;
+    a 2 px wobble is still a click; a 60 px drag scrubs and opens nothing; the look holds through the press (no
+    flicker back to rest).
+  - **Calls for her:** the tag (Q, R) and the tooltip (O, P) sit 8 above the pill, as drawn, so they cover the
+    film's bottom edge by 6 px (the Pause tooltip does too); in Q and R a hovered mark's tag covers the open one's
+    when they're neighbours (Recommended's three are 23 px apart), the hovered on top; the tag's words swap at once
+    ("Edit logo" to "Logo"); in O and P the tooltip waits as the tool's tooltips do (about 0.4 s), while Q's and R's
+    tags rise at once; a mark isn't scrolled into view in the panel if the panel is scrolled (it fits at 900 tall).
+  - For the motion check (C3): Q's and R's tags rise in CSS and start about two frames after the dot's morph (the
+    compositor's start); the stem and the bar overlap meanwhile, so nothing shows, but drive them from one loop if it
+    ever does.
 
 **N13 · If there's time: Undo (S)**
 - Ask her whether it's needed.

@@ -1,5 +1,6 @@
-import { useRef, type Ref } from 'react'
+import { useRef, useState, type Ref } from 'react'
 import { Tip } from './designme'
+import { Marks, PRESS_SLOP, type Mark, type MarksLook } from './Marks'
 import { Pause, Play } from './icons'
 
 /**
@@ -18,6 +19,10 @@ import { Pause, Play } from './icons'
  *
  * The played fill is drawn by whoever owns the clock (`playedRef`, written every frame), so it moves smoothly while
  * the time on show changes ten times a second.
+ *
+ * N12: the marks (Marks.tsx) sit on the track, one per panel group at its slot. A click on one opens its group (the
+ * film jumps there and pauses); a press on one that moves more than 3 px becomes the usual scrub, so the whole
+ * track still scrubs (her answer, 7 Dec, late night).
  */
 
 /** The Figma's pill: 530 wide, the track 514 inside it. */
@@ -33,6 +38,10 @@ export function Player({
   onScrubbing,
   playedRef,
   width = PILL_W,
+  marks = [],
+  marksLook = 'o',
+  openGroup = '',
+  onMark,
 }: {
   seconds: number
   /** The time on show, in seconds. */
@@ -46,8 +55,19 @@ export function Player({
   /** The played fill, for the clock to scale (scaleX 0 to 1) every frame. */
   playedRef: Ref<HTMLDivElement>
   width?: number
+  /** The groups' marks (N12), and which of the four looks draws them. */
+  marks?: Mark[]
+  marksLook?: MarksLook
+  /** The panel's open group, or '': its mark shows open while it is. */
+  openGroup?: string
+  /** A mark was clicked: open its group (the film jumps to its slot and pauses). */
+  onMark?: (id: string) => void
 }) {
   const held = useRef(false)
+  // A press that began on a mark: a click, until it moves past PRESS_SLOP.
+  const pressed = useRef<{ id: string; x: number } | null>(null)
+  const [hover, setHover] = useState<string | null>(null)
+  const [scrubbing, setScrubbing] = useState(false)
   // The last tenth: 8.95 shows as "9.0" otherwise, and a film never reaches its own end (it loops to 0).
   const last = Math.floor(seconds * 10 - 1e-6) / 10
   const clamp = (t: number) => Math.min(last, Math.max(0, t))
@@ -56,9 +76,18 @@ export function Player({
     const r = el.getBoundingClientRect()
     onSeek(clamp(((clientX - r.left) / r.width) * seconds))
   }
+  const scrub = (el: HTMLElement, clientX: number) => {
+    held.current = true
+    setScrubbing(true)
+    setHover(null)
+    onScrubbing(true)
+    seekTo(el, clientX)
+  }
   const release = () => {
+    pressed.current = null
     if (!held.current) return
     held.current = false
+    setScrubbing(false)
     onScrubbing(false)
   }
 
@@ -76,14 +105,23 @@ export function Player({
         onPointerDown={(e) => {
           if (e.button !== 0 || (e.target as Element).closest('button')) return
           e.currentTarget.setPointerCapture(e.pointerId)
-          held.current = true
-          onScrubbing(true)
-          seekTo(e.currentTarget, e.clientX)
+          const mark = (e.target as Element).closest<HTMLElement>('[data-mark]')?.dataset.mark
+          if (mark && onMark) pressed.current = { id: mark, x: e.clientX }
+          else scrub(e.currentTarget, e.clientX)
         }}
         onPointerMove={(e) => {
-          if (held.current) seekTo(e.currentTarget, e.clientX)
+          if (pressed.current && Math.abs(e.clientX - pressed.current.x) > PRESS_SLOP) {
+            pressed.current = null
+            scrub(e.currentTarget, e.clientX)
+          } else if (held.current) seekTo(e.currentTarget, e.clientX)
         }}
-        onPointerUp={release}
+        onPointerUp={() => {
+          const mark = pressed.current?.id
+          release()
+          // Letting the pointer go enters whatever is under it again, which sets this back if it's a mark.
+          setHover(null)
+          if (mark) onMark?.(mark)
+        }}
         onPointerCancel={release}
         onLostPointerCapture={release}
         onKeyDown={(e) => {
@@ -106,6 +144,22 @@ export function Player({
         <div className="absolute inset-0 overflow-hidden rounded-full">
           <div ref={playedRef} className="size-full origin-left bg-played" style={{ transform: 'scaleX(0)' }} />
         </div>
+
+        {marks.length > 0 && (
+          <Marks
+            look={marksLook}
+            marks={marks}
+            seconds={seconds}
+            trackW={width - 16}
+            open={openGroup}
+            hover={scrubbing ? null : hover}
+            onHover={(id) => {
+              // Taking the pointer (on the press) reads as leaving the mark: it stays as it was until the press ends.
+              if (!held.current && !pressed.current) setHover(id)
+            }}
+            quiet={scrubbing}
+          />
+        )}
 
         <Tip label={playing ? 'Pause' : 'Play'} kbd="Space">
           {/* As tall as the pill and 32 wide round the 16 icon: the tooltip's place, and an easy target. */}

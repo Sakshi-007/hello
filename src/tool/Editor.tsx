@@ -88,6 +88,8 @@ export function Editor() {
   // group stays open. Shutting the group hides them too, and leaves the film where it is.
   const preview = useRef<PreviewHandle>(null)
   const [editing, setEditing] = useState<string | null>(null)
+  // The panel's open group (N8, N12): the panel opens and shuts it, a mark on the player's track opens it too.
+  const [openGroup, setOpenGroup] = useState('')
   const filmId = settings ? filmOf(settings.film).id : null
   const jumpTo = (film: string | null, group: string | null) => {
     const slot = film && group ? slotOf(film, group) : undefined
@@ -279,6 +281,12 @@ export function Editor() {
               setEditing(null)
               if (held) holdSize(false)
             }}
+            openGroup={openGroup}
+            onMark={(group) => {
+              // As the panel opens it: the group opens, the film jumps to its slot and pauses.
+              setOpenGroup(group)
+              edit(group)
+            }}
           />
           <Panel
             onFilm={(id) => update('film', id)}
@@ -310,6 +318,8 @@ export function Editor() {
             cursorColours={settings.cursorColours}
             onCursorColours={(v) => update('cursorColours', v)}
             onEdit={edit}
+            openGroup={openGroup}
+            onOpenGroup={setOpenGroup}
             exportFormats={settings.formats}
             onExportFormats={(ids) => update('formats', ids)}
             onExport={(ids) => setExporting(ids.map(getFormat))}
