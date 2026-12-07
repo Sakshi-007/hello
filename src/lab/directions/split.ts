@@ -22,7 +22,7 @@ import {
   type Env,
   type Pt,
 } from '../kit'
-import { DEFAULT_NOTE, drawNote, MOVE, NAMES, NOTE_FILLS, OUT, PEOPLE, type Person } from './notes'
+import { CURSOR_COLOURS, DEFAULT_NOTE, drawNote, MOVE, NAMES, NOTE_FILLS, OUT, type Person } from './notes'
 import { busyReal } from './split-busy'
 import { pullItIn } from './split-pull'
 
@@ -151,12 +151,20 @@ function theirLogo(ctx: Ctx, L: Layout, env: Env, show: number, scale = 1) {
   ctx.restore()
 }
 
-/** Three collaborators, seeded from the customer's name: tldraw's own names and colours. */
+/**
+ * Three collaborators, seeded from the customer's name: tldraw-style names, and colours from the tool's seven
+ * (CURSOR_COLOURS, N3), two or three apart round the wheel so no two neighbours meet. A name typed in the tool's
+ * Cursors (env.names) takes that person's place; their colour stays theirs. The seed is read in the same order as
+ * when the colours were USER_COLORS' twelve, so every customer keeps the names they had.
+ */
 export function crew(env: Env) {
   const r = rng(env.seed + 11)
-  const k = Math.floor(r() * PEOPLE.length)
+  const k = Math.floor(r() * CURSOR_COLOURS.length)
   const names = shuffle(NAMES, r)
-  return [0, 1, 2].map((i) => ({ color: PEOPLE[(k + i * 5) % PEOPLE.length], name: names[i] }))
+  return [0, 1, 2].map((i) => ({
+    color: CURSOR_COLOURS[(k + i * 5) % CURSOR_COLOURS.length].hex,
+    name: env.names?.[i]?.trim() || names[i],
+  }))
 }
 
 /* ------------------------------------------------------ 0: busy building */

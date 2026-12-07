@@ -1,4 +1,4 @@
-import { clamp, ctx2d, cursor, fitLogo, hexToRgb, idOf, lerp, logoTinted, madeWith, makeCanvas, memo, memoGet, mixHex, pageMenu, roundRect, TL, tldrawMark, toolbar, toolCentre, TOOL, uiScale, type Box, type Ctx, type Env } from '../kit'
+import { clamp, ctx2d, cursor, fitLogo, hexToRgb, idOf, lerp, logoTinted, madeWith, makeCanvas, memo, memoGet, mixHex, pageMenu, roundRect, TAG_PAD, tagText, TL, tldrawMark, toolbar, toolCentre, TOOL, uiScale, type Box, type Ctx, type Env } from '../kit'
 import { aim, at, drift, minJerk, press, type Move, type P } from '../hand'
 import { brandColour } from '../brands'
 import { geoShape, nearestTl } from '../tl-shapes'
@@ -567,13 +567,13 @@ export function becoming(ctx: Ctx, x: number, y: number, S: number, color: strin
   const s = lerp(0.96, 1, become)
   ctx.scale(s, s)
   ctx.font = `400 12px Inter, sans-serif`
-  const tw = ctx.measureText(name).width
+  const tag = tagText(ctx, name)
   ctx.fillStyle = color
-  roundRect(ctx, 0, 0, tw + 12, TAG_H, 6)
+  roundRect(ctx, 0, 0, tag.w + 2 * TAG_PAD, TAG_H, 6)
   ctx.fill()
   ctx.fillStyle = '#ffffff'
   ctx.textBaseline = 'middle'
-  ctx.fillText(name, 6, TAG_H / 2 + 0.5)
+  ctx.fillText(tag.text, TAG_PAD, TAG_H / 2 + 0.5)
   ctx.restore()
 }
 

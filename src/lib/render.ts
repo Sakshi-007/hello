@@ -39,6 +39,8 @@ export function envFor(scene: Scene, variant: number): Env {
     // Sticker style and text (T10): every sticker of peel's in both films, and Recommended's "Build on top".
     stickers: stickerStyleOf(scene.settings.stickerStyle).material,
     stickerText: scene.settings.stickerText.trim() || undefined,
+    // Cursors (N3): the names typed; an empty one, the film's own.
+    names: scene.settings.cursorNames,
     draft: scene.draft,
   }
 }

@@ -5,6 +5,10 @@ import type { StickerStyle } from './sticker-style'
 export const LOOP_SECONDS = 8
 export const FPS = 30
 
+/** The most a cursor's name takes (N3). The film's tag shows what fits in tldraw's 120 and ends in "…" (kit.ts
+ * tagText); this only stops a paste of a paragraph. */
+export const CURSOR_NAME_MAX = 20
+
 export type CaptionSize = 'small' | 'medium' | 'large'
 
 export interface Settings {
@@ -18,6 +22,8 @@ export interface Settings {
   stickerStyle: StickerStyle
   /** The words on Recommended's "Build on top" sticker, as typed. Empty = "Build on top". */
   stickerText: string
+  /** The three cursors' names, as typed (N3), in the crew's order (split.ts crew). An empty one is the film's own. */
+  cursorNames: string[]
   /** Background colours are picked automatically from the logo. */
   bgColor: string
   bgColor2: string
@@ -65,6 +71,7 @@ export const DEFAULT_SETTINGS: Settings = {
   logoSizes: {},
   stickerStyle: 'digital',
   stickerText: '',
+  cursorNames: ['', '', ''],
   bgColor: '#f7f7f5',
   bgColor2: '#e6e6e1',
   accentColor: '#3a3a3c',

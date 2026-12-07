@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -8,11 +8,14 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Slider as SliderPrimitive } from 'radix-ui'
 import { LIGHT } from '../lab/directions/peel'
 import { fitLogo } from '../lab/kit'
+import { CURSOR_COLOURS } from '../lab/directions/notes'
 import { logoOne } from '../lab/directions/split-pull'
+import type { Who } from '../lab/making'
 import { FILMS, filmOf } from '../lib/films'
 import { ACCEPTED_TYPES, opticalShift, type PreparedLogo } from '../lib/logo'
 import { LOGO_SIZE, LOGO_SIZE_STEP, sizeRange, type Ratio } from '../lib/logo-size'
 import type { Scene } from '../lib/render'
+import { CURSOR_NAME_MAX } from '../lib/types'
 import { FRAME_NAME_MAX, STICKER_STYLES, STICKER_TEXT, STICKER_TEXT_MAX, stickerStyleOf, type StickerStyle } from '../lib/sticker-style'
 import { drawSticker } from '../stickers/bake'
 import type { Material } from '../stickers/designs'
@@ -29,7 +32,7 @@ import { Alert as AlertIcon, ChevronUp, Download, Reset, Star, Upload } from './
  *
  * T3 builds its frame, T5 its groups (Group, below), T6 Style's looping cards. What's inside each group comes in its
  * own task (plan, docs/tool-build-plan.md): Logo T7–T8, Frame name T9, Stickers T10 (T11 adds the extra sticker),
- * Cursors T12, the Export sheet T13.
+ * Cursors N3 (their names) and N4 (their colours), the Export sheet N5.
  */
 
 /**
@@ -109,20 +112,33 @@ export function ExportRow({ onExport }: { onExport?: () => void }) {
   )
 }
 
-function NotYet({ children }: { children: ReactNode }) {
-  return <p className="text-xs text-muted-foreground">{children}</p>
-}
-
 /**
- * A label row over its control (188:1177): Regular 12 grey, an optional counter on the right, 8 above the control.
- * The label names the control (`htmlFor`); the counter is for the eye, and the field says it in words (TextField).
+ * A label row over its control (188:1177): Regular 12 grey, an optional note on the right, 8 above the control.
+ * The label names the control (`htmlFor`). A note is for the eye (a counter: the field says it in words, TextField),
+ * unless it has an id (`noteId`): then it's a hint the controls point to (`aria-describedby`), as Cursors' is.
  */
-function Field({ label, htmlFor, note, children }: { label: string; htmlFor?: string; note?: string; children: ReactNode }) {
+function Field({
+  label,
+  htmlFor,
+  note,
+  noteId,
+  children,
+}: {
+  label: string
+  htmlFor?: string
+  note?: string
+  noteId?: string
+  children: ReactNode
+}) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex h-4 items-center justify-between text-xs text-muted-foreground">
         {htmlFor ? <label htmlFor={htmlFor}>{label}</label> : <span>{label}</span>}
-        {note && <span aria-hidden>{note}</span>}
+        {note && (
+          <span id={noteId} aria-hidden={!noteId}>
+            {note}
+          </span>
+        )}
       </div>
       {children}
     </div>
@@ -130,13 +146,36 @@ function Field({ label, htmlFor, note, children }: { label: string; htmlFor?: st
 }
 
 /**
+ * A text the film shows, where the film's own stands in for an empty one (T9, T10, N3). `value` is as typed; empty
+ * means the film shows its own (`fallback`), and the field shows that too, in ink, so it can be edited from there
+ * ("imagining experiences" → "imagining better tools", the Figma's typing state). Emptied while typing, the film goes
+ * back to its own and the field shows it greyed as a hint; leaving the field fills it in again. Typing the film's own
+ * back counts as unchanged, so Reset goes. Returns what the field shows, and the props for its input.
+ */
+function useOwnOrTyped(value: string, fallback: string, onChange: (value: string) => void) {
+  // While focused, the field holds exactly what's typed (it may be empty); otherwise it shows what the film shows.
+  const [draft, setDraft] = useState<string | null>(null)
+  const shown = draft ?? (value || fallback)
+  return {
+    shown,
+    input: {
+      value: shown,
+      placeholder: fallback,
+      onFocus: () => setDraft(value || fallback),
+      onChange: (e: ChangeEvent<HTMLInputElement>) => {
+        const v = e.target.value
+        setDraft(v)
+        // Only spaces, or the film's own typed back, is the film's own.
+        onChange(v.trim() === '' || v.trim() === fallback ? '' : v)
+      },
+      onBlur: () => setDraft(null),
+    },
+  }
+}
+
+/**
  * A short text the film shows (T9 and T10: the frame's name, the sticker's words), with the Figma's live counter
- * ("21 / 28") that stops input at its limit (188:1143, 188:1559).
- *
- * `value` is as typed; empty means the film shows its own (`fallback`), and the field shows that too, in ink, so it can
- * be edited from there ("imagining experiences" → "imagining better tools", the Figma's typing state). Emptied while
- * typing, the film goes back to its own and the field shows it greyed as a hint; leaving the field fills it in again.
- * Typing the film's own back counts as unchanged, so Reset goes.
+ * ("21 / 28") that stops input at its limit (188:1143, 188:1559). Empty, it's the film's own (useOwnOrTyped).
  */
 function TextField({
   label,
@@ -155,30 +194,66 @@ function TextField({
   onChange: (value: string) => void
 }) {
   const id = useId()
-  // While focused, the field holds exactly what's typed (it may be empty); otherwise it shows what the film shows.
-  const [draft, setDraft] = useState<string | null>(null)
-  const shown = draft ?? (value || fallback)
+  const { shown, input } = useOwnOrTyped(value, fallback, onChange)
   return (
     <Field label={label} htmlFor={id} note={`${shown.length} / ${max}`}>
       <Input
         id={id}
-        value={shown}
-        placeholder={fallback}
+        {...input}
         maxLength={max}
         spellCheck={false}
         autoComplete="off"
-        onFocus={() => setDraft(value || fallback)}
-        onChange={(e) => {
-          const v = e.target.value
-          setDraft(v)
-          // Only spaces, or the film's own typed back, is the film's own.
-          onChange(v.trim() === '' || v.trim() === fallback ? '' : v)
-        }}
-        onBlur={() => setDraft(null)}
         aria-label={`${name}: ${label}`}
         aria-description={`${shown.length} of ${max} characters`}
       />
     </Field>
+  )
+}
+
+/**
+ * Cursors' names (N3; 188:1303, as the final final handoff draws them): "Names" with its hint, then a field for each of
+ * the three people, in the crew's order (split.ts crew), each with their colour as a 16 chip in it. The films' tags
+ * take what's typed; empty, the film's own name (useOwnOrTyped). No counter: a tag shows what fits in tldraw's 120
+ * and ends in "…" (kit.ts tagText), which the hint heads off. The chip picks a colour in N4; until then it only shows.
+ */
+function CursorNames({ typed, own, onChange }: { typed: string[]; own: Who[]; onChange: (names: string[]) => void }) {
+  const hint = useId()
+  return (
+    <Field label="Names" note="First names read best." noteId={hint}>
+      {own.map((who, i) => (
+        <NameField
+          key={i}
+          who={who}
+          value={typed[i] ?? ''}
+          hint={hint}
+          onChange={(v) => onChange(own.map((_, j) => (j === i ? v : (typed[j] ?? ''))))}
+        />
+      ))}
+    </Field>
+  )
+}
+
+/** One person's name (188:1356): the field, 12 in, their chip, 8, then the name, so the text starts 36 in. */
+function NameField({ who, value, hint, onChange }: { who: Who; value: string; hint: string; onChange: (v: string) => void }) {
+  const { input } = useOwnOrTyped(value, who.name, onChange)
+  const colour = CURSOR_COLOURS.find((c) => c.hex === who.color)?.label
+  return (
+    <div className="relative">
+      <span
+        aria-hidden
+        className="pointer-events-none absolute top-2.5 left-3 size-4 rounded"
+        style={{ backgroundColor: who.color }}
+      />
+      <Input
+        {...input}
+        maxLength={CURSOR_NAME_MAX}
+        spellCheck={false}
+        autoComplete="off"
+        className="pl-9"
+        aria-label={colour ? `${colour} cursor’s name` : 'Cursor’s name'}
+        aria-describedby={hint}
+      />
+    </div>
   )
 }
 
@@ -315,6 +390,8 @@ export function Panel({
   stickerText,
   onStickerText,
   cursorNames,
+  cursorCrew,
+  onCursorNames,
   onEdit,
 }: {
   /** What the films draw (its film is the one picked): Style's cards play it in each film. */
@@ -350,8 +427,11 @@ export function Panel({
   /** Recommended's "Build on top" sticker's words, as typed; empty = its own. */
   stickerText: string
   onStickerText: (text: string) => void
-  /** The three people whose cursors the film shows (typed in T12; the film's own for now). */
+  /** The three cursors' names as typed (N3), in the crew's order; an empty one is the film's own. */
   cursorNames: string[]
+  /** The three people the film shows when nothing is typed: their own names and their colours (split.ts crew). */
+  cursorCrew: Who[]
+  onCursorNames: (names: string[]) => void
   /** A group is being edited (opened, or a control in it focused or reset): the film jumps to its slot. Null when
    * the open group shuts. */
   onEdit: (group: string | null) => void
@@ -461,8 +541,15 @@ export function Panel({
               />
             )}
           </Group>
-          <Group onEdit={onEdit} id="cursors" name="Cursors" value={cursorNames.join(', ')}>
-            <NotYet>Its names and colours come in T12.</NotYet>
+          <Group
+            onEdit={onEdit}
+            id="cursors"
+            name="Cursors"
+            value={cursorCrew.map((who, i) => cursorNames[i]?.trim() || who.name).join(', ')}
+            changed={cursorNames.some((n) => n !== '')}
+            onReset={() => onCursorNames(cursorCrew.map(() => ''))}
+          >
+            <CursorNames typed={cursorNames} own={cursorCrew} onChange={onCursorNames} />
           </Group>
         </Accordion>
       </div>
