@@ -560,10 +560,24 @@ first); then N9a on.
     - 1 · Two across: 64 tall tiles, three rows and half of a fourth in view (six whole), picked #e6e6e6.
     - 2 · List: one logo a row (44), left-aligned on Upload's text, the picked one ticked; six and a half in view.
   - **Her pick: 1, two across** (Mon 7 Dec, night). The list and the dev switch are gone. Step 1 is done.
-- **Step 2, next session (she's clearing):** the safe area per ratio. Measure all 18 samples in both films at each
-  ratio (16:9, 1:1, 9:16, 4:3), recommend each ratio's area, then draw it when Logo opens (not only while Size is
-  held): inside white (clear), outside a very light red tint, with the grid lines. She changes what she doesn't like.
-  Code: `render.ts` `drawLogoGuides` / `safeGrid`, `making.ts` `safe`, Preview `GRID_FADE` / `onSlot`.
+- **Step 2, the safe area per ratio (built, Mon 7 Dec, night).** Measured all 18 samples in both films at the four
+  ratios, at 100% and 130% (both films place the logo alike). The safe area is now the LOGO's box, not the frame's
+  room (T8): centred across the screen and on the logo's slot (where a Google-shaped logo sits at 100%), as wide and
+  tall as its ratio's shares, `SAFE_AREA` in `lib/logo-size.ts` (one place for her to change):
+  - 16:9: 66% × 28%. 4:3: 66% × 21%. 1:1: 55% × 16%. 9:16: 74% × 16%.
+  - Wide: on 16:9 and 4:3 the longest logo at 100% fits (BlackRock, 65%) and the next (Snaptrude) still reaches 130%;
+    9:16's long logos all meet the screen's sides at 100% already; on 1:1, past 55% the frame runs under tldraw's
+    style panel (the stop T7 already had), so BlackRock, at 100%, is the one sample past its line there.
+  - Tall: every sample reaches 130%, tails too (Tooning, Google and Runway sit lower, centred as the eye sees them).
+  - A bigger Size stops at its edge (`making.ts` layout, with the old limits). The one change on the films: BlackRock
+    on 16:9 now stops at 102% (it grew to 115%, its frame almost at the screen's edges). Nothing else moves.
+  - On the stage it shows as soon as Logo opens on its slot, with the handles (no longer only while Size is held),
+    fading in and out over 150 ms: outside it, the whole screen takes tldraw's red (#e03131) at 6%; inside it's left
+    as the film has it; its edge dashed and thirds inside, as before (`render.ts` `safeGrid`).
+  - Shapes without one (4:5, 1.91:1 exports) keep the frame's room as their only limit.
+  - Stills: sakshi-assets `hello/tool-n18-safe/`.
+  - **Open, one question for her:** BlackRock on 1:1 at 100% sits past its line (its frame already ran under the
+    style panel). Let the films shrink a logo to fit its safe area at 100%, or leave it?
 
 **N17 · Cursors on the film: bigger, with a dotted ring (S)** · her ask, Mon 7 Dec, late night
 - Why (her words, summarised): every slot already has something on the film that answers its group: the logo is

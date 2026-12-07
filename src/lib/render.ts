@@ -113,29 +113,34 @@ let scratch: HTMLCanvasElement | undefined
  * What the preview draws over the frame while the logo is being edited (an export never does):
  * - `handles` (T7): tldraw's own selection (its blue box, white corner squares, at the film's interface scale) round
  *   their logo where the film has it at the logo's slot.
- * - `grid` (T8), 0 to 1 as it fades: the safe area, while the Size slider is held. It's where the film keeps the
- *   frame round the logo (making.ts layout: between the top bar and the toolbar, 86% of the width, clear of tldraw's
- *   style panel), so a logo that stops growing has its frame against a line, and the grid shows why. Dashed edge,
- *   thirds inside, ink at low opacity, in the film's interface scale (its round-6 drawing, Figma 146:1554).
+ * - `grid` (N18), 0 to 1 as it fades: the logo's safe area, as soon as Logo opens (it was only while Size was held,
+ *   T8). It's the ratio's box the logo may be in (lib/logo-size.ts SAFE_AREA, making.ts layout), so a logo that
+ *   stops growing stops against its line, and the grid shows why. Her ask (7 Dec, night): white inside, a very light
+ *   red outside. Inside it's left as the film has it (the frame's white); outside, the whole screen takes tldraw's
+ *   red at 6%. Its edge dashed and thirds inside, ink at low opacity, in the film's interface scale (the round-6
+ *   drawing, Figma 146:1554).
  */
 export function drawLogoGuides(ctx: CanvasRenderingContext2D, W: number, H: number, scene: Scene, o: { handles: boolean; grid: number }) {
   const at = filmOf(scene.settings.film).direction.logoBox?.(ctx, W, H, envAt(scene, W, H))
   if (!at) return
   ctx.save()
-  if (o.grid > 0 && at.safe) safeGrid(ctx, at.safe, at.ui, o.grid)
+  if (o.grid > 0 && at.safe) safeGrid(ctx, W, H, at.safe, at.ui, o.grid)
   if (o.handles) selectionBox(ctx, at.box.x, at.box.y, at.box.w, at.box.h, at.ui)
   ctx.restore()
 }
 
-function safeGrid(ctx: CanvasRenderingContext2D, a: SafeArea, ui: number, alpha: number) {
+/** Outside the safe area: tldraw's red (its style panel's, #e03131), very light. */
+const SAFE_OUTSIDE = 'rgba(224, 49, 49, 0.06)'
+
+function safeGrid(ctx: CanvasRenderingContext2D, W: number, H: number, a: SafeArea, ui: number, alpha: number) {
   const r = a.x + a.w
   const b = a.y + a.h
   const n = a.notch && a.notch.x < r && a.notch.y > a.y ? a.notch : null
   // The outline, its corner cut round the style panel. Lines on the pixel grid, never under a pixel wide.
   const lw = Math.max(1, Math.round(ui))
   const px = (v: number) => Math.round(v) + (lw % 2) / 2
-  const outline = () => {
-    ctx.beginPath()
+  const outline = (fresh = true) => {
+    if (fresh) ctx.beginPath()
     ctx.moveTo(px(a.x), px(a.y))
     if (n) {
       ctx.lineTo(px(n.x), px(a.y))
@@ -149,6 +154,12 @@ function safeGrid(ctx: CanvasRenderingContext2D, a: SafeArea, ui: number, alpha:
   ctx.save()
   ctx.globalAlpha = alpha
   ctx.lineWidth = lw
+  // Outside, the red: the whole screen but the safe area.
+  ctx.beginPath()
+  ctx.rect(0, 0, W, H)
+  outline(false)
+  ctx.fillStyle = SAFE_OUTSIDE
+  ctx.fill('evenodd')
   // Thirds, inside the outline only.
   outline()
   ctx.save()
