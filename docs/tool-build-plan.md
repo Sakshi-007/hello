@@ -32,7 +32,8 @@ decisions and she wants them done):
 | # | Task | Size |
 |---|---|---|
 | N15 | "Calm" becomes "Lite" · **built** | S |
-| N12 | Timeline marks on the player: her four options, O, P, Q, R · **built, all four; she picks** | M |
+| N12 | Timeline marks on the player: her four options, O, P, Q, R · **built; her pick: P with R's flag** | M |
+| N19 | Style cards: the Videos rail's selection (blue sheet, hover lift), one shared code (her ask) · **built** | S |
 | N17 | Cursors on the film: bigger, a dotted ring round each (her ask) · **built; ring in their own colour (her pick)** | S |
 | N18 | Logo: the size grid shows when Logo opens, not only while Size is held; the grid needs work first (her notes) | S–M |
 | N9a | Stickers: one list of slots and shelves, Recommended's rows in the panel, Pop + Press | M–L |
@@ -492,8 +493,27 @@ checks, and each is run with the skills
     compositor's start); the stem and the bar overlap meanwhile, so nothing shows, but drive them from one loop if it
     ever does.
 
-**Next, in her order (Mon 7 Dec, late night):** first N12, her pick of the marks (she gives her feedback next
-session); second N18, the size grid on opening Logo; then N9a on.
+- **Her pick** (Mon 7 Dec, late night, by feel on the live tool): the whole of P, with R's flag slapped on in place
+  of P's tooltip (Hello `0f933a5` + `8582762`). At rest P's 6 dot; under the pointer P's 8 dot and window at 16%,
+  and the flag goes up from the dot: a 2 px pole through the track to the name tag 16 above it, "Edit logo"; open,
+  P's window at 24%, 1 px line, 8 dot. The pole and the open line are one box growing from the track's foot, the
+  tag tied to its top, so a click lowers the flag into the line. O, Q, R, the dev switch, `?marks=` and the Tip round
+  the marks came out (all still in `fcc3499`). My first try (`0f933a5`) also dropped P's window under the pointer,
+  reading "instead of the hover state" as all of it; she meant only the tooltip, so the window came back.
+
+**N19 · Style cards: the Videos rail's selection (S)** · her ask, Mon 7 Dec, late night
+- Why: the Videos page's card look (027640b, on main since 395a3b7) is the tool's selected state too, and the rail and
+  the tool should share the code, not copies of the values.
+- **Built** (Hello `72c7419`): `src/components/ui/card-pick.tsx`. `CardGroup` (a card ToggleGroup with the blue sheet
+  behind the picked card: #3182ed at 35%, 6 past every side, corners the card's + 6, sliding 450 ms on
+  cubic-bezier(0.77, 0, 0.175, 1), jumping with reduced motion; `enterFrom` is the rail's tab-side entry, the tool
+  passes none) and `CardFace` (the face rises 4 with tldraw's shadow-2, 200 ms on cubic-bezier(0.23, 1, 0.32, 1),
+  hover devices only; reduced motion keeps the shadow, not the rise). The Style cards' name bar stays grey when
+  picked (the ink bar is gone); Rail.tsx's useSheet/SHEET_* and videos.css's lift are gone.
+- **Call for her:** the Style cards are 8 apart, so the sheet comes within 2 px of the other card.
+
+**Next, in her order (Mon 7 Dec, late night):** N18, the size grid on opening Logo (ask her what the grid needs
+first); then N9a on.
 
 **N18 · Logo: the size grid when Logo opens (S–M)** · her ask, Mon 7 Dec, late night
 - Why: every group's slot answers on the film (N17's note); opening Logo is a good moment to show the safe-area grid,
