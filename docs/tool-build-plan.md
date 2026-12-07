@@ -3,7 +3,8 @@
 Written Mon 7 Dec 2026, from the Figma section **"Final final handoff"**
 (188:998). It is a big
 build, so it is cut into small tasks. **One task per session:** build it, show it at a localhost link,
-take her notes, commit, then clear.
+take her notes, commit, then clear. From Mon 7 Dec, night, follow **"From here: the new list"** below,
+which adds the design polish (Figma 280:1164).
 
 ## What we're building
 
@@ -14,7 +15,139 @@ states inside the groups (row 3).
 
 **Not in this plan, because they aren't designed yet:** Home (hover to play, quick download), the
 logo-first dialog (a new video starts with its logo), export progress and done, and the Behind the
-scenes page. They come after the editor, once the "tool" session has drawn them.
+scenes page. They come after the editor, once the "tool" session has drawn them. *(Mon 7 Dec, night:
+Home and New video are now drawn and on the list below, N6.)*
+
+## From here: the new list (Mon 7 Dec, night)
+
+She asked: fold the design session's final handoff into the build, with the interaction design, as a new
+list from where the build stands. One task per session, as before.
+
+- **The handoff:** Figma section **"Final handoff · design polish"**
+  (280:1164); the same notes as
+  text in sakshi-assets, `hello/tool-polish-options/final-handoff-design-polish.md`. **Build from this section
+  only:** the rounds above it (254:1164, 264:1164, 272:1164) hold options she didn't pick. Read each frame with
+  `get_design_context` before building it.
+- **The interaction design:** her Notion ("Editor interaction prompt (latest)", "Plan, next steps and parked
+  ideas"), read twice; every note not yet built is a task below.
+- **Done so far:** T1 to T10 (T3 is `d8ebf8b`, T7a, T9 + T10). The old tasks still open (T9b, T11, T12, T13,
+  T14, T15) moved into this list; their notes further down stay as the record.
+- **Kept, though 280:1164's frames show otherwise:** the group is "Use case", its field "What they're building"
+  (the frames still say "Tagline"); the second card stays "Calm".
+- **Motion goes in with each task** (the handoff's "Motion, all in one place"), reduced motion with it. No
+  haptics: the tool is made for desktop.
+- **The order:** the handoff's changes to groups already built come first, while they're small; then her
+  must-work list (cursors, export, Home and New video); then her polish and the rest.
+
+| # | Task | Size | Was |
+|---|---|---|---|
+| N1 | Style cards' name bar, and the Logo's file as a tile | M | handoff 1, 2 (T6, T7 again) |
+| N2 | Size as a field, Reset beside it, 10% stops | M | handoff 3 (T7 again) |
+| N3 | Cursors: the names, and the films reading them | M | T12, first half |
+| N4 | Cursors: the seven tint tiles and the Flood | M | T12, handoff 4, 5 |
+| N5 | Export at one or several ratios | M | T13 |
+| N6 | Home and New video | M–L | T15 |
+| N7 | Use case: zoom in on the frame's name | M | T9b |
+| N8 | A click on an editable thing in the film pauses it | S–M | Notion, T14's list |
+| N9 | The first run, and the error states | M | Notion, T14 |
+| N10 | Videos page: rail A | S | handoff 6 |
+| N11 | The extra sticker | M–L | T11 |
+| N12 | Checks | M | T14 |
+| N13 | If there's time: timeline markers, Undo | S–M | T14's cut-first list |
+
+**N1 · Style cards' name bar, and the Logo's file as a tile (M)** · 280:1374, 280:1174, 280:1508
+- Style (handoff 1): no grey track. Cards 140 × 111, 8 apart, filling the 288 row, corners 4, clipped; the film
+  140 × 79 (FilmLoop at that size), a 32 name bar under it. Picked: the bar #0a0a0a, the name white Medium 13,
+  Recommended's star badge white (16 square, corners 4) with an ink star. Not picked: #f2f2f2, #737373 Regular 13.
+  Hover as T6 (the name goes ink, the film plays under the pointer). A card-only look in `toggle.tsx`, so the
+  Sticker style tiles don't change; `StyleGroup` in `Panel.tsx`.
+- Logo (handoff 2): a tile 288 × 112, #f2f2f2, corners 4, the logo made black and centred (`LogoThumb`, bigger;
+  how big a long or tall logo sits in it is ours to measure, her answer). Under it, 8 apart, a 24 row: the file name
+  left (12, #737373, cut in the middle), Replace right (upload icon 14, Medium 12, #404040). Tile, name and Replace
+  are one button, "Replace logo", one tab stop; a click anywhere opens the file picker. Hover anywhere: the tile
+  #e8e8e8, Replace and its icon ink, in 150 ms. Focus: a 2 px #a3a3a3 ring, 2 out. The amber note and the error
+  line stay under it.
+- No empty tile to design (her answer): a new video asks for its logo first (N6).
+- Done when: side by side with 280:1374 and 280:1508 at 1440 × 900.
+
+**N2 · Size as a field, Reset beside it, 10% stops (M)** · 280:1174, 280:1742
+- Handoff 3: one field 244 × 36 (#f2f2f2, corners 4) and a 36 × 36 slot for Reset, 8 apart. "Size · 16:9" left
+  (12, #5c5c5c), the % right (13, ink, tabular). The fill from the left is the size (#e3e3e3, hover #dddddd, held
+  #d6d6d6) with a 2 × 16 ink edge; the end at (size − 50%) ÷ 80% of the width. Stops 50% to 130% in 10s, dots at
+  the seven inner stops (100%'s darker). A press or drag lands on the nearest stop, `ew-resize`. Arrows one stop,
+  Page Up/Down three, Home/End the ends.
+- Reset: a 36 square beside the field, only while the shown ratio isn't at 100%; its slot stays when hidden.
+  "Reset size, 16:9", tooltip "Reset size". It glides to 100% and puts focus on the field. The Logo header loses
+  its Reset.
+- Motion: the fill, its edge and the stage's logo glide to the stop in 90 ms while held, 220 ms after Reset or a
+  key let go (`cubic-bezier(0.2, 0.8, 0.2, 1)`); Reset comes in over 160 ms from 85%, goes at once.
+- Code: Radix Slider's primitives as the Size row's own part (`ui/slider.tsx` stays for `/tune` and `/kit`);
+  `LOGO_SIZE_STEP` 0.01 → 0.1, a size saved in 1% steps rounds to the nearest stop when read. Kept: `onHeld`'s
+  quick frames (`717a0da`), the safe-area grid while held (T8), play wins mid-drag.
+- To feel it: https://claude.ai/artifact/3GGiucfK8jr5PFYwHaqVXH (B only, the second of four).
+- Done when: every state in 280:1742 matches side by side, and the stage's logo glides with the fill at 60 fps.
+
+**N3 · Cursors: the names, and the films reading them (M)** · 188:1303, 188:1953, 280:1258
+- Three names, each a coloured chip and a field ("First names read best."), as the final final handoff draws them.
+  The films take the typed names and colours instead of the seeded ones (`crew()` in `split.ts`); the lab takes
+  the seven colours too, and both films are re-checked at every ratio. The shut row shows the names; Reset sets
+  them back; opening the group jumps to its slot (T7a).
+- The colours stay the seeded ones until N4 gives the way to change them.
+
+**N4 · Cursors: the seven tint tiles and the Flood (M)** · 280:1258, 280:1602, 280:1636
+- Handoff 4: the palette opens under the name being changed: seven tiles, 36 square, corners 8, 6 apart. Rest:
+  the colour at 16% on white, a 14 dot; hover 26%, the dot 18; picked: the colour fills it, the dot shrinks away,
+  a white tick draws in. A press dips the tile to 94% for 110 ms; the name's chip takes the colour in 160 ms.
+- Handoff 5, the Flood: a circle of the colour grows from the point pressed to the tile's farthest corner in 240 ms
+  (`cubic-bezier(0.2, 0, 0, 1)`), clipped; at 85% the pick lands and the tick draws (140 ms); the circle fades in
+  60 ms. From the keyboard it grows from the centre. Picking the picked colour does nothing. Reduced motion: a
+  120 ms fade.
+- A radio group, "Cursor colour, Max": arrows move, Enter or Space picks, Home/End, the focus ring as on Size.
+- To feel it: https://claude.ai/artifact/Q2hCsXvNMdvRuk9ZEXgNgJ (look B, the Flood, Seven).
+
+**N5 · Export at one or several ratios (M)** · 188:1378
+- As T13 below: the sheet from the bottom of the panel, four sizes, "Export 3 videos", each ratio at its own logo
+  size. Progress and done aren't drawn: today's dialog stands in.
+
+**N6 · Home and New video (M–L)** · 202:1164 to 238:1164
+- On her must-work list. Home: her videos and a New video card. A new video opens a sheet by itself (her words,
+  7 Dec): a name, then the logo, by upload, **paste** or a sample. Nothing takes a pasted logo today; Home and the
+  dialog are still the original repo's (`Dashboard.tsx`, `NewProjectDialog.tsx`).
+- Ask her first: does inkwell build it, on `main`? (Asked 7 Dec, no answer yet.)
+- Hover play on Home, Rename and Delete are on her cut-first list: in only if there's time.
+
+**N7 · Use case: zoom in on the frame's name while it's edited (M)**
+- As T9b below: typing zooms the preview onto the frame's name with tldraw's own text-editing look (check how
+  tldraw.com draws a frame's name while it's renamed); Enter or a click outside fades it and zooms back out. Smooth
+  ("motion like butter"). Preview only.
+
+**N8 · A click on an editable thing in the film pauses it (S–M)**
+- Her Notion: clicking the logo, the frame's name or a sticker on the film pauses it (her note is about the
+  editable things, not any click). Ask her when we get here whether it also opens that thing's group.
+
+**N9 · The first run, and the error states (M)**
+- Her checklist: what marketing sees before uploading anything, and a broken or unsupported file. Neither is
+  drawn: build from the panel's existing error line and amber Alert, and show her.
+
+**N10 · Videos page: rail A (S)** · 280:1441
+- Handoff 6: the tabs an ink switch 288 × 44; cards 288 wide, no track, 16 apart, picture 288 × 162, name bar
+  44 (picked ink, white Medium 14 and the white star badge; not picked #f2f2f2, #737373 Regular 14). Behind the
+  scenes' group headers stay V3's.
+- Her answer: inkwell builds it. But `Rail.tsx` is only on `stickers`, which inkwell may not touch (the git
+  rules). Ask her first: wait until `stickers` is merged into `main`, or hand it to the stickers session.
+
+**N11 · The extra sticker (M–L)** · 188:1632, 188:1757
+- As T11 below: one place she picks. Waits for the design session's sticker picks.
+
+**N12 · Checks (M)**
+- As T14 below. The palette's motion is now drawn (the Flood); the accordion opening and the export sheet still
+  aren't: two or three options each for her to pick.
+
+**N13 · If there's time: timeline markers, Undo (S–M)**
+- Markers on the player's track that light up when a group is focused; Undo (ask her whether it's needed).
+
+**At the end, remind her:** play wins mid-resize (confirm it); grey for multi-colour logos (T8, still open);
+whether a copy of the journey log goes in the public repo.
 
 ## Where each part comes from
 
@@ -117,7 +250,7 @@ built, and when it's done. Size: S = under an hour, M = a session, L = a long se
 ### Phase 1: the editor's frame
 
 **T3 · Layout: top bar, stage, panel (M)** · nodes 188:2110 (top bar 188:2111, stage 188:2117, panel
-188:2143)
+188:2143) · **Done** (`d8ebf8b`)
 - Top bar 56 (back, the video's name). Grey stage with the film playing (today's `Stage` renderer), its
   soft shadow, and the size switch above it. Panel 320, docked full height, scrolling, with the Export
   row pinned. Today's editor sidebar goes (it stays in git history).
@@ -405,7 +538,7 @@ for interaction notes the tasks had dropped. Four:
 
 Still open from before: grey for multi-colour logos (T8), Undo (ask), play mid-resize (confirm at the end).
 
-**T9b · Use case: zoom in on the frame's name while it's edited (M)** · her Notion, Polish: "Frame name edit"
+**T9b · Use case: zoom in on the frame's name while it's edited (M)** · her Notion, Polish: "Frame name edit" · *now N7*
 - Her words (Notion): "typing the frame name in the panel zooms the preview in on it and shows tldraw's own
   text-editing look (thin blue outline, caret). Letters appear live as they type. On Enter or click outside, the
   decoration fades and the view zooms back out, ready to play. Preview only, never in the export."
@@ -417,25 +550,25 @@ Still open from before: grey for multi-colour logos (T8), Undo (ask), play mid-r
   the way back out. Motion: smooth, never jarring (her "motion like butter").
 - Preview only: export never draws it.
 
-**T12 · Cursors: names and colours (M)** · 188:1303, 188:1953
+**T12 · Cursors: names and colours (M)** · 188:1303, 188:1953 · *now N3 and N4*
 - Three names (each a coloured square and a field; "First names read best."). The palette opens under the name
   being changed: seven colours, 36 px squares, a white tick.
 - The films take the typed names and colours instead of the seeded ones (`crew()` in `split.ts`). The lab takes
   the seven colours too; Recommended and Calm get re-checked.
 
-**T13 · Export at one or several ratios (M)** · 188:1378
+**T13 · Export at one or several ratios (M)** · 188:1378 · *now N5*
 - The pinned Export row opens a sheet from the bottom of the panel. The groups fade under white at 72%. Four sizes
   (16:9 Website, 1:1 Feed, 9:16 Stories, 4:3 Slides; today's list has seven) and "Export 3 videos", wired to
   today's `export.ts`, each ratio at its own logo size.
 - Progress and done aren't designed: today's dialog stands in until they are.
 - A hovered Style card doesn't stop while exporting (the stage has `frozen`): safe, but it slows the export.
 
-**T15 · Home and New video (M–L)** · 202:1164 to 238:1164
+**T15 · Home and New video (M–L)** · 202:1164 to 238:1164 · *now N6*
 - Corrected (7 Dec, evening): the Videos page in `Hello-stickers` is a different page (`/videos`). Home and New
   video (name, then the logo: upload, paste or a sample) aren't built anywhere yet; ask her which session builds
   them (see "Her Notion read again" above).
 
-**T11 · Stickers: the extra sticker (M–L)** · 188:1632, 188:1757
+**T11 · Stickers: the extra sticker (M–L)** · 188:1632, 188:1757 · *now N11*
 - The picker opens in place: the None tile (a crossed square), then the 12 stickers. When one is picked, the row
   shows the sticker, its name and × to remove it. Zero or one, never more, on the canvas.
 - Her notes: its position, turn and entry time in one config object. One placement, picked by her (her cut list,
@@ -444,7 +577,7 @@ Still open from before: grey for multi-colour logos (T8), Undo (ask), play mid-r
 
 ### Phase 3: finish
 
-**T14 · Checks (M), then her cut-first list if there's time** (timeline markers that light up on focus, a click on
+**T14 · Checks (M), then her cut-first list if there's time** · *now N12 and N13* (timeline markers that light up on focus, a click on
 the film pauses it, hover play on Home, Rename and Delete, Undo: ask her whether it's needed)
 - Keyboard and focus, screen-reader names, reduced motion (better-accessibility).
 - Worst-case data: long names, empty fields, every sticker combination (break-ui).
