@@ -38,8 +38,8 @@ decisions and she wants them done):
 | N17 | Cursors on the film: bigger, a dotted ring round each (her ask) · **built; ring in their own colour (her pick)** | S |
 | N18 | Logo: the size grid shows when Logo opens, not only while Size is held; the grid needs work first (her notes) | S–M |
 | N9a | Stickers: one list of slots and shelves, Recommended's rows in the panel, Pop + Press | M–L |
-| N9b | Stickers: Calm's extra sticker, its place, Size and Angle | M |
-| N9c | Stickers on the film: badges, the docked shelf, the + spot | M |
+| N9b | ~~Stickers: Calm's extra sticker, its place, Size and Angle~~ **dropped** (her call, Mon 7 Dec, night) | M |
+| N9c | Stickers on the film: badges, the docked shelf (Recommended's; Lite's + spot went with N9b) | M |
 | N21 | Export: one dialog, the video playing in it, a Download per size (the export handoff) | M–L |
 | N14 | More sizes: a "+" beside the ratio switch | M–L |
 | N10 | Home and New video, and the first run | M–L |
@@ -81,7 +81,7 @@ list from where the build stands. One task per session, as before.
 - **Motion goes in with each task** (the handoff's "Motion, all in one place"), reduced motion with it. No
   haptics: the tool is made for desktop.
 - **The order:** the handoff's changes to groups already built come first, while they're small; then the rest
-  of the editor (cursors, export, the Use case zoom, pausing, errors, the extra sticker). Home and New video come
+  of the editor (cursors, export, the Use case zoom, pausing, errors; the extra sticker, since dropped). Home and New video come
   last, once the editor is done (her call, Mon 7 Dec, night).
 
 | # | Task | Size | Was |
@@ -94,7 +94,7 @@ list from where the build stands. One task per session, as before.
 | N6 | Use case: zoom in on the frame's name | M | T9b |
 | N7 | A click on the film plays and pauses it | S | Notion, T14's list |
 | N8 | The error states | S–M | Notion, T14 |
-| N9 | The extra sticker | M–L | T11 |
+| N9 | The extra sticker (became Recommended's sticker slots; Lite's extra dropped, 7 Dec night) | M–L | T11 |
 | N10 | Home and New video, and the first run | M–L | T15, Notion |
 | N11 | Checks | M | T14 |
 | N12 | Timeline marks on the player: her four options, O, P, Q, R | M | T14's cut-first list; drawn 307:1600 |
@@ -347,7 +347,7 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
     none while the red line shows; Export's reason in grey, not red. **Not done:** a failed save isn't shown anywhere
     (IndexedDB, rare); the top bar would be its place, not drawn.
 
-**N9 · Stickers: the shelves, and Calm's extra sticker, in three tasks (N9a, N9b, N9c)** · 347:1164
+**N9 · Stickers: the shelves, and Calm's extra sticker, in three tasks (N9a, N9b, N9c; N9b dropped)** · 347:1164
 - **The handoff came** (Mon 7 Dec, late night): Figma section **"Stickers · final handoff (for inkwell)"**, the
   same notes as text in sakshi-assets `hello/tool-polish-options/final-handoff-stickers.md` (§ below are its
   sections). **Build from it only** (the rounds `314:1164` and `325:1164` hold options not picked; Recommended's
@@ -406,6 +406,10 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
   and out each about 200 ms, no jump. **N9a done.**
 
 **N9b · Calm's extra sticker: its place, Size and Angle (M)** · 348:1168, 353:1206, 348:1279
+- **Dropped** (Mon 7 Dec, night, her call): "I'll have to solve for a complexity which will add a variable in the
+  motion design, no time." Lite keeps no slot of its own; its Stickers group is the Sticker style only. Nothing of it
+  was committed (a first build was under way and was thrown away: the place, Size and Angle, a Pop + Press entrance).
+  The `extra-sticker` slot in `src/lib/slots.ts` went too. The notes below stay as the record.
 - Calm's one slot (6.75 s): None (the start) · SDK · Ink · Drawn and selected · Handles · Bound by an arrow (she
   chooses the shelf; these five are the start). The panel: Sticker style, then "Extra sticker", None first, then
   the five; Size and Angle under them. Reset on the header: None, 100%, 0°.
@@ -423,7 +427,7 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
 - Not designed: how the extra sticker enters while Calm plays (T11 left it open). Build a first take, show her.
 - Done when: every state in 353:1206 side by side; the sticker in its place at every ratio, with every sample logo.
 
-**N9c · Stickers on the film: badges, the docked shelf, the + spot (M)** · 347:1363, 348:1279, 353:1169
+**N9c · Stickers on the film: badges, the docked shelf (M)** · 347:1363, 353:1169 (the + spot went with N9b)
 - §5 badges (A1): paused, each sticker that can change wears a 20 px white badge with the swap mark (shadow `0 1 4`,
   black 30%), its centre on the cut's top right, 3 in and 4 down, turning with a turned sticker; in over 200 ms from
   0.6× (`cubic-bezier(.2,.8,.2,1)`). Gone while the film plays, while any shelf is open, while a sticker arrives.
@@ -433,14 +437,14 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
   `0 1 3` at 12% and `0 2 8` at 16%; items 40 tall (pictures 40 wide, word stickers 64), corners 9, on their tile's
   colour; hover a 2 px ring, ink at 20%; the pick a 2 px ink ring; it rises in over 160 ms from 8 px below. A pick
   swaps with Pop + Press, and the shelf stays open (C2).
-- §4 Calm (K1 + K2): with no extra sticker, a **+ spot** at its place: a 26 px circle, 1.5 px dashed #3182ed border,
+- ~~§4 Calm (K1 + K2)~~ **dropped with N9b**: with no extra sticker, a **+ spot** at its place: a 26 px circle, 1.5 px dashed #3182ed border,
   white at 92%, a 12 px + in #3182ed; hover the border solid, white; open #d9e8fb. Click it: the shelf docks as
   Recommended's (items on #f4f4f5, None 52 wide, the stickers 64), its row opens in the panel, nothing dims. The
   badge once it has a sticker.
 - It closes on a click on the film, Esc, another sticker (its shelf takes the place) or Play. With a shelf open, a
   click on the film only closes it, as a click out of the frame's name does (N7); the next click plays.
 - Reduced motion: the dock and badges just appear.
-- Done when: side by side with 347:1363, 348:1279 and 353:1169 at 1440 × 900.
+- Done when: side by side with 347:1363 and 353:1169 at 1440 × 900.
 
 **N21 · Export: one dialog, the video playing, a Download per size (M–L)** · 382:1164
 - **The handoff came** (Mon 7 Dec, night; she asked to add it to the list): Figma section **"Export dialog · final
@@ -515,7 +519,7 @@ checks, and each is run with the skills
 - **Her answers** (Mon 7 Dec, late night, asked before the build):
   - **Lite's clash** (Stickers and Cursors both at 6.75 s): spread them, Stickers **6.5 s**, Cursors **7.0 s**, 32 px
     apart on the track. Lite's stills (6.25 to 7.2 s): the welcome has landed by 6.25, everything is at rest until the
-    close starts at about 7.2, so both moments are at rest; check the extra sticker (N9b) is in and still by 6.5.
+    close starts at about 7.2, so both moments are at rest (the extra sticker, N9b, was dropped).
   - **A press on a mark:** a click opens its group; a press that moves more than about 3 px becomes the usual scrub,
     so the whole track still scrubs.
 - `src/tool/Player.tsx` (the pill: 530, the track 514, already the Figma's).

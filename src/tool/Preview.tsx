@@ -56,7 +56,7 @@ export interface PreviewHandle {
   jump: (seconds: number) => void
 }
 
-/** The panel's four groups that have a mark on the track (N12), by the names the panel shows. The extra sticker has none. */
+/** The panel's four groups that have a mark on the track (N12), by the names the panel shows. */
 const MARKED: [id: string, name: string][] = [
   ['logo', 'Logo'],
   ['frame-name', 'Use case'],

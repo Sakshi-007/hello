@@ -4,7 +4,7 @@ import { cn } from "cn"
 import { Toggle as TogglePrimitive } from "radix-ui"
 
 /*
-  shadcn's Toggle, as the Figma's choices on a grey track (Sticker style, and later the extra stickers): no fill
+  shadcn's Toggle, as the Figma's choices on a grey track (Sticker style): no fill
   until it's picked, then white with corners 3 (the track's 4, less its padding's worth), its name Medium ink; not
   picked, the name is Regular grey. No shadow, unlike the size switch.
   Sizes:
