@@ -91,8 +91,9 @@ built, and when it's done. Size: S = under an hour, M = a session, L = a long se
 
 **T6 · Style: the two cards (M)** · 188:999, panel 188:2143
 - The grey track holding two cards (138 wide, 138 × 78 thumbnail, 32 px name row), plus Recommended's
-  badge. Each thumbnail loops its film, drawn small by the renderer and cropped 1.6× on the logo and
-  cursors. Picking a card switches the film.
+  badge. The second card is called **Calm** for now (its film is Selection; a better name comes later).
+  Each thumbnail loops its film, drawn small by the renderer and cropped 1.6× on the logo and cursors.
+  Picking a card switches the film.
 
 ### Phase 2: the groups
 
@@ -105,15 +106,17 @@ built, and when it's done. Size: S = under an hour, M = a session, L = a long se
 - A PNG on a solid box gets its background removed (not built yet: `prepareLogo` only detects it),
   with the amber warning under the field.
 
-**T9 · Tagline (S)** · 188:1143, 188:1559
-- "What they're building", a live counter that stops input at 28, and the focus state (darker fill, a
-  caret). It already reaches the films (`env.frame`).
+**T9 · Frame name (S)** · 188:1143, 188:1559
+- **Not "Tagline"** (her answer): a tagline would sit somewhere else in the film. This field is the name
+  on the frame in the film, so the group is "Frame name", or a plainer word if one reads better (show her
+  2 or 3 to pick from). "What they're building", a live counter that stops input at 28, and the focus
+  state (darker fill, a caret). It already reaches the films (`env.frame`).
 
 **T10 · Stickers: style and text (M)** · 188:1211, 188:1860
 - Sticker style (Digital, Paper, Aluminium, Foil) and sticker text (16 max), reaching Option D and
   Selection (Option D's "Build on top" is fixed text today).
-- Aluminium and Foil are only on the `stickers` branch so far (30b18f2). Main needs them first, which
-  means a merge, and that's her call (question 4).
+- Aluminium and Foil came to main with the `stickers` merge (af12feb, 7 Dec night). Option D's frames
+  were the same before and after.
 
 **T11 · Stickers: the extra sticker (M–L)** · 188:1632, 188:1757
 - The picker opens in place: the None tile (a crossed square), then the 12 stickers. When one is picked,
@@ -147,9 +150,12 @@ built, and when it's done. Size: S = under an hour, M = a session, L = a long se
 1. **Before T1:** the theme takes the Figma's values (4 px, fills, SF Pro Rounded), and designme's parts
    wear them through the bridge, not Studio light's round look. Right?
 2. **Before T1:** on Windows and Android, which font stands in for SF Pro Rounded?
-3. **Before T6:** the second card says "Calm", but the film behind it is Selection. Which name?
+3. ~~**Before T6:** the second card says "Calm", but the film behind it is Selection. Which name?~~
+   **Answered:** "Calm" for now; it gets renamed later.
 4. **Before T7:** the Size slider's smallest and largest (still open in the Figma).
-5. **Before T9:** the group is "Tagline" in some panels and "Frame name" in others. Which one?
-6. **Before T10:** may `stickers` (Aluminium and Foil) be merged into main?
+5. ~~**Before T9:** the group is "Tagline" in some panels and "Frame name" in others. Which one?~~
+   **Answered:** not Tagline. It's the frame's name, so "Frame name", or any word that's easier to
+   understand (offer options at T9).
+6. ~~**Before T10:** may `stickers` (Aluminium and Foil) be merged into main?~~ **Done** (af12feb).
 7. **Before T11:** where does an extra sticker appear in each film? And should the picker hide stickers
    the film already uses? (Still open in the Figma.)
