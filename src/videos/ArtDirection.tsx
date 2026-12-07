@@ -5,10 +5,13 @@ import { ART_WORDS } from './words'
  * The art direction sheet on the Videos page (V5; 228:1281, the top, and 216:1314, scrolled): the stage becomes a page
  * that scrolls, holding one dark sheet (#444, corners 4, the paper shadow), as the sticker sheet holds its light one.
  *
- * It opens with her words (228:1331's layout, in Inter as the Figma is): "What's next", the heading, her four
+ * It opens with her words (228:1331's layout): "What's next", the heading, her four
  * paragraphs (her final copy, 7 Dec, in words.ts; the brand paragraph's look, ink at 90%), a hairline and the images'
  * note. Then the canvases, her pick (7 Dec): the Cosmos set (76:2), in her seven groups, each pair of photos with its
  * caption and its two credits, each a link to where the photo was found.
+ *
+ * The sheet is in the page's font, Google Sans Flex, at its Regular and Medium (her correction, 7 Dec: V5 had set it in
+ * the Figma's Inter).
  *
  * The Figma shows the canvases as a stand-in picture of the whole section, made small (photos about 66 tall, captions
  * unreadable). Here they keep that section's own layout, at a size that reads: every photo one height (160, so 4
@@ -35,12 +38,11 @@ export function ArtDirection() {
       <div className="py-10" style={{ paddingInline: 'min(120px, 10.72%)' }}>
         <article
           aria-labelledby="art-heading"
-          className="rounded-[4px] bg-[#444] p-16 font-[400] text-white shadow-[0_1px_2px_rgba(0,0,0,0.06),0_4px_12px_rgba(0,0,0,0.04)]"
-          style={{ fontFamily: 'Inter, system-ui, sans-serif' }}
+          className="rounded-[4px] bg-[#444] p-16 font-normal text-white shadow-[0_1px_2px_rgba(0,0,0,0.06),0_4px_12px_rgba(0,0,0,0.04)]"
         >
           <div className="flex max-w-[640px] flex-col gap-4">
-            <p className="text-[14px]/5 font-[500] text-white/60">{ART_WORDS.label}</p>
-            <h2 id="art-heading" className="text-[32px]/10 font-[500]">
+            <p className="text-[14px]/5 font-medium text-white/60">{ART_WORDS.label}</p>
+            <h2 id="art-heading" className="text-[32px]/10 font-medium">
               {ART_WORDS.heading}
             </h2>
             {ART_WORDS.body.map((para) => (
@@ -55,7 +57,7 @@ export function ArtDirection() {
 
           {CANVASES.map((group) => (
             <section key={group.name} aria-labelledby={idOf(group.name)} className="mt-12">
-              <h3 id={idOf(group.name)} className="text-[20px]/7 font-[500]">
+              <h3 id={idOf(group.name)} className="text-[20px]/7 font-medium">
                 {group.name}
               </h3>
               <div className="mt-4 flex flex-wrap gap-x-6 gap-y-8">
