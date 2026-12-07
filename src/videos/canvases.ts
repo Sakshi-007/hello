@@ -1,12 +1,15 @@
 /**
  * The art direction's canvases (V5): the Cosmos set, Figma section "art direction · canvas · cosmos" (76:2), her pick
- * (7 Dec: the Cosmos set only, not the open-licence one). 44 canvases in eight groups, two photos each, in the Figma's
- * order, with the Figma's captions and credits (sakshi-assets hello/canvases-cosmos-credits.md, "Credit (as in Figma)",
- * each linked to where the photo was found).
+ * (7 Dec: the Cosmos set only, not the open-licence one), with the Figma's captions and credits (sakshi-assets
+ * hello/canvases-cosmos-credits.md, "Credit (as in Figma)", each linked to where the photo was found). 42 canvases in
+ * seven groups, two photos each, in the Figma's order but for her regrouping (7 Dec): the first group, "Claude's six",
+ * is gone; its kolam is dropped, its chalkboard takes the sticky-note wall's place (dropped too) in Where thinking
+ * happens, the book margin joins that group's end, the hand stencils follow Cave walls, the water calligraphy follows
+ * the sand drawing, and the napkin follows the paper tablecloth in Home (Claude's pick of the places she named).
  *
- * Her call (6 Dec): shown as images for representation, credited under each pair, as a proposal for tldraw's branding;
- * and (7 Dec) committed with the page. Each photo is in public/videos/art-direction/, 320 tall (twice the sheet's
- * 160), WebP at quality 80: 1.5 MB for all 88.
+ * Her call (6 Dec): shown as images for representation, credited under each pair; and (7 Dec) committed with the page.
+ * Each photo is in public/videos/art-direction/, 320 tall (twice the sheet's 160), WebP at quality 80: 1.5 MB for all
+ * 84.
  *
  * `w` is the photo's width when 304 tall, the Figma's (its own shape: none is cropped), so the page sizes each before
  * it loads. `note` is Cosmos's description, where it has one: the photo's alt text, else the caption is.
@@ -34,118 +37,6 @@ export interface CanvasGroup {
 export const FIGMA_H = 304
 
 export const CANVASES: CanvasGroup[] = [
-  {
-    name: 'Claude’s six',
-    pairs: [
-      {
-        caption: 'Kolam at the threshold',
-        photos: [
-          {
-            file: '00-kolam.webp',
-            w: 243,
-            credit: 'Unknown, via Pinterest',
-            href: 'https://www.pinterest.com/pin/806636983283086820',
-          },
-          {
-            file: '01-kolam.webp',
-            w: 304,
-            credit: 'anu, Instagram',
-            href: 'https://www.instagram.com/p/C3ihcxevymd/',
-            note: 'A kolam drawing in Chennai.',
-          },
-        ],
-      },
-      {
-        caption: 'A mathematician’s chalkboard',
-        photos: [
-          {
-            file: '02-chalkboard.webp',
-            w: 405,
-            credit: 'Unknown, via Pinterest',
-            href: 'https://in.pinterest.com/pin/7881368093997823/',
-          },
-          {
-            file: '03-chalkboard.webp',
-            w: 171,
-            credit: 'Unknown, via Pinterest',
-            href: 'https://de.pinterest.com/pin/12736811443013742/',
-          },
-        ],
-      },
-      {
-        caption: 'Water calligraphy on pavement',
-        photos: [
-          {
-            file: '04-dishu.webp',
-            w: 405,
-            credit: 'Unknown, via theaccounts.tumblr.com',
-            href: 'http://theaccounts.tumblr.com/',
-          },
-          {
-            file: '05-dishu.webp',
-            w: 405,
-            credit: 'Alexander Gronsky, Instagram',
-            href: 'https://www.instagram.com/p/DFZ4B8EojRX/',
-          },
-        ],
-      },
-      {
-        caption: 'Cave hand stencils',
-        photos: [
-          {
-            file: '06-stencils.webp',
-            w: 228,
-            credit: 'Unknown, via Pinterest',
-            href: 'https://uk.pinterest.com/pin/11540542794883560/',
-          },
-          {
-            file: '07-stencils.webp',
-            w: 228,
-            credit: 'Ben Sack, Instagram',
-            href: 'https://www.instagram.com/p/DT8PfQNkURu/',
-            note: 'Rock art from the Cueva de las Manos (Cave of the Hands) in Santa Cruz, Argentina.',
-          },
-        ],
-      },
-      {
-        caption: 'A napkin sketch',
-        photos: [
-          {
-            file: '08-napkin.webp',
-            w: 245,
-            credit: 'Sketch: Marcus Jones, via MT Ai (Instagram)',
-            href: 'https://www.instagram.com/p/DT8RHggD0Sc/',
-            note: 'Concept car sketch by Marcus Jones, 2026.',
-          },
-          {
-            file: '09-napkin.webp',
-            w: 246,
-            credit: 'Sorie Kim, Instagram',
-            href: 'https://www.instagram.com/p/DJP7LmhSlzG/',
-            note: 'An ink drawing on a napkin titled Napkin sketchbook.',
-          },
-        ],
-      },
-      {
-        caption: 'A book margin full of notes',
-        photos: [
-          {
-            file: '10-margin.webp',
-            w: 304,
-            credit: 'hafsah :), Instagram',
-            href: 'https://www.instagram.com/p/CdVtWNfLq8u/',
-            note: 'Annotations on a page from the novel Anna Karenina.',
-          },
-          {
-            file: '11-margin.webp',
-            w: 308,
-            credit: 'Unknown, via Pinterest',
-            href: 'https://www.pinterest.com/pin/818177457350199016',
-          },
-        ],
-      },
-    ],
-  },
   {
     name: 'Hands',
     pairs: [
@@ -308,20 +199,19 @@ export const CANVASES: CanvasGroup[] = [
         ],
       },
       {
-        caption: 'A wall of sticky notes',
+        caption: 'A mathematician’s chalkboard',
         photos: [
           {
-            file: '30-postits.webp',
-            w: 304,
+            file: '02-chalkboard.webp',
+            w: 405,
             credit: 'Unknown, via Pinterest',
-            href: 'https://www.pinterest.com/pin/975521969302758385',
+            href: 'https://in.pinterest.com/pin/7881368093997823/',
           },
           {
-            file: '31-postits.webp',
-            w: 228,
-            credit: 'FIA, Instagram',
-            href: 'https://www.instagram.com/p/DUgfv7KjPc3/',
-            note: 'Behind the scenes of a set design for a Spring/Summer 2026 lookbook shoot.',
+            file: '03-chalkboard.webp',
+            w: 171,
+            credit: 'Unknown, via Pinterest',
+            href: 'https://de.pinterest.com/pin/12736811443013742/',
           },
         ],
       },
@@ -361,6 +251,24 @@ export const CANVASES: CanvasGroup[] = [
           },
         ],
       },
+      {
+        caption: 'A book margin full of notes',
+        photos: [
+          {
+            file: '10-margin.webp',
+            w: 304,
+            credit: 'hafsah :), Instagram',
+            href: 'https://www.instagram.com/p/CdVtWNfLq8u/',
+            note: 'Annotations on a page from the novel Anna Karenina.',
+          },
+          {
+            file: '11-margin.webp',
+            w: 308,
+            credit: 'Unknown, via Pinterest',
+            href: 'https://www.pinterest.com/pin/818177457350199016',
+          },
+        ],
+      },
     ],
   },
   {
@@ -380,6 +288,24 @@ export const CANVASES: CanvasGroup[] = [
             w: 304,
             credit: 'Unknown, via Pinterest',
             href: 'http://media-cache-ak0.pinimg.com/750x/17/bf/52/17bf52dabb9386c039bfcb6b224e6890.jpg',
+          },
+        ],
+      },
+      {
+        caption: 'Cave hand stencils',
+        photos: [
+          {
+            file: '06-stencils.webp',
+            w: 228,
+            credit: 'Unknown, via Pinterest',
+            href: 'https://uk.pinterest.com/pin/11540542794883560/',
+          },
+          {
+            file: '07-stencils.webp',
+            w: 228,
+            credit: 'Ben Sack, Instagram',
+            href: 'https://www.instagram.com/p/DT8PfQNkURu/',
+            note: 'Rock art from the Cueva de las Manos (Cave of the Hands) in Santa Cruz, Argentina.',
           },
         ],
       },
@@ -487,6 +413,23 @@ export const CANVASES: CanvasGroup[] = [
             w: 228,
             credit: 'Ondine Perfume, Instagram',
             href: 'https://www.instagram.com/p/DRgzqSyk5t3/',
+          },
+        ],
+      },
+      {
+        caption: 'Water calligraphy on pavement',
+        photos: [
+          {
+            file: '04-dishu.webp',
+            w: 405,
+            credit: 'Unknown, via theaccounts.tumblr.com',
+            href: 'http://theaccounts.tumblr.com/',
+          },
+          {
+            file: '05-dishu.webp',
+            w: 405,
+            credit: 'Alexander Gronsky, Instagram',
+            href: 'https://www.instagram.com/p/DFZ4B8EojRX/',
           },
         ],
       },
@@ -640,6 +583,25 @@ export const CANVASES: CanvasGroup[] = [
             w: 228,
             credit: 'Unknown, via Pinterest',
             href: 'https://www.pinterest.com/pin/613685886764264798',
+          },
+        ],
+      },
+      {
+        caption: 'A napkin sketch',
+        photos: [
+          {
+            file: '08-napkin.webp',
+            w: 245,
+            credit: 'Sketch: Marcus Jones, via MT Ai (Instagram)',
+            href: 'https://www.instagram.com/p/DT8RHggD0Sc/',
+            note: 'Concept car sketch by Marcus Jones, 2026.',
+          },
+          {
+            file: '09-napkin.webp',
+            w: 246,
+            credit: 'Sorie Kim, Instagram',
+            href: 'https://www.instagram.com/p/DJP7LmhSlzG/',
+            note: 'An ink drawing on a napkin titled Napkin sketchbook.',
           },
         ],
       },

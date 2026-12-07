@@ -5,10 +5,10 @@ import { ART_WORDS } from './words'
  * The art direction sheet on the Videos page (V5; 228:1281, the top, and 216:1314, scrolled): the stage becomes a page
  * that scrolls, holding one dark sheet (#444, corners 4, the paper shadow), as the sticker sheet holds its light one.
  *
- * It opens with her vision (228:1331, in Inter as the Figma is): "What's next", the heading, her proposal line, her
- * brand paragraph, her vision (a placeholder until she writes it, in words.ts), a hairline and the images' note. Then
- * the canvases, her pick (7 Dec): the Cosmos set (76:2), its eight groups, each pair of photos with its caption and
- * its two credits, each a link to where the photo was found.
+ * It opens with her words (228:1331's layout, in Inter as the Figma is): "What's next", the heading, her four
+ * paragraphs (her final copy, 7 Dec, in words.ts; the brand paragraph's look, ink at 90%), a hairline and the images'
+ * note. Then the canvases, her pick (7 Dec): the Cosmos set (76:2), in her seven groups, each pair of photos with its
+ * caption and its two credits, each a link to where the photo was found.
  *
  * The Figma shows the canvases as a stand-in picture of the whole section, made small (photos about 66 tall, captions
  * unreadable). Here they keep that section's own layout, at a size that reads: every photo one height (160, so 4
@@ -43,9 +43,11 @@ export function ArtDirection() {
             <h2 id="art-heading" className="text-[32px]/10 font-[500]">
               {ART_WORDS.heading}
             </h2>
-            <p className="text-[16px]/[26px] text-white/70">{ART_WORDS.proposal}</p>
-            <p className="text-[16px]/[26px] text-white/90">{ART_WORDS.brand}</p>
-            <p className="text-[16px]/[26px] text-white/50">{ART_WORDS.vision}</p>
+            {ART_WORDS.body.map((para) => (
+              <p key={para} className="text-[16px]/[26px] text-white/90">
+                {para}
+              </p>
+            ))}
           </div>
           {/* The one line: 48 above and below, across the sheet's inside (228:1337). */}
           <hr className="my-12 h-px border-0 bg-white/16" />
