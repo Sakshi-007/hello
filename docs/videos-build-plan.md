@@ -86,6 +86,11 @@ P Moore)
   stage.
 - The Sticker sheet's and Art direction's pictures are the top of each sheet (stills until V4 and V5 make them).
 - Done when: both tabs line up with the Figma's rails, and the body scrolls under the tabs.
+- **Her picked and hover look (7 Dec, night), in place of rail A's ink bar:** the picked card sits on a blue sheet
+  (tldraw's selection blue, `hsl(214, 84%, 56%)`, 6 wider all round, corners 10); every name bar stays grey. A new
+  pick slides the sheet to it behind the cards between (450 ms); a pick from the other tab brings it in from the
+  rail's right edge. A card under the pointer rises 4 with tldraw's shadow-2 (200 ms). CSS transitions, no GSAP
+  needed. Reduced motion: the sheet jumps, the card takes the shadow without rising.
 
 **V4 · The sticker sheet (M)** · 216:1268 (V3)
 - The stage becomes a page that scrolls: the sheet 880 wide, 40 from the top and 40 past its end, corners 4, the paper
