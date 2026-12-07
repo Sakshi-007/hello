@@ -27,6 +27,11 @@ export interface Scene {
   stickersDraft?: boolean
   /** The Cursors look (kit.ts CursorLift): the cursors bigger, a dotted ring round each. Only the stage sets it. */
   cursorLift?: CursorLift
+  /** Stickers arriving with Pop + Press, and the dim round an open sticker row (N9a, Env's). Only the stage sets them. */
+  stickerSwaps?: Env['stickerSwaps']
+  stickerDim?: Env['stickerDim']
+  /** The viewer asked for reduced motion: a sticker arrives as a cross-fade. Only the stage sets it. */
+  reduceMotion?: boolean
 }
 
 /** The tool's scene as the lab's films read it (the same shape the lab builds from its own controls). */
@@ -44,6 +49,9 @@ export function envFor(scene: Scene, variant: number): Env {
     // Sticker style (T10): every sticker of peel's in both films; and the stickers picked for the slots (N9a).
     stickers: stickerStyleOf(scene.settings.stickerStyle).material,
     stickerPicks: scene.settings.stickerPicks,
+    stickerSwaps: scene.stickerSwaps,
+    stickerDim: scene.stickerDim,
+    reduceMotion: scene.reduceMotion,
     // Cursors (N3): the names typed; an empty one, the film's own.
     names: scene.settings.cursorNames,
     // and the colours picked (N4), from their ids; an empty one, the film's own.

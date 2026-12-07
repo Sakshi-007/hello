@@ -62,8 +62,12 @@ export interface Env {
    * tool's stage sets it, for the 460 ms after a pick; exports never.
    */
   stickerSwaps?: Record<string, { from: string | null; ms: number }>
-  /** The stage's dim (N9a): every tile but this slot's under black, 0–1 of the way in. Only the tool's stage sets it. */
-  stickerDim?: { slot: string; v: number }
+  /**
+   * The stage's dim (N9a): every tile but this slot's under black, 0–1 of the way in. Another row opened while dimmed,
+   * the light moves across: `prev` (the slot it's leaving) is still lit by 1 − `p`, this slot by `p`. Only the tool's
+   * stage sets it.
+   */
+  stickerDim?: { slot: string; v: number; prev?: string; p?: number }
   /** Reduced motion: a sticker's arrival is a cross-fade (N9a). */
   reduceMotion?: boolean
   /**
