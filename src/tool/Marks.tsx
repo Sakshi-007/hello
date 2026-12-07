@@ -9,17 +9,14 @@ import { cubicBezier, reducedMotion as reduced } from './glide'
  * of P's tooltip (only the tooltip: P's window stays).
  *
  * - At rest, P's 6 dot.
- * - Under the pointer, P's: the dot grows to 8, its window (17 wide) fading in behind at 16%. And R's flag goes up
- *   from the dot instead of the tooltip: a 2 px pole through the track's full height to tldraw's collaborator name
- *   tag, 16 above the track, its square corner on the pole, saying what a click does ("Edit logo"). The tag rides the
- *   pole's top all the way up, like a flag hoisted.
- * - Open, P's open: the window (17 wide) at 24%, a 1 px line at the moment, the 8 dot at its foot. Coming from the
- *   pointer, the flag comes down: the pole thins to the line and its top drops to the track's, taking the tag down
- *   with it as it fades.
+ * - Under the pointer, P's: the dot grows to 8, its window (17 wide) fading in behind at 16%. And R's flag instead of
+ *   the tooltip: a 1 px line from the track's foot up to tldraw's collaborator name tag, 16 above the track, its
+ *   square corner on the line, saying what a click does ("Edit logo").
+ * - Open, P's open: the window at 24%, the 8 dot. The flag stays up while the group is open (her call, Mon 7 Dec,
+ *   night: "it should stay"), same 1 px line, same words.
  *
- * The pole and the line are one box: 2 wide and 56 tall (the track's 40 and the 16 above it), growing up from the
- * track's foot, so only its top moves. The tag's offset is tied to the same top, on the same timing, so they never
- * part. 150 ms in and 120 ms back on the tool's ease-out; with reduced motion they swap and only the fades stay.
+ * The flag (line and tag) has no motion of its own: it's there the frame the pointer arrives and gone the frame it
+ * leaves (her ask: no fade, no rise, "quick, short"). Only P's window fades and P's dot grows.
  * Each mark answers over a 16 px column.
  *
  * The other three looks (O, Q, R) and the switch between them came out with her pick; they're in the history
@@ -46,16 +43,16 @@ const TRACK_H = 40
 const PAD = 8
 /** Each mark answers over this column, whatever it's drawn as. */
 const COLUMN = 16
-/** The tag's bottom sits 8 above the pill, so 16 above the track; the pole runs up to there. */
+/** The tag's bottom sits 8 above the pill, so 16 above the track; the line runs up to there. */
 const TAG_GAP = PAD + 8
-/** The pole at full height: the track and the gap above it. */
+/** The flag's line: the track and the gap above it. */
 const POLE = TRACK_H + TAG_GAP
 /** A press on a mark that moves further than this becomes the usual scrub. */
 export const PRESS_SLOP = 3
 
 const IN_MS = 150
 const OUT_MS = 120
-/** The tool's ease-out (tool.css), for CSS and for the dot's own loop. */
+/** The tool's ease-out (tool.css), for the window's fade and the dot's own loop. */
 const EASE = 'cubic-bezier(0.2, 0, 0, 1)'
 const ease = cubicBezier(0.2, 0, 0, 1)
 
@@ -126,7 +123,7 @@ function Shape({ shape }: { shape: ShapeName }) {
   return <path ref={ref} d={first} fill={BLUE} />
 }
 
-/** Transitions for a part: in over 150 ms, back to rest over 120 ms; reduced motion keeps only the fades. */
+/** The window's fade: in over 150 ms, back to rest over 120 ms. */
 const move = (state: State, props: string) => ({
   transitionProperty: reduced() ? 'opacity' : props,
   transitionDuration: `${state === 'rest' ? OUT_MS : IN_MS}ms`,
@@ -136,13 +133,9 @@ const move = (state: State, props: string) => ({
 /** P's window: 16% under the pointer, 24% open. */
 const WINDOW: Record<State, number> = { rest: 0, hover: 0.16, open: 0.24 }
 
-/** The pole's height in each state: the flag's full 56, the open line's 40 (the track's), nothing at rest. */
-const POLE_H: Record<State, number> = { rest: 0, hover: POLE, open: TRACK_H }
-
 /** One mark's drawing, in a box at its moment (0 wide, the track's height). */
 function MarkShape({ state, mark }: { state: State; mark: Mark }) {
-  const h = POLE_H[state]
-  const ms = move(state, 'transform, opacity')
+  const flag = state !== 'rest'
   return (
     <>
       {/* The window round the moment: 0.3 s of film drawn 17 wide (her drawing), the track's height. */}
@@ -150,35 +143,18 @@ function MarkShape({ state, mark }: { state: State; mark: Mark }) {
         className="absolute top-0"
         style={{ left: -8.5, width: 17, height: TRACK_H, background: BLUE, opacity: WINDOW[state], ...move(state, 'opacity') }}
       />
-      {/* The pole, and open the line: 2 wide under the pointer, 1 open; standing on the track's foot. */}
-      <div
-        className="absolute"
-        style={{
-          left: -1,
-          top: -TAG_GAP,
-          width: 2,
-          height: POLE,
-          background: BLUE,
-          transformOrigin: 'center bottom',
-          transform: `scale(${state === 'hover' ? 1 : 0.5}, ${h / POLE})`,
-          ...ms,
-        }}
-      />
+      {/* The flag's line: 1 px, from the track's foot up to the tag. No transition: it's there or it isn't. */}
+      {flag && <div className="absolute" style={{ left: -0.5, top: -TAG_GAP, width: 1, height: POLE, background: BLUE }} />}
       <Svg shape={state === 'rest' ? 'dot' : 'dotBig'} />
-      {/* The flag: its bottom on the pole's top, wherever that is, so it goes up and comes down with it. */}
-      <div
-        className="absolute rounded-[6px] rounded-bl-none px-[6px] py-[3px] font-['Inter'] text-[12px] leading-4 font-normal whitespace-nowrap text-white"
-        style={{
-          left: -1,
-          bottom: TRACK_H + TAG_GAP,
-          background: BLUE,
-          opacity: state === 'hover' ? 1 : 0,
-          transform: `translateY(${POLE - h}px)`,
-          ...ms,
-        }}
-      >
-        Edit {mark.name.toLowerCase()}
-      </div>
+      {/* The tag: its square corner on the line's top. */}
+      {flag && (
+        <div
+          className="absolute rounded-[6px] rounded-bl-none px-[6px] py-[3px] font-['Inter'] text-[12px] leading-4 font-normal whitespace-nowrap text-white"
+          style={{ left: -0.5, bottom: TRACK_H + TAG_GAP, background: BLUE }}
+        >
+          Edit {mark.name.toLowerCase()}
+        </div>
+      )}
     </>
   )
 }
