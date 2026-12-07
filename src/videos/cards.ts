@@ -96,9 +96,10 @@ export const RAIL: Record<Tab, CardGroup[]> = {
     {
       id: 'whats-next',
       header: GROUP_WORDS.whatsNext,
-      // The sheet's own top (V5), as the sticker sheet's: its top 880 × 497 captured at 560 × 316 (DevTools screenshot,
-      // clip scale 0.318 at 2x, WebP 90). Until V5 it was the Figma's still, an open-licence napkin sketch, gone with
-      // the open-licence set. Capture it again when the sheet's top changes (her vision, in words.ts).
+      // The sheet's first napkin sketch (08-napkin, Marcus Jones, credited on the sheet), her pick (7 Dec) over V5's
+      // capture of the sheet's top, which was mostly its heading. Cropped from the Cosmos original (1080 × 1341) to a
+      // 16:9 band round the sketch (y 453 to 1061), saved at 576 × 324 (2x the picture), WebP 90. Before V5 it was the
+      // Figma's still, an open-licence napkin sketch, gone with the open-licence set. Her vision doesn't change it.
       cards: [sheetCard('art-direction', '/videos/cards/art-direction.webp')],
     },
   ],
