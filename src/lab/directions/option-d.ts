@@ -58,7 +58,7 @@ import { BROWSER, browserBar, crossing, drawer, semicolonPath, spring, topBar, z
  * well" (a 1.3 s stay), and picked it (7 Dec: "We'll go with the 9-second option"): 9 s is variant 0,
  * the take; 8.7 s stays as variant 1, for reference. */
 const LOOPS = [9000, 8700]
-const loopOf = (v: number) => LOOPS[v] ?? LOOPS[0]
+export const loopOf = (v: number) => LOOPS[v] ?? LOOPS[0]
 /** Her beats are the times her frames show (0.4, 0.8, 1.6, 2.6 s), so each reflow starts early enough
  * to have landed (90% there) by then. */
 const LEGS = [190, 560, 1340, 2280]
@@ -69,21 +69,21 @@ const LEG_BOUNCE = 0.12
  * off the sticker (so it lands at about her 4.6 s): she sets off as soon as the logo is on the canvas,
  * or later, so the click comes about here. */
 const ZOOM_BY = 4350
-const OPEN = 650
+export const OPEN = 650
 /** The close onto the mark: lands (first crossing) as the loop comes round. */
-const RC = 700
-const closeOf = (v: number) => loopOf(v) - crossing(RC)
+export const RC = 700
+export const closeOf = (v: number) => loopOf(v) - crossing(RC)
 /** The grid drifts in this much until the zoom. */
 const PUSH = 0.05
 /** Each tile moves this long after the one before it (the cascade), in this order. */
 const LAG: Record<Id, number> = { partner: 0, mark: 0, select: 45, build: 90, hand: 135 }
-const GUT = 24
+export const GUT = 24
 
-const WHITE = '#ffffff'
-const BLACK = '#000000'
+export const WHITE = '#ffffff'
+export const BLACK = '#000000'
 const YELLOW = '#fce19c' // tldraw's sticky note, her Select tile
 /** A black brand's tile (Runway): a black square on black would vanish. My call; open for her. */
-const DARK = '#2e2e2e'
+export const DARK = '#2e2e2e'
 
 /* ---------------------------------------------------------------- the hand */
 
@@ -99,7 +99,7 @@ const DARK = '#2e2e2e'
  */
 const HAND_BLUES = ['#8aa3ff', '#8aa3ff', TL.blue, '#dce1f8']
 // Her pick (7 Dec): the sticky-note blue (v0). v2 and v3 stay for reference until she says.
-const handBlueOf = (v: number) => HAND_BLUES[v] ?? HAND_BLUES[0]
+export const handBlueOf = (v: number) => HAND_BLUES[v] ?? HAND_BLUES[0]
 
 /* ---------------------------------------------------------------- peel's stickers */
 
@@ -172,9 +172,9 @@ function placeSticker(ctx: Ctx, x: { b: Baked; k: number }, cx: number, cy: numb
 
 /* ---------------------------------------------------------------- the grid */
 
-type Id = 'mark' | 'partner' | 'select' | 'build' | 'hand'
+export type Id = 'mark' | 'partner' | 'select' | 'build' | 'hand'
 /** A tile: its centre (from the screen's centre), size, corners and opacity, in 1080p pixels. */
-type St = { x: number; y: number; w: number; h: number; r: number; a: number }
+export type St = { x: number; y: number; w: number; h: number; r: number; a: number }
 const sq = (x: number, y: number, s: number, a = 1): St => ({ x, y, w: s, h: s, r: (8 / 106) * s, a })
 
 /**
@@ -478,30 +478,32 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   // has a cause on screen. (First try: the cut as she came in, at 2.8 s, while the tile was still
   // settling and only a sliver of the sticker showed, which didn't read.)
   const CUT = st.released
-  return { L, u, m, S, C, wide, ST, canvasW, canvasH, F, c0, M, makingAt, carries, who, ZOOM, CUT }
+  // cG: the tile's zoom on the canvas for Google's shape (c0 there), so a film built on this one
+  // (Recommended B) can size its cursors the same on every logo.
+  return { L, u, m, S, C, wide, ST, canvasW, canvasH, F, c0, cG: canvasH / Vg, M, makingAt, carries, who, ZOOM, CUT }
 }
 
-type Plan = ReturnType<typeof plan>
+export type Plan = ReturnType<typeof plan>
 
 /** The grid's slow drift in, by `ms`. */
-const pushAt = (ms: number, zoom: number) => 1 + PUSH * clamp(ms / zoom)
+export const pushAt = (ms: number, zoom: number) => 1 + PUSH * clamp(ms / zoom)
 
 /* ---------------------------------------------------------------- drawing */
 
-function tileBox(G: Plan, t: St, P: number, Z: number): Box & { r: number } {
+export function tileBox(G: Plan, t: St, P: number, Z: number): Box & { r: number } {
   const { u, C } = G
   const w = t.w * u * P * Z
   const h = t.h * u * P * Z
   return { x: C[0] + t.x * u * P * Z - w / 2, y: C[1] + t.y * u * P * Z - h / 2, w, h, r: t.r * u * P * Z }
 }
 
-function rr(ctx: Ctx, b: Box, r: number) {
+export function rr(ctx: Ctx, b: Box, r: number) {
   ctx.beginPath()
   roundRect(ctx, b.x, b.y, b.w, b.h, Math.max(0, r)) // a spring's overshoot can take it just below 0
 }
 
 /** One tile's face (all but the partner's). */
-function face(ctx: Ctx, G: Plan, id: Id, b: Box & { r: number }, a: number, handBlue: string) {
+export function face(ctx: Ctx, G: Plan, id: Id, b: Box & { r: number }, a: number, handBlue: string) {
   if (a <= 0 || b.w < 1) return
   ctx.save()
   ctx.globalAlpha = a
@@ -530,7 +532,7 @@ function face(ctx: Ctx, G: Plan, id: Id, b: Box & { r: number }, a: number, hand
 }
 
 /** Everything on the canvas, as tldraw draws it, seen through `win` with the canvas scaled by `c` about `F` (to the window's centre). */
-function making(ctx: Ctx, G: Plan, ms: number, env: Env, win: Box, r: number, c: number, F: P, alpha: number) {
+export function making(ctx: Ctx, G: Plan, ms: number, env: Env, win: Box, r: number, c: number, F: P, alpha: number) {
   if (alpha <= 0) return
   const { L } = G
   ctx.save()
@@ -595,7 +597,7 @@ function wordmark(ctx: Ctx, G: Plan, env: Env, b: Box & { r: number }, ms: numbe
 }
 
 /** Before the cut: Mei and the sticker in her hand, over their colour, seen as the canvas will be. */
-function inHand(ctx: Ctx, G: Plan, ms: number, win: Box, r: number, c: number, F: P) {
+export function inHand(ctx: Ctx, G: Plan, ms: number, win: Box, r: number, c: number, F: P) {
   const mei = G.M.people.find((p) => p.who === G.who[1])
   const M = G.makingAt(ms)
   if (!mei || ms < mei.part.from) return
@@ -611,7 +613,7 @@ function inHand(ctx: Ctx, G: Plan, ms: number, win: Box, r: number, c: number, F
 }
 
 /** tldraw.com's interface on the window's edges, at scale `k`; the toolbar's bottom at `dockY`. */
-function chrome(ctx: Ctx, G: Plan, wb: Box, k: number, dockY: number, alpha: number) {
+export function chrome(ctx: Ctx, G: Plan, wb: Box, k: number, dockY: number, alpha: number) {
   if (alpha <= 0) return
   ctx.save()
   ctx.beginPath()
@@ -732,7 +734,7 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
 }
 
 /** Smoothstep. */
-const smoothA = (x: number) => x * x * (3 - 2 * x)
+export const smoothA = (x: number) => x * x * (3 - 2 * x)
 
 export const optionD: Direction = {
   id: 'figma-d',
