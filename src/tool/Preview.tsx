@@ -153,6 +153,8 @@ export function Preview({
   onPlayRef.current = onPlay
 
   const changePlaying = (on: boolean) => {
+    // At once for the loop too, so a pause stops on the frame it was asked on, not the next one.
+    live.current.playing = on
     setPlaying(on)
     if (on) onPlayRef.current?.()
   }
@@ -401,6 +403,13 @@ export function Preview({
             marginLeft: Math.floor((box.w - cssW) / 2),
             marginTop: filmTop,
             marginBottom: boxH - cssH - filmTop,
+          }}
+          // N7, her call (7 Dec, late night): a click anywhere on the playing film pauses it, and that's all. On the
+          // press, so it stops on the frame pressed. A paused film stays paused (play is the button or Space), so a
+          // click there keeps doing what it did (Use case's zoom goes back out). Not while an export holds the film.
+          onPointerDown={(e) => {
+            if (e.button !== 0 || !live.current.playing || live.current.frozen) return
+            changePlaying(false)
           }}
         >
           <canvas ref={canvasRef} className="block" style={{ width: cssW, height: cssH }} />
