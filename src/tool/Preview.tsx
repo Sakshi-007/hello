@@ -68,16 +68,10 @@ const easeGrid = (g: number) => 1 - (1 - g) * (1 - g)
  * cropped, so its lines and type stay crisp at any zoom. Its scale moves evenly (in log space), about the one point
  * that stays put between the whole picture and the name's view, so it reads as one straight push in.
  */
-/**
- * How close, two options for her (dev only, `?namezoom=`):
- * - "name" (the default): the film's tldraw at its own size, its 12px name 12px on the stage, so it reads like typing in
- *   tldraw; the frame runs off the view.
- * - "frame": the whole frame and its name fill the view, so the name is smaller (the films' tldraw is zoomed out).
+/*
+ * How close: the film's tldraw at its own size, its 12px name 12px on the stage, so it reads like typing in tldraw; the
+ * frame runs off the view. Her pick (7 Dec, night), over the whole frame filling the view with the name smaller.
  */
-const NAME_ZOOM: 'name' | 'frame' =
-  import.meta.env.DEV && new URLSearchParams(location.search).get('namezoom') === 'frame' ? 'frame' : 'name'
-/** "frame": the space left round the frame and its name, of the view. */
-const FRAME_MARGIN = 0.08
 const NAME_ZOOM_MIN = 1.5
 const NAME_ZOOM_MAX = 6
 /** In and out, ms: long enough to follow where it went, and out a little quicker (done is done). */
@@ -270,32 +264,13 @@ export function Preview({
 
   /** The view onto the frame's name: how close, and the point that stays put (the picture's pixels, unzoomed). */
   const viewFor = (b: FrameBase, pw: number, ph: number) => {
-    let z: number
-    let ox: number
-    let oy: number
-    // The frame and its name: from the name's top left to the frame's bottom right.
-    const [fx, fy, fw, fh] = b.frame
-    const left = Math.min(b.box[0], fx)
-    const top = b.box[1]
-    if (NAME_ZOOM === 'frame') {
-      const w = fx + fw - left
-      const h = fy + fh - top
-      z = Math.min(pw / (w / (1 - 2 * FRAME_MARGIN)), ph / (h / (1 - 2 * FRAME_MARGIN)))
-      z = Math.max(1.05, Math.min(NAME_ZOOM_MAX, z))
-      ox = left + w / 2 - pw / z / 2
-      oy = top + h / 2 - ph / z / 2
-    } else {
-      // Twelve pixels of the film's tldraw are 12 CSS pixels on the stage, and the longest name fits.
-      z = 1 / (b.ui * (cssW / pw))
-      z = Math.min(z, (0.8 * pw) / ((NAME_MAX_EM * 12 + 12) * b.ui))
-      z = Math.max(NAME_ZOOM_MIN, Math.min(NAME_ZOOM_MAX, z))
-      // The name's box at NAME_AT in the view.
-      ox = b.box[0] - NAME_AT.x * (pw / z)
-      oy = b.box[1] - NAME_AT.y * (ph / z)
-    }
-    // The view kept inside the picture.
-    ox = Math.max(0, Math.min(pw - pw / z, ox))
-    oy = Math.max(0, Math.min(ph - ph / z, oy))
+    // Twelve pixels of the film's tldraw are 12 CSS pixels on the stage, and the longest name fits.
+    let z = 1 / (b.ui * (cssW / pw))
+    z = Math.min(z, (0.8 * pw) / ((NAME_MAX_EM * 12 + 12) * b.ui))
+    z = Math.max(NAME_ZOOM_MIN, Math.min(NAME_ZOOM_MAX, z))
+    // The name's box at NAME_AT in the view, the view kept inside the picture.
+    const ox = Math.max(0, Math.min(pw - pw / z, b.box[0] - NAME_AT.x * (pw / z)))
+    const oy = Math.max(0, Math.min(ph - ph / z, b.box[1] - NAME_AT.y * (ph / z)))
     const k = 1 - 1 / z
     return { z, f: [ox / k, oy / k] as [number, number] }
   }
@@ -308,14 +283,7 @@ export function Preview({
       // Back to the unzoomed picture: undo the crop, then the size.
       const m = new DOMMatrix().scaleSelf(1 / v.s, 1 / v.s).translateSelf(v.o[0] * v.s, v.o[1] * v.s).multiplySelf(drawn.m)
       const tl = m.transformPoint({ x: drawn.x - 7 * drawn.ui, y: drawn.y - 28 * drawn.ui })
-      const f0 = m.transformPoint({ x: drawn.x, y: drawn.y })
-      const f1 = m.transformPoint({ x: drawn.x + drawn.w, y: drawn.y + drawn.h })
-      n.base = {
-        box: [tl.x, tl.y],
-        frame: [f0.x, f0.y, f1.x - f0.x, f1.y - f0.y],
-        ui: drawn.ui * Math.hypot(m.a, m.b),
-        name: drawn.name.trim() || 'Frame',
-      }
+      n.base = { box: [tl.x, tl.y], ui: drawn.ui * Math.hypot(m.a, m.b), name: drawn.name.trim() || 'Frame' }
     } else if (n.v <= 0) n.base = null
     if (!drawn || n.look <= 0) return
     const on = n.caret !== null && Math.floor((performance.now() - n.caretT0) / CARET_BLINK_MS) % 2 === 0
@@ -469,8 +437,6 @@ export function Preview({
 /** The frame's name as the stage last saw it, unzoomed: its box's top left and tldraw's pixel, in the picture's pixels. */
 interface FrameBase {
   box: [number, number]
-  /** The frame itself: x, y, w, h. */
-  frame: [number, number, number, number]
   ui: number
   /** What the film shows (its own, when the field is empty). */
   name: string

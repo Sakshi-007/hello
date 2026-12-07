@@ -213,15 +213,15 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
   - **The zoom** is the stage's, a loupe: the film is drawn bigger and cropped, so type and lines stay crisp. Even in
     log space, about the one point that stays put, 520 ms in, 420 ms out, cubic-bezier(0.3, 0, 0, 1); the look fades
     over 150 ms with it, never waiting. Reduced motion: lands at once.
-  - **Two options for her (dev, `?namezoom=`):** A, close on the name (default): the films' tldraw at its own size,
-    the 12px name 12px on the stage, the frame running off the view. B, `?namezoom=frame`: the whole frame and its
-    name fill the view; the name is smaller.
+  - **How close: A, her pick (7 Dec, night).** The films' tldraw at its own size, the 12px name 12px on the stage,
+    the frame running off the view. B (the whole frame and its name filling the view, the name smaller) was built
+    beside it as `?namezoom=frame` for her to compare, then taken out (`db2faa3` has it).
   - **Speed:** stickers were baked again at every zoom step (200 ms to 1.5 s a frame, measured). Recommended's own
     stickers now take the quick path the welcome already had while drafting (the nearest bake). Landed, only the logo
     bakes at the new size; the stickers stay on their nearest bake (`Env.stickersDraft`): baking them that big took
     2.7 s. Now 60 fps in and out (one slow frame on the first way out is the Style cards' thumbnails baking the new
     name, not the zoom).
-  - **Calls for her:** A or B; that opening Use case doesn't zoom by itself, only clicking into the field (her two
+  - **Calls for her:** that opening Use case doesn't zoom by itself, only clicking into the field (her two
     notes differ: "typing… zooms" and "when they click on Use case"); the stickers a little soft when landed close.
 
 **N7 · A click on an editable thing in the film pauses it (S–M)**
