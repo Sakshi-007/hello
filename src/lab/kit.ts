@@ -677,7 +677,7 @@ export function roundRect(ctx: Ctx | Path2D, x: number, y: number, w: number, h:
 }
 
 /* tldraw's interface tokens, from tldraw.css 5.7.0: light, then dark. */
-const UI = {
+export const UI = {
   light: {
     background: 'hsl(210, 20%, 98%)',
     low: 'hsl(204, 16%, 94%)',

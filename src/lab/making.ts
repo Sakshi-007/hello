@@ -4,6 +4,7 @@ import { tldrawUse } from './brands'
 import { opticalShift } from '../lib/logo'
 import { ratioOf, SAFE_AREA } from '../lib/logo-size'
 import { frameShape, hintOutline, selectionBox } from './tl-shapes'
+import { isPhone, PHONE, phoneDockHeight, phoneDockMargin, phoneToolCentre } from './phone'
 import { OUT } from './directions/notes'
 import { becoming, HOLD, logoOne, SETTLE, ST, sticker, stickerSize, theirSelection } from './directions/split-pull'
 
@@ -85,6 +86,9 @@ export type LayoutOptions = {
   /** tldraw's style panel is on the screen, top right, where the film is full screen (Option D, Selection): the
    * frame keeps clear of it. */
   panel?: boolean
+  /** On 9:16, tldraw.com as it is on a phone (phone.ts; her call, 7 Dec: the two films she kept, not the dropped
+   * ones): its interface at the phone's scale, its top row and toolbar where the phone has them, no style panel. */
+  phone?: boolean
 }
 
 export type Layout = {
@@ -95,7 +99,12 @@ export type Layout = {
   u: number
   m: number
   land: boolean
-  /** tldraw's interface once its window is the screen, and its toolbar (`dock` times that). */
+  /** tldraw.com's phone interface (9:16, where the film asks for it), and its scale: film pixels per pixel of her
+   * phone's screenshot (phone.ts), once its window is the screen. */
+  phone: boolean
+  pk: number
+  /** tldraw's interface once its window is the screen (on the phone, its CSS pixel), and its toolbar (`dock` times
+   * that). */
   uf: number
   ud: number
   /** The toolbar's bottom edge once it has settled. */
@@ -143,7 +152,9 @@ export type Layout = {
 export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOptions): Layout {
   const u = Math.min(W, H) / 1080
   const land = W >= H
-  const uf = o.ui ?? uiScale(W, u)
+  const phone = !!o.phone && isPhone(W, H)
+  const pk = W / PHONE.w
+  const uf = phone ? pk * PHONE.css : o.ui ?? uiScale(W, u)
   const ud = uf * o.dock
   const m = Math.min(W, H)
   const S = o.cursor ?? 1.4 * u // the cursors, as her frame has them
@@ -170,8 +181,9 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
   const gap = 0.025 * m // and clear the logo by this much
 
   // The frame's room: between the interface along the top (and the frame's name above the frame) and the toolbar.
-  const topUI = o.topBar * uf + 28 * uf // the interface along the top, and the frame's name above the frame
-  const trayTop = H - (8 + 48 + 42) * ud
+  // On the phone, its address bar and tldraw's top row; its toolbar and tray (phone.ts).
+  const topUI = (phone ? PHONE.top * pk : o.topBar * uf) + 28 * uf // the interface along the top, and the frame's name above the frame
+  const trayTop = phone ? H - phoneDockMargin(pk) - phoneDockHeight(pk) : H - (8 + 48 + 42) * ud
   const floor = trayTop - 16 * ud // the frame's bottom edge clears the toolbar's tray
   const pbMin = Math.max(hy + up + gap, o.below ?? 0)
   const avail = floor - topUI - 30 * u
@@ -194,7 +206,8 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
   }
 
   // tldraw's style panel, top right, on the films that show it (o.panel): the frame never goes under it. Its
-  // top-right corner stays left of the panel (2% clear), or the whole frame sits below it (9:16).
+  // top-right corner stays left of the panel (2% clear), or the whole frame sits below it (9:16). A phone has none.
+  const hasPanel = !!o.panel && !phone
   const px = W - (8 + STYLE_PANEL_W) * uf - 0.02 * m
   const pBottom = (88 + STYLE_PANEL_H) * uf + 0.02 * m
 
@@ -212,7 +225,7 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
     }
     const fh = pt + lh + pb
     const fy = clamp((topUI + floor) / 2 - fh / 2, topUI + 30 * u, floor - fh)
-    const widest = o.panel && fy < pBottom ? Math.min(W * 0.86, 2 * (px - W / 2)) : W * 0.86
+    const widest = hasPanel && fy < pBottom ? Math.min(W * 0.86, 2 * (px - W / 2)) : W * 0.86
     let pl = 0.169 * m
     const room = widest - lw
     if (2 * pl > room) pl = Math.max(sidesMin, room / 2)
@@ -233,12 +246,12 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
   // A bigger Size also stops where the logo would leave its safe area (as the eye centres it: a tail sits lower), and
   // where even the least side padding would put the frame under the panel. Only growing stops there: the film's own
   // size is never made smaller (BlackRock on 1:1 is past its line at 100%, and stays).
-  if (k > 1 && (o.panel || area)) {
+  if (k > 1 && (hasPanel || area)) {
     const ok = (q: number) => {
       const lw = base.w * q
       const lh = base.h * q
       const f = frameFor(lw, lh)
-      if (o.panel && !(W / 2 + lw / 2 + f.pl <= px + 0.5 || f.fy >= pBottom)) return false
+      if (hasPanel && !(W / 2 + lw / 2 + f.pl <= px + 0.5 || f.fy >= pBottom)) return false
       if (!area) return true
       const y = f.fy + f.pt + opticalShift(env.logo, lh)
       return lw <= area.w + 0.5 && y >= area.y - 0.5 && y + lh <= area.y + area.h + 0.5
@@ -285,12 +298,12 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
     made = x >= frame.x + 0.02 * m ? [Math.min(made[0], x), made[1]] : [made[0], frame.y + frame.h + 0.02 * m]
   }
   const watch: P = [W / 2 + lw * 0.28, logo.y - 42 * S]
-  const dockBottom = H - 8 * ud
+  const dockBottom = H - (phone ? phoneDockMargin(pk) : 8 * ud)
 
   // The logo's safe area; for a shape without one, where the frame may be (what frameFor keeps it inside).
-  const safe: SafeArea = area ?? { x: W * 0.07, y: topUI + 30 * u, w: W * 0.86, h: floor - topUI - 30 * u, notch: o.panel ? { x: px, y: pBottom } : undefined }
+  const safe: SafeArea = area ?? { x: W * 0.07, y: topUI + 30 * u, w: W * 0.86, h: floor - topUI - 30 * u, notch: hasPanel ? { x: px, y: pBottom } : undefined }
 
-  return { W, H, u, m, land, uf, ud, dockBottom, S, z, lw, lh, logo, mid, frame, safe, name, sticker: { x: sx, y: sy, w: sw, h: sh, hx, hy, bh }, rests: { frame: made, sticker: stuck, watch }, tag, welcome: st, google }
+  return { W, H, u, m, land, phone, pk, uf, ud, dockBottom, S, z, lw, lh, logo, mid, frame, safe, name, sticker: { x: sx, y: sy, w: sw, h: sh, hx, hy, bh }, rests: { frame: made, sticker: stuck, watch }, tag, welcome: st, google }
 }
 
 /* ---------------------------------------------------------------- the people and their beats */
@@ -488,7 +501,7 @@ export function bringSticker(L: Layout, o: { from: 'dock' | 'outside'; enter: P;
   let dropAt = o.t
   let grab = o.enter
   if (o.from === 'dock') {
-    const btn = toolCentre(L.W / 2, L.dockBottom, ud, TOOL.image)
+    const btn = L.phone ? phoneToolCentre(L.W / 2, L.dockBottom, L.pk, TOOL.image) : toolCentre(L.W / 2, L.dockBottom, ud, TOOL.image)
     grab = [btn[0] + 4 * ud, btn[1] + 5 * ud]
     reach = aim(o.enter, grab, o.t, { width: 40 * ud, short: 0.05, side: -0.02, bow: 0.08 })
     pressAt = reach.t1 + SETTLE

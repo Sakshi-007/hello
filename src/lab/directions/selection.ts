@@ -1,10 +1,11 @@
-import { clamp, ease, hexToRgb, lerp, madeWith, roundRect, scratchCanvas, stylePanel, TL, toolbar, toolCentre, TOOL, tweak, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
+import { clamp, ease, hexToRgb, lerp, roundRect, scratchCanvas, TL, TOOL, tweak, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
 import { opticalShift } from '../../lib/logo'
 import { arrive, bringSticker, drawCanvas, drawOver, layout, makeFrame, outside, person, where, type Making } from '../making'
 import { crew } from './split'
 import { logoOne } from './split-pull'
 import { peelWelcome } from './peel'
-import { BROWSER, browserBar, crossing, drawer, semicolonPath, spring, topBar, zoomTab } from './snap'
+import { BROWSER, crossing, drawer, semicolonPath, spring } from './snap'
+import { dockHidden, dockMargin, tlChrome, tlToolbar, tlToolCentre, tlToolHalf } from '../interface'
 
 /*
  * "Selection": Sakshi's other option from Figma (her file `hello`, Frame 7's top row, 6 Dec; seven
@@ -114,7 +115,7 @@ type P = [number, number]
 export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   // The making, as Snap open lays it out (her frame 5 is Snap open's main): the browser, tldraw.com's bar.
   // The welcome is peel's arrow, in the video's Sticker style (T10, her pick: the older blue badge couldn't change).
-  const L = layout(ctx, W, H, env, { dock: 1, topBar: BROWSER.h + 46, long: 1, panel: true, welcome: peelWelcome(1, env.stickers) })
+  const L = layout(ctx, W, H, env, { dock: 1, topBar: BROWSER.h + 46, long: 1, panel: true, phone: true, welcome: peelWelcome(1, env.stickers) })
   const { u, S, uf } = L
   const C: P = [W / 2, H / 2]
   const t = (id: string) => tweak(env, TWEAKS, id)
@@ -256,22 +257,6 @@ function opening(ctx: Ctx, G: Plan, ms: number, env: Env, W: number, H: number) 
   handles(ctx, b, HANDLE * u * P, HANDLE_R * u * P * clamp(1 - e), mix(WHITE, BLUE, blue), grow)
 }
 
-/** tldraw.com's interface on the window's edges, at scale `k` (as Option D's). */
-function chrome(ctx: Ctx, wb: Box, k: number, alpha: number) {
-  if (alpha <= 0) return
-  ctx.save()
-  ctx.beginPath()
-  ctx.rect(wb.x, wb.y, wb.w, wb.h)
-  ctx.clip()
-  ctx.globalAlpha = alpha
-  browserBar(ctx, wb, k)
-  topBar(ctx, wb, k)
-  stylePanel(ctx, wb.x + wb.w - (8 + 148) * k, wb.y + 88 * k, k, { color: 0, fill: 3, dash: 0, size: 1 })
-  zoomTab(ctx, wb, k)
-  madeWith(ctx, wb.x + wb.w, wb.y + wb.h, k)
-  ctx.restore()
-}
-
 /** Draw `f` on the canvas seen through `wb`, scaled by `c` about canvas point `F` (to the window's centre). */
 function onCanvas(ctx: Ctx, wb: Box, r: number, c: number, F: P, f: () => void) {
   ctx.save()
@@ -285,11 +270,12 @@ function onCanvas(ctx: Ctx, wb: Box, r: number, c: number, F: P, f: () => void) 
 }
 
 /** The toolbar's image button under Mei's pointer, pressed while she pulls the sticker out (Snap open's). */
-function dockState(G: Plan, ms: number, bottom: number, scale: number) {
+function dockState(G: Plan, ms: number, bottom: number) {
   const mp = where(G.mei, ms, G.S)
   if (!mp) return { hover: -1, pressed: false }
-  const tb = toolCentre(G.C[0], bottom, scale, TOOL.image)
-  const on = Math.abs(mp[0] - tb[0]) < 24 * scale && Math.abs(mp[1] - tb[1]) < 24 * scale
+  const tb = tlToolCentre(G.L, G.C[0], bottom, 1, TOOL.image)
+  const half = tlToolHalf(G.L)
+  const on = Math.abs(mp[0] - tb[0]) < half && Math.abs(mp[1] - tb[1]) < half
   return { hover: on ? TOOL.image : -1, pressed: on && ms >= G.st.press && ms < G.st.released }
 }
 
@@ -327,11 +313,10 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
 
     // tldraw.com's interface on the window's edges over the open's second half; the toolbar comes up from
     // below the screen as the window first reaches it (Snap open's).
-    const k = uf * Math.min(wb.w / W, wb.h / H)
-    chrome(ctx, wb, k, clamp((s - 0.45) / 0.4))
+    tlChrome(ctx, L, wb, Math.min(wb.w / W, wb.h / H), clamp((s - 0.45) / 0.4))
     if (ms >= G.DOCK_UP) {
-      const bottom = lerp(H + (48 + 42 + 12) * L.ud, L.dockBottom, drawer((ms - G.DOCK_UP) / DOCK_UP_DUR))
-      toolbar(ctx, C[0], bottom, L.ud, TOOL.select, 1, false, dockState(G, ms, bottom, L.ud))
+      const bottom = lerp(H + dockHidden(L), L.dockBottom, drawer((ms - G.DOCK_UP) / DOCK_UP_DUR))
+      tlToolbar(ctx, L, C[0], bottom, 1, 1, dockState(G, ms, bottom))
     }
     onCanvas(ctx, wb, 0, c, F, () => drawOver(ctx, G.M, ms))
 
@@ -395,17 +380,16 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
   const wb: Box = { x: C[0] - w / 2, y: C[1] - h / 2, w, h }
   const r = (8 / 106) * Math.min(w, h) * clamp(s)
   const c = Math.max(w / W, h / H)
-  const k = uf * c
   const fade = 1 - clamp((ms - G.CLOSE) / 120)
   // Their canvas, all of it (logo, sticker, people, tldraw.com's interface), on `x`.
   const theirs = (x: Ctx) => {
     onCanvas(x, wb, r, c, C, () => drawCanvas(x, G.M, ms, env))
-    chrome(x, wb, k, fade)
+    tlChrome(x, L, wb, c, fade)
     if (fade > 0) {
       x.save()
       rr(x, wb, r)
       x.clip()
-      toolbar(x, wb.x + wb.w / 2, wb.y + wb.h - 8 * L.ud * c, (L.ud * k) / uf, TOOL.select, fade)
+      tlToolbar(x, L, wb.x + wb.w / 2, wb.y + wb.h - dockMargin(L, c), c, fade)
       x.restore()
     }
     onCanvas(x, wb, r, c, C, () => drawOver(x, G.M, ms))

@@ -1,4 +1,4 @@
-import { clamp, hexToRgb, lerp, madeWith, roundRect, stylePanel, STYLE_PANEL_H, STYLE_PANEL_W, TL, toolbar, TOOL, tweak, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
+import { clamp, hexToRgb, lerp, roundRect, STYLE_PANEL_H, STYLE_PANEL_W, TL, tweak, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
 import { aim, at, type Move, type P } from '../hand'
 import { brandColour } from '../brands'
 import { opticalShift } from '../../lib/logo'
@@ -10,7 +10,8 @@ import { cutH, cutW, LIGHT, peelWelcome, TILT } from './peel'
 import { OUT } from './notes'
 import { crew } from './split'
 import { HOLD, logoOne, SETTLE, theirSelection } from './split-pull'
-import { BROWSER, browserBar, crossing, drawer, semicolonPath, spring, topBar, zoomTab } from './snap'
+import { BROWSER, crossing, drawer, semicolonPath, spring } from './snap'
+import { dockHidden, dockMargin, tlChrome, tlToolbar } from '../interface'
 
 /*
  * Option D, "tidy grid that reflows": Sakshi's own option (her Figma, 6 Dec, Frame 7's bottom row;
@@ -269,7 +270,9 @@ function dropOf(L: Layout, k: number, inFrame: boolean, gh: number, canvasW: num
 /** A stand-in logo of Google's shape: the drop's sticker is the size it is on Google's. */
 const GOOGLE_SHAPE = { width: GOOGLE, height: 1 } as Env['logo']
 
-export function plan(ctx: Ctx, W: number, H: number, env: Env) {
+/** `phone`: on 9:16, tldraw.com as on a phone (phone.ts). Recommended asks for it; Canvas in canvas, dropped, keeps
+ * the desktop's. */
+export function plan(ctx: Ctx, W: number, H: number, env: Env, phone = false) {
   const u = Math.min(W, H) / 1080
   const C: P = [W / 2, H / 2]
   const wide = W >= H
@@ -289,7 +292,7 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const peel = peelOf(env)
   const over = t('overlap') / 100
   const lift = t('logoUp') / 100
-  const lay = (e: Env, s: number, below?: number) => layout(ctx, W, H, e, { dock: 1, topBar: BROWSER.h + 46, long: 1, welcome: peelWelcome(s, peel.material), below, panel: true })
+  const lay = (e: Env, s: number, below?: number) => layout(ctx, W, H, e, { dock: 1, topBar: BROWSER.h + 46, long: 1, welcome: peelWelcome(s, peel.material), below, panel: true, phone })
   // Full screen, the frame holds the sticker under the logo, as far over it as in the drop (9:16: the sticker
   // is taller than the frame's usual bottom padding, which pushed it up over long logos, 40% of BlackRock's).
   const fits = (e: Env, gh?: number): Layout => {
@@ -361,11 +364,11 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const corner: P = [fr.x, fr.y + fr.h]
   const a = arrive(L, meiRest, corner, T0)
   // Mei rests just off the frame's top-right corner (her right frame), unless she and her name tag would
-  // go under tldraw's style panel or off the screen (1:1 and 9:16): then just inside the corner.
+  // go under tldraw's style panel (a phone has none) or off the screen (1:1 and 9:16): then just inside the corner.
   const panel: Box = { x: W - (8 + STYLE_PANEL_W) * L.uf, y: 88 * L.uf, w: (8 + STYLE_PANEL_W) * L.uf, h: STYLE_PANEL_H * L.uf }
   const out: P = [fr.x + fr.w + 6 * S, fr.y + 6 * S]
   const clear = 0.01 * m
-  const hits = out[0] + L.tag.w + clear > panel.x && out[1] < panel.y + panel.h + clear
+  const hits = !L.phone && out[0] + L.tag.w + clear > panel.x && out[1] < panel.y + panel.h + clear
   const atTop: P = hits || out[0] + L.tag.w > W - 0.02 * m ? [fr.x + fr.w - 6 * S - L.tag.w, fr.y + 6 * S] : out
   const frame = makeFrame(L, a.moves[0].t1 + SETTLE + 40, atTop, 'bottom-left')
   const mei = person(1, meiIn, T_MEI, st, a, frame)
@@ -602,28 +605,24 @@ export function inHand(ctx: Ctx, G: Plan, ms: number, win: Box, r: number, c: nu
   ctx.restore()
 }
 
-/** tldraw.com's interface on the window's edges, at scale `k`; the toolbar's bottom at `dockY`. */
+/** tldraw.com's interface on the window's edges (interface.ts: the desktop's, or the phone's on 9:16), at scale `k`
+ * (`L.uf` once the window is the screen); the toolbar's bottom at `dockY`. */
 export function chrome(ctx: Ctx, G: Plan, wb: Box, k: number, dockY: number, alpha: number) {
   if (alpha <= 0) return
+  const c = k / G.L.uf
+  tlChrome(ctx, G.L, wb, c, alpha)
   ctx.save()
   ctx.beginPath()
   ctx.rect(wb.x, wb.y, wb.w, wb.h)
   ctx.clip()
-  ctx.globalAlpha = alpha
-  browserBar(ctx, wb, k)
-  topBar(ctx, wb, k)
-  stylePanel(ctx, wb.x + wb.w - (8 + 148) * k, wb.y + 88 * k, k, { color: 0, fill: 3, dash: 0, size: 1 })
-  zoomTab(ctx, wb, k)
-  madeWith(ctx, wb.x + wb.w, wb.y + wb.h, k)
-  ctx.globalAlpha = 1
-  toolbar(ctx, wb.x + wb.w / 2, dockY, (G.L.ud * k) / G.L.uf, TOOL.select, alpha)
+  tlToolbar(ctx, G.L, wb.x + wb.w / 2, dockY, c, alpha)
   ctx.restore()
 }
 
 function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
   const ms = p * loopOf(env.variant)
   const CLOSE = closeOf(env.variant)
-  const G = plan(ctx, W, H, env)
+  const G = plan(ctx, W, H, env, true)
   const { u, C, L } = G
   const brand = brandColour(env) ?? DARK
   ctx.fillStyle = BLACK
@@ -686,8 +685,8 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
     if (s > 0) {
       const k = L.uf * Math.min(pb.w / W, pb.h / H)
       const dockUp = G.ZOOM + crossing(OPEN) - 20
-      const below = pb.y + pb.h + (48 + 42 + 12) * L.ud
-      const dockY = lerp(below, pb.y + pb.h - 8 * L.ud * (k / L.uf), drawer((ms - dockUp) / 450))
+      const below = pb.y + pb.h + dockHidden(L)
+      const dockY = lerp(below, pb.y + pb.h - dockMargin(L, k / L.uf), drawer((ms - dockUp) / 450))
       chrome(ctx, G, pb, k, dockY, clamp((s - 0.45) / 0.4))
     }
     return
@@ -708,7 +707,7 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
   const c = Math.max(w / W, h / H)
   making(ctx, G, ms, env, wb, r, c, C, 1)
   const k = L.uf * c
-  chrome(ctx, G, wb, k, wb.y + wb.h - 8 * L.ud * c, 1 - clamp((ms - CLOSE) / 120))
+  chrome(ctx, G, wb, k, wb.y + wb.h - dockMargin(L, c), 1 - clamp((ms - CLOSE) / 120))
   const white = smoothA(clamp((s - 0.15) / 0.35))
   if (white > 0) {
     ctx.save()
@@ -739,7 +738,7 @@ export const optionD: Direction = {
   // At its slot, the stay (7.75 s), the canvas fills the screen as laid out: the logo is where the layout puts it.
   logoBox: (ctx, W, H, env) => {
     if (!env.logo) return null
-    const { L } = plan(ctx, W, H, env)
+    const { L } = plan(ctx, W, H, env, true)
     return { box: L.logo, ui: L.uf, safe: L.safe }
   },
 }
