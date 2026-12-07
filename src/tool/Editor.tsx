@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { hexToRgb } from '../lib/color'
 import { getLogo, getProject, putLogo, updateProject } from '../lib/db'
-import { renderThumbnail } from '../lib/export'
+import { canExportVideo, renderThumbnail } from '../lib/export'
 import { loadFonts } from '../lib/fonts'
 import { tldrawUse } from '../lab/brands'
 import { crew } from '../lab/directions/split'
@@ -13,8 +13,9 @@ import { envFor, type Scene } from '../lib/render'
 import { sampleCustomer } from '../lib/samples'
 import { LOGO_SIZE, sizeChanged, sizeOf, withSize } from '../lib/logo-size'
 import { slotOf } from '../lib/slots'
-import type { Palette, ProjectRecord, Settings } from '../lib/types'
+import { getFormat, type Format, type Palette, type ProjectRecord, type Settings } from '../lib/types'
 import { GLIDE_MS, reducedMotion } from './glide'
+import { ExportProgress } from './ExportProgress'
 import { ChevronLeft } from './icons'
 import { Panel } from './Panel'
 import { Preview, previewRatio, type PreviewHandle } from './Preview'
@@ -57,6 +58,8 @@ export function Editor() {
   useEffect(() => () => clearTimeout(letGo.current), [])
   // How long the latest Size change glides (N2): the field's fill and the stage's logo both take it.
   const [glideMs, setGlideMs] = useState(GLIDE_MS)
+  // The sizes being made (N5): a stand-in dialog shows their progress (not drawn yet), and the stage stops meanwhile.
+  const [exporting, setExporting] = useState<Format[] | null>(null)
 
   // ── Editing (T7a) ──
   // Opening a group, or focusing one of its controls, pauses the film on that group's slot (src/lib/slots.ts), so
@@ -223,6 +226,7 @@ export function Editor() {
             editing={editing}
             sizing={held}
             glideMs={glideMs}
+            frozen={exporting !== null}
             onPlay={() => {
               setEditing(null)
               if (held) holdSize(false)
@@ -256,9 +260,23 @@ export function Editor() {
             cursorColours={settings.cursorColours}
             onCursorColours={(v) => update('cursorColours', v)}
             onEdit={edit}
+            exportFormats={settings.formats}
+            onExportFormats={(ids) => update('formats', ids)}
+            onExport={(ids) => setExporting(ids.map(getFormat))}
+            canExport={logo !== null && canExportVideo()}
+            exporting={exporting !== null}
           />
         </div>
       </div>
+      {exporting && (
+        <ExportProgress
+          projectName={name.trim() || customer}
+          // Each ratio at its own Size (the films read it per frame); never the quick frames of a held slider.
+          scene={{ ...scene, draft: false }}
+          formats={exporting}
+          onClose={() => setExporting(null)}
+        />
+      )}
     </ToolScope>
   )
 }

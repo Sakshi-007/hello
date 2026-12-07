@@ -30,7 +30,7 @@ list from where the build stands. One task per session, as before.
   `get_design_context` before building it.
 - **The interaction design:** her Notion ("Editor interaction prompt (latest)", "Plan, next steps and parked
   ideas"), read twice; every note not yet built is a task below.
-- **Done so far:** T1 to T10 (T3 is `d8ebf8b`, T7a, T9 + T10), then N1, N2, N3 and N4. The old tasks still open (T9b, T11, T12, T13,
+- **Done so far:** T1 to T10 (T3 is `d8ebf8b`, T7a, T9 + T10), then N1, N2, N3, N4 and N5. The old tasks still open (T9b, T11, T12, T13,
   T14, T15) moved into this list; their notes further down stay as the record.
 - **Kept, though 280:1164's frames show otherwise:** the group is "Use case", its field "What they're building"
   (the frames still say "Tagline"); the second card stays "Calm".
@@ -174,6 +174,24 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
 **N5 · Export at one or several ratios (M)** · 188:1378
 - As T13 below: the sheet from the bottom of the panel, four sizes, "Export 3 videos", each ratio at its own logo
   size. Progress and done aren't drawn: today's dialog stands in.
+- **Built** (Mon 7 Dec, night). Checked against 188:1378 at 1440 × 900, 2×: the sheet 257 tall at the panel's foot,
+  its line at the top, header 48 ("Export", the chevron down), four rows of 36 (tick 16 at 0, ratio at 28, size and
+  use at 74, grey 12), 16, then the button 36, 12 from the bottom; the groups under white at 72%. The ticks are the
+  video's own (`Settings.formats`, saved; an older video's 4:5 or 1.91:1 drop out); the button counts them ("Export 1
+  video", "Export 0 videos", dimmed). A real export of 1:1 (at 70%) and 9:16 made both files, each ratio at its own
+  Size, and the stage held its frame meanwhile (`frozen`).
+  Code: `src/tool/ExportSheet.tsx` (the sheet, `EXPORT_SIZES`, `exportIds`), its look and motion in `tool.css`
+  (`.export-…`); the panel's groups are `inert` while it's open. `src/tool/ExportProgress.tsx` replaces
+  `src/components/ExportDialog.tsx`: the old dialog's styles stop at `.tool` (they never reach the tool), so it came
+  out unstyled at the foot of the page; the stand-in is now the same job in the tool's own parts (Radix Dialog).
+  Calls of ours, to look at (not drawn): the row's button and the sheet's are one, in one place, so it never moves:
+  opening, the sheet rises behind it (260 ms, the palette's curve; shutting 200 ms), the ticks come up 8 and in, and
+  its words grow by " 3 videos" as its chevron goes. Escape, the header, or a press on the faded groups shuts it; the
+  stage stays usable (the size switch, play). The focus stays on the button when it opens (Shift+Tab reaches the
+  ticks); a double click on Export only opens it. Reduced motion: it opens at once, the words fade in 120 ms. The
+  stand-in dialog: "Exporting 2 videos", each size with a thin bar, then "Download again · 1.9 MB"; Cancel, then Done;
+  Escape cancels, a click outside does nothing. Not done here: no logo or a browser that can't make videos only dims
+  the button, unsaid (N8, the error states).
 
 **N6 · Use case: zoom in on the frame's name while it's edited (M)**
 - As T9b below: typing zooms the preview onto the frame's name with tldraw's own text-editing look (check how

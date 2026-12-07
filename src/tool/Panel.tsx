@@ -23,6 +23,7 @@ import { bakeFor, type Sticker } from '../stickers/scene'
 import { Tip } from './designme'
 import { FilmLoop } from './FilmLoop'
 import { GLIDE_EASE, GLIDE_HELD_MS, GLIDE_MS, reducedMotion } from './glide'
+import { ExportSheet } from './ExportSheet'
 import { MiddleCut } from './MiddleCut'
 import { Alert as AlertIcon, ChevronUp, Download, Reset, Star, Upload } from './icons'
 
@@ -94,7 +95,8 @@ export function StyleGroup({ scene, onFilm }: { scene: Scene; onFilm: (id: strin
   )
 }
 
-/** The pinned Export row: 60 tall, the ink button across it, its chevron saying it opens upward (the sheet, T13). */
+/** The pinned Export row as /kit draws it, shut: 60 tall, the ink button across it, its chevron saying it opens upward.
+ * The editor's is ExportSheet, which opens (N5). */
 export function ExportRow({ onExport }: { onExport?: () => void }) {
   return (
     <div className="border-t">
@@ -761,6 +763,11 @@ export function Panel({
   cursorColours,
   onCursorColours,
   onEdit,
+  exportFormats,
+  onExportFormats,
+  onExport,
+  canExport,
+  exporting,
 }: {
   /** What the films draw (its film is the one picked): Style's cards play it in each film. */
   scene: Scene
@@ -806,11 +813,22 @@ export function Panel({
   /** A group is being edited (opened, or a control in it focused or reset): the film jumps to its slot. Null when
    * the open group shuts. */
   onEdit: (group: string | null) => void
+  /** The sizes ticked in Export (Settings.formats). */
+  exportFormats: string[]
+  onExportFormats: (ids: string[]) => void
+  /** Make these sizes, in the sheet's order. */
+  onExport: (ids: string[]) => void
+  /** A logo is in and the browser can make videos. */
+  canExport: boolean
+  /** The export's dialog is up. */
+  exporting: boolean
 }) {
   const fileInput = useRef<HTMLInputElement>(null)
+  const [exportOpen, setExportOpen] = useState(false)
   return (
-    <aside className="flex w-80 shrink-0 flex-col bg-background" aria-label="Video settings">
-      <div className="min-h-0 flex-1 overflow-y-auto">
+    <aside className="relative flex w-80 shrink-0 flex-col bg-background" aria-label="Video settings">
+      {/* Under the open Export sheet the groups are faded back and out of reach. */}
+      <div className="min-h-0 flex-1 overflow-y-auto" inert={exportOpen}>
         <StyleGroup scene={scene} onFilm={onFilm} />
         <Accordion type="single" collapsible onValueChange={(v) => onEdit(v || null)}>
           {/* No Reset on the header (N2): Size has its own, beside it. The logo itself has nothing to set back. */}
@@ -933,7 +951,18 @@ export function Panel({
           </Group>
         </Accordion>
       </div>
-      <ExportRow />
+      <ExportSheet
+        open={exportOpen}
+        onOpenChange={setExportOpen}
+        formats={exportFormats}
+        onFormats={onExportFormats}
+        onExport={(ids) => {
+          setExportOpen(false)
+          onExport(ids)
+        }}
+        canExport={canExport}
+        exporting={exporting}
+      />
     </aside>
   )
 }
