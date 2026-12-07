@@ -1,4 +1,5 @@
 import { hash, type Env, type SafeArea } from '../lab/kit'
+import { CURSOR_COLOURS } from '../lab/directions/notes'
 import { selectionBox } from '../lab/tl-shapes'
 import { filmOf, type Film } from './films'
 import { sizeForFrame } from './logo-size'
@@ -41,6 +42,8 @@ export function envFor(scene: Scene, variant: number): Env {
     stickerText: scene.settings.stickerText.trim() || undefined,
     // Cursors (N3): the names typed; an empty one, the film's own.
     names: scene.settings.cursorNames,
+    // and the colours picked (N4), from their ids; an empty one, the film's own.
+    colours: scene.settings.cursorColours.map((id) => CURSOR_COLOURS.find((c) => c.id === id)?.hex ?? ''),
     draft: scene.draft,
   }
 }

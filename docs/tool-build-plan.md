@@ -30,7 +30,7 @@ list from where the build stands. One task per session, as before.
   `get_design_context` before building it.
 - **The interaction design:** her Notion ("Editor interaction prompt (latest)", "Plan, next steps and parked
   ideas"), read twice; every note not yet built is a task below.
-- **Done so far:** T1 to T10 (T3 is `d8ebf8b`, T7a, T9 + T10), then N1, N2 and N3. The old tasks still open (T9b, T11, T12, T13,
+- **Done so far:** T1 to T10 (T3 is `d8ebf8b`, T7a, T9 + T10), then N1, N2, N3 and N4. The old tasks still open (T9b, T11, T12, T13,
   T14, T15) moved into this list; their notes further down stay as the record.
 - **Kept, though 280:1164's frames show otherwise:** the group is "Use case", its field "What they're building"
   (the frames still say "Tagline"); the second card stays "Calm".
@@ -150,6 +150,26 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
   120 ms fade.
 - A radio group, "Cursor colour, Max": arrows move, Enter or Space picks, Home/End, the focus ring as on Size.
 - To feel it: https://claude.ai/artifact/Q2hCsXvNMdvRuk9ZEXgNgJ (look B, the Flood, Seven).
+- **Built** (Mon 7 Dec, night). Checked against 280:1258 at 1440 × 900, 2× (Max cyan, Blue hovered): tiles 36, corners 8,
+  at 0, 42 … 252 (6 apart), 8 under the field and 8 above the next; rest 16% with a 14 dot, hover 26% and 18, picked
+  filled with the tick. The Flood measured frame by frame: the pick lands at about 85% (204 ms), the chip changes
+  with it (160 ms), the circle is gone by about 300 ms; from the keyboard it grows from the centre; the picked one does
+  nothing; with reduced motion the pick lands at once, no circle. The film takes the colour (Mei orange, checked on
+  the stage). Reset puts the colours back too.
+  Code: `Settings.cursorColours` (three ids, '' = the film's own) → `Env.colours` (hex, `render.ts`) → `crew()` in
+  `split.ts`. In the panel, `NameField`'s chip is now a button, `Palette` (the radio group) and `Swatch` (one tile and
+  its Flood); the look and motion are in `tool.css` (`.swatch…`, `.cursor-chip`).
+  Calls of ours, to look at (how it opens isn't drawn): the chip opens that person's colours under their field and
+  shuts them again (one person at a time; Escape shuts them too, focus back on the chip); it grows open in 200 ms on
+  the tiles' curve and fades in; it stays open after a pick, so another can be tried; under the pointer the chip grows
+  to 18, as the tiles' dots do, with the tooltip "Change colour". Opened from the keyboard, focus goes to the picked
+  colour. Picking the film's own colour back counts as unchanged.
+- **Her notes on N4** (Mon 7 Dec, night), **built**: (1) the palette also opens by itself when a name is clicked or
+  tabbed into, the caret staying in the name; the chip still opens and shuts it. It shuts on Escape, a press outside
+  the names, or focus going outside that person. (2) No two people share a colour: another's colour is taken, faded
+  back to 32% with no hover or press, the tooltip "Taken by Mei"; the arrows step over it. Calls of ours: the taken
+  look, and the tooltip naming who has it. The tick is the notes' path (as the live page), not the Figma frame's; the Figma's 80 ms frame draws a
+  smaller circle than the handoff's curve gives, so the curve (and the live page) won.
 
 **N5 · Export at one or several ratios (M)** · 188:1378
 - As T13 below: the sheet from the bottom of the panel, four sizes, "Export 3 videos", each ratio at its own logo

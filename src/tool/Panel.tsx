@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode } from 'react'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -22,7 +22,7 @@ import type { Material } from '../stickers/designs'
 import { bakeFor, type Sticker } from '../stickers/scene'
 import { Tip } from './designme'
 import { FilmLoop } from './FilmLoop'
-import { GLIDE_EASE, GLIDE_HELD_MS, GLIDE_MS } from './glide'
+import { GLIDE_EASE, GLIDE_HELD_MS, GLIDE_MS, reducedMotion } from './glide'
 import { MiddleCut } from './MiddleCut'
 import { Alert as AlertIcon, ChevronUp, Download, Reset, Star, Upload } from './icons'
 
@@ -211,49 +211,415 @@ function TextField({
 }
 
 /**
- * Cursors' names (N3; 188:1303, as the final final handoff draws them): "Names" with its hint, then a field for each of
- * the three people, in the crew's order (split.ts crew), each with their colour as a 16 chip in it. The films' tags
- * take what's typed; empty, the film's own name (useOwnOrTyped). No counter: a tag shows what fits in tldraw's 120
- * and ends in "…" (kit.ts tagText), which the hint heads off. The chip picks a colour in N4; until then it only shows.
+ * Cursors (N3, N4; 188:1303, as the final final handoff draws them, and the design polish's palette, 280:1258):
+ * "Names" with its hint, then a field for each of the three people, in the crew's order (split.ts crew), each with
+ * their colour as a 16 chip in it. The films' tags take what's typed; empty, the film's own name (useOwnOrTyped). No
+ * counter: a tag shows what fits in tldraw's 120 and ends in "…" (kit.ts tagText), which the hint heads off.
+ *
+ * The seven colours open under a person's field when their name is clicked or tabbed into, or their chip is pressed
+ * (one person at a time); the chip shuts them again, and so do Escape, a press anywhere outside the names and focus
+ * going to anything outside that person. Picking a colour leaves them open, so another can be tried.
+ *
+ * No two people share a colour (her call, Mon 7 Dec): another person's colour is taken, and can't be picked.
  */
-function CursorNames({ typed, own, onChange }: { typed: string[]; own: Who[]; onChange: (names: string[]) => void }) {
+function CursorNames({
+  typed,
+  colours,
+  own,
+  onChange,
+  onColours,
+}: {
+  typed: string[]
+  colours: string[]
+  own: Who[]
+  onChange: (names: string[]) => void
+  onColours: (colours: string[]) => void
+}) {
   const hint = useId()
+  const [open, setOpen] = useState<number | null>(null)
+  const rows = useRef<(HTMLDivElement | null)[]>([])
+  // Each person's colour now (their pick, or the film's own), and the name they go by.
+  const worn = own.map((who, i) => CURSOR_COLOURS.find((c) => c.id === colours[i]) ?? CURSOR_COLOURS.find((c) => c.hex === who.color) ?? null)
+  const names = own.map((who, i) => (typed[i] ?? '').trim() || who.name)
+  // Shut when a press lands outside every name, or focus goes anywhere outside the open one. A press on another name
+  // opens that one instead (its own handlers), and an update queued by them wins, as `shut` only clears its own.
+  useEffect(() => {
+    if (open === null) return
+    const was = open
+    const shut = () => setOpen((o) => (o === was ? null : o))
+    const inRow = (t: EventTarget | null, i: number) => t instanceof Node && !!rows.current[i]?.contains(t)
+    const press = (e: PointerEvent) => {
+      if (!own.some((_, i) => inRow(e.target, i))) shut()
+    }
+    const focus = (e: FocusEvent) => {
+      if (!inRow(e.target, was)) shut()
+    }
+    document.addEventListener('pointerdown', press, true)
+    document.addEventListener('focusin', focus)
+    return () => {
+      document.removeEventListener('pointerdown', press, true)
+      document.removeEventListener('focusin', focus)
+    }
+  }, [open, own])
   return (
     <Field label="Names" note="First names read best." noteId={hint}>
-      {own.map((who, i) => (
-        <NameField
-          key={i}
-          who={who}
-          value={typed[i] ?? ''}
-          hint={hint}
-          onChange={(v) => onChange(own.map((_, j) => (j === i ? v : (typed[j] ?? ''))))}
-        />
-      ))}
+      {own.map((who, i) => {
+        const picked = worn[i]
+        // The colours the others wear, and whose they are (one already shared stays this person's own to keep).
+        const taken: Record<string, string> = {}
+        worn.forEach((c, j) => {
+          if (j !== i && c && c.id !== picked?.id) taken[c.id] = names[j]
+        })
+        return (
+          <NameField
+            key={i}
+            rowRef={(el) => {
+              rows.current[i] = el
+            }}
+            who={who}
+            colour={picked ?? null}
+            taken={taken}
+            value={typed[i] ?? ''}
+            hint={hint}
+            open={open === i}
+            onOpen={(o) => setOpen(o ? i : null)}
+            onChange={(v) => onChange(own.map((_, j) => (j === i ? v : (typed[j] ?? ''))))}
+            // The film's own colour picked back counts as unchanged, so Reset goes.
+            onColour={(id) =>
+              onColours(own.map((w, j) => (j === i ? (CURSOR_COLOURS.find((c) => c.id === id)?.hex === w.color ? '' : id) : (colours[j] ?? ''))))
+            }
+          />
+        )
+      })}
     </Field>
   )
 }
 
-/** One person's name (188:1356): the field, 12 in, their chip, 8, then the name, so the text starts 36 in. */
-function NameField({ who, value, hint, onChange }: { who: Who; value: string; hint: string; onChange: (v: string) => void }) {
-  const { input } = useOwnOrTyped(value, who.name, onChange)
-  const colour = CURSOR_COLOURS.find((c) => c.hex === who.color)?.label
+type CursorColour = (typeof CURSOR_COLOURS)[number]
+
+/**
+ * One person's name (188:1356): the field, 12 in, their chip, 8, then the name, so the text starts 36 in. The chip is
+ * the palette's button (N4): a 32 target round it, the chip growing to 18 under the pointer (as the tiles' dots do),
+ * and its colour changing in 160 ms when one is picked. Under the field, their palette, when open: it also opens by
+ * itself as the name is clicked or tabbed into (her call, Mon 7 Dec), with the caret staying in the name.
+ */
+function NameField({
+  rowRef,
+  who,
+  colour,
+  taken,
+  value,
+  hint,
+  open,
+  onOpen,
+  onChange,
+  onColour,
+}: {
+  rowRef: (el: HTMLDivElement | null) => void
+  who: Who
+  colour: CursorColour | null
+  taken: Record<string, string>
+  value: string
+  hint: string
+  open: boolean
+  onOpen: (open: boolean) => void
+  onChange: (v: string) => void
+  onColour: (id: string) => void
+}) {
+  const { shown, input } = useOwnOrTyped(value, who.name, onChange)
+  const chip = useRef<HTMLButtonElement>(null)
+  const palette = useId()
+  // The name the palette is for: as typed, or the film's own (the handoff's "Cursor colour, Max").
+  const name = shown.trim() || who.name
+  const hex = colour?.hex ?? who.color
+  // Opened from the keyboard, focus goes to the picked colour, so the arrows work straight away.
+  const [focusIn, setFocusIn] = useState(false)
+  // Opened from the name, focus stays in it.
+  const openHere = () => {
+    if (open) return
+    setFocusIn(false)
+    onOpen(true)
+  }
   return (
-    <div className="relative">
-      <span
-        aria-hidden
-        className="pointer-events-none absolute top-2.5 left-3 size-4 rounded"
-        style={{ backgroundColor: who.color }}
-      />
-      <Input
-        {...input}
-        maxLength={CURSOR_NAME_MAX}
-        spellCheck={false}
-        autoComplete="off"
-        className="pl-9"
-        aria-label={colour ? `${colour} cursor’s name` : 'Cursor’s name'}
-        aria-describedby={hint}
+    <div ref={rowRef}>
+      <div className="relative">
+        <Tip label="Change colour" off={open}>
+          <button
+            ref={chip}
+            type="button"
+            aria-label={`${name}’s colour, ${colour?.label ?? ''}`}
+            aria-expanded={open}
+            aria-controls={palette}
+            onClick={(e) => {
+              setFocusIn(!open && e.detail === 0)
+              onOpen(!open)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && open) {
+                e.preventDefault()
+                onOpen(false)
+              }
+            }}
+            className="group/chip absolute top-0.5 left-1 z-10 grid size-8 cursor-pointer place-items-center rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span
+              aria-hidden
+              className="cursor-chip size-4 rounded group-hover/chip:scale-[1.125]"
+              style={{ backgroundColor: hex }}
+            />
+          </button>
+        </Tip>
+        <Input
+          {...input}
+          maxLength={CURSOR_NAME_MAX}
+          spellCheck={false}
+          autoComplete="off"
+          className="pl-9"
+          aria-label={colour ? `${colour.label} cursor’s name` : 'Cursor’s name'}
+          aria-describedby={hint}
+          onFocus={() => {
+            input.onFocus()
+            openHere()
+          }}
+          // Already focused (shut with the chip or Escape), a click opens it again.
+          onPointerDown={openHere}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && open) {
+              e.preventDefault()
+              onOpen(false)
+            }
+          }}
+        />
+      </div>
+      <Palette
+        id={palette}
+        open={open}
+        focusIn={focusIn}
+        name={name}
+        picked={colour?.id ?? null}
+        taken={taken}
+        onPick={onColour}
+        onClose={() => {
+          onOpen(false)
+          chip.current?.focus()
+        }}
       />
     </div>
+  )
+}
+
+/** How long the palette takes to open or shut: not drawn in the Figma, so the tiles' own curve, quick (Claude's). */
+const PALETTE_MS = 200
+const PALETTE_EASE = 'cubic-bezier(0.2, 0, 0, 1)'
+
+/**
+ * The seven colours under a name (handoff 4): 36 tiles spread across the 288 row, 6 apart, 8 under the field. It opens
+ * by growing to its height (the rows below move down with it) and fading in; it shuts the same way. Open and still,
+ * nothing clips it, so the focus rings show whole.
+ *
+ * A radio group, "Cursor colour, Max": the arrows move between tiles (round the ends), Home and End go to the ends,
+ * Enter or Space picks, as on the live page; Escape shuts it and hands focus back to the chip. The arrows step over
+ * the colours others have taken, as a radio group steps over disabled radios.
+ */
+function Palette({
+  id,
+  open,
+  focusIn,
+  name,
+  picked,
+  taken,
+  onPick,
+  onClose,
+}: {
+  id: string
+  open: boolean
+  focusIn: boolean
+  name: string
+  picked: string | null
+  /** Colour id → the name of who has it. */
+  taken: Record<string, string>
+  onPick: (id: string) => void
+  onClose: () => void
+}) {
+  const group = useRef<HTMLDivElement>(null)
+  // Clipped while it moves, not once it's open and still.
+  const [still, setStill] = useState(open)
+  // The tile Tab lands on: the picked one, or where the arrows last went.
+  const [tab, setTab] = useState(() => Math.max(0, CURSOR_COLOURS.findIndex((c) => c.id === picked)))
+  useEffect(() => {
+    setTab(Math.max(0, CURSOR_COLOURS.findIndex((c) => c.id === picked)))
+  }, [picked])
+  // With reduced motion it doesn't grow (it fades in 120 ms), so it's still at once.
+  const reduce = reducedMotion()
+  useEffect(() => {
+    setStill(open && reduce)
+    if (open && focusIn) group.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus()
+  }, [open, focusIn, reduce])
+  // To the first colour from `to` that's free, going `dir`, round the ends.
+  const move = (to: number, dir: 1 | -1) => {
+    const all = CURSOR_COLOURS.length
+    for (let k = 0; k < all; k++) {
+      const n = (((to + dir * k) % all) + all) % all
+      if (taken[CURSOR_COLOURS[n].id]) continue
+      setTab(n)
+      group.current?.querySelectorAll<HTMLElement>('[role=radio]')[n]?.focus()
+      return
+    }
+  }
+  return (
+    <div
+      className="grid"
+      style={{
+        gridTemplateRows: open ? '1fr' : '0fr',
+        opacity: open ? 1 : 0,
+        transition: reduce
+          ? 'opacity 120ms linear'
+          : `grid-template-rows ${PALETTE_MS}ms ${PALETTE_EASE}, opacity ${open ? PALETTE_MS : 120}ms ${PALETTE_EASE}`,
+      }}
+      onTransitionEnd={(e) => {
+        if (e.target === e.currentTarget && e.propertyName === 'grid-template-rows') setStill(true)
+      }}
+      inert={!open}
+    >
+      <div className={open && still ? 'min-h-0' : 'min-h-0 overflow-hidden'}>
+        <div
+          ref={group}
+          id={id}
+          role="radiogroup"
+          aria-label={`Cursor colour, ${name}`}
+          className="flex justify-between pt-2"
+          onKeyDown={(e) => {
+            const i = CURSOR_COLOURS.findIndex((c) => c.id === (e.target as HTMLElement).dataset.colour)
+            if (i < 0) return
+            const end = CURSOR_COLOURS.length - 1
+            const to = ({ ArrowRight: [i + 1, 1], ArrowDown: [i + 1, 1], ArrowLeft: [i - 1, -1], ArrowUp: [i - 1, -1], Home: [0, 1], End: [end, -1] } as const)[
+              e.key as 'Home'
+            ]
+            if (to !== undefined) {
+              e.preventDefault()
+              move(...to)
+            } else if (e.key === 'Escape') {
+              e.preventDefault()
+              onClose()
+            }
+          }}
+        >
+          {CURSOR_COLOURS.map((c, i) => (
+            <Swatch key={c.id} colour={c} picked={c.id === picked} takenBy={taken[c.id]} tabbable={i === tab} onPick={() => onPick(c.id)} />
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** The Flood (handoff 5): 240 ms on the tiles' curve; the pick lands at 85% of it; then the circle fades in 60 ms. */
+const FLOOD_MS = 240
+const FLOOD_LANDS = 0.85
+const FLOOD_FADE_MS = 60
+const PRESS_MS = 110
+
+/**
+ * One colour's tile (280:1602; the look and its motion are in tool.css). Picking it floods it: a circle of its colour
+ * grows from the point pressed (from the keyboard, its centre) until it covers the farthest corner, clipped by the
+ * tile, and the pick lands as it nearly does, so the tick draws in on a full tile. The picked one does nothing. With
+ * reduced motion, no circle: the pick lands at once and the tile fades to picked in 120 ms.
+ *
+ * Taken by someone else, it fades back, doesn't answer the pointer, and says whose it is under the pointer.
+ */
+function Swatch({
+  colour,
+  picked,
+  takenBy,
+  tabbable,
+  onPick,
+}: {
+  colour: CursorColour
+  picked: boolean
+  takenBy?: string
+  tabbable: boolean
+  onPick: () => void
+}) {
+  const button = useRef<HTMLButtonElement>(null)
+  const tile = useRef<HTMLSpanElement>(null)
+  // The pick waiting for its Flood to land: if the tile goes first (the group shuts), it lands at once.
+  const pending = useRef<{ timer: ReturnType<typeof setTimeout>; land: () => void } | null>(null)
+  const pick = useRef(onPick)
+  pick.current = onPick
+  useEffect(
+    () => () => {
+      const p = pending.current
+      if (!p) return
+      clearTimeout(p.timer)
+      p.land()
+    },
+    [],
+  )
+  const flood = (cx: number | null, cy: number | null) => {
+    const b = button.current!
+    const t = tile.current!
+    b.dataset.pressed = ''
+    setTimeout(() => delete b.dataset.pressed, PRESS_MS)
+    if (reducedMotion()) {
+      pick.current()
+      return
+    }
+    // The point pressed, in the tile's own 36 (it may be dipped to 94% just now).
+    const r = t.getBoundingClientRect()
+    const s = r.width / t.offsetWidth || 1
+    const w = t.offsetWidth
+    const h = t.offsetHeight
+    const x = cx == null ? w / 2 : Math.max(0, Math.min(w, (cx - r.left) / s))
+    const y = cy == null ? h / 2 : Math.max(0, Math.min(h, (cy - r.top) / s))
+    const R = Math.max(Math.hypot(x, y), Math.hypot(w - x, y), Math.hypot(x, h - y), Math.hypot(w - x, h - y))
+    const circle = document.createElement('span')
+    circle.className = 'swatch-flood'
+    Object.assign(circle.style, { left: `${x - R}px`, top: `${y - R}px`, width: `${2 * R}px`, height: `${2 * R}px` })
+    t.appendChild(circle)
+    const grow = circle.animate([{ transform: 'scale(0)' }, { transform: 'scale(1)' }], {
+      duration: FLOOD_MS,
+      easing: 'cubic-bezier(0.2, 0, 0, 1)',
+      fill: 'forwards',
+    })
+    const land = () => {
+      pending.current = null
+      pick.current()
+    }
+    pending.current = { timer: setTimeout(land, FLOOD_MS * FLOOD_LANDS), land }
+    grow.finished
+      .then(() => circle.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FLOOD_FADE_MS, easing: 'ease-out', fill: 'forwards' }).finished)
+      .catch(() => {})
+      .finally(() => circle.remove())
+  }
+  return (
+    <Tip label={`Taken by ${takenBy ?? ''}`} off={!takenBy}>
+      <button
+        ref={button}
+        type="button"
+        role="radio"
+        aria-checked={picked}
+        aria-label={colour.label}
+        aria-disabled={takenBy ? true : undefined}
+        aria-description={takenBy ? `Taken by ${takenBy}` : undefined}
+        data-colour={colour.id}
+        data-taken={takenBy ? '' : undefined}
+        tabIndex={tabbable && !takenBy ? 0 : -1}
+        onClick={(e) => {
+          if (picked || takenBy) return
+          const keyboard = e.detail === 0
+          flood(keyboard ? null : e.clientX, keyboard ? null : e.clientY)
+        }}
+        className="swatch grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-[taken]:cursor-not-allowed"
+        style={{ '--c': colour.hex } as CSSProperties}
+      >
+        <span ref={tile} className="swatch-tile">
+          <span className="swatch-dot" />
+          <svg className="swatch-tick" viewBox="0 0 16 16" aria-hidden>
+            <path pathLength={1} d="M4.2 8.4 6.9 11 11.8 5.4" />
+          </svg>
+        </span>
+      </button>
+    </Tip>
   )
 }
 
@@ -392,6 +758,8 @@ export function Panel({
   cursorNames,
   cursorCrew,
   onCursorNames,
+  cursorColours,
+  onCursorColours,
   onEdit,
 }: {
   /** What the films draw (its film is the one picked): Style's cards play it in each film. */
@@ -432,6 +800,9 @@ export function Panel({
   /** The three people the film shows when nothing is typed: their own names and their colours (split.ts crew). */
   cursorCrew: Who[]
   onCursorNames: (names: string[]) => void
+  /** Their colours as picked (N4): ids from the seven, in the crew's order; an empty one is the film's own. */
+  cursorColours: string[]
+  onCursorColours: (colours: string[]) => void
   /** A group is being edited (opened, or a control in it focused or reset): the film jumps to its slot. Null when
    * the open group shuts. */
   onEdit: (group: string | null) => void
@@ -546,10 +917,19 @@ export function Panel({
             id="cursors"
             name="Cursors"
             value={cursorCrew.map((who, i) => cursorNames[i]?.trim() || who.name).join(', ')}
-            changed={cursorNames.some((n) => n !== '')}
-            onReset={() => onCursorNames(cursorCrew.map(() => ''))}
+            changed={cursorNames.some((n) => n !== '') || cursorColours.some((c) => c !== '')}
+            onReset={() => {
+              onCursorNames(cursorCrew.map(() => ''))
+              onCursorColours(cursorCrew.map(() => ''))
+            }}
           >
-            <CursorNames typed={cursorNames} own={cursorCrew} onChange={onCursorNames} />
+            <CursorNames
+              typed={cursorNames}
+              colours={cursorColours}
+              own={cursorCrew}
+              onChange={onCursorNames}
+              onColours={onCursorColours}
+            />
           </Group>
         </Accordion>
       </div>
