@@ -33,6 +33,22 @@ export function exportIds(formats: string[]): string[] {
   return EXPORT_SIZES.filter((s) => formats.includes(s.id)).map((s) => s.id)
 }
 
+/** What stops an export besides the ticks (N8): no logo yet, or a browser that can't make videos. */
+export type ExportBlocked = 'logo' | 'browser'
+
+/**
+ * Why the button is dimmed, said under the ticks (N8), so it's never dimmed without a reason. None ticked needs no
+ * words: the button says "Export 0 videos".
+ */
+const BLOCKED: Record<ExportBlocked, string> = {
+  logo: 'Add a logo first: drop one on the video.',
+  browser: 'This browser can’t make videos. Use Chrome.',
+}
+
+/** The sheet's height, and how much more when it gives a reason (a 16 line, 16 above it, 8 below). */
+const SHEET_H = 257
+const REASON_H = 24
+
 /** A click this soon after opening is the same double click, not an export. */
 const OPEN_GUARD_MS = 400
 
@@ -42,7 +58,7 @@ export function ExportSheet({
   formats,
   onFormats,
   onExport,
-  canExport,
+  blocked,
   exporting,
 }: {
   open: boolean
@@ -52,8 +68,8 @@ export function ExportSheet({
   onFormats: (ids: string[]) => void
   /** Make these, in the sheet's order. */
   onExport: (ids: string[]) => void
-  /** A logo is in and the browser can make videos. */
-  canExport: boolean
+  /** What stops an export besides the ticks; null when nothing does. */
+  blocked: ExportBlocked | null
   /** The export's dialog is up: when it goes, the focus comes back to the button. */
   exporting: boolean
 }) {
@@ -63,6 +79,11 @@ export function ExportSheet({
   const button = useRef<HTMLButtonElement>(null)
   const openedAt = useRef(0)
   const bodyId = useId()
+  const reasonId = useId()
+  // Dimmed, but it keeps the focus (aria-disabled, not disabled): it has it when the sheet opens, and a disabled
+  // button would drop it to the page. Its reason is read with it.
+  const dimmed = open && (count === 0 || blocked !== null || exporting)
+  const height = SHEET_H + (blocked ? REASON_H : 0)
 
   const shut = () => {
     onOpenChange(false)
@@ -82,7 +103,7 @@ export function ExportSheet({
       onOpenChange(true)
       return
     }
-    if (e.timeStamp - openedAt.current < OPEN_GUARD_MS) return
+    if (e.timeStamp - openedAt.current < OPEN_GUARD_MS || dimmed) return
     onExport(ticked)
   }
 
@@ -104,7 +125,10 @@ export function ExportSheet({
       <div className="h-[60px] shrink-0" />
       <div
         data-open={open ? '' : undefined}
-        className="export-sheet absolute inset-x-0 bottom-0 h-[257px] bg-background"
+        className="export-sheet absolute inset-x-0 bottom-0 bg-background"
+        // Shut, only its bottom 60 shows (the row). A reason makes it taller; the clip moves with it, so shut, the
+        // row stays as it is, and open it grows from the top (tool.css glides both).
+        style={{ height, ['--export-shut' as string]: `${height - 60}px` }}
         onKeyDown={(e: KeyboardEvent) => {
           if (e.key === 'Escape' && open) {
             e.stopPropagation()
@@ -147,16 +171,22 @@ export function ExportSheet({
               )
             })}
           </div>
+          {blocked && (
+            <p id={reasonId} className="mt-4 text-xs text-muted-foreground">
+              {BLOCKED[blocked]}
+            </p>
+          )}
         </div>
         <Button
           ref={button}
           aria-expanded={open ? undefined : false}
           aria-controls={open ? undefined : bodyId}
-          disabled={open && (count === 0 || !canExport || exporting)}
+          aria-disabled={dimmed || undefined}
+          aria-describedby={open && blocked ? reasonId : undefined}
           onClick={onButton}
           // A held Enter would press it again and again: once to open, the rest would export.
           onKeyDown={(e) => e.repeat && (e.key === 'Enter' || e.key === ' ') && e.preventDefault()}
-          className="absolute inset-x-4 bottom-3 w-auto"
+          className="absolute inset-x-4 bottom-3 w-auto aria-disabled:opacity-50"
         >
           <Download />
           <span className="flex">

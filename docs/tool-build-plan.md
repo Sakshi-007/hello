@@ -33,7 +33,7 @@ list from where the build stands. One task per session, as before.
   from two rounds in the design session. It's N12 below, no longer "if there's time" now that it's drawn.
 - **The interaction design:** her Notion ("Editor interaction prompt (latest)", "Plan, next steps and parked
   ideas"), read twice; every note not yet built is a task below.
-- **Done so far:** T1 to T10 (T3 is `d8ebf8b`, T7a, T9 + T10), then N1, N2, N3, N4, N5 and N6. The old tasks still open (T9b, T11, T12, T13,
+- **Done so far:** T1 to T10 (T3 is `d8ebf8b`, T7a, T9 + T10), then N1 to N8. The old tasks still open (T9b, T11, T12, T13,
   T14, T15) moved into this list; their notes further down stay as the record.
 - **Kept, though 280:1164's frames show otherwise:** the group is "Use case", its field "What they're building"
   (the frames still say "Tagline"); the second card stays "Calm".
@@ -250,6 +250,37 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
 **N8 · The error states (S–M)**
 - Her checklist: a broken or unsupported file. Not drawn: build from the panel's existing error line and amber
   Alert, and show her. (The first run goes with Home, N10.)
+- **Built (Mon 7 Dec, late night).** Not drawn, so built from the panel's own red line and amber note:
+  - **A file that can't be the logo** leaves the logo already in, and the Logo group says why in the red line,
+    naming the file (cut in the middle past 32 characters, so its type still shows), then what to do. Words
+    (`logoProblemText` in `src/lib/logo.ts`): not an SVG or PNG, "“logo.jpg” can’t be used. Choose the logo as an
+    SVG or a PNG."; can't be decoded, "“colab.svg” couldn’t be opened. It may be damaged; try another copy."; nothing
+    visible in it, "“blank.png” is empty. Choose the file with the logo in it."; couldn't be stored, "… couldn’t be
+    saved. Try again."; the video's own stored copy no longer opens, "This video’s logo couldn’t be opened. Choose it
+    again." (the tile then says "No logo yet", the stage "Drop a logo here"). The old "Please choose…", "This image
+    appears to be empty." etc. are gone.
+  - **Wherever the file came from:** a file dropped on the stage while Logo was shut (or another group open) used to
+    fail unseen. Now each new error opens Logo (the panel's open group is held in `Panel`), so the film goes to the
+    logo's slot, as opening it does. The red line goes when Logo shuts, unless there's no logo at all.
+  - **Two more amber notes**, in T8's look, one at a time, the most telling first: **a logo on a box** (a PNG whose
+    outer edge is three-quarters solid and darker than white, `onBoxOf`): the films draw the box in black, the logo's
+    light parts cut out, right for a badge, wrong for a logo on a background; "The video shows this logo’s box too, in
+    black. For the logo alone, use a PNG with a see-through background, or an SVG." **A small PNG:** `logoStretch` in
+    `render.ts` measures how many times the largest export (each ratio at its own Size, at the logo's slot) stretches
+    the PNG's own pixels; over 1.5, "This logo is small, so it may look blurry in the video. A bigger PNG, or an SVG,
+    will look sharp." It follows Size (measured when let go). Measured: Google 120 px wide 4.97×, 400 px 1.51× (just
+    over), 1174 px 0.51×. Then T8's "We removed the background".
+  - **Export says why it's dimmed** (left over from N5): under the ticks, "Add a logo first: drop one on the video."
+    or "This browser can’t make videos. Use Chrome."; the sheet grows 24 for it, gliding (and shrinks back when a
+    logo is dropped while it's open). The button is now `aria-disabled`, not `disabled`, so it keeps the focus it has
+    when the sheet opens, and reads its reason. None ticked needs no words ("Export 0 videos").
+  - **A size that fails to export** says "This size couldn’t be made. Export it again." (the encoder's message goes
+    to the console).
+  - Checks: job tmp `n8/` (`go.sh check.mjs out`; `files.mjs` makes the bad files in the page).
+  - **Calls of ours, to look at:** the words; the 1.5 line for "small"; the box note also showing for a real badge
+    (it says what happens, so it reads right either way); opening Logo by itself on an error; one note at a time,
+    none while the red line shows; Export's reason in grey, not red. **Not done:** a failed save isn't shown anywhere
+    (IndexedDB, rare); the top bar would be its place, not drawn.
 
 **N9 · The extra sticker (M–L)** · 188:1632, 188:1757
 - As T11 below: one place she picks. Waits for the design session's sticker picks (her Notion brief, "Rethinking

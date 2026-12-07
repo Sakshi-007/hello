@@ -23,7 +23,7 @@ import { bakeFor, type Sticker } from '../stickers/scene'
 import { Tip } from './designme'
 import { FilmLoop } from './FilmLoop'
 import { GLIDE_EASE, GLIDE_HELD_MS, GLIDE_MS, reducedMotion } from './glide'
-import { ExportSheet } from './ExportSheet'
+import { ExportSheet, type ExportBlocked } from './ExportSheet'
 import { MiddleCut } from './MiddleCut'
 import { Alert as AlertIcon, ChevronUp, Download, Reset, Star, Upload } from './icons'
 
@@ -755,12 +755,27 @@ function Group({
   )
 }
 
+/** The Logo group's one amber note (N8): which, the Editor decides. */
+export type LogoNote = 'removed' | 'box' | 'small'
+
+/**
+ * Its words. Each says what the video will do with this file, then what would do better, as T8's note does (the
+ * Figma's, 188:1509). Only one shows: the Editor picks the most telling.
+ */
+const LOGO_NOTES: Record<LogoNote, string> = {
+  removed: 'We removed the background. Check the edges look clean.',
+  box: 'The video shows this logo’s box too, in black. For the logo alone, use a PNG with a see-through background, or an SVG.',
+  small: 'This logo is small, so it may look blurry in the video. A bigger PNG, or an SVG, will look sharp.',
+}
+
 export function Panel({
   scene,
   onFilm,
   logo,
   logoName,
   logoError,
+  logoErrorAt,
+  logoNote,
   onLogoFile,
   sizeRatio,
   logoSize,
@@ -786,7 +801,7 @@ export function Panel({
   exportFormats,
   onExportFormats,
   onExport,
-  canExport,
+  exportBlocked,
   exporting,
 }: {
   /** What the films draw (its film is the one picked): Style's cards play it in each film. */
@@ -794,7 +809,12 @@ export function Panel({
   onFilm: (id: string) => void
   logo: PreparedLogo | null
   logoName: string | null
+  /** Why the latest file couldn't be the logo (N8), in words; null when there's nothing to say. */
   logoError: string | null
+  /** When that was: each new one opens the Logo group, wherever the file came from (a drop on the stage too). */
+  logoErrorAt: number
+  /** The amber note under the logo, if any. */
+  logoNote: LogoNote | null
   onLogoFile: (file: File) => void
   /** The ratio the stage shows: the Size row changes that ratio's size, and says which (T7). */
   sizeRatio: Ratio
@@ -838,21 +858,34 @@ export function Panel({
   onExportFormats: (ids: string[]) => void
   /** Make these sizes, in the sheet's order. */
   onExport: (ids: string[]) => void
-  /** A logo is in and the browser can make videos. */
-  canExport: boolean
+  /** What stops an export besides the ticks (no logo, or a browser that can't make videos); null when nothing. */
+  exportBlocked: ExportBlocked | null
   /** The export's dialog is up. */
   exporting: boolean
 }) {
   const fileInput = useRef<HTMLInputElement>(null)
   const [exportOpen, setExportOpen] = useState(false)
+  // The open group, held here (N8) so a file that can't be used can open Logo to say why, even when it was dropped on
+  // the stage with another group open, or none. Opening it so is an edit like any (the film goes to the logo's slot).
+  const [openGroup, setOpenGroup] = useState('')
+  const openTo = (group: string) => {
+    setOpenGroup(group)
+    onEdit(group || null)
+  }
+  useEffect(() => {
+    if (logoErrorAt && openGroup !== 'logo') openTo('logo')
+    // Only a new error opens it; shutting Logo afterwards is hers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [logoErrorAt])
   return (
     <aside className="relative flex w-80 shrink-0 flex-col bg-background" aria-label="Video settings">
       {/* Under the open Export sheet the groups are faded back and out of reach. */}
       <div className="min-h-0 flex-1 overflow-y-auto" inert={exportOpen}>
         <StyleGroup scene={scene} onFilm={onFilm} />
-        <Accordion type="single" collapsible onValueChange={(v) => onEdit(v || null)}>
-          {/* No Reset on the header (N2): Size has its own, beside it. The logo itself has nothing to set back. */}
-          <Group onEdit={onEdit} id="logo" name="Logo" value={logoName ?? undefined}>
+        <Accordion type="single" collapsible value={openGroup} onValueChange={openTo}>
+          {/* No Reset on the header (N2): Size has its own, beside it. The logo itself has nothing to set back. A stored
+              logo that can't be opened any more isn't named (N8): there's no logo in. */}
+          <Group onEdit={onEdit} id="logo" name="Logo" value={(logo && logoName) || undefined}>
             <input
               ref={fileInput}
               type="file"
@@ -878,21 +911,29 @@ export function Panel({
                   {logo && <LogoThumb logo={logo} />}
                 </span>
                 <span className="flex h-6 w-full items-center justify-between gap-3">
-                  <MiddleCut text={logoName ?? 'No logo yet'} className="w-40 text-xs text-muted-foreground" />
+                  <MiddleCut text={(logo && logoName) || 'No logo yet'} className="w-40 text-xs text-muted-foreground" />
                   <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-quiet transition-colors group-hover/file:text-foreground">
                     <Upload />
                     Replace
                   </span>
                 </span>
               </button>
-              {/* A PNG on a white box had its box taken away (T8): the Figma's amber note (188:1509). */}
-              {logo?.backgroundRemoved && !logoError && (
+              {/* N8: the file that couldn't be used, in the panel's red line, said as it comes (role alert); the logo
+                  already in stays, with its own note (if any) under it. */}
+              {logoError && (
+                <p role="alert" className="text-xs text-destructive">
+                  {logoError}
+                </p>
+              )}
+              {/* What the video will do with the logo that's in: T8's box taken away, the Figma's amber note
+                  (188:1509), and N8's two more in the same look. Held back while a red line shows: one thing at a
+                  time, as before. */}
+              {logoNote && !logoError && (
                 <Alert>
                   <AlertIcon />
-                  <AlertDescription>We removed the background. Check the edges look clean.</AlertDescription>
+                  <AlertDescription>{LOGO_NOTES[logoNote]}</AlertDescription>
                 </Alert>
               )}
-              {logoError && <p className="text-xs text-destructive">{logoError}</p>}
             </div>
             <SizeRow
               ratio={sizeRatio}
@@ -981,7 +1022,7 @@ export function Panel({
           setExportOpen(false)
           onExport(ids)
         }}
-        canExport={canExport}
+        blocked={exportBlocked}
         exporting={exporting}
       />
     </aside>

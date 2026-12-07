@@ -52,7 +52,9 @@ export function ExportProgress({
           downloadBlob(blob, fileNameFor(projectName, format))
         } catch (e) {
           if (controller.signal.aborted) return
-          set(format.id, { status: 'error', message: (e as Error).message || 'This one couldn’t be made.' })
+          // In plain words (N8): the encoder's own message means nothing to the person exporting. Kept for us.
+          console.error(e)
+          set(format.id, { status: 'error', message: 'This size couldn’t be made. Export it again.' })
         }
       }
     })()

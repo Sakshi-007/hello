@@ -283,10 +283,12 @@
    come up 8 and in, the faded groups' white comes in, and the button's words grow by " 3 videos" as its chevron goes.
    Shutting is quicker (200 ms), the ticks going first. Not drawn in the Figma: a first take, options later (N11). */
 .export-sheet {
-  --export-shut: 197px;
+  /* Its height and --export-shut (height − 60) are set inline: a reason under the ticks makes it 24 taller (N8). */
   --export-ease: cubic-bezier(0.2, 0, 0, 1);
   clip-path: inset(var(--export-shut) 0 0 0);
-  transition: clip-path 200ms var(--export-ease);
+  transition:
+    clip-path 200ms var(--export-ease),
+    height 200ms var(--export-ease);
 }
 .export-sheet[data-open] {
   clip-path: inset(0 0 0 0);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { hexToRgb } from '../lib/color'
@@ -8,16 +8,27 @@ import { loadFonts } from '../lib/fonts'
 import { tldrawUse } from '../lab/brands'
 import { crew } from '../lab/directions/split'
 import { filmOf } from '../lib/films'
-import { isAcceptedFile, logoPalettes, NEUTRAL_PALETTES, lowContrastShare, prepareLogo, type PreparedLogo } from '../lib/logo'
-import { envFor, type Scene } from '../lib/render'
+import {
+  isAcceptedFile,
+  LogoFileError,
+  logoPalettes,
+  logoProblemText,
+  NEUTRAL_PALETTES,
+  lowContrastShare,
+  prepareLogo,
+  type LogoProblem,
+  type PreparedLogo,
+} from '../lib/logo'
+import { envFor, logoStretch, type Scene } from '../lib/render'
 import { sampleCustomer } from '../lib/samples'
 import { LOGO_SIZE, sizeChanged, sizeOf, withSize } from '../lib/logo-size'
 import { slotOf } from '../lib/slots'
 import { getFormat, type Format, type Palette, type ProjectRecord, type Settings } from '../lib/types'
 import { GLIDE_MS, reducedMotion } from './glide'
 import { ExportProgress } from './ExportProgress'
+import { EXPORT_SIZES } from './ExportSheet'
 import { ChevronLeft } from './icons'
-import { Panel } from './Panel'
+import { Panel, type LogoNote } from './Panel'
 import { Preview, previewRatio, type PreviewHandle } from './Preview'
 import { ToolScope } from './ToolScope'
 
@@ -32,6 +43,12 @@ type SaveState = 'saved' | 'saving' | 'error'
 /** How long after the Size slider is let go the films bake exactly: the knob's ring takes 150 ms to shrink back. */
 const SETTLE_MS = 250
 
+/**
+ * A PNG drawn more than this many times its own pixels, in the largest export, looks blurry (N8): the Logo group says
+ * so. Half again is about where a sharp black edge starts to look soft in a 1080 video.
+ */
+const STRETCH_BLURRY = 1.5
+
 export function Editor() {
   const { id } = useParams<{ id: string }>()
   const [project, setProject] = useState<ProjectRecord | null>(null)
@@ -40,7 +57,11 @@ export function Editor() {
   const [name, setName] = useState('')
   const [logo, setLogo] = useState<PreparedLogo | null>(null)
   const [logoName, setLogoName] = useState<string | null>(null)
-  const [logoError, setLogoError] = useState<string | null>(null)
+  // Why the latest file couldn't be the logo (N8), and when: a new one opens the Logo group even if it says the same.
+  const [logoError, setLogoError] = useState<{ text: string; at: number } | null>(null)
+  const failLogo = useCallback((problem: LogoProblem, fileName = '') => {
+    setLogoError({ text: logoProblemText(problem, fileName), at: performance.now() })
+  }, [])
   const [, setSaveState] = useState<SaveState>('saved')
   // The Size slider is held: the films draw quick frames (Scene.draft) and nothing is saved until it's let go. Let go,
   // they bake exactly once the knob's ring has shrunk back (SETTLE_MS), so that bake's pause lands while nothing moves.
@@ -73,6 +94,9 @@ export function Editor() {
     if (slot) preview.current?.jump(slot.at)
   }
   const edit = (group: string | null) => {
+    // A file that couldn't be used is old news once Logo shuts, while the logo already in carries on. With no logo
+    // (the stored one couldn't be opened) it stays, as there's still something to do.
+    if (group !== 'logo' && logo) setLogoError(null)
     setEditing(group)
     jumpTo(filmId, group)
   }
@@ -102,8 +126,8 @@ export function Editor() {
       if (blob) {
         try {
           prepared = await prepareLogo(blob)
-        } catch (e) {
-          setLogoError((e as Error).message)
+        } catch {
+          failLogo('stored')
         }
       }
       await fonts
@@ -156,24 +180,38 @@ export function Editor() {
   const handleFile = useCallback(
     async (file: File) => {
       if (!id) return
-      if (!isAcceptedFile(file)) {
-        setLogoError('Please choose an SVG or PNG file.')
-        return
+      // N8: a file that can't be the logo leaves the one already in, and the Logo group says why, naming the file.
+      if (!isAcceptedFile(file)) return failLogo('type', file.name)
+      let prepared: PreparedLogo
+      try {
+        prepared = await prepareLogo(file)
+      } catch (e) {
+        return failLogo(e instanceof LogoFileError ? e.problem : 'broken', file.name)
+      }
+      try {
+        await putLogo(id, file)
+      } catch {
+        return failLogo('save', file.name)
       }
       setLogoError(null)
-      try {
-        const prepared = await prepareLogo(file)
-        await putLogo(id, file)
-        setLogo(prepared)
-        setLogoName(file.name)
-        setLogoVersion((v) => v + 1)
-        setSettings((s) => (s ? withLogoColors(s, prepared) : s))
-      } catch (e) {
-        setLogoError((e as Error).message)
-      }
+      setLogo(prepared)
+      setLogoName(file.name)
+      setLogoVersion((v) => v + 1)
+      setSettings((s) => (s ? withLogoColors(s, prepared) : s))
     },
-    [id],
+    [id, failLogo],
   )
+
+  // How far the largest export stretches a PNG logo (N8), for the Logo group's "may look blurry". Measured when the
+  // logo, the film or a Size changes; not while Size is held (the last measure stands until it's let go).
+  const stretchWas = useRef(0)
+  const stretch = useMemo(() => {
+    if (!settings || !logo || sizing) return stretchWas.current
+    const scene: Scene = { settings, logo, name: customerOf(name, logoName) }
+    return (stretchWas.current = logoStretch(scene, EXPORT_SIZES.map((s) => s.id)))
+    // Only what moves the logo: not every setting (a cursor's name doesn't).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [logo, settings?.film, settings?.logoSizes, settings?.frameName, name, logoName, sizing])
 
   if (notFound) {
     return (
@@ -198,6 +236,16 @@ export function Editor() {
   const ownCrew = crew({ ...envFor(scene, filmOf(settings.film).variant), names: undefined, colours: undefined })
   // Size edits the ratio the stage shows (T7): switching the stage's size switches which one the slider moves.
   const ratio = previewRatio(settings.previewFormat)
+  // The Logo group's one amber note, the most telling first (N8): the box the films will draw, then blur, then T8's.
+  const logoNote: LogoNote | null = !logo
+    ? null
+    : logo.onBox
+      ? 'box'
+      : stretch > STRETCH_BLURRY
+        ? 'small'
+        : logo.backgroundRemoved
+          ? 'removed'
+          : null
   const setLogoSize = (v: number, ms: number) => {
     setGlideMs(reducedMotion() ? 0 : ms)
     update('logoSizes', withSize(settings.logoSizes, ratio, v))
@@ -236,7 +284,9 @@ export function Editor() {
             onFilm={(id) => update('film', id)}
             logo={logo}
             logoName={logoName}
-            logoError={logoError}
+            logoError={logoError?.text ?? null}
+            logoErrorAt={logoError?.at ?? 0}
+            logoNote={logoNote}
             onLogoFile={handleFile}
             sizeRatio={ratio}
             logoSize={sizeOf(settings.logoSizes, ratio)}
@@ -263,7 +313,7 @@ export function Editor() {
             exportFormats={settings.formats}
             onExportFormats={(ids) => update('formats', ids)}
             onExport={(ids) => setExporting(ids.map(getFormat))}
-            canExport={logo !== null && canExportVideo()}
+            exportBlocked={!canExportVideo() ? 'browser' : !logo ? 'logo' : null}
             exporting={exporting !== null}
           />
         </div>
