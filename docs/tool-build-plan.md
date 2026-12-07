@@ -137,7 +137,8 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
   from tldraw's editor.css `.tl-nametag`); a name takes at most 20 characters, with no counter (the hint covers it).
   Both films re-checked at 16:9, 1:1, 9:16 and 4:3 with "Sakshi", "Bartholomew Alexande" and "Jo": Calm clean
   everywhere. Recommended: at 1:1 and 4:3 a full-length tag on the green cursor (resting by the style panel) runs
-  under tldraw's panel, and at 9:16 it reaches the frame's edge. Short names are clear. Her call (asked).
+  under tldraw's panel, and at 9:16 it reaches the frame's edge. Short names are clear.
+- **Her answer** (Mon 7 Dec, night): leave it as it is; real tldraw does the same.
 
 **N4 · Cursors: the seven tint tiles and the Flood (M)** · 280:1258, 280:1602, 280:1636
 - Handoff 4: the palette opens under the name being changed: seven tiles, 36 square, corners 8, 6 apart. Rest:
