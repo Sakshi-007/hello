@@ -1,4 +1,4 @@
-import { clamp, cursor, lerp, STYLE_PANEL_H, STYLE_PANEL_W, toolCentre, TOOL, uiScale, type Box, type Ctx, type Env, type SafeArea } from './kit'
+import { clamp, cursor, lerp, STYLE_PANEL_H, STYLE_PANEL_W, TAG_MAX, toolCentre, TOOL, uiScale, type Box, type Ctx, type Env, type SafeArea } from './kit'
 import { aim, at, drift, minJerk, press, type AimOptions, type Move, type P } from './hand'
 import { tldrawUse } from './brands'
 import { opticalShift } from '../lib/logo'
@@ -312,7 +312,11 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
   // (the square's frame is narrow, so the sticker spans most of it), just under the frame's bottom-left
   // corner instead. Someone watching, by the logo's top right (her frame 5: Noor, there as tldraw opens).
   const tag = { w: 64 * S, h: 41 * S }
-  const stuck: P = [sx - sw / 2 + sw * 0.68, sy + bh / 2 + 2 * S]
+  // On the phone the sticker is at the screen's right edge, and so was its person's name tag (her note, 7 Dec night):
+  // they rest further in, so the longest tag tldraw shows (TAG_MAX, 13 right of the tip) fits inside the screen, a
+  // long typed name too; never past the sticker's left end, so they're still under it.
+  const longest = W - edge - (13 + TAG_MAX) * S
+  const stuck: P = [phone ? Math.max(sx - hx, Math.min(sx - sw / 2 + sw * 0.68, longest)) : sx - sw / 2 + sw * 0.68, sy + bh / 2 + 2 * S]
   const stL = sx - hx
   const stT = sy - hy
   let made: P = [logo.x + lw * 0.18, logo.y + lh + pb * 0.3]

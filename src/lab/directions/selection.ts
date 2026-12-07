@@ -57,6 +57,10 @@ const HANDLE = 32
 const HANDLE_R = 6
 const PAD_X = 31
 const PAD_Y = 32
+/** On the phone (9:16), the mark and its handles are this many times her size (her note, 7 Dec night: as tiny as
+ * it was, it wanted Recommended's 2×). The plate keeps its size, so their logo is as big as before: the handles come
+ * back to her size as the mark stretches to it, and go out to 2× again on the close, onto the mark. */
+const PHONE_MARK = 2
 /** The wordmark on the plate, as a share of the logo on the making (hers: 408 / Google's 534). */
 const K = 408 / 534
 /** The slow push-in, from the mark's landing to the open. */
@@ -117,6 +121,8 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   // The welcome is peel's arrow, in the video's Sticker style (T10, her pick: the older blue badge couldn't change).
   const L = layout(ctx, W, H, env, { dock: 1, topBar: BROWSER.h + 46, long: 0.75, ink: true, panel: true, phone: true, welcome: peelWelcome(1, env.stickers) })
   const { u, S, uf } = L
+  // The mark's 1080p pixel: u, or PHONE_MARK times it on the phone (L.phone: 9:16, tldraw.com's phone interface).
+  const um = u * (L.phone ? PHONE_MARK : 1)
   const C: P = [W / 2, H / 2]
   const t = (id: string) => tweak(env, TWEAKS, id)
   const HIN = t('hin')
@@ -171,7 +177,7 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   // before the close has room for both fades, nor after the landing.
   const MARK_IN = clamp(t('markIn') + LAND - (LOOP - STAY6 - HANDLES_GO), CLOSE + THEIRS_LEAD + MARK_FADE, LAND)
   const SWAP_BLUR = t('swapBlur') / 100
-  return { L, u, S, uf, C, HIN, BLUE_AT, STRETCH, OPEN, OPEN_R, DOCK_UP, plate, lw, lh, F, M, st, mei, RC, CLOSE, LAND, GO, MARK_IN, SWAP_BLUR, loop }
+  return { L, u, um, S, uf, C, HIN, BLUE_AT, STRETCH, OPEN, OPEN_R, DOCK_UP, plate, lw, lh, F, M, st, mei, RC, CLOSE, LAND, GO, MARK_IN, SWAP_BLUR, loop }
 }
 
 type Plan = ReturnType<typeof plan>
@@ -213,14 +219,14 @@ function handles(ctx: Ctx, b: Box, size: number, r: number, color: string, grow 
 
 /** Frames 1 to 4: the mark, its handles, the stretch to their plate (and the seam's mark, from the landing on). */
 function opening(ctx: Ctx, G: Plan, ms: number, env: Env, W: number, H: number) {
-  const { u, C } = G
+  const { u, um, C } = G
   const P = pushAt(G, ms)
   const ending = ms >= G.LAND
   const e = ending ? 0 : spring(ms - G.STRETCH, STRETCH_R, STRETCH_B)
   // From the landing on, the close's spring is still settling (its overshoot): the mark keeps its last
   // bit of motion rather than stopping dead as it lands, carried over the seam into the next loop.
   const sc = spring(ending ? ms - G.CLOSE : ms + G.loop - G.CLOSE, G.RC)
-  const T = MARK * u
+  const T = MARK * um
   const w = lerp(T, G.plate.w, e) * P * Math.pow(W / T, 1 - sc)
   const h = lerp(T, G.plate.h, e) * P * Math.pow(H / T, 1 - sc)
   const r = (8 / 106) * Math.min(w, h) * clamp(1 - e)
@@ -254,7 +260,9 @@ function opening(ctx: Ctx, G: Plan, ms: number, env: Env, W: number, H: number) 
   // The handles: out of the corners (frame 2), blue (3), sharp on the plate (4); at the end white, back in.
   const grow = ending ? 1 - ease.in(clamp((ms - G.GO) / HANDLES_GO)) : ease.out(clamp((ms - G.HIN) / HANDLES_COME))
   const blue = ending ? 0 : ease.inOut(clamp((ms - G.BLUE_AT) / BLUE_TURN))
-  handles(ctx, b, HANDLE * u * P, HANDLE_R * u * P * clamp(1 - e), mix(WHITE, BLUE, blue), grow)
+  // On the phone they're the mark's size (2×) on the mark, and come back to hers on the plate, with the stretch.
+  const hu = lerp(um, u, e)
+  handles(ctx, b, HANDLE * hu * P, HANDLE_R * hu * P * clamp(1 - e), mix(WHITE, BLUE, blue), grow)
 }
 
 /** Draw `f` on the canvas seen through `wb`, scaled by `c` about canvas point `F` (to the window's centre). */
@@ -374,7 +382,7 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
   // Frame 5 to 6: the close, after the stay: the window snaps down onto the mark, geometric, square at the
   // end; the canvas shrinks with it and whitens into the mark as it lands. White handles on its corners.
   const s = spring(ms - G.CLOSE, G.RC)
-  const T = MARK * u
+  const T = MARK * G.um
   const w = W * Math.pow(T / W, s)
   const h = H * Math.pow(T / H, s)
   const wb: Box = { x: C[0] - w / 2, y: C[1] - h / 2, w, h }
@@ -432,7 +440,7 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
     ctx.filter = 'none'
   }
   ctx.restore()
-  handles(ctx, wb, HANDLE * u, HANDLE_R * u * clamp(s), WHITE)
+  handles(ctx, wb, HANDLE * G.um, HANDLE_R * G.um * clamp(s), WHITE)
 }
 
 const smoothA = (x: number) => x * x * (3 - 2 * x)

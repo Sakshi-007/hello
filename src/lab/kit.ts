@@ -1046,7 +1046,7 @@ function cursorRingAt(ctx: Ctx, tagW: number, l: CursorLift, color: string) {
 
 /** A name tag's side padding, and the widest tldraw lets a tag get (editor.css .tl-nametag: border-box, 120 wide). */
 export const TAG_PAD = 6
-const TAG_MAX = 120
+export const TAG_MAX = 120
 
 /**
  * A name as tldraw's tag shows it (the context's font already set): whole if it fits in the tag, else cut with "…",

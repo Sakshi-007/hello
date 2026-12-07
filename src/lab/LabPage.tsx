@@ -96,6 +96,8 @@ function readParams() {
     tw: parseTweaks(q.get('tw')),
     /** Bare only: the frame's name, as typed (missing = the researched one, or tldraw's "Frame"). */
     fn: q.get('fn'),
+    /** Bare only: the three people's names, as typed in the tool (comma-separated; missing = the film's own). */
+    names: q.get('names')?.split(',') ?? null,
     /** 9:16's cursors on the phone interface, times their desktop size: 1 or 2 (Env.phoneCursor). */
     c: q.get('c') === '2' ? 2 : 1,
   }
@@ -160,7 +162,7 @@ export function LabPage() {
     return (
       <Bare
         dir={dir}
-        env={{ ...env, frame: initial.fn ?? undefined, variant: v, layers: initial.layers ?? undefined, tweaks: initial.tw ?? undefined }}
+        env={{ ...env, frame: initial.fn ?? undefined, names: initial.names ?? undefined, variant: v, layers: initial.layers ?? undefined, tweaks: initial.tw ?? undefined }}
         format={{ w: format.w * k, h: format.h * k }}
         phase={initial.t ?? 0.6}
         ready={ready}
