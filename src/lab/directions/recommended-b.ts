@@ -36,11 +36,11 @@ import {
  * Everything else is D's: the mark on black, the black-to-canvas cut, Mei's "Welcome to tldraw", the
  * zoom, three people, the close, 9 s.
  *
- * Her revision (8 Dec): the first B1 did too much (five moves and three clicks in under 3 s, two people
+ * Her revision (7 Dec, night): the first B1 did too much (five moves and three clicks in under 3 s, two people
  * at once, Mei coming in before their tile had landed); a viewer in a feed sees it once. Now: the grid
  * forms, slowly, then two moves, one person at a time, and nothing else moving while they do:
  *
- *   0.1 s  the grid forms out of the mark (her pick, 8 Dec, of three ways in): the mark grows to a tile's
+ *   0.1 s  the grid forms out of the mark (her pick, 7 Dec night, of three ways in): the mark grows to a tile's
  *          size and Select, Build on top and the hand slide out from behind it to three corners of the
  *          bento, one motion (a beat between tiles, as D's cascade). The fourth corner, top left, is empty.
  *   ~0.75  the left person (crew 0) comes in, takes the mark and drags it into the empty corner: it snaps
@@ -637,7 +637,7 @@ export function bentoOf(ctx: Ctx, W: number, H: number, env: Env) {
 export const recommendedB: Direction = {
   id: 'rec-b',
   title: 'Recommended B: the tiles moved in tldraw',
-  note: 'her brief (7 Dec) and revision (8 Dec): Recommended with the bento made in tldraw; the grid forms, then two moves, one at a time',
+  note: 'her brief (7 Dec) and revision (7 Dec, night): Recommended with the bento made in tldraw; the grid forms, then two moves, one at a time',
   idea: 'As Recommended (Option D), but the bento is made in tldraw: the grid comes out of the mark, one person drags the mark into the empty corner (their tile was under it), the other pulls their tile out from its corner into the canvas, with tldraw’s selection, handles and snap lines. Then Mei, the cut, the zoom and three people, as D.',
   variants: ['B1: the grid forms, then two moves'],
   frameName: true,
