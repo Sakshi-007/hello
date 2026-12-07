@@ -14,8 +14,12 @@ import type { FilmWords } from './words'
  *
  * Where things go, measured from the Figma at 1440 × 900 (a 1120 × 900 stage) and kept as rules:
  * - the film is 880 × 495 at 16:9, 120 in from each side (as in the editor), the same share of a smaller stage.
- * - the column (switch 32, 24, the film, 24, the pill 56, 32, the text 68) is centred top to bottom: 84 above it and
- *   85 below at 900 tall, so the switch is at y 84, the film at 140, the pill at 659 and the title at 747.
+ * - the film's size leaves room for the column (switch 32, 24, the film, 24, the pill 56, 32, the text 68) and 84.5
+ *   above and below it at 900 tall, the same share of a shorter stage, so the film is 880 × 495 at 900 tall.
+ * - the column itself starts 40 from the top, as the sticker sheet's switch and the art direction sheet do, so the
+ *   switch row stays put when you move between a film and a sheet. It was centred (the switch at 84); her ask (7 Dec):
+ *   "shift it to the top because there's a lot of empty space on the top", the film at its size. At 900 tall the
+ *   film is at 96, the pill at 615 and the title at 703, and a dropped film's stage line shows without scrolling.
  * - the switch's row keeps to the 16:9 film's edges whatever the size, so nothing moves sideways when
  *   you change size; the film sits in the middle of them (9:16 is 278 wide, at x 421).
  * - the film's box is as tall as the tallest size gets, so the pill and the text never move up or down either.
@@ -34,6 +38,8 @@ const SIZES = [
   { value: 'classic', label: '4:3' },
 ]
 
+/** From the stage's top to the switch: the sticker sheet's and the art direction's 40. */
+const TOP = 40
 const SWITCH_H = 32
 const GAP = 24
 /** From the pill to the title. */
@@ -112,8 +118,6 @@ export function Stage({
   const { w: cssW, h: cssH } = sizeOf(sizeId)
   const wideW = sizeOf('landscape').w
   const boxH = Math.max(...SIZES.map(({ value }) => sizeOf(value).h))
-  const groupH = FIXED_H + boxH
-  const top = Math.max(0, Math.floor((box.h - groupH) / 2))
   // Whole pixels, measured from the stage's own left, so the film is never drawn half a pixel off (blurred).
   const colLeft = Math.floor((box.w - wideW) / 2)
   const filmLeft = Math.floor((box.w - cssW) / 2) - colLeft
@@ -180,7 +184,7 @@ export function Stage({
 
   return (
     <div ref={wrapRef} className="relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-stage">
-      <div className="flex flex-col" style={{ width: wideW, marginLeft: colLeft, paddingTop: top, paddingBottom: top }}>
+      <div className="flex flex-col" style={{ width: wideW, marginLeft: colLeft, paddingTop: TOP, paddingBottom: TOP }}>
         <div className="flex items-center justify-between gap-4">
           <SegmentedControl as="radio" label="Preview size" options={SIZES} value={sizeId} onValueChange={onSize} />
           {logoSwitcher}

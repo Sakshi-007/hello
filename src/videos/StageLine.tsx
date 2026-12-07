@@ -8,7 +8,8 @@ import { PILL_W } from '../tool/Player'
  * Her pick, G, "a bracket over the way it went, with the tag" (307:2048; 7 Dec, after seeing G and L side by side on
  * the page, L at 8dedf25): a 1 px hairline from Idea to the stop, a 1 × 6 tick up from it at each stage reached,
  * tldraw's name tag on the last tick, the names 8 under the hairline. With "a ton of space" above it (her words, 7
- * Dec: it stuck to the text at the handoff's 8): 40.
+ * Dec: it stuck to the text at the handoff's 8): 40, then halved to 20 the same night ("this is a bit too much right
+ * now… half-ish"): still clear of the text, and closer than the pill is to the title (32), so it reads as the text's.
  *
  * Shared with the handoff's other option (307:2099): five stages, the same for every film; the line spans the pill's
  * 530, the points at 0, 132.5, 265, 397.5 and 530; names Regular 12 on 16 in the page's font, Idea left-aligned to
@@ -40,7 +41,7 @@ export function StageLine({ title, stoppedAt }: { title: string; stoppedAt: Stag
   const onStop = Math.max(0, end - 1)
 
   return (
-    <div className="relative mt-10" style={{ width: PILL_W, height: NAMES_Y + 16 }}>
+    <div className="relative mt-5" style={{ width: PILL_W, height: NAMES_Y + 16 }}>
       <p className="sr-only">
         {title} got as far as {stoppedAt}.
       </p>
