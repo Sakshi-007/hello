@@ -1,4 +1,4 @@
-import { hash, type Env } from '../lab/kit'
+import { hash, type Env, type SafeArea } from '../lab/kit'
 import { selectionBox } from '../lab/tl-shapes'
 import { filmOf } from './films'
 import { sizeForFrame } from './logo-size'
@@ -56,14 +56,63 @@ function envAt(scene: Scene, W: number, H: number): Env {
 }
 
 /**
- * The logo's handles (T7): tldraw's own selection (its blue box, white corner squares, at the film's interface scale)
- * round their logo where the film has it at the logo's slot. The preview draws them over the frame while the Logo
- * group is being edited; an export never does.
+ * What the preview draws over the frame while the logo is being edited (an export never does):
+ * - `handles` (T7): tldraw's own selection (its blue box, white corner squares, at the film's interface scale) round
+ *   their logo where the film has it at the logo's slot.
+ * - `grid` (T8), 0 to 1 as it fades: the safe area, while the Size slider is held. It's where the film keeps the
+ *   frame round the logo (making.ts layout: between the top bar and the toolbar, 86% of the width, clear of tldraw's
+ *   style panel), so a logo that stops growing has its frame against a line, and the grid shows why. Dashed edge,
+ *   thirds inside, ink at low opacity, in the film's interface scale (its round-6 drawing, Figma 146:1554).
  */
-export function drawLogoHandles(ctx: CanvasRenderingContext2D, W: number, H: number, scene: Scene) {
+export function drawLogoGuides(ctx: CanvasRenderingContext2D, W: number, H: number, scene: Scene, o: { handles: boolean; grid: number }) {
   const at = filmOf(scene.settings.film).direction.logoBox?.(ctx, W, H, envAt(scene, W, H))
   if (!at) return
   ctx.save()
-  selectionBox(ctx, at.box.x, at.box.y, at.box.w, at.box.h, at.ui)
+  if (o.grid > 0 && at.safe) safeGrid(ctx, at.safe, at.ui, o.grid)
+  if (o.handles) selectionBox(ctx, at.box.x, at.box.y, at.box.w, at.box.h, at.ui)
+  ctx.restore()
+}
+
+function safeGrid(ctx: CanvasRenderingContext2D, a: SafeArea, ui: number, alpha: number) {
+  const r = a.x + a.w
+  const b = a.y + a.h
+  const n = a.notch && a.notch.x < r && a.notch.y > a.y ? a.notch : null
+  // The outline, its corner cut round the style panel. Lines on the pixel grid, never under a pixel wide.
+  const lw = Math.max(1, Math.round(ui))
+  const px = (v: number) => Math.round(v) + (lw % 2) / 2
+  const outline = () => {
+    ctx.beginPath()
+    ctx.moveTo(px(a.x), px(a.y))
+    if (n) {
+      ctx.lineTo(px(n.x), px(a.y))
+      ctx.lineTo(px(n.x), px(n.y))
+      ctx.lineTo(px(r), px(n.y))
+    } else ctx.lineTo(px(r), px(a.y))
+    ctx.lineTo(px(r), px(b))
+    ctx.lineTo(px(a.x), px(b))
+    ctx.closePath()
+  }
+  ctx.save()
+  ctx.globalAlpha = alpha
+  ctx.lineWidth = lw
+  // Thirds, inside the outline only.
+  outline()
+  ctx.save()
+  ctx.clip()
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.14)'
+  ctx.beginPath()
+  for (const k of [1, 2]) {
+    ctx.moveTo(px(a.x + (a.w * k) / 3), a.y)
+    ctx.lineTo(px(a.x + (a.w * k) / 3), b)
+    ctx.moveTo(a.x, px(a.y + (a.h * k) / 3))
+    ctx.lineTo(r, px(a.y + (a.h * k) / 3))
+  }
+  ctx.stroke()
+  ctx.restore()
+  // The edge, dashed.
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.4)'
+  ctx.setLineDash([4 * lw, 4 * lw])
+  outline()
+  ctx.stroke()
   ctx.restore()
 }

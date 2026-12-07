@@ -180,7 +180,24 @@ export function logoOne(logo: NonNullable<Env['logo']>, w: number, h: number, co
     const c = makeCanvas(w, h)
     const x = ctx2d(c)
     x.imageSmoothingQuality = 'high'
-    x.drawImage(logo.image, 0, 0, w, h)
+    x.drawImage(oneFull(logo, color), 0, 0, w, h)
+    return c
+  })
+}
+
+/**
+ * The logo in one colour at its own size (the rule in logoOne), made once per colour; every size is this, scaled.
+ * Its white is made clear BEFORE it's scaled (T8): scaled first, the soft edge where ink meets a white part turned
+ * grey, and grey counts as ink, so it drew solid and the letters came out a pixel bolder round their white counters
+ * (a PNG on a white box keeps its counters white). A logo with no white part looks the same either way.
+ */
+function oneFull(logo: NonNullable<Env['logo']>, color: string): HTMLCanvasElement {
+  return memo(`oneFull:${idOf(logo)}:${color}`, () => {
+    const w = logo.image.width
+    const h = logo.image.height
+    const c = makeCanvas(w, h)
+    const x = ctx2d(c)
+    x.drawImage(logo.image, 0, 0)
     try {
       const d = x.getImageData(0, 0, w, h)
       const px = d.data

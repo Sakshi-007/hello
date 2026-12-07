@@ -316,6 +316,37 @@ Each group is built with its interaction: its control, the films reading it, and
 - While Size is dragged, the knob grows a halo and the safe-area grid shows on the canvas, clamped per ratio.
 - A PNG on a solid box gets its background removed (`prepareLogo` only detects it today). Her method: edge flood
   fill, near-white to clear, the rest to black (grey for colour). The amber note under the file field.
+- **Done (Mon 7 Dec):**
+  - Her answer first: play wins, as everywhere (question 8 below; remind her to confirm once all is built).
+  - `removeBackground` in `lib/logo.ts`, only for a PNG whose edge is mostly opaque near-white (a box): a flood from
+    the edges through near-white (darkest channel 225 or more) turns clear; the white it doesn't reach (counters,
+    white letters on a badge) stays, as her note says. The soft rim where ink meets white (the flood's or a
+    counter's, 2 px at 2048) is unmixed from the white against the ink next to it, so edges stay smooth and Google's
+    blue keeps a whole edge. Then the usual trim, so the logo is sized by its ink, not its box. Not removed: a
+    coloured box (her method is near-white only), a transparent PNG, any SVG, or a flood that would leave next to
+    nothing. `PreparedLogo.backgroundRemoved` shows the amber note (Figma 188:1509, already in the kit).
+  - The ink keeps its colours in the prepared logo: every film already draws logos in one colour (`logoOne`), which
+    is "the rest to black". **"Grey for multi-colour" is not built:** the films make every logo, SVG or PNG, one
+    black today; greys would change Google's look in both films. Asked her.
+  - Found on the way, fixed in `logoOne` (`split-pull.ts`): it scaled the logo first and made white clear after, so
+    where ink meets a white part the scaled grey drew as solid ink: a PNG's Google came out a pixel bolder round its
+    counters than the SVG's. Now the white is made clear once at the logo's own size (`oneFull`), then scaled. Of
+    the 18 samples, 16 are pixel-identical before and after; Baidu's white "du" and Endless's white ring keep their
+    shape better. Each size is now a plain scaled copy, no pixel pass.
+  - The file chip's thumbnail is drawn with `logoOne` in black, as the Figma's "made black" (a white logo shows too).
+  - The safe-area grid: `layout()` returns `safe`, where the films keep the frame (between the top bar with the
+    frame's name and the toolbar's tray, 86% of the width, the style panel's corner cut out), handed out by
+    `Direction.logoBox`. `drawLogoGuides` (`lib/render.ts`) draws it dashed with thirds, ink at 40% and 14%, in the
+    film's interface scale, under the logo's handles. It shows only while Size is held on the logo's slot, fading
+    in and out over 150 ms (the halo's own transition). A logo that stops growing has its frame against its edge.
+  - The halo: the slider takes `held` from the editor (`data-held` → the knob's 6 px ring), so it shows whether the
+    knob or the track was pressed, and goes the moment play is pressed mid-drag. Without `held` it's the old
+    `:active` halo. The editor's `held` ends on release or play; `sizing` (quick frames) still settles 250 ms later.
+  - Checked (job tmp t8/): 11 samples drawn onto white, light grey and blue boxes and as transparent PNGs (ink
+    shape vs the original 0.96 to 0.997, proportions kept, the blue box and transparent PNGs untouched, 15 to 60 ms
+    each); edges over dark grey, no halo; Google from PNG and SVG at the same weight; both films at all four ratios
+    held (grid at 7.8 s and 2.5 s); Space mid-drag plays, hides grid and halo, the drag carries on; arrow keys held
+    show it, let go hides it; slider still 0 long tasks while dragging; no console errors; typecheck and build pass.
 
 **T9 + T10 · Frame name, sticker style, "Build on top" text (M)** · 188:1143, 188:1559, 188:1211, 188:1860
 - **Frame name, not "Tagline"** (her answer): the name on the frame in the film. Offer her 2 or 3 plainer words to
@@ -375,3 +406,7 @@ the film pauses it, hover play on Home, Rename and Delete, Undo: ask her whether
 6. ~~**Before T10:** may `stickers` (Aluminium and Foil) be merged into main?~~ **Done** (af12feb).
 7. **Before T11:** where does an extra sticker appear in each film? And should the picker hide stickers
    the film already uses? (Still open in the Figma.)
+8. ~~**Before T8:** what happens if play is pressed mid-resize?~~ **Answered (for now):** play wins, as
+   everywhere: the size stays where the knob is, the grid and halo go, the film plays on. **Remind her once
+   everything is built** to confirm it: she finds "play, the grid stays until you let go" interesting too, but
+   not worth its complexity now.

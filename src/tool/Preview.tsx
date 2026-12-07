@@ -1,7 +1,7 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import { filmOf, filmSeconds } from '../lib/films'
 import type { Ratio } from '../lib/logo-size'
-import { drawLogoHandles, renderFrame, type Scene } from '../lib/render'
+import { drawLogoGuides, renderFrame, type Scene } from '../lib/render'
 import { slotOf } from '../lib/slots'
 import { getFormat } from '../lib/types'
 import { SegmentedControl } from './designme'
@@ -53,6 +53,14 @@ export interface PreviewHandle {
 /** Dev only: `?t=2.2` opens the film paused at 2.2 s, to set beside the Figma's still (Option D at 2.2 s). */
 const START_AT = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('t')) || null : null
 
+/** The safe-area grid's fade, in seconds: as long as the knob's halo takes to grow or shrink (Tailwind's 150 ms). */
+const GRID_FADE = 0.15
+/** Eased out, as the halo's transition is (ease, close enough at this length). */
+const easeGrid = (g: number) => 1 - (1 - g) * (1 - g)
+/** Paused on the logo's slot while the logo is being edited: where its handles (and the grid) belong. */
+const onSlot = (l: { handlesAt: number | null; playing: boolean; time: number }) =>
+  l.handlesAt !== null && !l.playing && Math.abs(l.time - l.handlesAt) < 1e-3
+
 export function Preview({
   scene,
   previewFormat,
@@ -61,6 +69,7 @@ export function Preview({
   onDropFile,
   handle,
   editing = null,
+  sizing = false,
   onPlay,
 }: {
   scene: Scene
@@ -77,6 +86,9 @@ export function Preview({
    * handles show on the film as long as it's paused on the logo's slot: scrubbing away or playing hides them.
    */
   editing?: string | null
+  /** The logo's Size slider is held (T8): the safe-area grid shows with the handles. It fades in and out over GRID_FADE;
+   * play hides it (the editor lets go of it), and it fades out over the film as it plays on. */
+  sizing?: boolean
   /** Play was pressed (the button or Space): the editor hides every handle, and the film plays on from where it is. */
   onPlay?: () => void
 }) {
@@ -93,9 +105,10 @@ export function Preview({
   const [dragOver, setDragOver] = useState(false)
 
   // Latest values for the animation loop without restarting it.
-  const live = useRef({ scene, format, seconds, time: START_AT ?? 0, playing: START_AT === null, frozen, scrubbing: false, handlesAt: null as number | null })
+  const live = useRef({ scene, format, seconds, time: START_AT ?? 0, playing: START_AT === null, frozen, scrubbing: false, handlesAt: null as number | null, sizing, grid: 0 })
   live.current.scene = scene
   live.current.handlesAt = editing === 'logo' ? (slotOf(scene.settings.film, 'logo')?.at ?? null) : null
+  live.current.sizing = sizing
   live.current.format = format
   live.current.seconds = seconds
   live.current.playing = playing
@@ -156,7 +169,7 @@ export function Preview({
   const draw = () => {
     const canvas = canvasRef.current
     if (!canvas || !cssW || !cssH) return
-    const { scene, format, time, seconds, playing, handlesAt } = live.current
+    const { scene, format, time, seconds, grid } = live.current
     // Drawn at display size, as the lab does (never bigger than the export): the films size
     // everything from the frame's short side, so this is the exported frame, smaller.
     const dpr = Math.min(2, window.devicePixelRatio || 1)
@@ -169,7 +182,8 @@ export function Preview({
     const ctx = canvas.getContext('2d')!
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     renderFrame(ctx, pw, ph, time / seconds, scene)
-    if (handlesAt !== null && !playing && Math.abs(time - handlesAt) < 1e-3) drawLogoHandles(ctx, pw, ph, scene)
+    const handles = onSlot(live.current)
+    if (handles || grid > 0) drawLogoGuides(ctx, pw, ph, scene, { handles, grid: easeGrid(grid) })
     // The track fills every frame, not only when the time's tenth changes, so it moves smoothly.
     if (playedRef.current) playedRef.current.style.transform = `scaleX(${time / seconds})`
   }
@@ -188,6 +202,10 @@ export function Preview({
       if (live.current.playing && !live.current.scrubbing) {
         live.current.time = (live.current.time + dt) % live.current.seconds
       }
+      // The grid: in while Size is held on the logo's slot, out otherwise (and once out, it stays out until held again).
+      const gridTo = live.current.sizing && onSlot(live.current) ? 1 : 0
+      const g = live.current.grid
+      live.current.grid = gridTo > g ? Math.min(1, g + dt / GRID_FADE) : Math.max(0, g - dt / GRID_FADE)
       draw()
       const tenth = Math.floor(live.current.time * 10)
       if (tenth !== lastReported) {

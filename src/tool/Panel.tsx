@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Slider } from '@/components/ui/slider'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { logoOne } from '../lab/directions/split-pull'
 import { FILMS } from '../lib/films'
 import { ACCEPTED_TYPES, opticalShift, type PreparedLogo } from '../lib/logo'
 import { LOGO_SIZE_STEP, sizeRange, type Ratio } from '../lib/logo-size'
 import type { Scene } from '../lib/render'
 import { FilmLoop } from './FilmLoop'
-import { ChevronUp, Download, Reset, Star, Upload } from './icons'
+import { Alert as AlertIcon, ChevronUp, Download, Reset, Star, Upload } from './icons'
 
 /**
  * The editor's panel ("Final final handoff", 188:2143): 320 wide, docked to the right, full height. Style, then the
@@ -176,6 +178,7 @@ export function Panel({
   logoSize,
   onLogoSize,
   onLogoSizeHeld,
+  logoSizeHeld,
   logoChanged,
   onLogoReset,
   frameName,
@@ -198,6 +201,8 @@ export function Panel({
   onLogoSize: (size: number) => void
   /** The Size slider is held (dragged, or an arrow key held down) or let go: the films draw quick frames meanwhile. */
   onLogoSizeHeld: (held: boolean) => void
+  /** It's held now: its knob wears the halo. False as soon as it's let go, or when play is pressed mid-drag. */
+  logoSizeHeld: boolean
   /** The shown ratio's Size differs from where it starts: Reset sets back only that one. */
   logoChanged: boolean
   onLogoReset: () => void
@@ -243,9 +248,16 @@ export function Panel({
                   Replace
                 </Button>
               </div>
+              {/* A PNG on a white box had its box taken away (T8): the Figma's amber note (188:1509). */}
+              {logo?.backgroundRemoved && !logoError && (
+                <Alert>
+                  <AlertIcon />
+                  <AlertDescription>We removed the background. Check the edges look clean.</AlertDescription>
+                </Alert>
+              )}
               {logoError && <p className="text-xs text-destructive">{logoError}</p>}
             </div>
-            <SizeRow ratio={sizeRatio} size={logoSize} onSize={onLogoSize} onHeld={onLogoSizeHeld} disabled={!logo} />
+            <SizeRow ratio={sizeRatio} size={logoSize} onSize={onLogoSize} onHeld={onLogoSizeHeld} held={logoSizeHeld} disabled={!logo} />
           </Group>
           <Group
             onEdit={onEdit}
@@ -291,12 +303,14 @@ function SizeRow({
   size,
   onSize,
   onHeld,
+  held,
   disabled,
 }: {
   ratio: Ratio
   size: number
   onSize: (size: number) => void
   onHeld: (held: boolean) => void
+  held: boolean
   disabled: boolean
 }) {
   const { min, max } = sizeRange(ratio)
@@ -315,6 +329,7 @@ function SizeRow({
         onKeyDown={(e) => MOVE_KEYS.test(e.key) && onHeld(true)}
         onKeyUp={() => onHeld(false)}
         onBlur={() => onHeld(false)}
+        held={held}
         disabled={disabled}
         aria-label={`Logo size, ${ratio}`}
         aria-valuetext={`${Math.round(size * 100)}%`}
@@ -324,7 +339,8 @@ function SizeRow({
   )
 }
 
-/** The logo, small, in the file chip's white box (40 × 28, the Figma's panel 7). */
+/** The logo, small, in the file chip's white box (40 × 28, the Figma's panel 7), made black as the films draw it
+ * (T8, the Figma's "Their logo (made black)"): a white logo shows too, and a removed box is seen to be gone. */
 function LogoThumb({ logo }: { logo: PreparedLogo }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
@@ -340,7 +356,7 @@ function LogoThumb({ logo }: { logo: PreparedLogo }) {
     const k = Math.min(w / logo.width, h / logo.height)
     const lw = logo.width * k
     const lh = logo.height * k
-    ctx.drawImage(logo.image, (w - lw) / 2, (h - lh) / 2 + opticalShift(logo, lh), lw, lh)
+    ctx.drawImage(logoOne(logo, lw * dpr, lh * dpr, '#000000'), (w - lw) / 2, (h - lh) / 2 + opticalShift(logo, lh), lw, lh)
   }, [logo])
   return <canvas ref={ref} className="h-5 w-[34px]" />
 }

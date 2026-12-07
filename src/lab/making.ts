@@ -1,4 +1,4 @@
-import { clamp, cursor, lerp, STYLE_PANEL_H, STYLE_PANEL_W, toolCentre, TOOL, uiScale, type Box, type Ctx, type Env } from './kit'
+import { clamp, cursor, lerp, STYLE_PANEL_H, STYLE_PANEL_W, toolCentre, TOOL, uiScale, type Box, type Ctx, type Env, type SafeArea } from './kit'
 import { aim, at, drift, minJerk, press, type AimOptions, type Move, type P } from './hand'
 import { tldrawUse } from './brands'
 import { opticalShift } from '../lib/logo'
@@ -110,6 +110,10 @@ export type Layout = {
    * lib/logo.ts opticalOf). Wherever the films centre the logo, they centre this. */
   mid: P
   frame: Box
+  /** Where the frame may be (T8): between the top bar (and the frame's name) and the toolbar's tray, 86% of the
+   * screen's width; on the films that show tldraw's style panel, its corner is cut out (right of `notch.x` and above
+   * `notch.y`). The logo's Size stops growing where its frame would leave it. The editor draws it while Size is held. */
+  safe: SafeArea
   name: string
   /** "Welcome to tldraw" once it's stuck: its centre (x, y), its size w x h upright at the canvas zoom,
    * how far it reaches from its centre once tilted (hx, hy), and its box with the tilt (bw x bh). */
@@ -262,7 +266,10 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
   const watch: P = [W / 2 + lw * 0.28, logo.y - 42 * S]
   const dockBottom = H - 8 * ud
 
-  return { W, H, u, m, land, uf, ud, dockBottom, S, z, lw, lh, logo, mid, frame, name, sticker: { x: sx, y: sy, w: sw, h: sh, hx, hy, bh }, rests: { frame: made, sticker: stuck, watch }, tag, welcome: st, google }
+  // Where the frame may be: what frameFor and the Size limits above keep it inside.
+  const safe: SafeArea = { x: W * 0.07, y: topUI + 30 * u, w: W * 0.86, h: floor - topUI - 30 * u, notch: o.panel ? { x: px, y: pBottom } : undefined }
+
+  return { W, H, u, m, land, uf, ud, dockBottom, S, z, lw, lh, logo, mid, frame, safe, name, sticker: { x: sx, y: sy, w: sw, h: sh, hx, hy, bh }, rests: { frame: made, sticker: stuck, watch }, tag, welcome: st, google }
 }
 
 /* ---------------------------------------------------------------- the people and their beats */

@@ -89,7 +89,15 @@ export interface Direction {
    * Where their logo is on the screen W x H at its slot (lib/slots.ts), and tldraw's interface scale there: the
    * tool draws the logo's handles on it while its Size is being changed (T7). Films without one show none.
    */
-  logoBox?: (ctx: Ctx, W: number, H: number, env: Env) => { box: Box; ui: number } | null
+  logoBox?: (ctx: Ctx, W: number, H: number, env: Env) => { box: Box; ui: number; safe?: SafeArea } | null
+}
+
+/**
+ * Where a film keeps its frame round the logo, on the screen (T8): the tool shows it, as a grid, while the logo's
+ * Size is held. `notch` is a corner taken out of its top right (tldraw's style panel): right of x, above y.
+ */
+export interface SafeArea extends Box {
+  notch?: { x: number; y: number }
 }
 
 /** How long a variant's loop is, in seconds. */

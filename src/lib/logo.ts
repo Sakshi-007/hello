@@ -15,8 +15,10 @@ export interface PreparedLogo {
   brandColors: string[]
   /** A sample of visible pixel colours, used for contrast checks. */
   samples: RGB[]
-  /** True when the image has no transparent pixels (e.g. a logo on a white box). */
+  /** True when the file had no transparent pixels (e.g. a logo on a white box). */
   isOpaque: boolean
+  /** A PNG on a white box whose box was taken away (T8, removeBackground): the editor asks to check its edges. */
+  backgroundRemoved: boolean
   /** Where the eye puts its middle, from the top, as a share of its height (0.5 = its box's; see opticalOf). */
   optical: number
 }
@@ -98,17 +100,21 @@ export async function prepareLogo(blob: Blob): Promise<PreparedLogo> {
   const fctx = full.getContext('2d', { willReadFrequently: true })!
   fctx.drawImage(img, 0, 0, full.width, full.height)
 
+  const pixels = fctx.getImageData(0, 0, full.width, full.height)
+  const { data, width, height } = pixels
+  const wasOpaque = isOpaqueImage(data)
+  // A PNG on a white box: the box goes (T8). An SVG is drawn on nothing, so it never has one.
+  const backgroundRemoved = !svg && removeBackground(pixels)
+  if (backgroundRemoved) fctx.putImageData(pixels, 0, 0)
+
   // Trim transparent padding so every logo is measured by its visible ink.
-  const { data, width, height } = fctx.getImageData(0, 0, full.width, full.height)
   let minX = width
   let minY = height
   let maxX = -1
   let maxY = -1
-  let opaque = true
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const a = data[(y * width + x) * 4 + 3]
-      if (a < 250) opaque = false
       if (a > 8) {
         if (x < minX) minX = x
         if (x > maxX) maxX = x
@@ -133,9 +139,148 @@ export async function prepareLogo(blob: Blob): Promise<PreparedLogo> {
     averageColor,
     brandColors,
     samples,
-    isOpaque: opaque,
+    isOpaque: wasOpaque,
+    backgroundRemoved,
     optical: opticalOf(trimmed),
   }
+}
+
+function isOpaqueImage(data: Uint8ClampedArray): boolean {
+  for (let i = 3; i < data.length; i += 4) if (data[i] < 250) return false
+  return true
+}
+
+/* ---------------------------------------------------------------- background removal */
+
+/** A pixel this light (its darkest channel) or lighter is white: none of it is ink. */
+const WHITE_AT = 245
+/** The flood from the edges goes through pixels at least this light: the box, and the soft rim of the ink round it. */
+const FLOOD_AT = 225
+/** How far past the flood the rim's pixels are unmixed from the white (at up to 2048 px across). */
+const RIM = 2
+
+/**
+ * A PNG on a white box loses its box (T8, her method, 7 Dec): a pixel pass that floods in from the image's edges
+ * through near-white, so the white counters inside letters (not reached from the edges) survive. What the flood
+ * reaches turns clear; the soft rim where ink meets white (the flood's, or a counter's) is unmixed from the white,
+ * so edges stay smooth, not haloed, and the letters keep their weight.
+ * The ink keeps its colours: the films draw every logo in one colour anyway (logoOne: black, or white on black).
+ *
+ * Only a box: most of the edge is opaque near-white, and almost none of it is anything else. A logo on a coloured
+ * box is left as it is, and so is a transparent PNG (its edges are clear). If the flood would leave next to nothing
+ * (a white logo that fills its file), nothing is removed. Changes `img` in place; true when it did.
+ */
+function removeBackground(img: ImageData): boolean {
+  const { data, width: W, height: H } = img
+  const lightest = (i: number) => Math.min(data[i], data[i + 1], data[i + 2])
+  const clear = (i: number) => data[i + 3] < 8
+
+  // The edge: white enough of it, and little else that isn't clear.
+  let white = 0
+  let other = 0
+  let edge = 0
+  const look = (x: number, y: number) => {
+    const i = (y * W + x) * 4
+    edge++
+    if (clear(i)) return
+    if (data[i + 3] >= 250 && lightest(i) >= FLOOD_AT) white++
+    else other++
+  }
+  for (let x = 0; x < W; x++) {
+    look(x, 0)
+    if (H > 1) look(x, H - 1)
+  }
+  for (let y = 1; y < H - 1; y++) {
+    look(0, y)
+    if (W > 1) look(W - 1, y)
+  }
+  if (white < edge * 0.5 || other > edge * 0.1) return false
+
+  // The flood, from every edge pixel it can go through, to its four neighbours.
+  const N = W * H
+  const flooded = new Uint8Array(N)
+  const queue = new Int32Array(N)
+  let head = 0
+  let tail = 0
+  const through = (p: number) => {
+    const i = p * 4
+    return clear(i) || lightest(i) >= FLOOD_AT
+  }
+  const push = (p: number) => {
+    if (flooded[p] || !through(p)) return
+    flooded[p] = 1
+    queue[tail++] = p
+  }
+  for (let x = 0; x < W; x++) {
+    push(x)
+    push((H - 1) * W + x)
+  }
+  for (let y = 0; y < H; y++) {
+    push(y * W)
+    push(y * W + W - 1)
+  }
+  while (head < tail) {
+    const p = queue[head++]
+    const x = p % W
+    if (x > 0) push(p - 1)
+    if (x < W - 1) push(p + 1)
+    if (p >= W) push(p - W)
+    if (p < N - W) push(p + W)
+  }
+
+  // The white the flood didn't reach (counters, white letters on a badge): it stays, opaque. But the soft rim where
+  // ink meets it is unmixed too, or the films (which draw white as clear) would draw that rim solid, and the letters
+  // a pixel bolder than the same logo as an SVG.
+  const inside = new Uint8Array(N)
+  for (let p = 0; p < N; p++) if (!flooded[p] && data[p * 4 + 3] >= 250 && lightest(p * 4) >= WHITE_AT) inside[p] = 1
+
+  // The rim: the pixels within RIM of the flood or of that white (it scales with the image: RIM at 2048 across).
+  const rim = Math.max(1, Math.round((RIM * Math.max(W, H)) / 2048))
+  const near = new Uint8Array(N)
+  for (let p = 0; p < N; p++) near[p] = flooded[p] | inside[p]
+  for (let pass = 0; pass < rim; pass++) {
+    const was = near.slice()
+    for (let p = 0; p < N; p++) {
+      if (was[p]) continue
+      const x = p % W
+      if ((x > 0 && was[p - 1]) || (x < W - 1 && was[p + 1]) || (p >= W && was[p - W]) || (p < N - W && was[p + W])) near[p] = 1
+    }
+  }
+
+  // Next to nothing left: it wasn't a box round a logo.
+  let left = 0
+  for (let p = 0; p < N; p++) if (!flooded[p] && !clear(p * 4)) left++
+  if (left < N * 0.002) return false
+
+  // Unmix: a pixel the flood reached, or on its rim, was ink laid over white. Its share of ink is how far it is from
+  // white, out of how far the ink next to it is (the darkest pixel the flood didn't reach, close by: so Google's
+  // blue keeps a whole edge, not a lighter one); its colour is the ink's, with the white taken out.
+  const R = rim + 1
+  const inkNear = (p: number) => {
+    const x0 = p % W
+    const y0 = (p - x0) / W
+    let m = 255
+    for (let y = Math.max(0, y0 - R); y <= Math.min(H - 1, y0 + R); y++)
+      for (let x = Math.max(0, x0 - R); x <= Math.min(W - 1, x0 + R); x++) {
+        const q = y * W + x
+        if (!flooded[q] && !clear(q * 4)) m = Math.min(m, lightest(q * 4))
+      }
+    return m >= WHITE_AT ? 0 : m
+  }
+  for (let p = 0; p < N; p++) {
+    if (!near[p] || inside[p]) continue
+    const i = p * 4
+    if (clear(i)) continue
+    const L = lightest(i)
+    const a = L >= WHITE_AT ? 0 : Math.min(1, (WHITE_AT - L) / (WHITE_AT - inkNear(p)))
+    if (a <= 0) {
+      data[i + 3] = 0
+      continue
+    }
+    for (let c = 0; c < 3; c++) data[i + c] = Math.min(255, Math.max(0, Math.round((data[i + c] - (1 - a) * 255) / a)))
+    data[i + 3] = Math.round(data[i + 3] * a)
+  }
+  return true
 }
 
 /* ---------------------------------------------------------------- optical centring */

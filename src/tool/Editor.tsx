@@ -42,11 +42,15 @@ export function Editor() {
   const [, setSaveState] = useState<SaveState>('saved')
   // The Size slider is held: the films draw quick frames (Scene.draft) and nothing is saved until it's let go. Let go,
   // they bake exactly once the knob's ring has shrunk back (SETTLE_MS), so that bake's pause lands while nothing moves.
+  // `held` is the hold itself (T8): the knob's halo and the safe-area grid, gone the moment it's let go, or when play
+  // is pressed mid-drag (her pick, 7 Dec: play wins, as everywhere; to confirm with her once all is built).
   const [sizing, setSizing] = useState(false)
+  const [held, setHeld] = useState(false)
   const letGo = useRef(0)
-  const holdSize = useCallback((held: boolean) => {
+  const holdSize = useCallback((on: boolean) => {
     clearTimeout(letGo.current)
-    if (held) setSizing(true)
+    setHeld(on)
+    if (on) setSizing(true)
     else letGo.current = window.setTimeout(() => setSizing(false), SETTLE_MS)
   }, [])
   useEffect(() => () => clearTimeout(letGo.current), [])
@@ -207,7 +211,11 @@ export function Editor() {
             onDropFile={handleFile}
             handle={preview}
             editing={editing}
-            onPlay={() => setEditing(null)}
+            sizing={held}
+            onPlay={() => {
+              setEditing(null)
+              if (held) holdSize(false)
+            }}
           />
           <Panel
             onFilm={(id) => update('film', id)}
@@ -219,6 +227,7 @@ export function Editor() {
             logoSize={sizeOf(settings.logoSizes, ratio)}
             onLogoSize={(v) => update('logoSizes', withSize(settings.logoSizes, ratio, v))}
             onLogoSizeHeld={holdSize}
+            logoSizeHeld={held}
             logoChanged={sizeChanged(settings.logoSizes, ratio)}
             onLogoReset={() => update('logoSizes', withSize(settings.logoSizes, ratio, LOGO_SIZE[ratio].start))}
             frameName={settings.frameName}
