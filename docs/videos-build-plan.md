@@ -225,8 +225,9 @@ Hers to decide (V7):
 
 Her answers (V7, 7 Dec night):
 - **No click sound on the page** (not worth its first-press freeze): `useClickSound` and `listenForSpace` come off the Videos
-  page, so the first-click freeze goes with it. `src/tool/click-sound.ts`, the tuner and `public/sounds/uisfx/` are
-  main's and stay; nothing uses them now. Removing them is inkwell's tidy-up, on her word.
+  page, so the first-click freeze goes with it. Then, her word: the code and files go too (`click-sound.ts`,
+  `ClickTuner.tsx`, the parked `TuneStart.tsx`, `public/sounds/uisfx/`); nothing else used them. They reach main
+  with the next merge of `stickers` into it.
 - **iPads keep the full page**, no desktop-only message. The rail's hover only plays a card's preview and lifts it;
   a tap picks, so touch loses nothing.
 - **Stickers drag by touch** ("they should be able to"). The drag was pointer events already, but the browser took a
