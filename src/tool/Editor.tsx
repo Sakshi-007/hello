@@ -311,8 +311,6 @@ export function Editor() {
             onFrameName={(v) => update('frameName', v)}
             stickerStyle={settings.stickerStyle}
             onStickerStyle={(v) => update('stickerStyle', v)}
-            stickerText={settings.stickerText}
-            onStickerText={(v) => update('stickerText', v)}
             scene={scene}
             cursorNames={settings.cursorNames}
             cursorCrew={ownCrew}

@@ -40,6 +40,7 @@ decisions and she wants them done):
 | N9a | Stickers: one list of slots and shelves, Recommended's rows in the panel, Pop + Press | M–L |
 | N9b | Stickers: Calm's extra sticker, its place, Size and Angle | M |
 | N9c | Stickers on the film: badges, the docked shelf, the + spot | M |
+| N21 | Export: one dialog, the video playing in it, a Download per size (the export handoff) | M–L |
 | N14 | More sizes: a "+" beside the ratio switch | M–L |
 | N10 | Home and New video, and the first run | M–L |
 | N13 | If there's time: Undo (ask her first) | S |
@@ -374,6 +375,16 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
   `cubic-bezier(.2,.8,.3,1)`. None picked: the old one shrinks to 0.8× and fades, 140 ms. Reduced motion: a 120 ms
   cross-fade.
 - Done when: side by side with 347:1174 and 347:1299 at 1440 × 900; Pop + Press frame by frame against 353:1182.
+- **Step 1 built** (Mon 7 Dec, night, `4b50676`): `src/lib/sticker-slots.ts` (slots, shelves, `pickOf`), Settings
+  `stickerPicks`, Env `stickerPicks` / `stickerSwaps` / `stickerDim` / `reduceMotion`; Option D's tiles draw the pick
+  (`slotSticker`: same area as the start, at most 164/204 of the tile), Pop + Press (`popPress`, `POP_MS`) and the dim
+  (`dimOthers`, only paused, s = 0) are in the film, waiting on the stage to set them. The Sticker text field is gone.
+  **Next:** the panel's rows (Figma read: "In the grid" label; rows 36 thumb on the tile colour, grey tile with a 1 px
+  #ebebeb border, 26 sticker, 13 px name = the pick's name, 16 chevron, gap 12, 6 above and below; open: shelf tiles
+  90 × 64, gap 8, corners 4, pictures 74 × 48 on the tile's colour, words 78 × 52 on #f2f2f2 with a "Pick one · 6 to
+  pick from" row above (only W2 draws it), the pick a 2 px #0a0a0a border; 2 below a picture shelf). Open row state
+  in Editor (`openSticker`), to Panel and Preview; opening a row = onEdit('stickers'); Esc and Reset close it. Preview:
+  dim v over 200 ms while a row is open and paused on the slot; a pick → `stickerSwaps` for 460 ms; reduced motion.
 
 **N9b · Calm's extra sticker: its place, Size and Angle (M)** · 348:1168, 353:1206, 348:1279
 - Calm's one slot (6.75 s): None (the start) · SDK · Ink · Drawn and selected · Handles · Bound by an arrow (she
@@ -411,6 +422,25 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
   click on the film only closes it, as a click out of the frame's name does (N7); the next click plays.
 - Reduced motion: the dock and badges just appear.
 - Done when: side by side with 347:1363, 348:1279 and 353:1169 at 1440 × 900.
+
+**N21 · Export: one dialog, the video playing, a Download per size (M–L)** · 382:1164
+- **The handoff came** (Mon 7 Dec, night; she asked to add it to the list): Figma section **"Export dialog · final
+  handoff (for inkwell)"**, the same notes as text in sakshi-assets `hello/tool-polish-options/final-handoff-export-dialog.md`
+  (sakshi-assets `757e60c`). **Build from it only:** `359:1164` (four ways) and `374:1164` (round 2) hold the options
+  not picked. Her picks: P3 (the player pill) and R2 (an icon Download per row). Read each frame with
+  `get_design_context` first: the flow `382:1176`, `382:1418`, `382:1648` (dialogs `382:1357`, `382:1599`,
+  `382:1829`); the parts `383:1165` (player), `383:1228` (Download, seven states), `383:1329` (the panel's Export).
+- What: the panel's Export opens one dialog at once (no sheet of ticks): 560 × 521, the video playing live in a
+  528 × 297 preview with the P3 pill (pause, "2.0 / 9.0 s", a 160 slider, "30 fps"), then all four sizes as rows (a
+  radio group, "Size on screen"), each with its own 28 square Download. Nothing is made until a Download is pressed,
+  one size at a time (a second waits); made, it downloads and its row keeps a tick and the file size ("Download
+  again" saves the same file). Error: "Couldn't make it", Try again.
+- Goes: `ExportSheet.tsx`'s ticks, chevron and "Export 3 videos" (`EXPORT_SIZES` stays); `ExportProgress.tsx`'s
+  titles, Cancel/Done and footnote; check what reads `Settings.formats` before taking it out.
+- Not designed (first takes, show her): where the Export button's two dimmed reasons go (no logo; a browser that
+  can't make videos); the dialog opening and closing, the ring arriving, the tick taking its place (reduced motion:
+  they just appear).
+- Done when: side by side with the three flow frames and every state in Row 2 at 1440 × 900.
 
 **N10 · Home and New video, and the first run (M–L)** · 202:1164 to 238:1164
 - Her call (Mon 7 Dec, night): inkwell builds them, at the end, once the editor is done.

@@ -41,9 +41,9 @@ export function envFor(scene: Scene, variant: number): Env {
     photo: null,
     // Empty = what the customer is known to use tldraw for (a sample), else tldraw's own "Frame".
     frame: frame || undefined,
-    // Sticker style and text (T10): every sticker of peel's in both films, and Recommended's "Build on top".
+    // Sticker style (T10): every sticker of peel's in both films; and the stickers picked for the slots (N9a).
     stickers: stickerStyleOf(scene.settings.stickerStyle).material,
-    stickerText: scene.settings.stickerText.trim() || undefined,
+    stickerPicks: scene.settings.stickerPicks,
     // Cursors (N3): the names typed; an empty one, the film's own.
     names: scene.settings.cursorNames,
     // and the colours picked (N4), from their ids; an empty one, the film's own.

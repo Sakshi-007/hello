@@ -1,4 +1,5 @@
 import type { LogoSizes } from './logo-size'
+import type { StickerPicks } from './sticker-slots'
 import type { StickerStyle } from './sticker-style'
 
 /** A film's usual loop; one can be longer (films.ts filmSeconds). */
@@ -20,8 +21,10 @@ export interface Settings {
   logoSizes: LogoSizes
   /** What every sticker in both films is made of (sticker-style.ts). */
   stickerStyle: StickerStyle
-  /** The words on Recommended's "Build on top" sticker, as typed. Empty = "Build on top". */
-  stickerText: string
+  /** The stickers picked for the slots that can change (N9a, sticker-slots.ts): slot id → shelf item id. A slot not in
+   * it shows its start. (Until N9a, Recommended's "Build on top" took typed words, `stickerText`: gone, words come only
+   * as ready-made stickers now.) */
+  stickerPicks: StickerPicks
   /** The three cursors' names, as typed (N3), in the crew's order (split.ts crew). An empty one is the film's own. */
   cursorNames: string[]
   /** The three cursors' colours, as picked (N4): ids from the seven (notes.ts CURSOR_COLOURS), in the crew's order. An
@@ -73,7 +76,7 @@ export const DEFAULT_SETTINGS: Settings = {
   frameName: '',
   logoSizes: {},
   stickerStyle: 'digital',
-  stickerText: '',
+  stickerPicks: {},
   cursorNames: ['', '', ''],
   cursorColours: ['', '', ''],
   bgColor: '#f7f7f5',

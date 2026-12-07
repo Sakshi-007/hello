@@ -1,8 +1,8 @@
 import type { Material } from '../stickers/designs'
 
 /**
- * The Stickers group (T10, Figma 188:1211): what every sticker in both films is made of, and the words on
- * Recommended's "Build on top" sticker. Also the Frame name's limit (T9, 188:1143), as the fields share their parts.
+ * The Stickers group (T10, Figma 188:1211): what every sticker in both films is made of. Also the Frame name's limit
+ * (T9, 188:1143), as the fields share their parts.
  */
 
 export type StickerStyle = 'digital' | 'paper' | 'aluminium' | 'foil'
@@ -20,8 +20,5 @@ export function stickerStyleOf(id: string | undefined) {
   return STICKER_STYLES.find((s) => s.id === id) ?? STICKER_STYLES[0]
 }
 
-/** Recommended's sticker in its grid says this unless it's changed (Option D's own words). */
-export const STICKER_TEXT = 'Build on top'
-/** The Figma's counters: "12 / 16" for the sticker, "21 / 28" for the frame's name. */
-export const STICKER_TEXT_MAX = 16
+/** The Figma's counter for the frame's name: "21 / 28". (The sticker's text, and its 16, went in N9a.) */
 export const FRAME_NAME_MAX = 28
