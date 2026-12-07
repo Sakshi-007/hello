@@ -5,13 +5,14 @@ import { cubicBezier, reducedMotion as reduced } from './glide'
  * N12: the player's timeline marks ("Timeline marks on the editor's player · Sakshi's four picks", 307:1600). One
  * mark on the track per panel group, at that group's slot (src/lib/slots.ts).
  *
- * Her pick (Mon 7 Dec, late night, after trying all four on the live tool): P, with R's flag in place of P's
- * tooltip.
+ * Her pick (Mon 7 Dec, late night, after trying all four on the live tool): the whole of P, with R's flag in place
+ * of P's tooltip (only the tooltip: P's window stays).
  *
  * - At rest, P's 6 dot.
- * - Under the pointer, the dot grows to 8 and R's flag goes up from it: a 2 px pole through the track's full height
- *   to tldraw's collaborator name tag, 16 above the track, its square corner on the pole, saying what a click does
- *   ("Edit logo"). The tag rides the pole's top all the way up, like a flag hoisted. No window, no tooltip.
+ * - Under the pointer, P's: the dot grows to 8, its window (17 wide) fading in behind at 16%. And R's flag goes up
+ *   from the dot instead of the tooltip: a 2 px pole through the track's full height to tldraw's collaborator name
+ *   tag, 16 above the track, its square corner on the pole, saying what a click does ("Edit logo"). The tag rides the
+ *   pole's top all the way up, like a flag hoisted.
  * - Open, P's open: the window (17 wide) at 24%, a 1 px line at the moment, the 8 dot at its foot. Coming from the
  *   pointer, the flag comes down: the pole thins to the line and its top drops to the track's, taking the tag down
  *   with it as it fades.
@@ -132,6 +133,9 @@ const move = (state: State, props: string) => ({
   transitionTimingFunction: EASE,
 })
 
+/** P's window: 16% under the pointer, 24% open. */
+const WINDOW: Record<State, number> = { rest: 0, hover: 0.16, open: 0.24 }
+
 /** The pole's height in each state: the flag's full 56, the open line's 40 (the track's), nothing at rest. */
 const POLE_H: Record<State, number> = { rest: 0, hover: POLE, open: TRACK_H }
 
@@ -141,10 +145,10 @@ function MarkShape({ state, mark }: { state: State; mark: Mark }) {
   const ms = move(state, 'transform, opacity')
   return (
     <>
-      {/* The window round the moment: 0.3 s of film drawn 17 wide (her drawing), the track's height; open only. */}
+      {/* The window round the moment: 0.3 s of film drawn 17 wide (her drawing), the track's height. */}
       <div
         className="absolute top-0"
-        style={{ left: -8.5, width: 17, height: TRACK_H, background: BLUE, opacity: state === 'open' ? 0.24 : 0, ...move(state, 'opacity') }}
+        style={{ left: -8.5, width: 17, height: TRACK_H, background: BLUE, opacity: WINDOW[state], ...move(state, 'opacity') }}
       />
       {/* The pole, and open the line: 2 wide under the pointer, 1 open; standing on the track's foot. */}
       <div
