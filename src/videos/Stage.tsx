@@ -9,16 +9,17 @@ import type { FilmWords } from './words'
 /**
  * The Videos page's stage with a film picked ("Videos · the logo switcher", 238:1167; 9:16 in 238:1271): the grey
  * left of the rail, holding one column. Top to bottom: the ratio switch (and, from V2, the logo switcher at the
- * other end of its row), the film, the editor's player pill, then the film's title over its text.
+ * other end of its row), the film, the editor's player pill, then the film's title over its text, on the pill's edges.
  *
  * Where things go, measured from the Figma at 1440 × 900 (a 1120 × 900 stage) and kept as rules:
  * - the film is 880 × 495 at 16:9, 120 in from each side (as in the editor), the same share of a smaller stage.
  * - the column (switch 32, 24, the film, 24, the pill 56, 32, the text 68) is centred top to bottom: 84 above it and
  *   85 below at 900 tall, so the switch is at y 84, the film at 140, the pill at 659 and the title at 747.
- * - the switch's row and the text keep to the 16:9 film's edges whatever the size, so nothing moves sideways when
+ * - the switch's row keeps to the 16:9 film's edges whatever the size, so nothing moves sideways when
  *   you change size; the film sits in the middle of them (9:16 is 278 wide, at x 421).
  * - the film's box is as tall as the tallest size gets, so the pill and the text never move up or down either.
- * - the text is 600 wide, left-aligned with the film; a longer one runs on down, and the stage scrolls if it must.
+ * - the text keeps to the pill's edges: as wide as the pill (530) and starting where it starts (x 295), her edit of
+ *   238:1272, 7 Dec. A longer text runs on down, and the stage scrolls if it must.
  *
  * It owns the clock, as the editor's stage does (src/tool/Preview.tsx), so the rail doesn't re-render every frame.
  * Space plays and pauses from anywhere but a field or a focused button.
@@ -38,7 +39,6 @@ const GAP = 24
 const TEXT_GAP = 32
 /** The text's room: a title (24), 4, two lines of 20. Kept for it whatever the film's text, so the film never moves. */
 const TEXT_H = 68
-const TEXT_W = 600
 /** Everything in the column but the film. */
 const FIXED_H = SWITCH_H + GAP + GAP + PILL_H + TEXT_GAP + TEXT_H
 
@@ -117,6 +117,8 @@ export function Stage({
   const colLeft = Math.floor((box.w - wideW) / 2)
   const filmLeft = Math.floor((box.w - cssW) / 2) - colLeft
   const filmTop = Math.floor((boxH - cssH) / 2)
+  // The pill, and the text under it, on the pill's edges.
+  const pillW = Math.min(PILL_W, wideW)
 
   const draw = () => {
     const canvas = canvasRef.current
@@ -217,11 +219,11 @@ export function Stage({
               live.current.scrubbing = on
             }}
             playedRef={playedRef}
-            width={Math.min(PILL_W, wideW)}
+            width={pillW}
           />
         </div>
 
-        <div style={{ marginTop: TEXT_GAP, maxWidth: TEXT_W, minHeight: TEXT_H }}>
+        <div className="self-center" style={{ marginTop: TEXT_GAP, width: pillW, minHeight: TEXT_H }}>
           <h2 className="text-base leading-6 font-semibold">{words.title}</h2>
           <p className="mt-1 leading-5">{words.text}</p>
         </div>
