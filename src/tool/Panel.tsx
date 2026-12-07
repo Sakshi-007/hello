@@ -391,14 +391,15 @@ export function Panel({
           <Group
             onEdit={onEdit}
             id="frame-name"
-            name="Frame name"
+            name="What they’re building"
             value={frameName.trim() || frameNameShown}
             changed={frameName !== ''}
             onReset={() => onFrameName('')}
           >
+            {/* Her swap (7 Dec): the group says what it's about, the field says what it is in the film. */}
             <TextField
-              label="What they’re building"
-              name="Frame name"
+              label="Frame name"
+              name="What they’re building"
               max={FRAME_NAME_MAX}
               value={frameName}
               fallback={frameNameShown}
