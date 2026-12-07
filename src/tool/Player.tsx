@@ -1,6 +1,6 @@
 import { useRef, useState, type Ref } from 'react'
 import { Tip } from './designme'
-import { Marks, PRESS_SLOP, type Mark, type MarksLook } from './Marks'
+import { Marks, PRESS_SLOP, type Mark } from './Marks'
 import { Pause, Play } from './icons'
 
 /**
@@ -39,7 +39,6 @@ export function Player({
   playedRef,
   width = PILL_W,
   marks = [],
-  marksLook = 'o',
   openGroup = '',
   onMark,
 }: {
@@ -55,9 +54,8 @@ export function Player({
   /** The played fill, for the clock to scale (scaleX 0 to 1) every frame. */
   playedRef: Ref<HTMLDivElement>
   width?: number
-  /** The groups' marks (N12), and which of the four looks draws them. */
+  /** The groups' marks (N12). */
   marks?: Mark[]
-  marksLook?: MarksLook
   /** The panel's open group, or '': its mark shows open while it is. */
   openGroup?: string
   /** A mark was clicked: open its group (the film jumps to its slot and pauses). */
@@ -147,7 +145,6 @@ export function Player({
 
         {marks.length > 0 && (
           <Marks
-            look={marksLook}
             marks={marks}
             seconds={seconds}
             trackW={width - 16}
@@ -157,7 +154,6 @@ export function Player({
               // Taking the pointer (on the press) reads as leaving the mark: it stays as it was until the press ends.
               if (!held.current && !pressed.current) setHover(id)
             }}
-            quiet={scrubbing}
           />
         )}
 

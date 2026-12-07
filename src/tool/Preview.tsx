@@ -8,7 +8,7 @@ import { SegmentedControl } from './designme'
 import { frameNameEditing, takeFrameDrawn, type FrameDrawn } from '../lab/tl-shapes'
 import { cubicBezier, glideEase, reducedMotion } from './glide'
 import { PILL_H, PILL_W, Player } from './Player'
-import { MARKS_LOOKS, type Mark, type MarksLook } from './Marks'
+import type { Mark } from './Marks'
 
 /**
  * The editor's stage ("Final final handoff", 188:2117): the grey that fills the window left of the panel, with the
@@ -60,19 +60,6 @@ const MARKED: [id: string, name: string][] = [
   ['stickers', 'Stickers'],
   ['cursors', 'Cursors'],
 ]
-
-/**
- * N12's four looks, for her to pick by feel: `?marks=o`, `p`, `q` or `r` picks one and it's kept (this browser), and
- * the dev switch in the stage's corner flips between them. O until she picks.
- */
-const MARKS_KEY = 'hello:marks'
-function firstLook(): MarksLook {
-  const asked = new URLSearchParams(location.search).get('marks')
-  const kept = localStorage.getItem(MARKS_KEY)
-  const look = [asked, kept].find((l): l is MarksLook => MARKS_LOOKS.includes(l as MarksLook))
-  if (asked && look === asked) localStorage.setItem(MARKS_KEY, look)
-  return look ?? 'o'
-}
 
 /** Dev only: `?t=2.2` opens the film paused at 2.2 s, to set beside the Figma's still (Option D at 2.2 s). */
 const START_AT = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('t')) || null : null
@@ -184,7 +171,6 @@ export function Preview({
   const [playing, setPlaying] = useState(START_AT === null)
   const [time, setTime] = useState(START_AT ?? 0)
   const [dragOver, setDragOver] = useState(false)
-  const [marksLook, setMarksLook] = useState(firstLook)
   const marks: Mark[] = MARKED.flatMap(([id, name]) => {
     const slot = slotOf(scene.settings.film, id)
     return slot ? [{ id, at: slot.at, name }] : []
@@ -499,32 +485,11 @@ export function Preview({
           playedRef={playedRef}
           width={pillW}
           marks={marks}
-          marksLook={marksLook}
           openGroup={openGroup}
           onMark={onMark}
         />
       </div>
 
-      {/* Dev only, until she picks (N12): the four looks of the track's marks. Not part of the design. */}
-      {import.meta.env.DEV && (
-        <div className="absolute bottom-3 left-3 flex items-center gap-1 text-xs text-muted-foreground" aria-label="Marks (dev)">
-          <span className="mr-1">Marks</span>
-          {MARKS_LOOKS.map((l) => (
-            <button
-              key={l}
-              type="button"
-              aria-pressed={l === marksLook}
-              className={`grid size-6 place-items-center rounded font-medium ${l === marksLook ? 'bg-foreground text-background' : 'hover:bg-field'}`}
-              onClick={() => {
-                localStorage.setItem(MARKS_KEY, l)
-                setMarksLook(l)
-              }}
-            >
-              {l.toUpperCase()}
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   )
 }
