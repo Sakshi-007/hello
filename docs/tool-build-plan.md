@@ -355,6 +355,67 @@ Each group is built with its interaction: its control, the films reading it, and
 - Sticker style (Digital, Paper, Aluminium, Foil) swaps every sticker in every film and ratio. Sticker text (16 max)
   is only the "Build on top" sticker in Recommended's grid. All other stickers are fixed (no drag, swap or remove).
 - Each jumps to its slot (already wired by T7a).
+- **Done (Mon 7 Dec).** What it is:
+  - Her answer first: **Calm gets peel's arrow**, as Recommended has. Calm's welcome was the older blue badge, drawn by
+    hand, which a Sticker style couldn't change. The arrow and its helpers moved from Option D to
+    `src/lab/directions/peel.ts` (`peelWelcome(s, material)`), and Selection lays out with it. Calm's frames sit
+    exactly where they did at every ratio and Size (Google, BlackRock, Walter P Moore at 50/100/130%); only the
+    sticker on the frame's corner changed. The lab's Selection shows it too.
+  - `src/lib/sticker-style.ts`: the four styles (Digital, Paper, Aluminium = peel's brushed, Foil), "Build on top",
+    and the limits (16, 28). Settings gain `stickerStyle` ('digital') and `stickerText` ('' = "Build on top"); older
+    videos get both on opening (db.ts fills new settings). `envFor` hands the films `env.stickers` (a peel material)
+    and `env.stickerText`.
+  - The films read them in one place each: Option D's `peelOf(env)` (on its plan as `G.peel`) bakes every sticker
+    (Select, Build on top, Hand, the scribble, the welcome) in that material, and "Build on top" with the typed words;
+    Selection's welcome in that material. peel's paper and smudge scans now load with the film fonts (`loadFonts`),
+    so a Paper sticker is never baked before them (the editor, the lab and export all wait for it).
+  - The panel: `TextField` (label row with the live counter, `maxLength` stops typing at the limit, the filled field
+    darkens on focus) for Frame name ("What they're building", 28) and Sticker text (16). The field shows what the film
+    shows, in ink, so it's edited from there; emptied while typing, the film goes back to its own and the field shows
+    it greyed; leaving fills it in again. Typing the film's own back, or only spaces, counts as unchanged, so Reset
+    goes. The Figma's "Tagline" is "Frame name" everywhere.
+  - Sticker style: the four tiles (shadcn ToggleGroup, `tile` size), each picture the films' own Select sticker
+    baked by peel's renderer in that material at 40 px (`StickerTile`), so a tile shows what the films will. The
+    Stickers row shows the style's name when shut; its Reset sets back the style and the text.
+  - Claude's call, hers to undo: Sticker text shows only while Recommended is picked (Calm has no words to change).
+  - Not here: the Extra sticker row (T11).
+  - Seen: long words make the note's words smaller (peel's note shrinks them, then widens, and the grid fits the note
+    to its tile): "Collaborate live" (16) reads at about half the size of "Build on top".
+  - Checked in headless Chrome (job tmp t9/): open, type, 28 stops typing, empty, leave, type its own back, saved;
+    all four styles on Recommended at 2.0 s and on Calm at 6.75 s, the Style cards follow; Sticker text 16; Calm hides
+    the text field; Reset; /lab, /stickers and /kit load with no console errors; typecheck and build pass.
+
+**Her Notion read again (Mon 7 Dec, evening): what this plan had missed**
+
+She asked for a second read of "Editor interaction prompt (latest)" and "Plan, next steps and parked ideas"
+for interaction notes the tasks had dropped. Four:
+
+1. **The Use case zoom** (her Polish list, "Frame name edit"): never made a task. Now T9b, below.
+2. **Home and New video aren't anyone's.** T15 was pointed at the Videos page, but that's a different page
+   (`/videos`, Selected and Behind the scenes). Home (her past videos and a New video card) and New video (a name,
+   then the logo: upload, **paste** or a sample) are still the original repo's `Dashboard.tsx` and
+   `NewProjectDialog.tsx`, untouched, and nothing in the app takes a pasted logo. Both are on her must-work list.
+   Ask her which session builds them (the Figma's 202:1164).
+3. **The extra sticker is one place, not three.** Her cut list ("Simple version instead of full") says one
+   placement she picks, no 3 candidates. T11 below is corrected.
+4. **A click on an editable thing in the film pauses it** (logo, frame name, a sticker): her note is about the
+   editable things, not any click. T14's cut-first item, worded as she wrote it. Also there from her checklist:
+   the first run (what marketing sees before uploading anything) and the error states (a broken or unsupported
+   file), for T14.
+
+Still open from before: grey for multi-colour logos (T8), Undo (ask), play mid-resize (confirm at the end).
+
+**T9b · Use case: zoom in on the frame's name while it's edited (M)** · her Notion, Polish: "Frame name edit"
+- Her words (Notion): "typing the frame name in the panel zooms the preview in on it and shows tldraw's own
+  text-editing look (thin blue outline, caret). Letters appear live as they type. On Enter or click outside, the
+  decoration fades and the view zooms back out, ready to play. Preview only, never in the export."
+- Her words (7 Dec, evening): when they click on Use case, the video zooms into the frame; what they write already
+  appears on the frame, but should show in a better decorated way.
+- The name already reaches the films live (`env.frame`), and opening the group already pauses and jumps to its
+  slot (Recommended 7.75 s, Calm 4.5 s). What's new: the zoom on the frame's name, tldraw's own editing look drawn
+  on it (match real tldraw, her rule: check how tldraw.com draws a frame's name while it's renamed), and
+  the way back out. Motion: smooth, never jarring (her "motion like butter").
+- Preview only: export never draws it.
 
 **T12 · Cursors: names and colours (M)** · 188:1303, 188:1953
 - Three names (each a coloured square and a field; "First names read best."). The palette opens under the name
@@ -370,14 +431,16 @@ Each group is built with its interaction: its control, the films reading it, and
 - A hovered Style card doesn't stop while exporting (the stage has `frozen`): safe, but it slows the export.
 
 **T15 · Home and New video (M–L)** · 202:1164 to 238:1164
-- The Videos page is being built in `Hello-stickers` on `stickers` (its plan: `docs/videos-build-plan.md`
-  there) and merged into main when she says. Here only what joins it to the editor, if anything.
+- Corrected (7 Dec, evening): the Videos page in `Hello-stickers` is a different page (`/videos`). Home and New
+  video (name, then the logo: upload, paste or a sample) aren't built anywhere yet; ask her which session builds
+  them (see "Her Notion read again" above).
 
 **T11 · Stickers: the extra sticker (M–L)** · 188:1632, 188:1757
 - The picker opens in place: the None tile (a crossed square), then the 12 stickers. When one is picked, the row
   shows the sticker, its name and × to remove it. Zero or one, never more, on the canvas.
-- Her notes: its position, turn and entry time in one config object, with 3 candidate placements she can switch
-  between to compare; she picks one. Its slot (a placeholder today) moves to where it lands.
+- Her notes: its position, turn and entry time in one config object. One placement, picked by her (her cut list,
+  "Simple version instead of full": no 3 candidates). Its slot (a placeholder today) moves to where it lands.
+- Stickers were reopened for design (7 Dec, night): wait for the design session's picks before building this.
 
 ### Phase 3: finish
 

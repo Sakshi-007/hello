@@ -3,6 +3,7 @@ import { opticalShift } from '../../lib/logo'
 import { arrive, bringSticker, drawCanvas, drawOver, layout, makeFrame, outside, person, where, type Making } from '../making'
 import { crew } from './split'
 import { logoOne } from './split-pull'
+import { peelWelcome } from './peel'
 import { BROWSER, browserBar, crossing, drawer, semicolonPath, spring, topBar, zoomTab } from './snap'
 
 /*
@@ -112,7 +113,8 @@ type P = [number, number]
 
 export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   // The making, as Snap open lays it out (her frame 5 is Snap open's main): the browser, tldraw.com's bar.
-  const L = layout(ctx, W, H, env, { dock: 1, topBar: BROWSER.h + 46, long: 1, panel: true })
+  // The welcome is peel's arrow, in the video's Sticker style (T10, her pick: the older blue badge couldn't change).
+  const L = layout(ctx, W, H, env, { dock: 1, topBar: BROWSER.h + 46, long: 1, panel: true, welcome: peelWelcome(1, env.stickers) })
   const { u, S, uf } = L
   const C: P = [W / 2, H / 2]
   const t = (id: string) => tweak(env, TWEAKS, id)

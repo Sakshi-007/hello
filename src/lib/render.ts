@@ -3,6 +3,7 @@ import { selectionBox } from '../lab/tl-shapes'
 import { filmOf, type Film } from './films'
 import { sizeForFrame } from './logo-size'
 import type { PreparedLogo } from './logo'
+import { stickerStyleOf } from './sticker-style'
 import type { Settings } from './types'
 
 /** Everything a frame is made from. */
@@ -30,6 +31,9 @@ export function envFor(scene: Scene, variant: number): Env {
     photo: null,
     // Empty = what the customer is known to use tldraw for (a sample), else tldraw's own "Frame".
     frame: frame || undefined,
+    // Sticker style and text (T10): every sticker of peel's in both films, and Recommended's "Build on top".
+    stickers: stickerStyleOf(scene.settings.stickerStyle).material,
+    stickerText: scene.settings.stickerText.trim() || undefined,
     draft: scene.draft,
   }
 }

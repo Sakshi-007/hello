@@ -5,6 +5,8 @@
  * and a still or an exported frame never redraws to heal it. So nothing draws a film until
  * this has resolved.
  */
+import { loadTextures } from '../stickers/bake'
+
 const FONTS_URL =
   'https://fonts.googleapis.com/css2?family=Shantell+Sans:wght@400;600;700&family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@600;700&family=Instrument+Serif&family=Archivo+Black&display=block'
 
@@ -24,12 +26,17 @@ const WANT = [
 
 let loading: Promise<void> | null = null
 
-/** Resolves once every film font is ready (or has failed: a missing font mustn't block export). */
+/**
+ * Resolves once every film font is ready (or has failed: a missing font mustn't block export). peel's paper and
+ * smudge scans come with them (T10): a Paper sticker baked before they arrive gets drawn noise, and stays so.
+ */
 export function loadFonts(): Promise<void> {
-  loading ??= sheetLoaded()
-    .then(() => Promise.all(WANT.map((f) => document.fonts.load(f).catch(() => null))))
-    .then(() => document.fonts.ready)
-    .then(() => undefined)
+  loading ??= Promise.all([
+    sheetLoaded()
+      .then(() => Promise.all(WANT.map((f) => document.fonts.load(f).catch(() => null))))
+      .then(() => document.fonts.ready),
+    loadTextures(),
+  ]).then(() => undefined)
   return loading
 }
 
