@@ -163,8 +163,12 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
   shuts them again (one person at a time; Escape shuts them too, focus back on the chip); it grows open in 200 ms on
   the tiles' curve and fades in; it stays open after a pick, so another can be tried; under the pointer the chip grows
   to 18, as the tiles' dots do, with the tooltip "Change colour". Opened from the keyboard, focus goes to the picked
-  colour. Two people can have the same colour (nothing stops it). Picking the film's own colour back counts as
-  unchanged. The tick is the notes' path (as the live page), not the Figma frame's; the Figma's 80 ms frame draws a
+  colour. Picking the film's own colour back counts as unchanged.
+- **Her notes on N4** (Mon 7 Dec, night), **built**: (1) the palette also opens by itself when a name is clicked or
+  tabbed into, the caret staying in the name; the chip still opens and shuts it. It shuts on Escape, a press outside
+  the names, or focus going outside that person. (2) No two people share a colour: another's colour is taken, faded
+  back to 32% with no hover or press, the tooltip "Taken by Mei"; the arrows step over it. Calls of ours: the taken
+  look, and the tooltip naming who has it. The tick is the notes' path (as the live page), not the Figma frame's; the Figma's 80 ms frame draws a
   smaller circle than the handoff's curve gives, so the curve (and the live page) won.
 
 **N5 · Export at one or several ratios (M)** · 188:1378

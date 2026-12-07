@@ -183,7 +183,8 @@
   background-color: color-mix(in srgb, var(--c) 16%, var(--background));
   transition:
     transform 220ms cubic-bezier(0.2, 0, 0, 1),
-    background-color 140ms;
+    background-color 140ms,
+    opacity 140ms;
 }
 .swatch-dot {
   width: 14px;
@@ -222,12 +223,17 @@
   transform: scale(0);
 }
 @media (hover: hover) {
-  .swatch:hover .swatch-tile {
+  .swatch:not([data-taken]):hover .swatch-tile {
     background-color: color-mix(in srgb, var(--c) 26%, var(--background));
   }
-  .swatch:hover .swatch-dot {
+  .swatch:not([data-taken]):hover .swatch-dot {
     transform: scale(1.2857); /* 18 */
   }
+}
+/* Taken by someone else (her call, Mon 7 Dec: no two people share a colour): faded back, and it doesn't answer the
+   pointer. Its tooltip says whose it is. */
+.swatch[data-taken] .swatch-tile {
+  opacity: 0.32;
 }
 .swatch[data-pressed] .swatch-tile {
   transform: scale(0.94);

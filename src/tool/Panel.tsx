@@ -216,8 +216,11 @@ function TextField({
  * their colour as a 16 chip in it. The films' tags take what's typed; empty, the film's own name (useOwnOrTyped). No
  * counter: a tag shows what fits in tldraw's 120 and ends in "…" (kit.ts tagText), which the hint heads off.
  *
- * The chip is a button: it opens the seven colours under that person's field (one person at a time), and shuts them
- * again; Escape shuts them too. Picking a colour leaves them open, so another can be tried.
+ * The seven colours open under a person's field when their name is clicked or tabbed into, or their chip is pressed
+ * (one person at a time); the chip shuts them again, and so do Escape, a press anywhere outside the names and focus
+ * going to anything outside that person. Picking a colour leaves them open, so another can be tried.
+ *
+ * No two people share a colour (her call, Mon 7 Dec): another person's colour is taken, and can't be picked.
  */
 function CursorNames({
   typed,
@@ -234,15 +237,48 @@ function CursorNames({
 }) {
   const hint = useId()
   const [open, setOpen] = useState<number | null>(null)
+  const rows = useRef<(HTMLDivElement | null)[]>([])
+  // Each person's colour now (their pick, or the film's own), and the name they go by.
+  const worn = own.map((who, i) => CURSOR_COLOURS.find((c) => c.id === colours[i]) ?? CURSOR_COLOURS.find((c) => c.hex === who.color) ?? null)
+  const names = own.map((who, i) => (typed[i] ?? '').trim() || who.name)
+  // Shut when a press lands outside every name, or focus goes anywhere outside the open one. A press on another name
+  // opens that one instead (its own handlers), and an update queued by them wins, as `shut` only clears its own.
+  useEffect(() => {
+    if (open === null) return
+    const was = open
+    const shut = () => setOpen((o) => (o === was ? null : o))
+    const inRow = (t: EventTarget | null, i: number) => t instanceof Node && !!rows.current[i]?.contains(t)
+    const press = (e: PointerEvent) => {
+      if (!own.some((_, i) => inRow(e.target, i))) shut()
+    }
+    const focus = (e: FocusEvent) => {
+      if (!inRow(e.target, was)) shut()
+    }
+    document.addEventListener('pointerdown', press, true)
+    document.addEventListener('focusin', focus)
+    return () => {
+      document.removeEventListener('pointerdown', press, true)
+      document.removeEventListener('focusin', focus)
+    }
+  }, [open, own])
   return (
     <Field label="Names" note="First names read best." noteId={hint}>
       {own.map((who, i) => {
-        const picked = CURSOR_COLOURS.find((c) => c.id === colours[i]) ?? CURSOR_COLOURS.find((c) => c.hex === who.color)
+        const picked = worn[i]
+        // The colours the others wear, and whose they are (one already shared stays this person's own to keep).
+        const taken: Record<string, string> = {}
+        worn.forEach((c, j) => {
+          if (j !== i && c && c.id !== picked?.id) taken[c.id] = names[j]
+        })
         return (
           <NameField
             key={i}
+            rowRef={(el) => {
+              rows.current[i] = el
+            }}
             who={who}
             colour={picked ?? null}
+            taken={taken}
             value={typed[i] ?? ''}
             hint={hint}
             open={open === i}
@@ -264,11 +300,14 @@ type CursorColour = (typeof CURSOR_COLOURS)[number]
 /**
  * One person's name (188:1356): the field, 12 in, their chip, 8, then the name, so the text starts 36 in. The chip is
  * the palette's button (N4): a 32 target round it, the chip growing to 18 under the pointer (as the tiles' dots do),
- * and its colour changing in 160 ms when one is picked. Under the field, their palette, when open.
+ * and its colour changing in 160 ms when one is picked. Under the field, their palette, when open: it also opens by
+ * itself as the name is clicked or tabbed into (her call, Mon 7 Dec), with the caret staying in the name.
  */
 function NameField({
+  rowRef,
   who,
   colour,
+  taken,
   value,
   hint,
   open,
@@ -276,8 +315,10 @@ function NameField({
   onChange,
   onColour,
 }: {
+  rowRef: (el: HTMLDivElement | null) => void
   who: Who
   colour: CursorColour | null
+  taken: Record<string, string>
   value: string
   hint: string
   open: boolean
@@ -293,8 +334,14 @@ function NameField({
   const hex = colour?.hex ?? who.color
   // Opened from the keyboard, focus goes to the picked colour, so the arrows work straight away.
   const [focusIn, setFocusIn] = useState(false)
+  // Opened from the name, focus stays in it.
+  const openHere = () => {
+    if (open) return
+    setFocusIn(false)
+    onOpen(true)
+  }
   return (
-    <div>
+    <div ref={rowRef}>
       <div className="relative">
         <Tip label="Change colour" off={open}>
           <button
@@ -330,6 +377,18 @@ function NameField({
           className="pl-9"
           aria-label={colour ? `${colour.label} cursor’s name` : 'Cursor’s name'}
           aria-describedby={hint}
+          onFocus={() => {
+            input.onFocus()
+            openHere()
+          }}
+          // Already focused (shut with the chip or Escape), a click opens it again.
+          onPointerDown={openHere}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && open) {
+              e.preventDefault()
+              onOpen(false)
+            }
+          }}
         />
       </div>
       <Palette
@@ -338,6 +397,7 @@ function NameField({
         focusIn={focusIn}
         name={name}
         picked={colour?.id ?? null}
+        taken={taken}
         onPick={onColour}
         onClose={() => {
           onOpen(false)
@@ -358,7 +418,8 @@ const PALETTE_EASE = 'cubic-bezier(0.2, 0, 0, 1)'
  * nothing clips it, so the focus rings show whole.
  *
  * A radio group, "Cursor colour, Max": the arrows move between tiles (round the ends), Home and End go to the ends,
- * Enter or Space picks, as on the live page; Escape shuts it and hands focus back to the chip.
+ * Enter or Space picks, as on the live page; Escape shuts it and hands focus back to the chip. The arrows step over
+ * the colours others have taken, as a radio group steps over disabled radios.
  */
 function Palette({
   id,
@@ -366,6 +427,7 @@ function Palette({
   focusIn,
   name,
   picked,
+  taken,
   onPick,
   onClose,
 }: {
@@ -374,6 +436,8 @@ function Palette({
   focusIn: boolean
   name: string
   picked: string | null
+  /** Colour id → the name of who has it. */
+  taken: Record<string, string>
   onPick: (id: string) => void
   onClose: () => void
 }) {
@@ -391,10 +455,16 @@ function Palette({
     setStill(open && reduce)
     if (open && focusIn) group.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus()
   }, [open, focusIn, reduce])
-  const move = (to: number) => {
-    const n = (to + CURSOR_COLOURS.length) % CURSOR_COLOURS.length
-    setTab(n)
-    group.current?.querySelectorAll<HTMLElement>('[role=radio]')[n]?.focus()
+  // To the first colour from `to` that's free, going `dir`, round the ends.
+  const move = (to: number, dir: 1 | -1) => {
+    const all = CURSOR_COLOURS.length
+    for (let k = 0; k < all; k++) {
+      const n = (((to + dir * k) % all) + all) % all
+      if (taken[CURSOR_COLOURS[n].id]) continue
+      setTab(n)
+      group.current?.querySelectorAll<HTMLElement>('[role=radio]')[n]?.focus()
+      return
+    }
   }
   return (
     <div
@@ -421,10 +491,13 @@ function Palette({
           onKeyDown={(e) => {
             const i = CURSOR_COLOURS.findIndex((c) => c.id === (e.target as HTMLElement).dataset.colour)
             if (i < 0) return
-            const to = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: CURSOR_COLOURS.length - 1 }[e.key]
+            const end = CURSOR_COLOURS.length - 1
+            const to = ({ ArrowRight: [i + 1, 1], ArrowDown: [i + 1, 1], ArrowLeft: [i - 1, -1], ArrowUp: [i - 1, -1], Home: [0, 1], End: [end, -1] } as const)[
+              e.key as 'Home'
+            ]
             if (to !== undefined) {
               e.preventDefault()
-              move(to)
+              move(...to)
             } else if (e.key === 'Escape') {
               e.preventDefault()
               onClose()
@@ -432,7 +505,7 @@ function Palette({
           }}
         >
           {CURSOR_COLOURS.map((c, i) => (
-            <Swatch key={c.id} colour={c} picked={c.id === picked} tabbable={i === tab} onPick={() => onPick(c.id)} />
+            <Swatch key={c.id} colour={c} picked={c.id === picked} takenBy={taken[c.id]} tabbable={i === tab} onPick={() => onPick(c.id)} />
           ))}
         </div>
       </div>
@@ -451,15 +524,19 @@ const PRESS_MS = 110
  * grows from the point pressed (from the keyboard, its centre) until it covers the farthest corner, clipped by the
  * tile, and the pick lands as it nearly does, so the tick draws in on a full tile. The picked one does nothing. With
  * reduced motion, no circle: the pick lands at once and the tile fades to picked in 120 ms.
+ *
+ * Taken by someone else, it fades back, doesn't answer the pointer, and says whose it is under the pointer.
  */
 function Swatch({
   colour,
   picked,
+  takenBy,
   tabbable,
   onPick,
 }: {
   colour: CursorColour
   picked: boolean
+  takenBy?: string
   tabbable: boolean
   onPick: () => void
 }) {
@@ -515,29 +592,34 @@ function Swatch({
       .finally(() => circle.remove())
   }
   return (
-    <button
-      ref={button}
-      type="button"
-      role="radio"
-      aria-checked={picked}
-      aria-label={colour.label}
-      data-colour={colour.id}
-      tabIndex={tabbable ? 0 : -1}
-      onClick={(e) => {
-        if (picked) return
-        const keyboard = e.detail === 0
-        flood(keyboard ? null : e.clientX, keyboard ? null : e.clientY)
-      }}
-      className="swatch grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-      style={{ '--c': colour.hex } as CSSProperties}
-    >
-      <span ref={tile} className="swatch-tile">
-        <span className="swatch-dot" />
-        <svg className="swatch-tick" viewBox="0 0 16 16" aria-hidden>
-          <path pathLength={1} d="M4.2 8.4 6.9 11 11.8 5.4" />
-        </svg>
-      </span>
-    </button>
+    <Tip label={`Taken by ${takenBy ?? ''}`} off={!takenBy}>
+      <button
+        ref={button}
+        type="button"
+        role="radio"
+        aria-checked={picked}
+        aria-label={colour.label}
+        aria-disabled={takenBy ? true : undefined}
+        aria-description={takenBy ? `Taken by ${takenBy}` : undefined}
+        data-colour={colour.id}
+        data-taken={takenBy ? '' : undefined}
+        tabIndex={tabbable && !takenBy ? 0 : -1}
+        onClick={(e) => {
+          if (picked || takenBy) return
+          const keyboard = e.detail === 0
+          flood(keyboard ? null : e.clientX, keyboard ? null : e.clientY)
+        }}
+        className="swatch grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-[taken]:cursor-not-allowed"
+        style={{ '--c': colour.hex } as CSSProperties}
+      >
+        <span ref={tile} className="swatch-tile">
+          <span className="swatch-dot" />
+          <svg className="swatch-tick" viewBox="0 0 16 16" aria-hidden>
+            <path pathLength={1} d="M4.2 8.4 6.9 11 11.8 5.4" />
+          </svg>
+        </span>
+      </button>
+    </Tip>
   )
 }
 
