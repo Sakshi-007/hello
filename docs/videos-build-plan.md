@@ -144,9 +144,10 @@ and "tldraw take-home". The videos side is called **Project Hello** (her name; t
 
 Hers to give:
 - **The Google Drive link** for "here" in the desktop-only message (`DESKTOP_ONLY.href` in words.ts).
-- **Under the fold:** on a laptop-height window the text and the stage line sit below the window's edge (the film sizes
-  from the stage's width only, V1's rule). Claude's suggestion: the film also fits the window's height, so the whole
-  column shows without scrolling, still never moving between films. Asked, not answered.
+- ~~**Under the fold:** on a laptop-height window the text and the stage line sit below the window's edge.~~
+  **Answered (7 Dec, night):** don't shrink the film; move the whole column up and halve the stage line's space.
+  Built `db8e420`: the column starts 40 from the top (the sticker sheet's switch), the stage line 20 under the text;
+  everything shows at 760, 800 and 900 tall.
 
 Claude's, before the merge (V6):
 - **The checks** as listed in V6, plus her hand-in checklist's logo cases on the page's switcher: a colour logo on
