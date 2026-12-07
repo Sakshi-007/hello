@@ -34,6 +34,7 @@ decisions and she wants them done):
 | N15 | "Calm" becomes "Lite" · **built** | S |
 | N12 | Timeline marks on the player: her four options, O, P, Q, R · **built; her pick: P with R's flag** | M |
 | N19 | Style cards: the Videos rail's selection (blue sheet, hover lift), one shared code (her ask) · **built** | S |
+| N20 | Cursors: clicking someone's name zooms a little onto their tag, like Use case (her ask) · **built; Jonas's edge, ask** | S |
 | N17 | Cursors on the film: bigger, a dotted ring round each (her ask) · **built; ring in their own colour (her pick)** | S |
 | N18 | Logo: the size grid shows when Logo opens, not only while Size is held; the grid needs work first (her notes) | S–M |
 | N9a | Stickers: one list of slots and shelves, Recommended's rows in the panel, Pop + Press | M–L |
@@ -511,6 +512,17 @@ checks, and each is run with the skills
   hover devices only; reduced motion keeps the shadow, not the rise). The Style cards' name bar stays grey when
   picked (the ink bar is gone); Rail.tsx's useSheet/SHEET_* and videos.css's lift are gone.
 - **Call for her:** the Style cards are 8 apart, so the sheet comes within 2 px of the other card.
+
+**N20 · Cursors: clicking a name zooms onto their tag (S)** · her ask, Mon 7 Dec, late night
+- Her words, summarised: do what Use case does for Cursors, but only when she clicks on someone's name: zoom in just a
+  little, their name at the centre of the screen.
+- **Built** (Hello `4a5e4d4`): kit.ts `cursor()` keeps each named tag's centre by colour (`takeCursorsDrawn`); each
+  cursor name field carries `data-film-text="cursor"` and `data-film-cursor` (their colour); Preview's name zoom takes
+  it as a second target: 1.5× (`CURSOR_ZOOM`), the tag's middle at the view's, the view kept inside the picture; a
+  new name while in glides across (`mixView`, 520 ms). Enter, or Escape once the colours are shut, is done (header,
+  zoom out), as with Use case. No renaming look: the tag already shows the name as typed.
+- **Ask her:** Recommended's Jonas is drawn near the film's bottom-right corner, so he lands at about 70% across and
+  82% down, not the middle (the view can't leave the picture). Max, Mei and Lite's cursors centre.
 
 **Next, in her order (Mon 7 Dec, late night):** N18, the size grid on opening Logo (ask her what the grid needs
 first); then N9a on.
