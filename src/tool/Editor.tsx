@@ -65,7 +65,7 @@ export function Editor() {
   const [, setSaveState] = useState<SaveState>('saved')
   // The Size slider is held: the films draw quick frames (Scene.draft) and nothing is saved until it's let go. Let go,
   // they bake exactly once the knob's ring has shrunk back (SETTLE_MS), so that bake's pause lands while nothing moves.
-  // `held` is the hold itself (T8): the knob's halo and the safe-area grid, gone the moment it's let go, or when play
+  // `held` is the hold itself (T8): the knob's halo, gone the moment it's let go, or when play
   // is pressed mid-drag (her pick, 7 Dec: play wins, as everywhere; to confirm with her once all is built).
   const [sizing, setSizing] = useState(false)
   const [held, setHeld] = useState(false)
@@ -277,7 +277,6 @@ export function Editor() {
             onDropFile={handleFile}
             handle={preview}
             editing={editing}
-            sizing={held}
             glideMs={glideMs}
             frozen={exporting !== null}
             onPlay={() => {
