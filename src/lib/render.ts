@@ -1,5 +1,5 @@
 import { hash, type Env } from '../lab/kit'
-import { filmOf } from './films'
+import { filmOf, type Film } from './films'
 import type { PreparedLogo } from './logo'
 import type { Settings } from './types'
 
@@ -34,9 +34,17 @@ export function envFor(scene: Scene, variant: number): Env {
  * everything from the frame's short side, so a frame looks the same at every output size.
  *
  * @param phase 0 – 1, position within the loop (whatever the film's length)
+ * @param film which film to draw: the scene's own by default. The Videos page passes the films the tool doesn't
+ *   offer (films.ts BEHIND_THE_SCENES), which `filmOf` would turn into Recommended.
  */
-export function renderFrame(ctx: CanvasRenderingContext2D, W: number, H: number, phase: number, scene: Scene) {
-  const film = filmOf(scene.settings.film)
+export function renderFrame(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  phase: number,
+  scene: Scene,
+  film: Film = filmOf(scene.settings.film),
+) {
   const p = ((phase % 1) + 1) % 1
   ctx.save()
   film.direction.draw(ctx, W, H, p, envFor(scene, film.variant))

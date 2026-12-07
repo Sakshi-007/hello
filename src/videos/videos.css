@@ -1,0 +1,15 @@
+/*
+  The Videos page's own measures, where Tailwind's classes can't reach: designme's switch rules are unlayered and
+  reach high, so these use the same ":not(#\#)" as src/tool/designme.css to win.
+*/
+
+/* The rail's tabs (238:1193): the switch across the rail, 288 wide, its two halves equal (142 each), names centred. */
+.tool .vid-tabs.dm-sgc-seg:not(#\#) {
+  display: flex;
+  width: 100%;
+}
+.tool .vid-tabs.dm-sgc-seg:not(#\#) button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 8px;
+}
