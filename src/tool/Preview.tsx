@@ -6,6 +6,7 @@ import { slotOf } from '../lib/slots'
 import { getFormat } from '../lib/types'
 import { SegmentedControl } from './designme'
 import { frameNameEditing, takeFrameDrawn, type FrameDrawn } from '../lab/tl-shapes'
+import { takeCursorsDrawn } from '../lab/kit'
 import { cubicBezier, glideEase, reducedMotion } from './glide'
 import { PILL_H, PILL_W, Player } from './Player'
 import type { Mark } from './Marks'
@@ -97,6 +98,15 @@ const NAME_AT = { x: 0.1, y: 0.24 }
 /** The longest name, in ems of Inter at 12px (28 characters, about 0.6 em each), so a full name fits the view. */
 const NAME_MAX_EM = 28 * 0.6 + 1
 
+/*
+ * The same zoom for a cursor's name (her ask, 7 Dec, late night): clicking someone's name in Cursors zooms in just a
+ * little, their name tag at the middle of the view (as near as the picture's edges allow: the view never leaves the
+ * picture). Clicking another name, the view glides across to theirs, still in. Out the same ways as Use case.
+ */
+const CURSOR_ZOOM = 1.5
+/** From one name to another while in, ms: as long as going in. */
+const NAME_PAN_MS = NAME_IN_MS
+
 /** Paused on the logo's slot while the logo is being edited: where its handles (and the grid) belong. */
 const onSlot = (l: { handlesAt: number | null; playing: boolean; time: number }) =>
   l.handlesAt !== null && !l.playing && Math.abs(l.time - l.handlesAt) < 1e-3
@@ -177,7 +187,7 @@ export function Preview({
   })
 
   // Latest values for the animation loop without restarting it.
-  const live = useRef({ scene, format, seconds, time: START_AT ?? 0, playing: START_AT === null, frozen, scrubbing: false, handlesAt: null as number | null, sizing, grid: 0, glideMs, naming: null as Naming | null, liftAt: null as number | null, lift: 0 })
+  const live = useRef({ scene, format, seconds, time: START_AT ?? 0, playing: START_AT === null, frozen, scrubbing: false, handlesAt: null as number | null, sizing, grid: 0, glideMs, naming: null as Naming | null, cursorsAt: new Map<string, [number, number]>(), liftAt: null as number | null, lift: 0 })
   live.current.scene = scene
   live.current.glideMs = glideMs
   live.current.handlesAt = editing === 'logo' ? (slotOf(scene.settings.film, 'logo')?.at ?? null) : null
@@ -260,15 +270,19 @@ export function Preview({
   const at = (g: { from: number; to: number; t0: number; ms: number }, now: number) =>
     g.ms > 0 ? g.from + (g.to - g.from) * glideEase(Math.min(1, (now - g.t0) / g.ms)) : g.to
 
-  // ── The Use case zoom (N6) ──
+  // ── The Use case zoom (N6), and a cursor's name ──
   // Each frame: is the Use case field focused (on the film's slot, paused)? Then zoom in on where the film drew its
-  // frame, and draw tldraw's renaming look there. The view is set when the zoom starts and kept until it's back out.
+  // frame, and draw tldraw's renaming look there. Or a cursor's name (in Cursors)? Then zoom in a little on where the
+  // film drew that person's tag. The view follows its target while in, glides to a new one, and stays as it was going
+  // back out.
   const nameView = (now: number, pw: number, ph: number): { s: number; o: [number, number]; moving: boolean } => {
     const l = live.current
     const el = document.activeElement
-    const field = el instanceof HTMLInputElement && el.dataset.filmText === 'frame-name' && !l.playing ? el : null
+    const input = el instanceof HTMLInputElement && !l.playing ? el : null
+    const field = input?.dataset.filmText === 'frame-name' ? input : null
+    const who = input?.dataset.filmText === 'cursor' ? input.dataset.filmCursor?.toLowerCase() : undefined
     let n = l.naming
-    if (!n) n = l.naming = { v: 0, from: 0, to: 0, t0: now, ms: 0, view: null, base: null, look: 0, lookAt: now, text: '', hint: false, caret: null }
+    if (!n) n = l.naming = { v: 0, from: 0, to: 0, t0: now, ms: 0, view: null, key: '', pan: null, base: null, look: 0, lookAt: now, text: '', hint: false, caret: null }
     // The field's text and selection, kept after it's left so the look can fade out as it was.
     if (field) {
       const caret: [number, number] = [field.selectionStart ?? field.value.length, field.selectionEnd ?? field.value.length]
@@ -276,29 +290,48 @@ export function Preview({
       n.text = n.hint ? (n.base?.name ?? '') : field.value
       n.caret = caret
     } else n.caret = null
-    // Where to: in while the field is focused and the film has a frame to show; out otherwise.
-    const want = field && n.base ? 1 : 0
+    // Where to: the frame's name, or the person's tag, while its field is focused and the film shows it; else out.
+    // Focusing jumps the film to its slot, so the first frame may still be the one before (the scale is still about
+    // 1 there, so the change doesn't show).
+    const tag = who ? l.cursorsAt.get(who) : undefined
+    const target = field && n.base ? { key: 'frame', view: viewFor(n.base, pw, ph) } : tag ? { key: `cursor ${who}`, view: cursorView(tag, pw, ph) } : null
+    const want = target ? 1 : 0
     const v = n.ms > 0 ? n.from + (n.to - n.from) * nameEase(Math.min(1, (now - n.t0) / n.ms)) : n.to
-    // Going in, the view follows the frame: focusing jumps the film to its slot, so the first frame may still be
-    // the one before (the scale is still about 1 there, so the change doesn't show). Going out, it stays.
-    if (want === 1 && n.base) n.view = viewFor(n.base, pw, ph)
+    if (target) {
+      // A new target while in: glide from the view on show to it. Otherwise follow it.
+      if (target.key !== n.key && n.view && v > 0 && !reducedMotion()) n.pan = { from: n.view, t0: now }
+      n.key = target.key
+      const p = n.pan ? Math.min(1, (now - n.pan.t0) / NAME_PAN_MS) : 1
+      n.view = n.pan && p < 1 ? mixView(n.pan.from, target.view, nameEase(p)) : target.view
+      if (p >= 1) n.pan = null
+    }
     if (want !== n.to) {
       const ms = reducedMotion() ? 0 : want === 1 ? NAME_IN_MS : NAME_OUT_MS
       Object.assign(n, { from: v, to: want, t0: now, ms })
     }
     n.v = n.ms > 0 ? n.from + (n.to - n.from) * nameEase(Math.min(1, (now - n.t0) / n.ms)) : n.to
-    // The look: in with the zoom, out as it starts back (they overlap, never wait on each other).
+    // The renaming look, Use case's only: in with the zoom, out as it starts back (they overlap, never wait).
+    const look = field && n.base ? 1 : 0
     const dt = Math.max(0, (now - n.lookAt) / 1000)
     n.lookAt = now
-    n.look = reducedMotion() ? want : want ? Math.min(1, n.look + dt / NAME_LOOK_FADE) : Math.max(0, n.look - dt / NAME_LOOK_FADE)
+    n.look = reducedMotion() ? look : look ? Math.min(1, n.look + dt / NAME_LOOK_FADE) : Math.max(0, n.look - dt / NAME_LOOK_FADE)
     if (!n.view || n.v <= 0) return { s: 1, o: [0, 0], moving: false }
     const s = Math.pow(n.view.z, n.v)
     const k = 1 - 1 / s
-    return { s, o: [n.view.f[0] * k, n.view.f[1] * k], moving: n.v < 1 }
+    return { s, o: [n.view.f[0] * k, n.view.f[1] * k], moving: n.v < 1 || n.pan !== null }
+  }
+
+  /** A view on a cursor's name: a little closer, the tag's middle at the view's (the view kept inside the picture). */
+  const cursorView = (tag: [number, number], pw: number, ph: number): View => {
+    const z = CURSOR_ZOOM
+    const ox = Math.max(0, Math.min(pw - pw / z, tag[0] - (0.5 * pw) / z))
+    const oy = Math.max(0, Math.min(ph - ph / z, tag[1] - (0.5 * ph) / z))
+    const k = 1 - 1 / z
+    return { z, f: [ox / k, oy / k] }
   }
 
   /** The view onto the frame's name: how close, and the point that stays put (the picture's pixels, unzoomed). */
-  const viewFor = (b: FrameBase, pw: number, ph: number) => {
+  const viewFor = (b: FrameBase, pw: number, ph: number): View => {
     // Twelve pixels of the film's tldraw are 12 CSS pixels on the stage, and the longest name fits.
     let z = 1 / (b.ui * (cssW / pw))
     z = Math.min(z, (0.8 * pw) / ((NAME_MAX_EM * 12 + 12) * b.ui))
@@ -350,6 +383,7 @@ export function Preview({
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     const n = nameView(now, pw, ph)
     takeFrameDrawn()
+    takeCursorsDrawn()
     if (n.s === 1) renderFrame(ctx, pw, ph, time / seconds, scene)
     else {
       // Bigger and cropped: crisp at any zoom. Moving, it's drawn quick (as mid-glide). Landed, the logo bakes once at
@@ -360,6 +394,9 @@ export function Preview({
     }
     const drawn = takeFrameDrawn()
     nameLook(ctx, drawn, n)
+    // The named cursors' tags as the stage last saw them, unzoomed (for a cursor's name zoom).
+    const tags = takeCursorsDrawn()
+    live.current.cursorsAt = new Map([...tags].map(([c, p]) => [c, [p[0] / n.s + n.o[0], p[1] / n.s + n.o[1]]]))
     const handles = onSlot(live.current)
     if (handles || grid > 0) drawLogoGuides(ctx, pw, ph, scene, { handles, grid: easeGrid(grid) })
     // The track fills every frame, not only when the time's tenth changes, so it moves smoothly.
@@ -450,8 +487,8 @@ export function Preview({
             marginBottom: boxH - cssH - filmTop,
           }}
           // N7, her call (7 Dec, late night): a click anywhere on the film plays and pauses it, as the button does,
-          // and that's all. On the press, so a pause stops on the frame pressed. While the frame's name is being
-          // typed (Use case's zoom), the first click only leaves the field and zooms back out, as a click outside a
+          // and that's all. On the press, so a pause stops on the frame pressed. While the frame's name or a cursor's
+          // is being typed (the zoom), the first click only leaves the field and zooms back out, as a click outside a
           // name being edited does in tldraw; the next one plays. Not while an export holds the film.
           onPointerDown={(e) => {
             if (e.button !== 0 || live.current.frozen) return
@@ -494,6 +531,20 @@ export function Preview({
   )
 }
 
+/** A zoomed view: how close, and the point that stays put (the picture's pixels, unzoomed). */
+interface View {
+  z: number
+  f: [number, number]
+}
+
+/** Between two views: the scale evenly (in log space), the offset straight across. */
+function mixView(a: View, b: View, t: number): View {
+  const z = a.z * Math.pow(b.z / a.z, t)
+  const k = 1 - 1 / z
+  const o = (v: View, i: 0 | 1) => v.f[i] * (1 - 1 / v.z)
+  return { z, f: [(o(a, 0) + (o(b, 0) - o(a, 0)) * t) / k, (o(a, 1) + (o(b, 1) - o(a, 1)) * t) / k] }
+}
+
 /** The frame's name as the stage last saw it, unzoomed: its box's top left and tldraw's pixel, in the picture's pixels. */
 interface FrameBase {
   box: [number, number]
@@ -510,8 +561,11 @@ interface Naming {
   to: number
   t0: number
   ms: number
-  /** Where it zooms to, set as it starts in. */
-  view: { z: number; f: [number, number] } | null
+  /** Where it zooms to: following its target while in, kept going out. */
+  view: View | null
+  /** What it's on ('frame', or 'cursor ' and the person's colour), and a glide from one to another while in. */
+  key: string
+  pan: { from: View; t0: number } | null
   base: FrameBase | null
   /** The editing look's fade, 0 to 1. */
   look: number

@@ -152,6 +152,14 @@ function Field({
  * back to its own and the field shows it greyed as a hint; leaving the field fills it in again. Typing the film's own
  * back counts as unchanged, so Reset goes. Returns what the field shows, and the props for its input.
  */
+/** Done typing a name the film shows (Enter, or Escape): focus goes back to the group's header, as in tldraw. */
+function doneTyping(field: HTMLElement) {
+  field
+    .closest<HTMLElement>('[data-slot="accordion-item"]')
+    ?.querySelector<HTMLElement>('[data-slot="accordion-trigger"]')
+    ?.focus()
+}
+
 function useOwnOrTyped(value: string, fallback: string, onChange: (value: string) => void) {
   // While focused, the field holds exactly what's typed (it may be empty); otherwise it shows what the film shows.
   const [draft, setDraft] = useState<string | null>(null)
@@ -213,10 +221,7 @@ function TextField({
             ? (e) => {
                 if ((e.key !== 'Enter' && e.key !== 'Escape') || e.nativeEvent.isComposing) return
                 e.preventDefault()
-                e.currentTarget
-                  .closest<HTMLElement>('[data-slot="accordion-item"]')
-                  ?.querySelector<HTMLElement>('[data-slot="accordion-trigger"]')
-                  ?.focus()
+                doneTyping(e.currentTarget)
               }
             : undefined
         }
@@ -397,6 +402,9 @@ function NameField({
           className="pl-9"
           aria-label={colour ? `${colour.label} cursor’s name` : 'Cursor’s name'}
           aria-describedby={hint}
+          // Whose name it is on the film, by their colour: the stage zooms a little onto their tag while it's focused.
+          data-film-text="cursor"
+          data-film-cursor={hex}
           onFocus={() => {
             input.onFocus()
             openHere()
@@ -404,9 +412,14 @@ function NameField({
           // Already focused (shut with the chip or Escape), a click opens it again.
           onPointerDown={openHere}
           onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return
             if (e.key === 'Escape' && open) {
               e.preventDefault()
               onOpen(false)
+            } else if (e.key === 'Enter' || e.key === 'Escape') {
+              // Done, as with Use case's name: back to the group's header, and the stage zooms back out.
+              e.preventDefault()
+              doneTyping(e.currentTarget)
             }
           }}
         />
