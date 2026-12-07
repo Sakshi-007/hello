@@ -17,7 +17,7 @@ import { Toggle as TogglePrimitive } from "radix-ui"
   Hover isn't in the Figma: the name darkens to ink, as on the size switch.
 */
 const toggleVariants = cva(
-  "group/toggle inline-flex items-center justify-center rounded-[3px] whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-background data-[state=on]:font-medium data-[state=on]:text-foreground [&_img]:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "group/toggle inline-flex items-center justify-center rounded-[3px] whitespace-nowrap text-field-label transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-background data-[state=on]:font-medium data-[state=on]:text-foreground [&_img]:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       size: {
@@ -48,16 +48,17 @@ function Toggle({
 }
 
 /*
-  A card's name bar (280:1374): 32 tall, #f2f2f2, the name centred: Regular 13 #737373, ink on hover; picked, ink and
-  Medium 13 (the card's own weight). The bar no longer turns ink when picked (until 7 Dec, late night): the blue
-  sheet says which is picked now, as on the Videos rail. Its colours change in 150 ms, like the panel's other hovers.
+  A card's name bar (280:1374): 32 tall, #f2f2f2, the name centred: Regular 13 #5c5c5c (--field-label, as every grey
+  word on a grey field: #737373 is only 4.24:1 on it), ink on hover; picked, ink and Medium 13 (the card's own
+  weight). The bar no longer turns ink when picked (until 7 Dec, late night): the blue sheet says which is picked
+  now, as on the Videos rail. Its colours change in 150 ms, like the panel's other hovers.
 */
 function ToggleCardName({ className, ...props }: React.ComponentProps<"span">) {
   return (
     <span
       data-slot="toggle-card-name"
       className={cn(
-        "flex h-8 items-center justify-center gap-1.5 bg-field text-muted-foreground transition-colors group-hover/toggle:text-foreground group-data-[state=on]/toggle:text-foreground",
+        "flex h-8 items-center justify-center gap-1.5 bg-field text-field-label transition-colors group-hover/toggle:text-foreground group-data-[state=on]/toggle:text-foreground",
         className
       )}
       {...props}

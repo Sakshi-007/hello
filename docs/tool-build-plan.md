@@ -36,19 +36,26 @@ decisions and she wants them done):
 | N19 | Style cards: the Videos rail's selection (blue sheet, hover lift), one shared code (her ask) · **built** | S |
 | N20 | Cursors: clicking someone's name zooms a little onto their tag, like Use case (her ask) · **built; she's happy** | S |
 | N17 | Cursors on the film: bigger, a dotted ring round each (her ask) · **built; ring in their own colour (her pick)** | S |
-| N18 | Logo: the size grid shows when Logo opens, not only while Size is held; the grid needs work first (her notes) | S–M |
-| N9a | Stickers: one list of slots and shelves, Recommended's rows in the panel, Pop + Press | M–L |
+| N18 | Logo: the size grid shows when Logo opens, not only while Size is held; the grid needs work first (her notes) · **built; min/max boxes and frames by ratio parked** | S–M |
+| N9a | Stickers: one list of slots and shelves, Recommended's rows in the panel, Pop + Press · **built** | M–L |
 | N9b | ~~Stickers: Calm's extra sticker, its place, Size and Angle~~ **dropped** (her call, Mon 7 Dec, night) | M |
+| N22 | Every grey word on a grey field in `--field-label` (#5c5c5c), not #737373 (4.24:1 on #f2f2f2) · **built** | S |
 | N9c | Stickers on the film: badges, the docked shelf (Recommended's; Lite's + spot went with N9b) | M |
-| N21 | Export: one dialog, the video playing in it, a Download per size (the export handoff) | M–L |
+| N21 | ~~Export: one dialog, the video playing in it, a Download per size~~ **moved to the `export` session** (`Coding/Hello-export`) | M–L |
 | N14 | More sizes: a "+" beside the ratio switch | M–L |
-| N10 | Home and New video, and the first run | M–L |
+| N10 | ~~Home and New video, and the first run~~ **moved to the `export` session**, after its N21 | M–L |
 | N13 | If there's time: Undo (ask her first) | S |
 | C1 | Code check | M |
 | C2 | UI check | M |
 | C3 | Motion check | M |
 | C4 | Accessibility check | S–M |
 | C5 | Real files check: her "Before sending" list | M |
+
+**Moved, Mon 7 Dec, late night (her call):** N21 then N10 are built in the `export` session (worktree
+`Coding/Hello-export`, branch `export`, dev server 5177), alongside inkwell; inkwell skips both. Their notes stay
+below as the record. **N22** came in the same note of hers: the switch's unpicked names (designme.css), the
+toggle's names and the Style cards' name bars (toggle.tsx), the player's length ("/ 9.0 s", Player.tsx) and the
+input's placeholder (input.tsx) now use `--field-label` (5.97:1 on #f2f2f2). Icons and chevrons stay as they are.
 
 Each build task ends as before: typecheck, build, side by side with its Figma frames, her notes. C1 to C5 (N11,
 below) run on the whole tool once the builds are in. What a skill suggests that her docs don't cover goes to her as
