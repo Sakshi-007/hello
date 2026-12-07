@@ -4,6 +4,7 @@ import { loadFonts } from '../lib/fonts'
 import type { PreparedLogo } from '../lib/logo'
 import { sampleCustomer } from '../lib/samples'
 import { DEFAULT_SETTINGS } from '../lib/types'
+import { useClickSound } from '../tool/click-sound'
 import { SegmentedControl } from '../tool/designme'
 import { ToolScope } from '../tool/ToolScope'
 import { LogoSwitcher } from './LogoSwitcher'
@@ -18,6 +19,7 @@ import './videos.css'
  * tasks of docs/videos-build-plan.md: V1, the frame and the film; V2, the logo switcher. The rail's cards come in V3.
  *
  * It opens on Selected, with Recommended picked and the Google sample (Sakshi, 7 Dec: no choices in the address).
+ * Every press of a control clicks (click-sound.ts): her call, 7 Dec, the sound is for this page, not the editor.
  */
 
 /** Every film the page can play: the two the tool makes, then the three she didn't choose. */
@@ -35,6 +37,7 @@ const DEV_FILM = import.meta.env.DEV ? new URLSearchParams(location.search).get(
 type Tab = keyof typeof TABS
 
 export function VideosPage() {
+  useClickSound()
   const [tab, setTab] = useState<Tab>('selected')
   const [filmId] = useState(() => ALL_FILMS.find((f) => f.id === DEV_FILM)?.id ?? FILMS[0].id)
   const [sizeId, setSizeId] = useState('landscape')
