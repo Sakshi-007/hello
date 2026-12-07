@@ -293,65 +293,52 @@
   }
 }
 
-/* The export dialog (N21, 382:1164), docked by the panel (her ask, 7 Dec, late night). Its motion isn't drawn: a first
-   take, to show her.
-   - The page left of the panel blurs (8 px, under the ink at 20%: her ask, every sheet's backdrop blurs), and the blur
-     comes in as a mask sweeping out from the panel's edge to the left, its front feathered over a third of the page;
-     460 ms on the tool's curve. Closing, it sweeps back into the panel, 220 ms.
-   - The dialog slides out from behind the panel: it moves 560 to the left as its clip opens, so nothing of it is ever
-     drawn over the panel; 340 ms on the same curve. Closing, back in, 200 ms. The clip keeps its shadow off the panel.
+/* The export dialog (N21, 382:1164). Its motion isn't drawn: a first take, to show her.
+   - The whole page behind it blurs (12 px) under the ink at 32% (her ask, 7 Dec, late night: every sheet's backdrop
+     blurs, darker than 20%), and just fades in and out with the dialog: no sweep (her call).
+   - The dialog comes in over 200 ms on the tool's curve, from 96% and clear; it goes quicker (150 ms), to 98%.
    - The ring arriving and the tick taking its place (.export-pop): in from 60% and clear, 160 ms. */
-@property --export-sweep {
-  syntax: '<percentage>';
-  inherits: false;
-  initial-value: 135%;
-}
 .export-scrim {
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  /* "to left": 0% is the panel's edge. Solid up to the front, then a feathered third. */
-  mask-image: linear-gradient(to left, #000 calc(var(--export-sweep) - 35%), transparent var(--export-sweep));
-}
-.export-scrim[data-state='open'] {
-  animation: export-sweep-in 460ms cubic-bezier(0.2, 0, 0, 1);
-}
-.export-scrim[data-state='closed'] {
-  animation: export-sweep-out 220ms cubic-bezier(0.4, 0, 1, 1) forwards;
-}
-/* In and out have their own names: Radix waits for a closing animation only when it's a new one. */
-@keyframes export-sweep-in {
-  from {
-    --export-sweep: 0%;
-  }
-}
-@keyframes export-sweep-out {
-  to {
-    --export-sweep: 0%;
-  }
-}
-.export-dialog {
-  clip-path: inset(-48px 0 0 -48px);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
 }
 .export-dialog[data-state='open'] {
-  animation: export-slide-in 340ms cubic-bezier(0.2, 0, 0, 1);
+  animation: export-in 200ms cubic-bezier(0.2, 0, 0, 1);
 }
 .export-dialog[data-state='closed'] {
-  animation: export-slide-out 200ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  animation: export-out 150ms cubic-bezier(0.4, 0, 1, 1);
 }
-@keyframes export-slide-in {
-  from {
-    translate: 100% 0;
-    clip-path: inset(-48px 100% 0 -48px);
-  }
+.export-scrim[data-state='open'] {
+  animation: export-fade-in 200ms linear;
 }
-@keyframes export-slide-out {
-  to {
-    translate: 100% 0;
-    clip-path: inset(-48px 100% 0 -48px);
-  }
+.export-scrim[data-state='closed'] {
+  animation: export-fade-out 150ms linear forwards;
 }
 .export-pop {
   animation: export-pop 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+/* In and out have their own names: Radix waits for a closing animation only when it's a new one. */
+@keyframes export-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+@keyframes export-out {
+  to {
+    opacity: 0;
+    scale: 0.98;
+  }
+}
+@keyframes export-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes export-fade-out {
+  to {
+    opacity: 0;
+  }
 }
 @keyframes export-pop {
   from {
@@ -359,7 +346,7 @@
     scale: 0.6;
   }
 }
-/* Reduced motion: they just appear (the handoff), the blur with them. */
+/* Reduced motion: they just appear (the handoff). */
 @media (prefers-reduced-motion: reduce) {
   .export-dialog[data-state],
   .export-scrim[data-state],

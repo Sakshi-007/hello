@@ -22,9 +22,8 @@ import { Close, Download, Pause, Play, Reset, Tick } from './icons'
  * tick and the file size; "Download again" saves the same file. × or Esc closes it, a click outside does nothing;
  * closed while a size is being made, that size stops.
  *
- * Where it opens (her ask, 7 Dec, late night; the handoff had it centred): docked at the bottom, flush against the
- * panel's left edge, sliding out from behind the panel while the page left of it blurs, the blur sweeping out from
- * the panel's edge.
+ * It opens in the middle, as the handoff has it (docked by the panel was tried and dropped, her call, 7 Dec, late
+ * night). The whole page behind it blurs.
  */
 
 /** The four sizes, in the dialog's order, and what each is for (188:1437). Ids are FORMATS' (types.ts). */
@@ -105,9 +104,8 @@ export function ExportDialog({
   return (
     <Dialog.Root open={open} onOpenChange={(o) => !o && onClose()}>
       <Dialog.Portal>
-        {/* Everything left of the panel blurs, under ink at 20% (her ask: every sheet's backdrop blurs). The panel
-            stays sharp: the dialog comes out of it. */}
-        <Dialog.Overlay className="export-scrim fixed inset-y-0 left-0 right-80 z-50 bg-foreground/20" />
+        {/* The whole page blurs, the panel too, under ink at 32% (her ask: every sheet's backdrop blurs, darker). */}
+        <Dialog.Overlay className="export-scrim fixed inset-0 z-50 bg-foreground/32" />
         <Dialog.Content
           ref={content}
           aria-describedby={undefined}
@@ -123,9 +121,7 @@ export function ExportDialog({
             e.preventDefault()
             back.current?.focus()
           }}
-          // Docked (her ask, 7 Dec, late night): flush against the panel's left edge (its w-80) and the page's
-          // bottom, so only its top-left corner is rounded. It slides out from behind the panel (tool.css).
-          className="export-dialog fixed right-80 bottom-0 z-50 flex h-[521px] w-[560px] flex-col rounded-tl-[9px] bg-background shadow-[0_8px_32px_rgba(0,0,0,0.16)] outline-none"
+          className="export-dialog fixed top-1/2 left-1/2 z-50 flex h-[521px] w-[560px] -translate-x-1/2 -translate-y-1/2 flex-col rounded-[9px] bg-background shadow-[0_8px_32px_rgba(0,0,0,0.16)] outline-none"
         >
           <Body open={open} projectName={projectName} scene={scene} previewFormat={previewFormat} />
         </Dialog.Content>
