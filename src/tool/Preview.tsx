@@ -5,7 +5,8 @@ import { drawLogoGuides, renderFrame, type Scene } from '../lib/render'
 import { slotOf } from '../lib/slots'
 import { getFormat } from '../lib/types'
 import { SegmentedControl } from './designme'
-import { glideEase, reducedMotion } from './glide'
+import { frameNameEditing, takeFrameDrawn, type FrameDrawn } from '../lab/tl-shapes'
+import { cubicBezier, glideEase, reducedMotion } from './glide'
 import { PILL_H, PILL_W, Player } from './Player'
 
 /**
@@ -58,6 +59,41 @@ const START_AT = import.meta.env.DEV ? Number(new URLSearchParams(location.searc
 const GRID_FADE = 0.15
 /** Eased out, as the halo's transition is (ease, close enough at this length). */
 const easeGrid = (g: number) => 1 - (1 - g) * (1 - g)
+/*
+ * N6: typing in Use case zooms the film onto the frame's name, and draws tldraw's own renaming look on it (her Notion,
+ * Polish, "Frame name edit"): letters appear as they're typed, the caret where the field's is. Enter, Escape or a
+ * click outside fades it and zooms back out, still paused. Preview only: the export never draws it.
+ *
+ * The zoom is the stage's, a loupe on the picture, not tldraw's camera inside the film: the film is drawn bigger and
+ * cropped, so its lines and type stay crisp at any zoom. Its scale moves evenly (in log space), about the one point
+ * that stays put between the whole picture and the name's view, so it reads as one straight push in.
+ */
+/**
+ * How close, two options for her (dev only, `?namezoom=`):
+ * - "name" (the default): the film's tldraw at its own size, its 12px name 12px on the stage, so it reads like typing in
+ *   tldraw; the frame runs off the view.
+ * - "frame": the whole frame and its name fill the view, so the name is smaller (the films' tldraw is zoomed out).
+ */
+const NAME_ZOOM: 'name' | 'frame' =
+  import.meta.env.DEV && new URLSearchParams(location.search).get('namezoom') === 'frame' ? 'frame' : 'name'
+/** "frame": the space left round the frame and its name, of the view. */
+const FRAME_MARGIN = 0.08
+const NAME_ZOOM_MIN = 1.5
+const NAME_ZOOM_MAX = 6
+/** In and out, ms: long enough to follow where it went, and out a little quicker (done is done). */
+const NAME_IN_MS = 520
+const NAME_OUT_MS = 420
+/** A camera's ease: a soft start and a long settle, nothing linear. */
+const nameEase = cubicBezier(0.3, 0, 0, 1)
+/** The editing look fades in and out over this, seconds. */
+const NAME_LOOK_FADE = 0.15
+/** Chrome's caret on a Mac: on 500 ms, off 500 ms, and solid again on every change. */
+const CARET_BLINK_MS = 500
+/** Where the name's box sits in the zoomed view: this far in from its left and top (of the view), with the frame below. */
+const NAME_AT = { x: 0.1, y: 0.24 }
+/** The longest name, in ems of Inter at 12px (28 characters, about 0.6 em each), so a full name fits the view. */
+const NAME_MAX_EM = 28 * 0.6 + 1
+
 /** Paused on the logo's slot while the logo is being edited: where its handles (and the grid) belong. */
 const onSlot = (l: { handlesAt: number | null; playing: boolean; time: number }) =>
   l.handlesAt !== null && !l.playing && Math.abs(l.time - l.handlesAt) < 1e-3
@@ -110,7 +146,7 @@ export function Preview({
   const [dragOver, setDragOver] = useState(false)
 
   // Latest values for the animation loop without restarting it.
-  const live = useRef({ scene, format, seconds, time: START_AT ?? 0, playing: START_AT === null, frozen, scrubbing: false, handlesAt: null as number | null, sizing, grid: 0, glideMs })
+  const live = useRef({ scene, format, seconds, time: START_AT ?? 0, playing: START_AT === null, frozen, scrubbing: false, handlesAt: null as number | null, sizing, grid: 0, glideMs, naming: null as Naming | null })
   live.current.scene = scene
   live.current.glideMs = glideMs
   live.current.handlesAt = editing === 'logo' ? (slotOf(scene.settings.film, 'logo')?.at ?? null) : null
@@ -190,6 +226,102 @@ export function Preview({
   const at = (g: { from: number; to: number; t0: number; ms: number }, now: number) =>
     g.ms > 0 ? g.from + (g.to - g.from) * glideEase(Math.min(1, (now - g.t0) / g.ms)) : g.to
 
+  // ── The Use case zoom (N6) ──
+  // Each frame: is the Use case field focused (on the film's slot, paused)? Then zoom in on where the film drew its
+  // frame, and draw tldraw's renaming look there. The view is set when the zoom starts and kept until it's back out.
+  const nameView = (now: number, pw: number, ph: number): { s: number; o: [number, number]; moving: boolean } => {
+    const l = live.current
+    const el = document.activeElement
+    const field = el instanceof HTMLInputElement && el.dataset.filmText === 'frame-name' && !l.playing ? el : null
+    let n = l.naming
+    if (!n) n = l.naming = { v: 0, from: 0, to: 0, t0: now, ms: 0, view: null, base: null, look: 0, lookAt: now, text: '', hint: false, caret: null, caretKey: '', caretT0: now }
+    // The field's text and caret, kept after it's left so the look can fade out as it was.
+    if (field) {
+      const caret: [number, number] = [field.selectionStart ?? field.value.length, field.selectionEnd ?? field.value.length]
+      const key = `${field.value}|${caret}`
+      if (key !== n.caretKey) {
+        n.caretKey = key
+        n.caretT0 = now
+      }
+      n.hint = field.value === ''
+      n.text = n.hint ? (n.base?.name ?? '') : field.value
+      n.caret = caret
+    } else n.caret = null
+    // Where to: in while the field is focused and the film has a frame to show; out otherwise.
+    const want = field && n.base ? 1 : 0
+    const v = n.ms > 0 ? n.from + (n.to - n.from) * nameEase(Math.min(1, (now - n.t0) / n.ms)) : n.to
+    // Going in, the view follows the frame: focusing jumps the film to its slot, so the first frame may still be
+    // the one before (the scale is still about 1 there, so the change doesn't show). Going out, it stays.
+    if (want === 1 && n.base) n.view = viewFor(n.base, pw, ph)
+    if (want !== n.to) {
+      const ms = reducedMotion() ? 0 : want === 1 ? NAME_IN_MS : NAME_OUT_MS
+      Object.assign(n, { from: v, to: want, t0: now, ms })
+    }
+    n.v = n.ms > 0 ? n.from + (n.to - n.from) * nameEase(Math.min(1, (now - n.t0) / n.ms)) : n.to
+    // The look: in with the zoom, out as it starts back (they overlap, never wait on each other).
+    const dt = Math.max(0, (now - n.lookAt) / 1000)
+    n.lookAt = now
+    n.look = reducedMotion() ? want : want ? Math.min(1, n.look + dt / NAME_LOOK_FADE) : Math.max(0, n.look - dt / NAME_LOOK_FADE)
+    if (!n.view || n.v <= 0) return { s: 1, o: [0, 0], moving: false }
+    const s = Math.pow(n.view.z, n.v)
+    const k = 1 - 1 / s
+    return { s, o: [n.view.f[0] * k, n.view.f[1] * k], moving: n.v < 1 }
+  }
+
+  /** The view onto the frame's name: how close, and the point that stays put (the picture's pixels, unzoomed). */
+  const viewFor = (b: FrameBase, pw: number, ph: number) => {
+    let z: number
+    let ox: number
+    let oy: number
+    // The frame and its name: from the name's top left to the frame's bottom right.
+    const [fx, fy, fw, fh] = b.frame
+    const left = Math.min(b.box[0], fx)
+    const top = b.box[1]
+    if (NAME_ZOOM === 'frame') {
+      const w = fx + fw - left
+      const h = fy + fh - top
+      z = Math.min(pw / (w / (1 - 2 * FRAME_MARGIN)), ph / (h / (1 - 2 * FRAME_MARGIN)))
+      z = Math.max(1.05, Math.min(NAME_ZOOM_MAX, z))
+      ox = left + w / 2 - pw / z / 2
+      oy = top + h / 2 - ph / z / 2
+    } else {
+      // Twelve pixels of the film's tldraw are 12 CSS pixels on the stage, and the longest name fits.
+      z = 1 / (b.ui * (cssW / pw))
+      z = Math.min(z, (0.8 * pw) / ((NAME_MAX_EM * 12 + 12) * b.ui))
+      z = Math.max(NAME_ZOOM_MIN, Math.min(NAME_ZOOM_MAX, z))
+      // The name's box at NAME_AT in the view.
+      ox = b.box[0] - NAME_AT.x * (pw / z)
+      oy = b.box[1] - NAME_AT.y * (ph / z)
+    }
+    // The view kept inside the picture.
+    ox = Math.max(0, Math.min(pw - pw / z, ox))
+    oy = Math.max(0, Math.min(ph - ph / z, oy))
+    const k = 1 - 1 / z
+    return { z, f: [ox / k, oy / k] as [number, number] }
+  }
+
+  /** The frame as the stage last saw it, unzoomed; and tldraw's renaming look over it, where it's drawn now. */
+  const nameLook = (ctx: CanvasRenderingContext2D, drawn: FrameDrawn | null, v: { s: number; o: [number, number] }) => {
+    const n = live.current.naming
+    if (!n) return
+    if (drawn) {
+      // Back to the unzoomed picture: undo the crop, then the size.
+      const m = new DOMMatrix().scaleSelf(1 / v.s, 1 / v.s).translateSelf(v.o[0] * v.s, v.o[1] * v.s).multiplySelf(drawn.m)
+      const tl = m.transformPoint({ x: drawn.x - 7 * drawn.ui, y: drawn.y - 28 * drawn.ui })
+      const f0 = m.transformPoint({ x: drawn.x, y: drawn.y })
+      const f1 = m.transformPoint({ x: drawn.x + drawn.w, y: drawn.y + drawn.h })
+      n.base = {
+        box: [tl.x, tl.y],
+        frame: [f0.x, f0.y, f1.x - f0.x, f1.y - f0.y],
+        ui: drawn.ui * Math.hypot(m.a, m.b),
+        name: drawn.name.trim() || 'Frame',
+      }
+    } else if (n.v <= 0) n.base = null
+    if (!drawn || n.look <= 0) return
+    const on = n.caret !== null && Math.floor((performance.now() - n.caretT0) / CARET_BLINK_MS) % 2 === 0
+    frameNameEditing(ctx, drawn, { text: n.text, hint: n.hint, caret: n.caret, caretOn: on, alpha: nameEase(n.look) })
+  }
+
   const draw = (now = performance.now()) => {
     const canvas = canvasRef.current
     if (!canvas || !cssW || !cssH) return
@@ -209,7 +341,18 @@ export function Preview({
     }
     const ctx = canvas.getContext('2d')!
     ctx.setTransform(1, 0, 0, 1, 0, 0)
-    renderFrame(ctx, pw, ph, time / seconds, scene)
+    const n = nameView(now, pw, ph)
+    takeFrameDrawn()
+    if (n.s === 1) renderFrame(ctx, pw, ph, time / seconds, scene)
+    else {
+      // Bigger and cropped: crisp at any zoom. Moving, it's drawn quick (as mid-glide). Landed, the logo bakes once at
+      // this size, sharp; the stickers stay on their nearest bake (baking them this big took seconds, measured).
+      ctx.setTransform(1, 0, 0, 1, -n.o[0] * n.s, -n.o[1] * n.s)
+      renderFrame(ctx, pw * n.s, ph * n.s, time / seconds, n.moving ? { ...scene, draft: true } : { ...scene, stickersDraft: true })
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+    }
+    const drawn = takeFrameDrawn()
+    nameLook(ctx, drawn, n)
     const handles = onSlot(live.current)
     if (handles || grid > 0) drawLogoGuides(ctx, pw, ph, scene, { handles, grid: easeGrid(grid) })
     // The track fills every frame, not only when the time's tenth changes, so it moves smoothly.
@@ -321,4 +464,35 @@ export function Preview({
       </div>
     </div>
   )
+}
+
+/** The frame's name as the stage last saw it, unzoomed: its box's top left and tldraw's pixel, in the picture's pixels. */
+interface FrameBase {
+  box: [number, number]
+  /** The frame itself: x, y, w, h. */
+  frame: [number, number, number, number]
+  ui: number
+  /** What the film shows (its own, when the field is empty). */
+  name: string
+}
+
+/** The Use case zoom's state (N6). */
+interface Naming {
+  /** How far in, 0 to 1 (eased), and the move it's on. */
+  v: number
+  from: number
+  to: number
+  t0: number
+  ms: number
+  /** Where it zooms to, set as it starts in. */
+  view: { z: number; f: [number, number] } | null
+  base: FrameBase | null
+  /** The editing look's fade, 0 to 1. */
+  look: number
+  lookAt: number
+  text: string
+  hint: boolean
+  caret: [number, number] | null
+  caretKey: string
+  caretT0: number
 }

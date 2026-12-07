@@ -154,7 +154,7 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
   // The sticker, stuck: upright size at the canvas zoom, and its reach from its centre, tilted. It's sized by
   // Google's wordmark at the film's own size, so the logo's Size never changes it.
   const google = logoSize(GOOGLE, half, maxW, o.long).w
-  const st = (o.welcome ?? OLD_WELCOME)(ctx, { z, google, u, draft: env.draft })
+  const st = (o.welcome ?? OLD_WELCOME)(ctx, { z, google, u, draft: env.draft || env.stickersDraft })
   const tilt = st.tilt
   const sw = st.w * z
   const sh = st.h * z

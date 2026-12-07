@@ -30,7 +30,7 @@ list from where the build stands. One task per session, as before.
   `get_design_context` before building it.
 - **The interaction design:** her Notion ("Editor interaction prompt (latest)", "Plan, next steps and parked
   ideas"), read twice; every note not yet built is a task below.
-- **Done so far:** T1 to T10 (T3 is `d8ebf8b`, T7a, T9 + T10), then N1, N2, N3, N4 and N5. The old tasks still open (T9b, T11, T12, T13,
+- **Done so far:** T1 to T10 (T3 is `d8ebf8b`, T7a, T9 + T10), then N1, N2, N3, N4, N5 and N6. The old tasks still open (T9b, T11, T12, T13,
   T14, T15) moved into this list; their notes further down stay as the record.
 - **Kept, though 280:1164's frames show otherwise:** the group is "Use case", its field "What they're building"
   (the frames still say "Tagline"); the second card stays "Calm".
@@ -197,6 +197,32 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
 - As T9b below: typing zooms the preview onto the frame's name with tldraw's own text-editing look (check how
   tldraw.com draws a frame's name while it's renamed); Enter or a click outside fades it and zooms back out. Smooth
   ("motion like butter"). Preview only.
+- **Built (Mon 7 Dec, night).** Clicking into "What they're building" (the film is already paused on the group's
+  slot) zooms the stage onto the frame's name. Enter, Escape or a click outside zooms back out, still paused; Enter
+  and Escape put the focus on the group's header (tldraw hands it back to the canvas). Preview only: the export's
+  frames are pixel for pixel what they were.
+  - **tldraw's renaming look, from its source (5.7.0: FrameHeading, FrameLabelInput, tldraw.css, the overlays in
+    `select.editing_shape`):** the frame shows only its indicator (the selection blue, 1.5px, no box, no handles);
+    the name sits in an input on the panel colour (99% white) with a 1.5px blue ring inside, radius 4, as wide as
+    the whole name (no ellipsis while editing); the text is 18% grey; the caret is 1px, as tall as Inter's line, and
+    blinks 500 ms on and off, solid again on every change; selected text gets the Mac's highlight. Empty, the film's
+    own name shows greyed with the caret before it (tldraw would show nothing; the panel shows the hint too).
+    `frameNameEditing` in `tl-shapes.ts`.
+  - **Where the name is:** every film's frame reports where it was drawn (`takeFrameDrawn`, with the canvas's
+    transform), so the zoom finds it under each film's own camera, in both films and every size.
+  - **The zoom** is the stage's, a loupe: the film is drawn bigger and cropped, so type and lines stay crisp. Even in
+    log space, about the one point that stays put, 520 ms in, 420 ms out, cubic-bezier(0.3, 0, 0, 1); the look fades
+    over 150 ms with it, never waiting. Reduced motion: lands at once.
+  - **Two options for her (dev, `?namezoom=`):** A, close on the name (default): the films' tldraw at its own size,
+    the 12px name 12px on the stage, the frame running off the view. B, `?namezoom=frame`: the whole frame and its
+    name fill the view; the name is smaller.
+  - **Speed:** stickers were baked again at every zoom step (200 ms to 1.5 s a frame, measured). Recommended's own
+    stickers now take the quick path the welcome already had while drafting (the nearest bake). Landed, only the logo
+    bakes at the new size; the stickers stay on their nearest bake (`Env.stickersDraft`): baking them that big took
+    2.7 s. Now 60 fps in and out (one slow frame on the first way out is the Style cards' thumbnails baking the new
+    name, not the zoom).
+  - **Calls for her:** A or B; that opening Use case doesn't zoom by itself, only clicking into the field (her two
+    notes differ: "typing… zooms" and "when they click on Use case"); the stickers a little soft when landed close.
 
 **N7 · A click on an editable thing in the film pauses it (S–M)**
 - Her Notion: clicking the logo, the frame's name or a sticker on the film pauses it (her note is about the

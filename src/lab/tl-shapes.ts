@@ -601,8 +601,33 @@ export const FRAME = { fill: '#ffffff', stroke: '#717171', text: '#000000', head
 /** The frame's heading text (the name, or tldraw's "Frame" when it has none). */
 export const frameTitle = (name: string) => (name.trim() ? name : 'Frame')
 
+/**
+ * Where the last frame was drawn (N6): its box and `ui` in the frame's own coordinates, and `m`, the canvas's
+ * transform then (the film's camera, and anything the caller set first). Every made frame sets it. The tool's stage
+ * reads it right after drawing a film (`takeFrameDrawn`), to zoom onto the frame's name and draw tldraw's renaming look
+ * on it. Nothing else reads it, so a film drawn anywhere else changes nothing.
+ */
+export interface FrameDrawn {
+  m: DOMMatrix
+  x: number
+  y: number
+  w: number
+  h: number
+  ui: number
+  name: string
+}
+let frameDrawn: FrameDrawn | null = null
+
+/** The last frame drawn since this was last called, or null (the film drew none). */
+export function takeFrameDrawn(): FrameDrawn | null {
+  const f = frameDrawn
+  frameDrawn = null
+  return f
+}
+
 /** A tldraw frame on screen at (x, y, w, h); `ui` = screen pixels per CSS pixel. */
 export function frameShape(ctx: Ctx, x: number, y: number, w: number, h: number, ui: number, name: string, creating = false) {
+  if (!creating) frameDrawn = { m: ctx.getTransform(), x, y, w, h, ui, name }
   ctx.save()
   if (!creating) {
     ctx.fillStyle = FRAME.fill
@@ -636,6 +661,83 @@ export function frameHeading(ctx: Ctx, x: number, y: number, w: number, ui: numb
   ctx.textBaseline = 'middle'
   ctx.textAlign = 'left'
   ctx.fillText(text, bx + 6 * ui, y - 16 * ui)
+  ctx.restore()
+}
+
+/*
+ * tldraw's frame while its name is being edited (5.7.0, FrameHeading.tsx, FrameLabelInput.tsx, tldraw.css
+ * ".tl-frame-label__editing", ".tl-frame-name-input"; overlays: select.editing_shape):
+ * - the frame is selected but not as a box: no handles, no bounds (SelectionForeground shows neither in
+ *   editing_shape), only its indicator, the outline in the selection blue at 1.5px (ShapeIndicatorOverlayUtil).
+ * - the heading becomes an input on the panel colour, hsl(0 0% 99%), with a 1.5px ring inside it in the selection
+ *   blue (box-shadow: inset 0 0 0 1.5px), radius 4, 24 tall, 32 wide at least. It grows with the name and never
+ *   truncates (overflow visible while editing). The text is --tl-color-text-1, hsl(0 0% 18%), 6px in.
+ * - the input's own caret: the text's colour, 1px, as tall as Inter's line (ascender + descender, 1.21 em).
+ *   Selected text: the browser's own highlight (tldraw restyles it only in text shapes).
+ * An empty name: tldraw shows nothing behind its caret. The tool's films show their own name instead (the panel
+ * shows it too, greyed, as a hint), so it's drawn here greyed, --tl-color-text-3.
+ */
+const EDITING = {
+  panel: 'hsl(0, 0%, 99%)',
+  text: 'hsl(0, 0%, 18%)',
+  hint: 'hsl(204, 4%, 45%)',
+  highlight: 'rgba(0, 122, 255, 0.28)', // macOS's text selection on white (Chrome on a Mac)
+  line: 1.2109375, // Inter's ascender (0.96875) + descender (0.2421875), in em
+}
+
+/**
+ * tldraw's renaming look over a frame drawn by `frameShape` (`f`, from `takeFrameDrawn`), in that frame's own
+ * transform, at `alpha`. `text` is what's in the input; `hint` draws it greyed (the field is empty, the film shows its
+ * own); `caret` is the input's selection (start, end), as indices into `text`; `caretOn` is the blink.
+ */
+export function frameNameEditing(
+  ctx: Ctx,
+  f: FrameDrawn,
+  o: { text: string; hint: boolean; caret: [number, number] | null; caretOn: boolean; alpha: number },
+) {
+  if (o.alpha <= 0) return
+  const { x, y, w, h, ui } = f
+  ctx.save()
+  ctx.setTransform(f.m)
+  ctx.globalAlpha = o.alpha
+  // The frame's indicator.
+  ctx.strokeStyle = TLC.selection
+  ctx.lineWidth = 1.5 * ui
+  ctx.lineJoin = 'round'
+  ctx.strokeRect(x, y, w, h)
+  // The input, where the heading is (frameHeading's box), as wide as the whole name.
+  ctx.font = `400 ${12 * ui}px Inter, sans-serif`
+  const tw = ctx.measureText(o.text).width
+  const bx = x - 7 * ui
+  const by = y - 28 * ui
+  const bw = Math.max(32 * ui, tw + 12 * ui)
+  const bh = 24 * ui
+  ctx.fillStyle = EDITING.panel
+  ctx.beginPath()
+  ctx.roundRect(bx, by, bw, bh, 4 * ui)
+  ctx.fill()
+  const ring = 1.5 * ui
+  ctx.strokeStyle = TLC.selection
+  ctx.lineWidth = ring
+  ctx.beginPath()
+  ctx.roundRect(bx + ring / 2, by + ring / 2, bw - ring, bh - ring, 4 * ui - ring / 2)
+  ctx.stroke()
+  const tx = bx + 6 * ui
+  const cy = y - 16 * ui
+  const lh = EDITING.line * 12 * ui
+  const at = (i: number) => tx + ctx.measureText(o.text.slice(0, i)).width
+  if (o.caret && !o.hint && o.caret[1] > o.caret[0]) {
+    ctx.fillStyle = EDITING.highlight
+    ctx.fillRect(at(o.caret[0]), cy - lh / 2, at(o.caret[1]) - at(o.caret[0]), lh)
+  }
+  ctx.fillStyle = o.hint ? EDITING.hint : EDITING.text
+  ctx.textBaseline = 'middle'
+  ctx.textAlign = 'left'
+  ctx.fillText(o.text, tx, cy)
+  if (o.caret && o.caretOn && (o.hint || o.caret[0] === o.caret[1])) {
+    ctx.fillStyle = EDITING.text
+    ctx.fillRect(at(o.hint ? 0 : o.caret[0]), cy - lh / 2, ui, lh)
+  }
   ctx.restore()
 }
 

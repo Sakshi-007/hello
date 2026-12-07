@@ -186,6 +186,7 @@ function TextField({
   value,
   fallback,
   onChange,
+  film,
 }: {
   label: string
   /** The group's name, which the field is also called by a screen reader (with the label). */
@@ -194,6 +195,12 @@ function TextField({
   value: string
   fallback: string
   onChange: (value: string) => void
+  /**
+   * The thing in the film it renames, as tldraw renames it (N6): the stage finds the focused field by it
+   * (`data-film-text`), zooms onto that thing and draws tldraw's editing look there, its caret where the field's is.
+   * Enter or Escape is done, as in tldraw: focus goes back to the group's header, and the stage zooms back out.
+   */
+  film?: 'frame-name'
 }) {
   const id = useId()
   const { shown, input } = useOwnOrTyped(value, fallback, onChange)
@@ -202,6 +209,19 @@ function TextField({
       <Input
         id={id}
         {...input}
+        data-film-text={film}
+        onKeyDown={
+          film
+            ? (e) => {
+                if ((e.key !== 'Enter' && e.key !== 'Escape') || e.nativeEvent.isComposing) return
+                e.preventDefault()
+                e.currentTarget
+                  .closest<HTMLElement>('[data-slot="accordion-item"]')
+                  ?.querySelector<HTMLElement>('[data-slot="accordion-trigger"]')
+                  ?.focus()
+              }
+            : undefined
+        }
         maxLength={max}
         spellCheck={false}
         autoComplete="off"
@@ -902,6 +922,7 @@ export function Panel({
               value={frameName}
               fallback={frameNameShown}
               onChange={onFrameName}
+              film="frame-name"
             />
           </Group>
           <Group

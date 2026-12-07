@@ -23,6 +23,8 @@ export interface Scene {
    * picked, with the Size field's fill. Only the stage sets it, and only for its own frame.
    */
   liveSize?: number
+  /** Only the stickers drawn quick (Env.stickersDraft): the stage's Use case zoom, landed (N6). */
+  stickersDraft?: boolean
 }
 
 /** The tool's scene as the lab's films read it (the same shape the lab builds from its own controls). */
@@ -45,6 +47,7 @@ export function envFor(scene: Scene, variant: number): Env {
     // and the colours picked (N4), from their ids; an empty one, the film's own.
     colours: scene.settings.cursorColours.map((id) => CURSOR_COLOURS.find((c) => c.id === id)?.hex ?? ''),
     draft: scene.draft,
+    stickersDraft: scene.stickersDraft,
   }
 }
 

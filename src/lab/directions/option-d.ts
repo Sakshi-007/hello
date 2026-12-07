@@ -111,8 +111,8 @@ const BUILD_TEXT = 'Build on top'
 
 /** What the grid's and the making's stickers are made of, and the words on "Build on top": the tool's Sticker style
  * and text (T10). The welcome (peel.ts) is baked in the same material. */
-type Peel = { material: Material; text: string }
-const peelOf = (env: Env): Peel => ({ material: env.stickers ?? 'digital', text: env.stickerText?.trim() || BUILD_TEXT })
+type Peel = { material: Material; text: string; draft?: boolean }
+const peelOf = (env: Env): Peel => ({ material: env.stickers ?? 'digital', text: env.stickerText?.trim() || BUILD_TEXT, draft: env.draft || env.stickersDraft })
 
 /*
  * The drop (her note, 7 Dec): the logo sat too high while Mei stuck "Welcome to tldraw" on it (the tile
@@ -132,10 +132,24 @@ const SCRIBBLE: Sticker = { id: 's3-scribble', design: 'scribble', rot: 0, seed:
 /** The hand tile's sticker: peel's hand (tldraw's hand tool, cut to its own shape). */
 const HAND: Sticker = { id: 'd-hand', design: 'hand', rot: 0, seed: 7 }
 
-/** A sticker baked once per output size (sharp to ~2x its tile) and material, drawn at any size by scaling. */
+/**
+ * A sticker baked once per output size (sharp to ~2x its tile) and material, drawn at any size by scaling. Drawn quick
+ * (`draft`: the stage's Use case zoom while it moves, N6), the nearest bake made so far is used instead, as the welcome
+ * does (peel.ts welcomeBake): a new size each frame would bake each frame, longer than a frame.
+ */
+const bakedKs = new Map<string, number[]>()
 function baked(s: Sticker, u: number, p: Peel): { b: Baked; k: number } {
-  const k = 2 * u
-  return { b: bakeFor(s, s.word === undefined ? '' : p.text, { face: 'plex', material: p.material }, k), k }
+  const text = s.word === undefined ? '' : p.text
+  const of = `${s.id}|${text}|${p.material}`
+  const ks = bakedKs.get(of) ?? []
+  let k = 2 * u
+  if (p.draft && ks.length) k = ks.filter((m) => m >= k).sort((a, b) => a - b)[0] ?? Math.max(...ks)
+  if (!ks.includes(k)) {
+    ks.push(k)
+    if (ks.length > 24) ks.shift()
+    bakedKs.set(of, ks)
+  }
+  return { b: bakeFor(s, text, { face: 'plex', material: p.material }, k), k }
 }
 
 function placeSticker(ctx: Ctx, x: { b: Baked; k: number }, cx: number, cy: number, w: number, rot: number, lift: number, u: number, opacity = 1) {
