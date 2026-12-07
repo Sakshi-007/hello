@@ -44,6 +44,11 @@ export interface Env {
    * exactly again. Exports never draft.
    */
   draft?: boolean
+  /**
+   * Only the stickers drawn quick, from the nearest bake made so far (the tool's Use case zoom, landed: N6). The rest is
+   * exact. A sticker baked at a new size takes longer than a frame, many times longer when zoomed in close.
+   */
+  stickersDraft?: boolean
   /** What peel's stickers in the film are made of: the tool's Sticker style (T10). Missing = digital, the films' own. */
   stickers?: Material
   /** The words on Option D's "Build on top" sticker: the tool's Sticker text (T10). Missing = "Build on top". */

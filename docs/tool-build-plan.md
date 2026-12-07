@@ -28,9 +28,12 @@ list from where the build stands. One task per session, as before.
   text in sakshi-assets, `hello/tool-polish-options/final-handoff-design-polish.md`. **Build from this section
   only:** the rounds above it (254:1164, 264:1164, 272:1164) hold options she didn't pick. Read each frame with
   `get_design_context` before building it.
+- **New design, Mon 7 Dec, late night:** Figma section **"For the tool session · Timeline marks on the editor's
+  player · Sakshi's four picks"** (307:1600),
+  from two rounds in the design session. It's N12 below, no longer "if there's time" now that it's drawn.
 - **The interaction design:** her Notion ("Editor interaction prompt (latest)", "Plan, next steps and parked
   ideas"), read twice; every note not yet built is a task below.
-- **Done so far:** T1 to T10 (T3 is `d8ebf8b`, T7a, T9 + T10), then N1, N2, N3 and N4. The old tasks still open (T9b, T11, T12, T13,
+- **Done so far:** T1 to T10 (T3 is `d8ebf8b`, T7a, T9 + T10), then N1, N2, N3, N4, N5 and N6. The old tasks still open (T9b, T11, T12, T13,
   T14, T15) moved into this list; their notes further down stay as the record.
 - **Kept, though 280:1164's frames show otherwise:** the group is "Use case", its field "What they're building"
   (the frames still say "Tagline"); the second card stays "Calm".
@@ -53,7 +56,8 @@ list from where the build stands. One task per session, as before.
 | N9 | The extra sticker | M–L | T11 |
 | N10 | Home and New video, and the first run | M–L | T15, Notion |
 | N11 | Checks | M | T14 |
-| N12 | If there's time: timeline markers, Undo | S–M | T14's cut-first list |
+| N12 | Timeline marks on the player: her four options, O, P, Q, R | M | T14's cut-first list; drawn 307:1600 |
+| N13 | If there's time: Undo | S | T14's cut-first list |
 
 Not on this list: handoff 6, the Videos page's rail A (280:1441). It's the Videos page's side panel, which the
 Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it the prompt.
@@ -174,15 +178,60 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
 **N5 · Export at one or several ratios (M)** · 188:1378
 - As T13 below: the sheet from the bottom of the panel, four sizes, "Export 3 videos", each ratio at its own logo
   size. Progress and done aren't drawn: today's dialog stands in.
+- **Built** (Mon 7 Dec, night). Checked against 188:1378 at 1440 × 900, 2×: the sheet 257 tall at the panel's foot,
+  its line at the top, header 48 ("Export", the chevron down), four rows of 36 (tick 16 at 0, ratio at 28, size and
+  use at 74, grey 12), 16, then the button 36, 12 from the bottom; the groups under white at 72%. The ticks are the
+  video's own (`Settings.formats`, saved; an older video's 4:5 or 1.91:1 drop out); the button counts them ("Export 1
+  video", "Export 0 videos", dimmed). A real export of 1:1 (at 70%) and 9:16 made both files, each ratio at its own
+  Size, and the stage held its frame meanwhile (`frozen`).
+  Code: `src/tool/ExportSheet.tsx` (the sheet, `EXPORT_SIZES`, `exportIds`), its look and motion in `tool.css`
+  (`.export-…`); the panel's groups are `inert` while it's open. `src/tool/ExportProgress.tsx` replaces
+  `src/components/ExportDialog.tsx`: the old dialog's styles stop at `.tool` (they never reach the tool), so it came
+  out unstyled at the foot of the page; the stand-in is now the same job in the tool's own parts (Radix Dialog).
+  Calls of ours, to look at (not drawn): the row's button and the sheet's are one, in one place, so it never moves:
+  opening, the sheet rises behind it (260 ms, the palette's curve; shutting 200 ms), the ticks come up 8 and in, and
+  its words grow by " 3 videos" as its chevron goes. Escape, the header, or a press on the faded groups shuts it; the
+  stage stays usable (the size switch, play). The focus stays on the button when it opens (Shift+Tab reaches the
+  ticks); a double click on Export only opens it. Reduced motion: it opens at once, the words fade in 120 ms. The
+  stand-in dialog: "Exporting 2 videos", each size with a thin bar, then "Download again · 1.9 MB"; Cancel, then Done;
+  Escape cancels, a click outside does nothing. Not done here: no logo or a browser that can't make videos only dims
+  the button, unsaid (N8, the error states).
 
 **N6 · Use case: zoom in on the frame's name while it's edited (M)**
 - As T9b below: typing zooms the preview onto the frame's name with tldraw's own text-editing look (check how
   tldraw.com draws a frame's name while it's renamed); Enter or a click outside fades it and zooms back out. Smooth
   ("motion like butter"). Preview only.
+- **Built (Mon 7 Dec, night).** Clicking into "What they're building" (the film is already paused on the group's
+  slot) zooms the stage onto the frame's name. Enter, Escape or a click outside zooms back out, still paused; Enter
+  and Escape put the focus on the group's header (tldraw hands it back to the canvas). Preview only: the export's
+  frames are pixel for pixel what they were.
+  - **tldraw's renaming look, from its source (5.7.0: FrameHeading, FrameLabelInput, tldraw.css, the overlays in
+    `select.editing_shape`):** the frame shows only its indicator (the selection blue, 1.5px, no box, no handles);
+    the name sits in an input on the panel colour (99% white) with a 1.5px blue ring inside, radius 4, as wide as
+    the whole name (no ellipsis while editing); the text is 18% grey; the caret is 1px, as tall as Inter's line, and
+    blinks 500 ms on and off, solid again on every change; selected text gets the Mac's highlight. Empty, the film's
+    own name shows greyed with the caret before it (tldraw would show nothing; the panel shows the hint too).
+    `frameNameEditing` in `tl-shapes.ts`.
+  - **Where the name is:** every film's frame reports where it was drawn (`takeFrameDrawn`, with the canvas's
+    transform), so the zoom finds it under each film's own camera, in both films and every size.
+  - **The zoom** is the stage's, a loupe: the film is drawn bigger and cropped, so type and lines stay crisp. Even in
+    log space, about the one point that stays put, 520 ms in, 420 ms out, cubic-bezier(0.3, 0, 0, 1); the look fades
+    over 150 ms with it, never waiting. Reduced motion: lands at once.
+  - **How close: A, her pick (7 Dec, night).** The films' tldraw at its own size, the 12px name 12px on the stage,
+    the frame running off the view. B (the whole frame and its name filling the view, the name smaller) was built
+    beside it as `?namezoom=frame` for her to compare, then taken out (`db2faa3` has it).
+  - **Speed:** stickers were baked again at every zoom step (200 ms to 1.5 s a frame, measured). Recommended's own
+    stickers now take the quick path the welcome already had while drafting (the nearest bake). Landed, only the logo
+    bakes at the new size; the stickers stay on their nearest bake (`Env.stickersDraft`): baking them that big took
+    2.7 s. Now 60 fps in and out (one slow frame on the first way out is the Style cards' thumbnails baking the new
+    name, not the zoom).
+  - **Calls for her:** that opening Use case doesn't zoom by itself, only clicking into the field (her two
+    notes differ: "typing… zooms" and "when they click on Use case"); the stickers a little soft when landed close.
 
 **N7 · A click on an editable thing in the film pauses it (S–M)**
 - Her Notion: clicking the logo, the frame's name or a sticker on the film pauses it (her note is about the
-  editable things, not any click). Ask her when we get here whether it also opens that thing's group.
+  editable things, not any click). Ask her when we get here whether it also opens that thing's group. (The marks'
+  design, N12, says yes for its own clicks: a mark opens its group. Worth naming when asking.)
 
 **N8 · The error states (S–M)**
 - Her checklist: a broken or unsupported file. Not drawn: build from the panel's existing error line and amber
@@ -204,8 +253,40 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
 - As T14 below. The palette's motion is now drawn (the Flood); the accordion opening and the export sheet still
   aren't: two or three options each for her to pick.
 
-**N12 · If there's time: timeline markers, Undo (S–M)**
-- Markers on the player's track that light up when a group is focused; Undo (ask her whether it's needed).
+**N12 · Timeline marks on the player: her four options (M)** · 307:1600
+- One mark on the player's track per panel group (Logo, Use case, Stickers, Cursors) at that group's slot
+  (`src/lib/slots.ts`): a little bigger under the pointer, a clear open state while its group is open. The extra
+  sticker has no mark in the drawings.
+- **Four options, not narrowed yet:** build all four, switchable on the live tool (as N6's A and B were), for her to
+  pick by feel; then take the others out.
+  - **O · Peak, then it stands:** a 6 px dot; under the pointer it pulls up into a peak 8 × 20 (pointed top, square
+    base); open, a 6 × 40 bar, the track's full height.
+  - **P · Dot in a window:** a 6 px dot; under the pointer 8 px, with its window (0.3 s of film, 17 px, the track's
+    height) fading in behind at 16%; open, the window at 24%, a 1 px line at the moment, the 8 px dot at its foot.
+  - **Q · Dot with a name tag:** a 6 px dot; under the pointer 8 px, and tldraw's name tag rises from it on a 2 px
+    stem, "Edit logo"; open, a 6 × 40 bar, the tag above it saying "Logo".
+  - **R · Name tag, open in a window:** 2 × 10 ticks hanging from the track's top; under the pointer the tick runs
+    2 × 40 with the name tag on it, "Edit logo"; open, a 17 px window at 24% round the line, the tag saying "Logo".
+- **What all four share** (the section's "Calls to check"): x = slot ÷ film length × 514 from the track's left edge;
+  tldraw's selection blue #3182ed, windows at 16% (pointer) and 24% (open); dots' centres 34 down the 40 track, under
+  the time, and peaks, bars and stems grow up from the base line (37); words say what a click does ("Edit logo",
+  "Edit use case", "Edit stickers", "Edit cursors"), in O and P the tool's own tooltip (as "Pause · Space"), in Q
+  and R tldraw's collaborator name tag (#3182ed, radius 6, white Inter 12, padding 3 / 6), which says just the
+  group's name while it's open; a click does what opening the group does (jump, pause, open it), and the open state
+  lasts while the group is open; each mark answers over a 16 px column, the track's height; nothing needs hover,
+  and they aren't Tab stops (the groups reach the same moments); motion 150 ms ease-out from the base, back in
+  120 ms, reduced motion swaps with no grow.
+- **The slots move:** her drawing spreads Recommended's three marks that now sit on one moment (7.75 s) through
+  the stay: Logo 7.5, Use case 7.9, Cursors 8.3; Stickers stays 2.0. This also moves where opening those groups
+  pauses, so check at each new moment that what the group changes is in view and at rest (Use case's name zoom from
+  N6 at 7.9; all three cursors at 8.3, before the close at about 8.6).
+- **Open, to ask her when we get here:** Calm (8 s) has the same clash (Stickers and Cursors both 6.75 s) and the
+  drawing gives it no new moments; and what a press on a mark does to the scrub (today a press anywhere on the track
+  scrubs; on a mark's 16 px column, the click should open the group, a drag should still scrub).
+- `src/tool/Player.tsx` (the pill: 530, the track 514, already the Figma's).
+
+**N13 · If there's time: Undo (S)**
+- Ask her whether it's needed.
 
 **At the end, remind her:** play wins mid-resize (confirm it); grey for multi-colour logos (T8, still open);
 whether a copy of the journey log goes in the public repo.
@@ -638,7 +719,7 @@ Still open from before: grey for multi-colour logos (T8), Undo (ask), play mid-r
 
 ### Phase 3: finish
 
-**T14 · Checks (M), then her cut-first list if there's time** · *now N11 and N12* (timeline markers that light up on focus, a click on
+**T14 · Checks (M), then her cut-first list if there's time** · *now N11, N12 and N13* (timeline markers that light up on focus, a click on
 the film pauses it, hover play on Home, Rename and Delete, Undo: ask her whether it's needed)
 - Keyboard and focus, screen-reader names, reduced motion (better-accessibility).
 - Worst-case data: long names, empty fields, every sticker combination (break-ui).

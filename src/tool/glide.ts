@@ -21,7 +21,7 @@ export function reducedMotion(): boolean {
 }
 
 /** CSS's cubic-bezier() as a function: x is found by Newton's method, falling back to halving. */
-function cubicBezier(x1: number, y1: number, x2: number, y2: number) {
+export function cubicBezier(x1: number, y1: number, x2: number, y2: number) {
   const at = (a: number, b: number, t: number) => 3 * a * (1 - t) * (1 - t) * t + 3 * b * (1 - t) * t * t + t * t * t
   const slope = (a: number, b: number, t: number) => 3 * a * (1 - t) * (1 - t) + 6 * (b - a) * (1 - t) * t + 3 * (1 - b) * t * t
   return (x: number) => {

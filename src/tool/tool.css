@@ -278,3 +278,99 @@
     transition-property: none;
   }
 }
+
+/* The Export sheet (N5, 188:1378). It's 257 tall; shut, only its bottom 60 shows (the row), clipped, with its line at
+   the clip's top. Opening, the clip and the line rise together (260 ms, the palette's curve), the header and the ticks
+   come up 8 and in, the faded groups' white comes in, and the button's words grow by " 3 videos" as its chevron goes.
+   Shutting is quicker (200 ms), the ticks going first. Not drawn in the Figma: a first take, options later (N11). */
+.export-sheet {
+  --export-shut: 197px;
+  --export-ease: cubic-bezier(0.2, 0, 0, 1);
+  clip-path: inset(var(--export-shut) 0 0 0);
+  transition: clip-path 200ms var(--export-ease);
+}
+.export-sheet[data-open] {
+  clip-path: inset(0 0 0 0);
+  transition-duration: 260ms;
+}
+.export-line {
+  transform: translateY(var(--export-shut));
+  transition: transform 200ms var(--export-ease);
+}
+.export-sheet[data-open] .export-line {
+  transform: none;
+  transition-duration: 260ms;
+}
+.export-body {
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 100ms linear,
+    transform 200ms var(--export-ease);
+}
+.export-sheet[data-open] .export-body {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 180ms linear 60ms,
+    transform 260ms var(--export-ease);
+}
+.export-scrim {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms linear;
+}
+.export-scrim[data-open] {
+  opacity: 1;
+  pointer-events: auto;
+  transition-duration: 260ms;
+}
+/* " 3 videos": no width shut, its own open, so "Export" and its icon slide left to stay centred. */
+.export-more {
+  display: inline-grid;
+  grid-template-columns: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-columns 200ms var(--export-ease),
+    opacity 100ms linear;
+}
+.export-more > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: pre;
+}
+.export-sheet[data-open] .export-more {
+  grid-template-columns: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-columns 260ms var(--export-ease),
+    opacity 180ms linear 60ms;
+}
+.export-chevron {
+  transition: opacity 120ms linear;
+}
+.export-sheet[data-open] .export-chevron {
+  opacity: 0;
+}
+/* Reduced motion: nothing rises or slides; the sheet and its words land at once and fade in, 120 ms. */
+@media (prefers-reduced-motion: reduce) {
+  .export-sheet,
+  .export-sheet[data-open],
+  .export-line,
+  .export-sheet[data-open] .export-line {
+    transition: none;
+  }
+  .export-body,
+  .export-sheet[data-open] .export-body {
+    transform: none;
+    transition: opacity 120ms linear;
+  }
+  .export-more,
+  .export-sheet[data-open] .export-more {
+    transition: opacity 120ms linear;
+  }
+  .export-scrim,
+  .export-scrim[data-open] {
+    transition-duration: 120ms;
+  }
+}
