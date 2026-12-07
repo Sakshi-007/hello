@@ -6,13 +6,14 @@ import { Input } from '@/components/ui/input'
 import { ToggleCardBadge, ToggleCardName } from '@/components/ui/toggle'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { CardFace, CardGroup } from '@/components/ui/card-pick'
-import { Slider as SliderPrimitive } from 'radix-ui'
+import { cn } from 'cn'
+import { Accordion as AccordionPrimitive, Slider as SliderPrimitive, ToggleGroup as ToggleGroupPrimitive } from 'radix-ui'
 import { LIGHT } from '../lab/directions/peel'
 import { fitLogo } from '../lab/kit'
 import { CURSOR_COLOURS } from '../lab/directions/notes'
 import { logoOne } from '../lab/directions/split-pull'
 import type { Who } from '../lab/making'
-import { FILMS } from '../lib/films'
+import { FILMS, filmOf } from '../lib/films'
 import { ACCEPTED_TYPES, opticalShift, type PreparedLogo } from '../lib/logo'
 import { loadSampleLogo, type SampleLogo } from '../lib/samples'
 import { warmInks } from '../videos/logos'
@@ -20,6 +21,15 @@ import { LOGO_SIZE, LOGO_SIZE_STEP, sizeRange, type Ratio } from '../lib/logo-si
 import type { Scene } from '../lib/render'
 import { CURSOR_NAME_MAX } from '../lib/types'
 import { FRAME_NAME_MAX, STICKER_STYLES, stickerStyleOf, type StickerStyle } from '../lib/sticker-style'
+import {
+  pickOf,
+  picksChanged,
+  picksReset,
+  slotsOf,
+  type ShelfItem,
+  type StickerPicks,
+  type StickerSlot,
+} from '../lib/sticker-slots'
 import { drawSticker } from '../stickers/bake'
 import type { Material } from '../stickers/designs'
 import { bakeFor, type Sticker } from '../stickers/scene'
@@ -713,6 +723,178 @@ function StickerStyles({ value, onChange }: { value: StickerStyle; onChange: (v:
 }
 
 /**
+ * A shelf item's sticker on a canvas `w` × `h` (N9a): its die-cut fitted inside `fitW` × `fitH` in the middle, baked by
+ * peel's renderer in the video's Sticker style, so the panel shows what the film will. The room round the box is
+ * for the sticker's shadow.
+ */
+/** The room round a shelf sticker's cut, in sticker units, across and down (the Figma's renders, 347:1174). */
+const SHELF_PAD_W = 57
+const SHELF_PAD_H = 56
+
+function ShelfSticker({
+  item,
+  material,
+  w,
+  h,
+  fitW,
+  fitH,
+}: {
+  item: ShelfItem
+  material: Material
+  w: number
+  h: number
+  fitW: number
+  fitH: number
+}) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const c = ref.current!
+    const dpr = Math.min(2, window.devicePixelRatio || 1)
+    c.width = Math.round(w * dpr)
+    c.height = Math.round(h * dpr)
+    const ctx = c.getContext('2d')!
+    const look = { face: 'plex' as const, material }
+    const text = item.text ?? ''
+    // The cut at k = 1 gives its shape (the bake pads 3 units round it); then baked at the size it's drawn. The box
+    // holds the cut with its shadow's room, as the Figma's renders do (measured on them: 26 units left, 31 right, 23
+    // above, 33 below), so the cut sits a little up and left of the box's middle.
+    const one = bakeFor(item.sticker, text, look, 1)
+    const k = Math.min(fitW / (one.w - 6 + SHELF_PAD_W), fitH / (one.h - 6 + SHELF_PAD_H)) * dpr
+    const b = bakeFor(item.sticker, text, look, k)
+    ctx.clearRect(0, 0, c.width, c.height)
+    const pose = { x: c.width / 2 - 2.5 * k, y: c.height / 2 - 5 * k, rot: 0, scale: 1, lift: 0, opacity: 1 }
+    drawSticker(ctx, b, pose, LIGHT, k / 2)
+  }, [item, material, w, h, fitW, fitH])
+  return <canvas ref={ref} style={{ width: w, height: h }} aria-hidden />
+}
+
+/**
+ * The film's stickers that can change, one row each (N9a, the sticker handoff §2; 347:1174 and 347:1299): "In the
+ * grid", then per slot a 48 tall row, its pick's thumbnail on the tile's own colour (36, the sticker 26; the grey
+ * tile with its 1 px line), the pick's name, a chevron. One row open at a time (`open`, held by the editor, so the
+ * stage can dim the rest): its shelf sits under it, three across, 64 tall, the pick ringed in 2 px ink. Pictures sit on
+ * their tile's colour (G2), word stickers on the panel's grey as ready-made tiles (W2), with "Pick one · 6 to pick
+ * from" over them. Under the pointer a tile wears the docked shelf's ring (ink at 20%, build note 3), and a row's
+ * chevron goes ink (no hover is drawn for the rows: the Logo tile's, 280:1508). Esc shuts the open row.
+ *
+ * A shelf is a radio group (one pick), its row the button that opens it; the row says where the slot is (a screen
+ * reader hears "Yellow tile: Pen").
+ */
+function StickerSlots({
+  slots,
+  picks,
+  onPick,
+  open,
+  onOpen,
+  material,
+}: {
+  slots: StickerSlot[]
+  picks: StickerPicks
+  onPick: (slot: string, item: string) => void
+  open: string | null
+  onOpen: (slot: string | null) => void
+  material: Material
+}) {
+  const rows = useRef<HTMLDivElement>(null)
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex h-4 items-center text-xs text-muted-foreground">In the grid</div>
+      <AccordionPrimitive.Root
+        ref={rows}
+        type="single"
+        collapsible
+        value={open ?? ''}
+        onValueChange={(v) => onOpen(v || null)}
+        className="flex flex-col gap-2"
+        onKeyDown={(e) => {
+          if (e.key !== 'Escape' || !open) return
+          e.stopPropagation()
+          onOpen(null)
+          rows.current?.querySelector<HTMLButtonElement>(`[data-slot-row="${open}"]`)?.focus()
+        }}
+      >
+        {slots.map((slot) => {
+          const pick = pickOf(slot, picks)
+          const word = slot.kind === 'word'
+          return (
+            <AccordionPrimitive.Item
+              key={slot.id}
+              value={slot.id}
+              // The word shelf ends the list: the room under a shelf (for the next row, and its tiles' focus rings)
+              // is the group's own there.
+              className="last:data-[state=open]:-mb-2.5"
+            >
+              <AccordionPrimitive.Header asChild>
+                <div>
+                  <AccordionPrimitive.Trigger
+                    data-slot-row={slot.id}
+                    className="group/slot flex h-12 w-full items-center gap-3 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span
+                      className={cn(
+                        'grid size-9 shrink-0 place-items-center rounded',
+                        word && 'border border-border',
+                      )}
+                      style={{ background: slot.tile }}
+                    >
+                      {pick && <ShelfSticker item={pick} material={material} w={34} h={34} fitW={26} fitH={26} />}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate">
+                      <span className="sr-only">{slot.place}: </span>
+                      {pick?.name ?? 'None'}
+                    </span>
+                    {/* Under the pointer the chevron goes ink, as the Logo tile's Replace does (280:1508, 150 ms). */}
+                    <ChevronDown className="shrink-0 text-muted-foreground transition-colors duration-150 group-hover/slot:text-foreground group-data-[state=open]/slot:hidden" />
+                    <ChevronUp className="hidden shrink-0 text-muted-foreground transition-colors duration-150 group-hover/slot:text-foreground group-data-[state=open]/slot:block" />
+                  </AccordionPrimitive.Trigger>
+                </div>
+              </AccordionPrimitive.Header>
+              {/* Out to the panel's edges and 10 under the tiles, so a focus ring 2 out shows whole while it clips. */}
+              <AccordionPrimitive.Content className="-mx-4 overflow-hidden px-4 data-open:animate-accordion-down data-closed:animate-accordion-up">
+                <div className="flex flex-col gap-2 pt-2 pb-2.5">
+                  {word && (
+                    <div className="flex h-4 items-center justify-between text-xs text-muted-foreground">
+                      <span>Pick one</span>
+                      <span>{slot.shelf.length} to pick from</span>
+                    </div>
+                  )}
+                  <ToggleGroupPrimitive.Root
+                    type="single"
+                    value={pick?.id ?? ''}
+                    onValueChange={(v) => v && onPick(slot.id, v)}
+                    aria-label={`${slot.place}: ${slot.shelf.length} to pick from`}
+                    className="grid grid-cols-3 gap-2"
+                  >
+                    {slot.shelf.map((it) => (
+                      <ToggleGroupPrimitive.Item
+                        key={it.id}
+                        value={it.id}
+                        aria-label={it.name}
+                        className="grid h-16 place-items-center rounded transition-shadow duration-150 outline-none hover:shadow-[inset_0_0_0_2px_rgb(10_10_10/0.2)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-[state=on]:shadow-[inset_0_0_0_2px_var(--foreground)]"
+                        style={{ background: word ? 'var(--field)' : slot.tile }}
+                      >
+                        <ShelfSticker
+                          item={it}
+                          material={material}
+                          w={88}
+                          h={62}
+                          fitW={word ? 78 : 74}
+                          fitH={word ? 52 : 48}
+                        />
+                      </ToggleGroupPrimitive.Item>
+                    ))}
+                  </ToggleGroupPrimitive.Root>
+                </div>
+              </AccordionPrimitive.Content>
+            </AccordionPrimitive.Item>
+          )
+        })}
+      </AccordionPrimitive.Root>
+    </div>
+  )
+}
+
+/**
  * One of the groups that open one at a time (188:999 all shut, 188:2047 long values). Shut, its row shows what it's
  * set to, cut in the middle to fit. Open, Reset shows only if something in it differs from its default; pressing it
  * puts everything back and hands focus to the group's row, since Reset itself goes away.
@@ -809,6 +991,10 @@ export function Panel({
   onFrameName,
   stickerStyle,
   onStickerStyle,
+  stickerPicks,
+  onStickerPicks,
+  openSticker,
+  onOpenSticker,
   cursorNames,
   cursorCrew,
   onCursorNames,
@@ -859,6 +1045,12 @@ export function Panel({
   /** What every sticker in both films is made of (T10). */
   stickerStyle: StickerStyle
   onStickerStyle: (style: StickerStyle) => void
+  /** Which sticker each slot shows (N9a), by slot id; a slot not in it shows its start. */
+  stickerPicks: StickerPicks
+  onStickerPicks: (picks: StickerPicks) => void
+  /** The slot whose row is open in Stickers, or null (held by the editor: the stage dims the rest round it). */
+  openSticker: string | null
+  onOpenSticker: (slot: string | null) => void
   /** The three cursors' names as typed (N3), in the crew's order; an empty one is the film's own. */
   cursorNames: string[]
   /** The three people the film shows when nothing is typed: their own names and their colours (split.ts crew). */
@@ -887,6 +1079,9 @@ export function Panel({
 }) {
   const fileInput = useRef<HTMLInputElement>(null)
   const [exportOpen, setExportOpen] = useState(false)
+  // The picked film's stickers that can change (N9a): Recommended's three; Lite's extra sticker comes in N9b.
+  const filmId = filmOf(scene.settings.film).id
+  const slots = slotsOf(filmId)
   // N18: the samples (Samples.tsx), in a menu the file's button opens (her pick). A picked one shows as picked at
   // once, while its file loads; then it's the logo's own name that says so.
   const [sampleMenu, setSampleMenu] = useState(false)
@@ -1036,15 +1231,35 @@ export function Panel({
             id="stickers"
             name="Stickers"
             value={stickerStyleOf(stickerStyle).label}
-            changed={stickerStyle !== STICKER_STYLES[0].id}
+            changed={stickerStyle !== STICKER_STYLES[0].id || picksChanged(filmId, stickerPicks)}
             onReset={() => {
+              // N9a: the style, and this film's slots back on their starts; an open row shuts.
               onStickerStyle(STICKER_STYLES[0].id)
+              onStickerPicks(picksReset(filmId, stickerPicks))
+              onOpenSticker(null)
             }}
           >
             <Field label="Sticker style">
               <StickerStyles value={stickerStyle} onChange={onStickerStyle} />
             </Field>
-            {/* N9a: the Sticker text field went; words come only as ready-made stickers, on the grey tile's shelf. */}
+            {/* N9a: the Sticker text field went; words come only as ready-made stickers, on the grey tile's shelf.
+                Opening a row, or picking, is an edit: the film goes to the grid at rest (2.0 s) and stays. */}
+            {slots.length > 0 && (
+              <StickerSlots
+                slots={slots}
+                picks={stickerPicks}
+                onPick={(slot, item) => {
+                  onStickerPicks({ ...stickerPicks, [slot]: item })
+                  onEdit('stickers')
+                }}
+                open={openSticker}
+                onOpen={(slot) => {
+                  onOpenSticker(slot)
+                  if (slot) onEdit('stickers')
+                }}
+                material={stickerStyleOf(stickerStyle).material}
+              />
+            )}
           </Group>
           <Group
             onEdit={onEdit}

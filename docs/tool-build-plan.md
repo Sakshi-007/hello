@@ -385,6 +385,16 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
   pick from" row above (only W2 draws it), the pick a 2 px #0a0a0a border; 2 below a picture shelf). Open row state
   in Editor (`openSticker`), to Panel and Preview; opening a row = onEdit('stickers'); Esc and Reset close it. Preview:
   dim v over 200 ms while a row is open and paused on the slot; a pick → `stickerSwaps` for 460 ms; reduced motion.
+- **Step 2 built** (Mon 7 Dec, night): the panel's rows and shelves (Panel.tsx `StickerSlots`, `ShelfSticker`). "In
+  the grid", then a row per slot (Radix Accordion, one open), its pick's thumbnail baked by peel in the video's style,
+  the pick's name (a screen reader hears the place first: "Yellow tile: Pen"), the chevron; open, the shelf (a Radix
+  radio group, three across filling the 288, 64 tall), the pick a 2 px ink ring, hover ink at 20% (the dock's, §3),
+  focus the tool's ring 2 out. Each sticker fits its box with the shadow's room the Figma's renders have (measured:
+  57 × 56 units, the cut a little up and left). Checked at 1440 × 900, 2×: label 188, rows 212 / 350 / 406, the yellow
+  shelf at 268, as 347:1299; the grey shelf as 347:1174. Editor holds the open row (`stickerRow`; shut with the group or
+  another film). Opening a row or picking is an edit (2.0 s). Esc shuts the row, focus back on it; the group's Reset
+  puts the style and this film's slots back (`picksReset`) and shuts it. **Next: step 3** (Preview: the dim, Pop +
+  Press, reduced motion), then the frame-by-frame check against 353:1182.
 
 **N9b · Calm's extra sticker: its place, Size and Angle (M)** · 348:1168, 353:1206, 348:1279
 - Calm's one slot (6.75 s): None (the start) · SDK · Ink · Drawn and selected · Handles · Bound by an arrow (she

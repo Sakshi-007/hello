@@ -27,6 +27,8 @@ export interface StickerSlot {
   id: string
   /** The film it's in (films.ts, by id). */
   film: string
+  /** Where it is, for a screen reader: the panel's row shows only the pick's name ("Yellow tile"). */
+  place: string
   /** The tile it sits on, for its thumbnail and its shelf's tiles (G2). Word stickers sit on the panel's grey (W2). */
   tile: string
   /** Pictures, or ready-made word stickers: their shelf tiles differ (G2, W2). */
@@ -61,6 +63,7 @@ export const STICKER_SLOTS: StickerSlot[] = [
   {
     id: 'select',
     film: 'figma-d',
+    place: 'Yellow tile',
     tile: SLOT_YELLOW,
     kind: 'picture',
     start: 'pointer',
@@ -69,6 +72,7 @@ export const STICKER_SLOTS: StickerSlot[] = [
   {
     id: 'hand',
     film: 'figma-d',
+    place: 'Blue tile',
     tile: SLOT_BLUE,
     kind: 'picture',
     start: 'hand',
@@ -77,6 +81,7 @@ export const STICKER_SLOTS: StickerSlot[] = [
   {
     id: 'build',
     film: 'figma-d',
+    place: 'Grey tile',
     tile: SLOT_GREY,
     kind: 'word',
     start: 'note',
@@ -113,4 +118,11 @@ export function slotById(id: string): StickerSlot | undefined {
 /** Any slot of the film off its start. */
 export function picksChanged(filmId: string, picks: StickerPicks | undefined): boolean {
   return slotsOf(filmId).some((s) => (pickOf(s, picks)?.id ?? null) !== s.start)
+}
+
+/** The picks with the film's slots back on their starts (the Stickers group's Reset): the other film's stay. */
+export function picksReset(filmId: string, picks: StickerPicks | undefined): StickerPicks {
+  const out = { ...picks }
+  for (const s of slotsOf(filmId)) delete out[s.id]
+  return out
 }
