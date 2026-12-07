@@ -374,6 +374,16 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
   `cubic-bezier(.2,.8,.3,1)`. None picked: the old one shrinks to 0.8× and fades, 140 ms. Reduced motion: a 120 ms
   cross-fade.
 - Done when: side by side with 347:1174 and 347:1299 at 1440 × 900; Pop + Press frame by frame against 353:1182.
+- **Step 1 built** (Mon 7 Dec, night, `4b50676`): `src/lib/sticker-slots.ts` (slots, shelves, `pickOf`), Settings
+  `stickerPicks`, Env `stickerPicks` / `stickerSwaps` / `stickerDim` / `reduceMotion`; Option D's tiles draw the pick
+  (`slotSticker`: same area as the start, at most 164/204 of the tile), Pop + Press (`popPress`, `POP_MS`) and the dim
+  (`dimOthers`, only paused, s = 0) are in the film, waiting on the stage to set them. The Sticker text field is gone.
+  **Next:** the panel's rows (Figma read: "In the grid" label; rows 36 thumb on the tile colour, grey tile with a 1 px
+  #ebebeb border, 26 sticker, 13 px name = the pick's name, 16 chevron, gap 12, 6 above and below; open: shelf tiles
+  90 × 64, gap 8, corners 4, pictures 74 × 48 on the tile's colour, words 78 × 52 on #f2f2f2 with a "Pick one · 6 to
+  pick from" row above (only W2 draws it), the pick a 2 px #0a0a0a border; 2 below a picture shelf). Open row state
+  in Editor (`openSticker`), to Panel and Preview; opening a row = onEdit('stickers'); Esc and Reset close it. Preview:
+  dim v over 200 ms while a row is open and paused on the slot; a pick → `stickerSwaps` for 460 ms; reduced motion.
 
 **N9b · Calm's extra sticker: its place, Size and Angle (M)** · 348:1168, 353:1206, 348:1279
 - Calm's one slot (6.75 s): None (the start) · SDK · Ink · Drawn and selected · Handles · Bound by an arrow (she
