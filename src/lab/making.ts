@@ -1,4 +1,4 @@
-import { clamp, cursor, lerp, STYLE_PANEL_H, STYLE_PANEL_W, TAG_MAX, toolCentre, TOOL, uiScale, type Box, type Ctx, type Env, type SafeArea } from './kit'
+import { clamp, cursor, keepTagsOn, lerp, STYLE_PANEL_H, STYLE_PANEL_W, TAG_MAX, toolCentre, TOOL, uiScale, type Box, type Ctx, type Env, type SafeArea } from './kit'
 import { aim, at, drift, minJerk, press, type AimOptions, type Move, type P } from './hand'
 import { tldrawUse } from './brands'
 import { opticalShift } from '../lib/logo'
@@ -169,7 +169,7 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
   const uf = phone ? pk * PHONE.css : o.ui ?? uiScale(W, u)
   const ud = uf * o.dock
   const m = Math.min(W, H)
-  const S = o.cursor ?? 1.4 * u * (phone ? env.phoneCursor ?? 1 : 1) // the cursors, as her frame has them (the lab can try them bigger on the phone)
+  const S = o.cursor ?? 1.4 * u * (phone ? 2 : 1) // the cursors, as her frame has them; on the phone 2× (her pick, 8 Dec), their tags kept on it (kit keepTagsOn)
   const z = (land ? 0.95 : 1.2) * u
 
   const half = land ? { w: W / 2, h: H } : { w: W, h: H / 2 }
@@ -661,6 +661,13 @@ export type Making = {
   hints?: boolean
 }
 
+/** Draw `f` with the people's name tags kept on the screen, on the phone (her pick, 8 Dec: 2× cursors, no tag cut by
+ * its edge); elsewhere they sit where tldraw puts them. Before any pan, so it's the screen's own edges. */
+function onScreen(ctx: Ctx, L: Layout, f: () => void) {
+  if (L.phone) keepTagsOn(ctx, L.W, L.H, f)
+  else f()
+}
+
 /** How it's seen: through a window, and the canvas panned by `pan`. */
 export type View = { window?: Box; pan?: P }
 
@@ -718,7 +725,7 @@ export function wholly(b: Box, c: P, w: number, h: number, tilt: number): boolea
 export function drawCanvas(ctx: Ctx, M: Making, ms: number, env: Env, view: View = {}) {
   const { L } = M
   const { S, z, uf } = L
-  through(ctx, view, () => {
+  onScreen(ctx, L, () => through(ctx, view, () => {
     const fb = M.frame ? frameAt(M.frame, ms) : null
     const made = fb !== null && ms >= M.frame!.release
     const inFrame = (c: Ctx, f: () => void, child = true) => {
@@ -790,7 +797,7 @@ export function drawCanvas(ctx: Ctx, M: Making, ms: number, env: Env, view: View
     if (made && fb && ms < M.frame!.esc) selectionBox(ctx, fb.x, fb.y, fb.w, fb.h, uf)
 
     for (const p of M.people) if (inLayer(p, ms, false)) drawPlayer(ctx, p, ms, S, view.pan)
-  })
+  }))
 }
 
 /**
@@ -807,7 +814,7 @@ export function drawOver(ctx: Ctx, M: Making, ms: number, view: View = {}) {
   const anyone = M.people.some((p) => inLayer(p, ms, true) && where(p.part, ms, L.S))
   if (!holding && !anyone) return
   // In tldraw's window, like everyone else (Snap open: she comes in from the right as it reaches her).
-  through(ctx, view, () => {
+  onScreen(ctx, L, () => through(ctx, view, () => {
     if (st && holding) {
       const fb = M.frame ? frameAt(M.frame, ms) : null
       const made = fb !== null && ms >= M.frame!.release
@@ -826,5 +833,5 @@ export function drawOver(ctx: Ctx, M: Making, ms: number, view: View = {}) {
       ctx.restore()
     }
     for (const p of M.people) if (inLayer(p, ms, true)) drawPlayer(ctx, p, ms, L.S, view.pan)
-  })
+  }))
 }
