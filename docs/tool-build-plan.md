@@ -32,7 +32,8 @@ decisions and she wants them done):
 | # | Task | Size |
 |---|---|---|
 | N15 | "Calm" becomes "Lite" · **built** | S |
-| N12 | Timeline marks on the player: her four options, O, P, Q, R (moved up: it needs her decisions) | M |
+| N12 | Timeline marks on the player: her four options, O, P, Q, R · **built, all four; she picks** | M |
+| N17 | Cursors on the film: bigger, a dotted ring round each (her ask) · **built; ring in their own colour (her pick)** | S |
 | N9a | Stickers: one list of slots and shelves, Recommended's rows in the panel, Pop + Press | M–L |
 | N9b | Stickers: Calm's extra sticker, its place, Size and Angle | M |
 | N9c | Stickers on the film: badges, the docked shelf, the + spot | M |
@@ -280,6 +281,13 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
     name, not the zoom).
   - **Calls for her:** that opening Use case doesn't zoom by itself, only clicking into the field (her two
     notes differ: "typing… zooms" and "when they click on Use case"); the stickers a little soft when landed close.
+  - **Her answer** (Mon 7 Dec, late night, after N12): opening Use case means editing it, so save the click.
+    Opening it, from its header or its mark on the track (again too, while it's open), now puts the focus in "What
+    they're building", caret at the end: the stage zooms at once and typing renames. `openedAt` in Panel; Enter and
+    Escape still hand the focus back to the header.
+  - **Her call** (Mon 7 Dec, late night): no blinking caret on the film. It says "type here", and people would think
+    the film itself is clickable and editable, which it isn't; the field is where you type. The renaming look stays
+    (the box, its blue ring, the letters as typed, a selection highlighted).
 
 **N7 · A click on the film plays and pauses it (S)**
 - Her Notion: clicking the logo, the frame's name or a sticker on the film pauses it. Asked whether it also opens
@@ -452,10 +460,62 @@ checks, and each is run with the skills
   the stay: Logo 7.5, Use case 7.9, Cursors 8.3; Stickers stays 2.0. This also moves where opening those groups
   pauses, so check at each new moment that what the group changes is in view and at rest (Use case's name zoom from
   N6 at 7.9; all three cursors at 8.3, before the close at about 8.6).
-- **Open, to ask her when we get here:** Calm (8 s) has the same clash (Stickers and Cursors both 6.75 s) and the
-  drawing gives it no new moments; and what a press on a mark does to the scrub (today a press anywhere on the track
-  scrubs; on a mark's 16 px column, the click should open the group, a drag should still scrub).
+- **Her answers** (Mon 7 Dec, late night, asked before the build):
+  - **Lite's clash** (Stickers and Cursors both at 6.75 s): spread them, Stickers **6.5 s**, Cursors **7.0 s**, 32 px
+    apart on the track. Lite's stills (6.25 to 7.2 s): the welcome has landed by 6.25, everything is at rest until the
+    close starts at about 7.2, so both moments are at rest; check the extra sticker (N9b) is in and still by 6.5.
+  - **A press on a mark:** a click opens its group; a press that moves more than about 3 px becomes the usual scrub,
+    so the whole track still scrubs.
 - `src/tool/Player.tsx` (the pill: 530, the track 514, already the Figma's).
+- **Built** (Mon 7 Dec, late night), all four, for her to pick by feel: the dev switch in the stage's bottom-left
+  corner ("Marks O P Q R") flips between them, and `?marks=o` (or p, q, r) picks one; the pick is kept in this
+  browser. O until she picks; then the others and the switch come out.
+  - `src/tool/Marks.tsx` draws them. O's dot, peak and bar (and P's and Q's dots) are one path of six curves in the
+    same order, so each morphs point by point into the next from wherever it is (her peak is her own vector,
+    `307:1631`). Windows, P's line, R's ticks and Q's and R's tags are plain boxes, growing from their base. In 150 ms
+    and out in 120 ms on the tool's ease-out; with reduced motion the shapes swap and only fades stay.
+  - `slots.ts`: Recommended's Logo 7.5, Use case 7.9, Cursors 8.3 (Stickers 2.0); Lite's Stickers 6.5, Cursors 7.0.
+    Checked at each moment and 0.2 s either side: at rest (under 0.4% of the picture changes; Lite's close starts
+    only after 7.0). Use case's name zoom lands at 7.9.
+  - The open group is held by the editor now (it was the panel's, N8), so a mark opens it as the panel does.
+  - Checked headless at 1440 × 900 against the Figma's frames: every mark within half a pixel of her x (rounded to
+    the half pixel so the 1 px line and 2 px ticks stay crisp); a click on a mark opens its group, jumps and pauses;
+    a 2 px wobble is still a click; a 60 px drag scrubs and opens nothing; the look holds through the press (no
+    flicker back to rest).
+  - **Calls for her:** the tag (Q, R) and the tooltip (O, P) sit 8 above the pill, as drawn, so they cover the
+    film's bottom edge by 6 px (the Pause tooltip does too); in Q and R a hovered mark's tag covers the open one's
+    when they're neighbours (Recommended's three are 23 px apart), the hovered on top; the tag's words swap at once
+    ("Edit logo" to "Logo"); in O and P the tooltip waits as the tool's tooltips do (about 0.4 s), while Q's and R's
+    tags rise at once; a mark isn't scrolled into view in the panel if the panel is scrolled (it fits at 900 tall).
+  - For the motion check (C3): Q's and R's tags rise in CSS and start about two frames after the dot's morph (the
+    compositor's start); the stem and the bar overlap meanwhile, so nothing shows, but drive them from one loop if it
+    ever does.
+
+**N17 · Cursors on the film: bigger, with a dotted ring (S)** · her ask, Mon 7 Dec, late night
+- Why (her words, summarised): every slot already has something on the film that answers its group: the logo is
+  selected, Use case zooms, the stickers will have their badge (N9c). Cursors had nothing.
+- What she asked for: when Cursors is opened, the cursors scale up a little, with a dotted line round each, not a
+  circle: the outline of the cursor and its name tag together, as if the whole thing were a PNG with a stroke and a
+  gap between the stroke and the PNG. Dotted, and moving, very subtly.
+- **Built** (Mon 7 Dec, late night): while Cursors is open and the film is paused on its slot (Recommended 8.3 s,
+  Lite 7.0 s), every named cursor grows 25% about its tip, and a ring of dots opens out from its edge to 4.5 px away
+  (tldraw px), round the arrow and the tag as one shape, the dots creeping round at 2.4 px a second. In 380 ms on a
+  long settle, out in 260 ms; play, a scrub away or shutting Cursors takes it back; reduced motion swaps it. Preview
+  only: an export never draws it.
+  - `src/lab/cursor-ring.ts`: the ring is the line at the gap of a distance field (the white arrow's two parts and the
+    tag, joined with a smooth minimum so the arrow's ring meets the tag's in a soft curve), traced on a 0.35 px grid
+    and kept per tag width and gap; the dots spaced so a whole number goes round (no seam as they creep). A name
+    being typed reshapes it live.
+  - `kit.ts` `cursor` draws it (`CursorLift`, `LIFT` holds the sizes); `render.ts` sets it for one frame from
+    `Scene.cursorLift`; the stage sets that only on its own frame. Lite's first person was drawn as Pull it in's
+    "becoming" pointer, tag and all; wholly theirs, it's now drawn by `cursor`, the same pixels, so it gets the ring.
+  - Checked headless at 1440 × 900 (2x): Recommended at 16:9, Lite at 16:9 and 9:16, a long name, the way in in real
+    time (screencast) and the way out on play.
+  - **Her pick** (Mon 7 Dec, late night): the ring in each person's own colour, over tldraw's selection blue and ink
+    (switchable for a while as "Ring"; the switch is out). She'd seen only two rings in Lite: the build before the
+    "becoming" fix above; all three ring now.
+  - **Calls for her:** 25% bigger; the gap 4.5 px; the dots' size and spacing (2 and 5.5 px) and their speed; the
+    ring runs over what's near (Max's ring crosses the scribble's selection on Recommended).
 
 **N13 · If there's time: Undo (S)**
 - Ask her whether it's needed.

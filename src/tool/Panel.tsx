@@ -197,7 +197,7 @@ function TextField({
   onChange: (value: string) => void
   /**
    * The thing in the film it renames, as tldraw renames it (N6): the stage finds the focused field by it
-   * (`data-film-text`), zooms onto that thing and draws tldraw's editing look there, its caret where the field's is.
+   * (`data-film-text`), zooms onto that thing and draws tldraw's editing look there (no caret: you type in the field, not on the film).
    * Enter or Escape is done, as in tldraw: focus goes back to the group's header, and the stage zooms back out.
    */
   film?: 'frame-name'
@@ -798,6 +798,9 @@ export function Panel({
   cursorColours,
   onCursorColours,
   onEdit,
+  openGroup,
+  openedAt,
+  onOpenGroup,
   exportFormats,
   onExportFormats,
   onExport,
@@ -853,6 +856,11 @@ export function Panel({
   /** A group is being edited (opened, or a control in it focused or reset): the film jumps to its slot. Null when
    * the open group shuts. */
   onEdit: (group: string | null) => void
+  /** The open group, or '' (held by the editor since N12: a mark on the player's track opens its group too). */
+  openGroup: string
+  /** When it was last opened (from the panel or a mark), so opening Use case again focuses its field again. */
+  openedAt: number
+  onOpenGroup: (group: string) => void
   /** The sizes ticked in Export (Settings.formats). */
   exportFormats: string[]
   onExportFormats: (ids: string[]) => void
@@ -865,11 +873,11 @@ export function Panel({
 }) {
   const fileInput = useRef<HTMLInputElement>(null)
   const [exportOpen, setExportOpen] = useState(false)
-  // The open group, held here (N8) so a file that can't be used can open Logo to say why, even when it was dropped on
-  // the stage with another group open, or none. Opening it so is an edit like any (the film goes to the logo's slot).
-  const [openGroup, setOpenGroup] = useState('')
+  // The open group (N8) is held by the editor, so a file that can't be used can open Logo to say why, even when it
+  // was dropped on the stage with another group open, or none, and so a mark on the track can open its group (N12).
+  // Opening one is an edit like any (the film goes to its slot).
   const openTo = (group: string) => {
-    setOpenGroup(group)
+    onOpenGroup(group)
     onEdit(group || null)
   }
   useEffect(() => {
@@ -877,8 +885,24 @@ export function Panel({
     // Only a new error opens it; shutting Logo afterwards is hers.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [logoErrorAt])
+  // Opening Use case (its header or its mark) goes straight into its field, so the stage zooms onto the frame's name
+  // at once (N6) and typing renames it: opening it means editing it (her ask, 7 Dec, late night). The caret goes at
+  // the end of the name. Once the field is in, after the commit that opened it.
+  const aside = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (openGroup !== 'frame-name') return
+    const raf = requestAnimationFrame(() => {
+      const field = aside.current?.querySelector<HTMLInputElement>('[data-film-text="frame-name"]')
+      if (!field || document.activeElement === field) return
+      field.focus({ preventScroll: true })
+      field.setSelectionRange(field.value.length, field.value.length)
+    })
+    return () => cancelAnimationFrame(raf)
+    // Each opening, not each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openedAt])
   return (
-    <aside className="relative flex w-80 shrink-0 flex-col bg-background" aria-label="Video settings">
+    <aside ref={aside} className="relative flex w-80 shrink-0 flex-col bg-background" aria-label="Video settings">
       {/* Under the open Export sheet the groups are faded back and out of reach. */}
       <div className="min-h-0 flex-1 overflow-y-auto" inert={exportOpen}>
         <StyleGroup scene={scene} onFilm={onFilm} />

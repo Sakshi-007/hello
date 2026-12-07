@@ -13,6 +13,7 @@ import type { PreparedLogo } from '../lib/logo'
 import type { Material } from '../stickers/designs'
 import { LOOP_SECONDS } from '../lib/types'
 import { TL_ICONS, TL_ICON_SIZE, TL_WATERMARK, type IconPath, type TlIcon } from './tldraw-ui'
+import { cursorRing } from './cursor-ring'
 
 export const TAU = Math.PI * 2
 
@@ -933,15 +934,36 @@ const CURSOR_BODY = [
 const CURSOR_INK = [new Path2D('m19.751 24.4155-1.844.774-3.1-7.374 1.841-.775z'), new Path2D('m13 10.814v11.188l2.969-2.866.428-.139h4.768z')]
 
 /**
+ * The tool's Cursors look (her note, 7 Dec, late night): while the Cursors group is open on its slot, every named
+ * cursor is drawn a little bigger, about its tip, with a dotted ring in its own colour (her pick) round it and its tag
+ * together, a gap out, the dots creeping slowly round. The stage sets it for its own frame only (render.ts, Scene.cursorLift); an export never does.
+ */
+export interface CursorLift {
+  /** How far in, 0 to 1, already eased. */
+  v: number
+  /** Seconds, for the dots' creep. */
+  t: number
+}
+let lift: CursorLift | null = null
+/** Set while one frame is drawn (render.ts), and cleared after. */
+export function setCursorLift(l: CursorLift | null) {
+  lift = l && l.v > 0 ? l : null
+}
+/** How much bigger, the gap, the dots (their size and spacing) and how fast they creep, in the cursor's units. */
+export const LIFT = { scale: 0.25, gap: 4.5, dot: 2, every: 5.5, speed: 2.4 }
+
+/**
  * tldraw's cursor: a white arrow with the person's colour inside and a soft 20%
  * shadow one unit down-right. With a name, the name tag tldraw shows for a
  * collaborator: 12px Inter, 3/6 padding, radius 6, at +13,+16 from the tip.
  * `u` is the UI scale (1 = tldraw at 100%); `press` dips it for a click.
  */
 export function cursor(ctx: Ctx, x: number, y: number, u: number, color = '#000000', name?: string, press = 0) {
+  const lifted = name ? lift : null
   ctx.save()
   ctx.translate(x, y)
   ctx.scale(u, u)
+  if (lifted) ctx.scale(1 + LIFT.scale * lifted.v, 1 + LIFT.scale * lifted.v)
   ctx.save()
   const k = 1 - press * 0.1
   ctx.scale(k, k)
@@ -964,7 +986,26 @@ export function cursor(ctx: Ctx, x: number, y: number, u: number, color = '#0000
     ctx.fillStyle = '#ffffff'
     ctx.textBaseline = 'middle'
     ctx.fillText(tag.text, 13 + TAG_PAD, 16 + h / 2 + 0.5)
+    if (lifted) cursorRingAt(ctx, tag.w + 2 * TAG_PAD, lifted, color)
   }
+  ctx.restore()
+}
+
+/** The ring round a lifted cursor and its tag (CursorLift), in the cursor's units: it opens out from the cursor's own
+ * edge to its gap as it comes in (and closes back as it goes), fading with it; the dots spaced so a whole number goes
+ * round, so the creep never shows a seam. */
+function cursorRingAt(ctx: Ctx, tagW: number, l: CursorLift, color: string) {
+  const ring = cursorRing(tagW, LIFT.gap * l.v)
+  const n = Math.max(1, Math.round(ring.length / LIFT.every))
+  const every = ring.length / n
+  ctx.save()
+  ctx.globalAlpha *= Math.min(1, l.v * 1.5)
+  ctx.strokeStyle = color
+  ctx.lineWidth = LIFT.dot
+  ctx.lineCap = 'round'
+  ctx.setLineDash([0.001, every - 0.001])
+  ctx.lineDashOffset = -((l.t * LIFT.speed) % every)
+  ctx.stroke(ring.path)
   ctx.restore()
 }
 
