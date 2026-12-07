@@ -18,7 +18,42 @@ logo-first dialog (a new video starts with its logo), export progress and done, 
 scenes page. They come after the editor, once the "tool" session has drawn them. *(Mon 7 Dec, night:
 Home and New video are now drawn and on the list below, N6.)*
 
+## The list now: build and checks only (Mon 7 Dec, late night)
+
+She asked: put the sticker handoff (`347:1164`) in, and show the list with no polish: only the builds, then the
+checks (code, UI, motion and the rest), each check run with the skills. Read for it: the handoff in Figma (its
+build notes, `355:1164`, match the text copy), her Figma comments (none since 16:54 UTC; all folded in already),
+her Notion pages ("Plan, next steps" unchanged since 17:41 UTC; "Art Direction Polish", edited 19:25 UTC, has
+nothing new for inkwell).
+
+In the order proposed to her (her call):
+
+| # | Task | Size |
+|---|---|---|
+| N15 | "Calm" becomes "Lite" (ask her first) | S |
+| N9a | Stickers: one list of slots and shelves, Recommended's rows in the panel, Pop + Press | M–L |
+| N9b | Stickers: Calm's extra sticker, its place, Size and Angle | M |
+| N9c | Stickers on the film: badges, the docked shelf, the + spot | M |
+| N14 | More sizes: a "+" beside the ratio switch | M–L |
+| N12 | Timeline marks on the player: her four options, O, P, Q, R | M |
+| N10 | Home and New video, and the first run | M–L |
+| N13 | If there's time: Undo (ask her first) | S |
+| C1 | Code check | M |
+| C2 | UI check | M |
+| C3 | Motion check | M |
+| C4 | Accessibility check | S–M |
+| C5 | Real files check: her "Before sending" list | M |
+
+Each build task ends as before: typecheck, build, side by side with its Figma frames, her notes. C1 to C5 (N11,
+below) run on the whole tool once the builds are in. What a skill suggests that her docs don't cover goes to her as
+an option, not a change (CLAUDE.md).
+
+**Off this list (her call):** N16, the films' polish; the motion no Figma draws (the accordion opening, the export
+sheet), which N11 had as options; N1's Logo tile, which she'll design first; the hand-in. Their notes stay below.
+
 ## From here: the new list (Mon 7 Dec, night)
+
+*(The order and what's on it: "The list now", above.)*
 
 She asked: fold the design session's final handoff into the build, with the interaction design, as a new
 list from where the build stands. One task per session, as before.
@@ -299,15 +334,71 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
     none while the red line shows; Export's reason in grey, not red. **Not done:** a failed save isn't shown anywhere
     (IndexedDB, rare); the top bar would be its place, not drawn.
 
-**N9 · Stickers: the shelves, and Calm's extra sticker (L)** · 347:1164
+**N9 · Stickers: the shelves, and Calm's extra sticker, in three tasks (N9a, N9b, N9c)** · 347:1164
 - **The handoff came** (Mon 7 Dec, late night): Figma section **"Stickers · final handoff (for inkwell)"**, the
-  same notes as text in sakshi-assets `hello/tool-polish-options/final-handoff-stickers.md`. **Build from it only**
-  (the rounds `314:1164` and `325:1164` hold options not picked; Recommended's Angle is parked, don't build it).
-- Recommended: its three grid stickers change, each from a shelf made for its tile, in the panel (a row per slot)
-  or on the film (badges, a docked shelf, the rest dimmed); Pop + Press when one arrives. Calm: one extra sticker
-  from five, always at the frame's top left, with its own Size and Angle; a + spot on the film. Today's Sticker text
-  field goes. Not designed: how the extra sticker enters while Calm plays (a first take, show her).
+  same notes as text in sakshi-assets `hello/tool-polish-options/final-handoff-stickers.md` (§ below are its
+  sections). **Build from it only** (the rounds `314:1164` and `325:1164` hold options not picked; Recommended's
+  Angle is parked, don't build it). Read each frame with `get_design_context` first. To feel it: "Stickers, live",
+  https://claude.ai/artifact/RPT8VLX1VD9AGe653QGQZQ (its Angle on Recommended is the parked one).
+- For all three: the pictures are peel's stickers (Figma page 1, Frame 5, Digital); the word stickers' words are
+  placeholders (marketing writes the real ones); Kofi's scribble and "Welcome to tldraw" are locked, never listed.
 - Answers question 7 below. Replaces T11's notes (one place she picks).
+
+**N9a · One list of slots and shelves, Recommended's rows in the panel, Pop + Press (M–L)** · 347:1174, 347:1299, 353:1182
+- §1: every sticker that can change is a **slot**: its place in the film, its moment, its **shelf**. The films, the
+  dock (N9c) and the panel read one list, so a pick in one shows in the other at once. Recommended (2.0 s): yellow
+  tile Select (the start) · Pen · Drawn star; blue tile Hand (the start) · Collaborators · SDK; grey tile six word
+  stickers, Build on top · Sticky notes (the start), Ship it · Badge, Map it out · Cloud, Plan together · Cursor,
+  Collaborate · Circled, Sketch it · Cloud. The films draw the pick in each slot.
+- §2: Sticker style, then one 48 tall row per slot (thumbnail, name, chevron); open, its shelf sits in place as
+  tiles, pictures on their tile's own colour (G2), word stickers as ready-made tiles (W2), the pick ringed in 2 px
+  ink; one row open at a time. Opening a row pauses at 2.0 s and dims the other tiles (black at 60%, corners 8,
+  200 ms). Reset on the group's header puts the three starts back.
+- Today's Sticker text field goes (`STICKER_TEXT`, `STICKER_TEXT_MAX` in `src/lib/sticker-style.ts`, the field in
+  `src/tool/Panel.tsx`).
+- §5 Pop + Press, how a new sticker arrives (460 ms, scaled about its middle): 0–120 ms the old one to 0.8× and
+  out, `cubic-bezier(.4,0,1,1)`; at 120 the new one lifted, 1.2×, 6 px up on a 960 film, shadow `0 10 9` black 28%;
+  120–160 it fades in; 160–310 presses to 0.95×, flat, `cubic-bezier(.5,0,.9,.5)`; 310–460 settles to 1×,
+  `cubic-bezier(.2,.8,.3,1)`. None picked: the old one shrinks to 0.8× and fades, 140 ms. Reduced motion: a 120 ms
+  cross-fade.
+- Done when: side by side with 347:1174 and 347:1299 at 1440 × 900; Pop + Press frame by frame against 353:1182.
+
+**N9b · Calm's extra sticker: its place, Size and Angle (M)** · 348:1168, 353:1206, 348:1279
+- Calm's one slot (6.75 s): None (the start) · SDK · Ink · Drawn and selected · Handles · Bound by an arrow (she
+  chooses the shelf; these five are the start). The panel: Sticker style, then "Extra sticker", None first, then
+  the five; Size and Angle under them. Reset on the header: None, 100%, 0°.
+- §4 the place: always the frame's top left, where Recommended's scribble sits, centred at (630, 360) on a
+  1920 × 1080 film with Google's logo, about 164 right and 104 down from the canvas frame's top-left corner. Tie it
+  to that corner, so it follows the frame for every logo and ratio. 100% is as wide as the welcome's upright cut,
+  0.52 × Google's wordmark (`STICK_W` in `src/lab/directions/peel.ts`, `logoSize` in `src/lab/making.ts`), 277 px on
+  1920 × 1080. Size and Angle scale and turn it about its middle.
+- §5 the fields, N2's Size field's look and part: Size 50–150% in 10% steps, filled from the left; Angle −12° to
+  12° in 2° steps, filled from the middle, plus turns it anticlockwise as in Figma ("8°", "−6°"; the welcome's own
+  tilt is −7° on it). Ticks 2 × 4 #c4c4c4, the start's #8f8f8f. Drag and arrows land on stops; hover #dddddd, held
+  #d6d6d6 following in 90 ms (220 ms otherwise, `cubic-bezier(.2,.8,.2,1)`); focus a 2 px #a3a3a3 ring, 2 out;
+  Reset (36 square) once off its start, its slot kept while hidden. None picked: both fields at 40%, out of the tab
+  order, no Reset, their values kept for when a sticker comes back.
+- Not designed: how the extra sticker enters while Calm plays (T11 left it open). Build a first take, show her.
+- Done when: every state in 353:1206 side by side; the sticker in its place at every ratio, with every sample logo.
+
+**N9c · Stickers on the film: badges, the docked shelf, the + spot (M)** · 347:1363, 348:1279, 353:1169
+- §5 badges (A1): paused, each sticker that can change wears a 20 px white badge with the swap mark (shadow `0 1 4`,
+  black 30%), its centre on the cut's top right, 3 in and 4 down, turning with a turned sticker; in over 200 ms from
+  0.6× (`cubic-bezier(.2,.8,.2,1)`). Gone while the film plays, while any shelf is open, while a sticker arrives.
+  Each sticker answers over its cut plus 6 px all round, with the pointing hand.
+- §3 Recommended (F3e): click one, its shelf docks, its row opens in the panel, every other tile dims (as N9a). The
+  dock (sizes on a 960 film): centred, 8 above the film's bottom edge; white, corners 11, padding 4, gap 4, shadow
+  `0 1 3` at 12% and `0 2 8` at 16%; items 40 tall (pictures 40 wide, word stickers 64), corners 9, on their tile's
+  colour; hover a 2 px ring, ink at 20%; the pick a 2 px ink ring; it rises in over 160 ms from 8 px below. A pick
+  swaps with Pop + Press, and the shelf stays open (C2).
+- §4 Calm (K1 + K2): with no extra sticker, a **+ spot** at its place: a 26 px circle, 1.5 px dashed #3182ed border,
+  white at 92%, a 12 px + in #3182ed; hover the border solid, white; open #d9e8fb. Click it: the shelf docks as
+  Recommended's (items on #f4f4f5, None 52 wide, the stickers 64), its row opens in the panel, nothing dims. The
+  badge once it has a sticker.
+- It closes on a click on the film, Esc, another sticker (its shelf takes the place) or Play. With a shelf open, a
+  click on the film only closes it, as a click out of the frame's name does (N7); the next click plays.
+- Reduced motion: the dock and badges just appear.
+- Done when: side by side with 347:1363, 348:1279 and 353:1169 at 1440 × 900.
 
 **N10 · Home and New video, and the first run (M–L)** · 202:1164 to 238:1164
 - Her call (Mon 7 Dec, night): inkwell builds them, at the end, once the editor is done.
@@ -317,12 +408,21 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
 - The first run (her checklist): what marketing sees before uploading anything.
 - Hover play on Home, Rename and Delete are on her cut-first list: in only if there's time.
 
-**N11 · Checks (M)**
-- As T14 below. The palette's motion is now drawn (the Flood); the accordion opening and the export sheet still
-  aren't: two or three options each for her to pick.
-- **Her "Before sending" checklist (Notion), added in the audit:** real MP4s at every ratio, the loop seamless,
-  playing on X and LinkedIn; the export (WebCodecs) in Safari and Firefox; every sample logo, with the Roam PNG, a
-  colour logo on white, very wide and very tall marks, long names. Every size N14 adds, too.
+**N11 · Checks, now C1 to C5 (one per session)** · her call, Mon 7 Dec, late night: the list stops at the
+checks, and each is run with the skills
+- **C1 · Code:** `/code-review` on everything since N1, then `/simplify`; typecheck, `npm run build`, `/lab` and
+  `/stickers` unchanged.
+- **C2 · UI:** every state side by side with its Figma frame at 1440 × 900; `better-interface` (one ranked report);
+  `break-ui` with worst-case data (long names, empty fields, every sticker on every shelf, very wide and very tall
+  logos).
+- **C3 · Motion:** every motion against its handoff's numbers (durations, curves; 60 fps while held);
+  `improve-animations` and `fixing-motion-performance`; reduced motion everywhere.
+- **C4 · Accessibility:** `better-accessibility`: keyboard and focus, screen-reader names, reduced motion, zoom.
+- **C5 · Real files, her "Before sending" checklist (Notion):** real MP4s at every ratio (every size N14 adds, too),
+  the loop seamless, playing on X and LinkedIn; the export (WebCodecs) in Safari and Firefox; every sample logo, with
+  the Roam PNG, a colour logo on white, very wide and very tall marks, long names; the first run and the error states.
+- Off the list (her call): the motion no Figma draws (the accordion opening, the export sheet), which this task had
+  as two or three options each. What's built stays as it is.
 
 **N12 · Timeline marks on the player: her four options (M)** · 307:1600
 - One mark on the player's track per panel group (Logo, Use case, Stickers, Cursors) at that group's slot
@@ -382,6 +482,7 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
   first:** rename to Lite? (Question 3 below said Calm for now.)
 
 **N16 · The films' polish (L)** · her Notion, "Polish, after the tool is built"; her schedule puts it on Tuesday
+· *off the build list (her call, Mon 7 Dec, late night): polish is done separately, with the skills*
 - Already in: the new tiles slide out from behind the mark, never pop in (Recommended B1 revised, `e690100`); the
   B1 revision itself; "Welcome to tldraw" brought in from outside the tile (option-d.ts; check it's never
   half-cropped at any ratio).
@@ -396,7 +497,8 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
      ideas", "fresh mind", `snap.ts`).
 - After it lands, the Videos page rechecks every film and retakes its Sticker sheet picture (its own notes).
 
-**Hand-in: what's left before sending** (her Notion, "Hand-in" and "Before sending"; not inkwell's alone)
+**Hand-in: what's left before sending** (her Notion, "Hand-in" and "Before sending"; not inkwell's alone) ·
+*after the checks, off the build list*
 - A `vercel.json` so /videos, /lab and /stickers open from a direct link (the Videos session asked who adds it:
   ask her).
 - Deploy to Vercel (the tool's preview; the Videos page unlisted, noindex is in).
