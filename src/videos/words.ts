@@ -1,6 +1,6 @@
 /**
  * Every word on the Videos page, in one place, so Sakshi can change any of them here. Where her words aren't written
- * yet, a bracketed placeholder stands in (the Figma's own, e.g. "[What Calm is, in your words]").
+ * yet, a bracketed placeholder stands in (the Figma's own, e.g. "[What Lite is, in your words]").
  *
  * Keyed by the lab's film id (films.ts), so each film finds its title and the text under it.
  */
@@ -23,9 +23,11 @@ export const FILM_WORDS: Record<string, FilmWords> = {
     // Claude's draft from her Option D notes (the Figma's text, 238:1190).
     text: 'Three people make one welcome together on tldraw’s canvas: one sticks it on, one moves it, one draws the frame round their logo.',
   },
+  // Calm is now Lite (her name, 7 Dec: "it is a bit light, a lighter version of the same thing"). The tool's own Style
+  // card still says Calm (src/tool/Panel.tsx, inkwell's).
   selection: {
-    title: 'Calm',
-    text: '[What Calm is, in your words]',
+    title: 'Lite',
+    text: '[What Lite is, in your words]',
   },
   // Behind the scenes · Not chosen. Her final copy and names (7 Dec, Notion "Art Direction Polish", "use as written"):
   // Snap open is now "A splash of colour", Recommended B "Canvas in canvas"; Pull it in keeps its name.
