@@ -521,6 +521,11 @@ checks, and each is run with the skills
   it as a second target: 1.5× (`CURSOR_ZOOM`), the tag's middle at the view's, the view kept inside the picture; a
   new name while in glides across (`mixView`, 520 ms). Enter, or Escape once the colours are shut, is done (header,
   zoom out), as with Use case. No renaming look: the tag already shows the name as typed.
+- **Her fix** (Hello `e41be45`): clicking a colour zoomed back out. The name and its palette are one thing: the zoom
+  now follows the person's whole row (focus anywhere in it, or their palette open: `data-film-cursor`,
+  `data-film-row`, `data-open` on the row), and goes out when the palette shuts (a press or focus anywhere else). A
+  colour just picked holds the view the frame before the film redraws them; the stage's first click leaves whenever
+  the zoom is in.
 - **Ask her:** Recommended's Jonas is drawn near the film's bottom-right corner, so he lands at about 70% across and
   82% down, not the middle (the view can't leave the picture). Max, Mei and Lite's cursors centre.
 
