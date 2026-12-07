@@ -158,7 +158,8 @@ From "Art Direction Polish" (her tracking page for this side), "Plan, next steps
 and "tldraw take-home". The videos side is called **Project Hello** (her name; the tab title on `/videos`).
 
 Hers to give:
-- **The Google Drive link** for "here" in the desktop-only message (`DESKTOP_ONLY.href` in words.ts).
+- **The Google Drive link** for "here" in the desktop-only message (`DESKTOP_ONLY.href` in words.ts). It comes last
+  (her word, 7 Dec night): the films get polished first, then exported. She'll bring it; don't ask.
 - ~~**Under the fold:** on a laptop-height window the text and the stage line sit below the window's edge.~~
   **Answered (7 Dec, night):** don't shrink the film; move the whole column up and halve the stage line's space.
   Built `db8e420`: the column starts 40 from the top (the sticker sheet's switch), the stage line 20 under the text;
@@ -191,7 +192,8 @@ Claude's, before the merge (V6):
 - **Her deadline:** due Tuesday 8 Dec, end of day; she aims to be deployed by Tuesday afternoon. So V6 and the merge
   into main (her yes) land by Tuesday morning.
 
-At deploy (shared with the tool; ask her who does it):
+At deploy (**inkwell's**, her call 7 Dec night: the Vercel connection and `vercel.json` are done from main; this
+session stays off it):
 - **`/videos` must open from a direct link.** The repo has no `vercel.json`; a Vite single-page app on Vercel needs a
   rewrite of every path to `index.html`, or `/videos` (and `/lab`, `/stickers`) 404 when opened directly. The same
   file can add an `X-Robots-Tag: noindex` header on `/videos` for crawlers that don't run JS.
