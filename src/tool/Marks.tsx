@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { cubicBezier, reducedMotion as reduced } from './glide'
 
 /**
@@ -9,20 +9,17 @@ import { cubicBezier, reducedMotion as reduced } from './glide'
  * of P's tooltip (only the tooltip: P's window stays).
  *
  * - At rest, P's 6 dot.
- * - Under the pointer, P's: the dot grows to 8, its window (17 wide) fading in behind at 16%. And R's flag instead of
- *   the tooltip: a 1 px line from the track's foot up to tldraw's collaborator name tag, 16 above the track, its
- *   square corner on the line, saying what a click does ("Edit logo").
- * - Open, P's open: the window at 24%, the 8 dot. The flag stays up while the group is open (her call, Mon 7 Dec,
- *   night: "it should stay"), same 1 px line, same words.
- *
- * How the flag arrives is open: four ways, all short, none with a fade or a rise (her ask: "quick, short"), switchable
- * on the live tool (`?flag=a|b|c|d`, kept in this browser, and the dev switch in the stage's corner):
- *   A, at once: line and tag are there the frame the pointer arrives.
- *   B, line first: the line draws up from the track's foot in 70 ms; the tag is there the moment it reaches the top.
- *   C, unfurl: the line at once; the tag opens sideways out of the line, left to right, in 100 ms.
- *   D, pop: the line at once; the tag grows from its square corner on the line, 60% to full, in 120 ms.
- * In all four the flag goes at once when the pointer leaves, and nothing moves between hover and open. P's window
- * fade and P's dot growth stay as they were.
+ * - Under the pointer, P's: the dot grows to 8. And R's flag instead of the tooltip: a 1 px line from the track's
+ *   foot up to tldraw's collaborator name tag, 16 above the track, its square corner on the line, saying what a click
+ *   does ("Edit logo"). It comes "line first" (her pick of four, Mon 7 Dec, night): the line draws up from the
+ *   track's foot in 70 ms and the tag is there the moment it reaches the top. No fade, no rise; it goes at once when
+ *   the pointer leaves.
+ * - Open, P's open: the 8 dot and a 1 px line through the track's height, growing up from its foot. The flag doesn't
+ *   stay once the pointer leaves (her call: three marks side by side, their flags clashed); while the pointer is
+ *   still on the open mark, it shows as on any hover.
+ * - P's window (17 wide, the track's height) is one for the whole track (her ask): it sits on the mark under the
+ *   pointer (16%), or else on the open one (24%), and slides from mark to mark, 200 ms on the tool's ease-out. It
+ *   fades in where it's first needed and fades out where it was last.
  * Each mark answers over a 16 px column.
  *
  * The other three looks (O, Q, R) and the switch between them came out with her pick; they're in the history
@@ -39,8 +36,6 @@ export interface Mark {
   /** The group's name, "Logo"; the flag says what a click does, "Edit logo". */
   name: string
 }
-
-type State = 'rest' | 'hover' | 'open'
 
 /** tldraw's selection blue, the films' own. */
 const BLUE = '#3182ed'
@@ -129,79 +124,52 @@ function Shape({ shape }: { shape: ShapeName }) {
   return <path ref={ref} d={first} fill={BLUE} />
 }
 
-/** The window's fade: in over 150 ms, back to rest over 120 ms. */
-const move = (state: State, props: string) => ({
-  transitionProperty: reduced() ? 'opacity' : props,
-  transitionDuration: `${state === 'rest' ? OUT_MS : IN_MS}ms`,
-  transitionTimingFunction: EASE,
-})
-
-/** P's window: 16% under the pointer, 24% open. */
-const WINDOW: Record<State, number> = { rest: 0, hover: 0.16, open: 0.24 }
-
-/** How the flag arrives (open: her pick by feel). */
-export type FlagIn = 'a' | 'b' | 'c' | 'd'
-export const FLAG_INS: [FlagIn, string][] = [
-  ['a', 'At once'],
-  ['b', 'Line first'],
-  ['c', 'Unfurl'],
-  ['d', 'Pop'],
-]
-const FLAG_KEY = 'hello:flag'
-let flagIn: FlagIn = (() => {
-  const ok = (v: string | null): v is FlagIn => FLAG_INS.some(([f]) => f === v)
-  const asked = new URLSearchParams(location.search).get('flag')
-  if (ok(asked)) localStorage.setItem(FLAG_KEY, asked)
-  const kept = localStorage.getItem(FLAG_KEY)
-  return ok(asked) ? asked : ok(kept) ? kept : 'a'
-})()
-const flagListeners = new Set<() => void>()
-export function setFlagIn(f: FlagIn) {
-  flagIn = f
-  localStorage.setItem(FLAG_KEY, f)
-  flagListeners.forEach((l) => l())
-}
-export function useFlagIn(): FlagIn {
-  return useSyncExternalStore(
-    (l) => (flagListeners.add(l), () => flagListeners.delete(l)),
-    () => flagIn,
-  )
-}
-
-/** B's line, and how long the tag waits for it. */
+/** The flag's line draws up in this long, and the tag waits for it (tool.css keyframes, played when it mounts). */
 const LINE_MS = 70
-/** Each way's entrance, for the line and for the tag (tool.css keyframes); played once, when the flag mounts. */
-const FLAG_ANIM: Record<FlagIn, { line?: string; tag?: string }> = {
-  a: {},
-  b: { line: `mark-line-up ${LINE_MS}ms ${EASE}`, tag: `mark-tag-wait ${LINE_MS}ms` },
-  c: { tag: `mark-tag-unfurl 100ms ${EASE}` },
-  d: { tag: `mark-tag-pop 120ms ${EASE}` },
-}
+/** The window's slide between marks. */
+const SLIDE_MS = 200
 
 /** One mark's drawing, in a box at its moment (0 wide, the track's height). */
-function MarkShape({ state, mark, way }: { state: State; mark: Mark; way: FlagIn }) {
-  const flag = state !== 'rest'
-  const anim = reduced() ? {} : FLAG_ANIM[way]
+function MarkShape({ mark, open, hover }: { mark: Mark; open: boolean; hover: boolean }) {
+  const still = reduced()
   return (
     <>
-      {/* The window round the moment: 0.3 s of film drawn 17 wide (her drawing), the track's height. */}
+      {/* P's open line: 1 px through the track, growing up from its foot (150 ms in, 120 back). */}
       <div
         className="absolute top-0"
-        style={{ left: -8.5, width: 17, height: TRACK_H, background: BLUE, opacity: WINDOW[state], ...move(state, 'opacity') }}
+        style={{
+          left: -0.5,
+          width: 1,
+          height: TRACK_H,
+          background: BLUE,
+          transformOrigin: 'bottom',
+          transform: `scaleY(${open ? 1 : 0})`,
+          transitionProperty: still ? 'none' : 'transform',
+          transitionDuration: `${open ? IN_MS : OUT_MS}ms`,
+          transitionTimingFunction: EASE,
+        }}
       />
-      {/* The flag's line: 1 px, from the track's foot up to the tag. */}
-      {flag && (
+      {/* The flag's line: 1 px, from the track's foot up to the tag, drawn up as it comes. */}
+      {hover && (
         <div
           className="absolute"
-          style={{ left: -0.5, top: -TAG_GAP, width: 1, height: POLE, background: BLUE, transformOrigin: 'bottom', animation: anim.line }}
+          style={{
+            left: -0.5,
+            top: -TAG_GAP,
+            width: 1,
+            height: POLE,
+            background: BLUE,
+            transformOrigin: 'bottom',
+            animation: still ? undefined : `mark-line-up ${LINE_MS}ms ${EASE}`,
+          }}
         />
       )}
-      <Svg shape={state === 'rest' ? 'dot' : 'dotBig'} />
-      {/* The tag: its square corner on the line's top. */}
-      {flag && (
+      <Svg shape={open || hover ? 'dotBig' : 'dot'} />
+      {/* The tag: its square corner on the line's top, there once the line is. */}
+      {hover && (
         <div
           className="absolute rounded-[6px] rounded-bl-none px-[6px] py-[3px] font-['Inter'] text-[12px] leading-4 font-normal whitespace-nowrap text-white"
-          style={{ left: -0.5, bottom: TRACK_H + TAG_GAP, background: BLUE, transformOrigin: 'left bottom', animation: anim.tag }}
+          style={{ left: -0.5, bottom: TRACK_H + TAG_GAP, background: BLUE, animation: still ? undefined : `mark-tag-wait ${LINE_MS}ms` }}
         >
           Edit {mark.name.toLowerCase()}
         </div>
@@ -210,24 +178,30 @@ function MarkShape({ state, mark, way }: { state: State; mark: Mark; way: FlagIn
   )
 }
 
-/** Dev only, until she picks: the four ways the flag arrives. Not part of the design. */
-export function FlagSwitch() {
-  const way = useFlagIn()
+/**
+ * P's window, one for the track: on the hovered mark, or else the open one, sliding between them. When it comes
+ * back from nowhere it starts where it's wanted (no slide from where it last was), and fades in.
+ */
+function Window({ x, strength }: { x: number | null; strength: number }) {
+  // Where it is (the last place it was wanted) and whether this move slides: only from one mark to another.
+  const [seen, setSeen] = useState({ x, at: x ?? 0, slide: false })
+  if (x !== seen.x) setSeen({ x, at: x ?? seen.at, slide: seen.x !== null && x !== null })
+  const fade = `${x === null ? OUT_MS : IN_MS}ms`
+  const slide = seen.slide && !reduced()
   return (
-    <div className="absolute bottom-3 left-3 flex items-center gap-1 text-xs text-muted-foreground" aria-label="Flag (dev)">
-      <span className="mr-1">Flag</span>
-      {FLAG_INS.map(([f, name]) => (
-        <button
-          key={f}
-          type="button"
-          aria-pressed={f === way}
-          className={`h-6 rounded px-2 font-medium ${f === way ? 'bg-foreground text-background' : 'hover:bg-field'}`}
-          onClick={() => setFlagIn(f)}
-        >
-          {f.toUpperCase()} · {name}
-        </button>
-      ))}
-    </div>
+    <div
+      className="absolute top-0 left-0"
+      style={{
+        width: 17,
+        height: TRACK_H,
+        background: BLUE,
+        opacity: x === null ? 0 : strength,
+        transform: `translateX(${seen.at - 8.5}px)`,
+        transitionProperty: slide ? 'transform, opacity' : 'opacity',
+        transitionDuration: slide ? `${SLIDE_MS}ms, ${fade}` : fade,
+        transitionTimingFunction: EASE,
+      }}
+    />
   )
 }
 
@@ -262,25 +236,28 @@ export function Marks({
   hover: string | null
   onHover: (id: string | null) => void
 }) {
-  const way = useFlagIn()
+  const xOf = (mark: Mark) => Math.round(((mark.at / seconds) * trackW) * 2) / 2
+  // The window goes to the mark under the pointer, or else the open one.
+  const target = marks.find((m) => m.id === hover) ?? marks.find((m) => m.id === open)
   return (
     <div className="pointer-events-none absolute inset-0" aria-hidden>
+      <Window x={target ? xOf(target) : null} strength={target?.id === open ? 0.24 : 0.16} />
       {marks.map((mark) => {
-        const x = Math.round(((mark.at / seconds) * trackW) * 2) / 2
-        const state: State = mark.id === open ? 'open' : mark.id === hover ? 'hover' : 'rest'
+        const isOpen = mark.id === open
+        const isHover = mark.id === hover
         return (
           // As tall as the pill, like the pause button. The flag under the pointer goes over its neighbours'.
           <div
             key={mark.id}
             data-mark={mark.id}
             className="pointer-events-auto absolute"
-            style={{ left: x - COLUMN / 2, top: -PAD, width: COLUMN, height: TRACK_H + PAD * 2, zIndex: state === 'hover' ? 2 : state === 'open' ? 1 : 0 }}
+            style={{ left: xOf(mark) - COLUMN / 2, top: -PAD, width: COLUMN, height: TRACK_H + PAD * 2, zIndex: isHover ? 2 : isOpen ? 1 : 0 }}
             onPointerEnter={() => onHover(mark.id)}
             onPointerLeave={() => onHover(null)}
           >
             {/* Only the column answers the pointer: the shapes and the flag don't. */}
             <div className="pointer-events-none absolute" style={{ left: COLUMN / 2, top: PAD, width: 0, height: TRACK_H }}>
-              <MarkShape state={state} mark={mark} way={way} />
+              <MarkShape mark={mark} open={isOpen} hover={isHover} />
             </div>
           </div>
         )
