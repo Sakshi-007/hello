@@ -51,7 +51,7 @@ list from where the build stands. One task per session, as before.
 | N4 | Cursors: the seven tint tiles and the Flood | M | T12, handoff 4, 5 |
 | N5 | Export at one or several ratios | M | T13 |
 | N6 | Use case: zoom in on the frame's name | M | T9b |
-| N7 | A click on the playing film pauses it | S | Notion, T14's list |
+| N7 | A click on the film plays and pauses it | S | Notion, T14's list |
 | N8 | The error states | S–M | Notion, T14 |
 | N9 | The extra sticker | M–L | T11 |
 | N10 | Home and New video, and the first run | M–L | T15, Notion |
@@ -228,7 +228,7 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
   - **Calls for her:** that opening Use case doesn't zoom by itself, only clicking into the field (her two
     notes differ: "typing… zooms" and "when they click on Use case"); the stickers a little soft when landed close.
 
-**N7 · A click on the playing film pauses it (S)**
+**N7 · A click on the film plays and pauses it (S)**
 - Her Notion: clicking the logo, the frame's name or a sticker on the film pauses it. Asked whether it also opens
   that thing's group.
 - **Her answer** (Mon 7 Dec, late night): simpler than that. A click anywhere on the playing film pauses it, and
@@ -241,7 +241,11 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
   or Space, so a click there keeps doing what it did (with Use case zoomed in, it zooms back out, still paused). A
   right press does nothing; nor does a press while an export holds the film. `onPointerDown` on the film's box in
   `Preview.tsx`. Checks: job tmp `n7/` (`run.sh click.mjs out`).
-- **Calls of ours, to look at:** a click on the paused film doesn't play it; no pointer change over the film.
+- **Her note** (Mon 7 Dec, late night): clicking again should play it. **Built:** a click on the film now plays and
+  pauses it, as the button does (play hides the handles, as the button's does). One exception, ours: while the
+  frame's name is being typed (Use case zoomed in), the first click only leaves the field and zooms back out, as a
+  click outside a name being edited does in tldraw; the next click plays.
+- **Calls of ours, to look at:** that first click out of the zoom; no pointer change over the film.
 
 **N8 · The error states (S–M)**
 - Her checklist: a broken or unsupported file. Not drawn: build from the panel's existing error line and amber

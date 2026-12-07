@@ -404,12 +404,14 @@ export function Preview({
             marginTop: filmTop,
             marginBottom: boxH - cssH - filmTop,
           }}
-          // N7, her call (7 Dec, late night): a click anywhere on the playing film pauses it, and that's all. On the
-          // press, so it stops on the frame pressed. A paused film stays paused (play is the button or Space), so a
-          // click there keeps doing what it did (Use case's zoom goes back out). Not while an export holds the film.
+          // N7, her call (7 Dec, late night): a click anywhere on the film plays and pauses it, as the button does,
+          // and that's all. On the press, so a pause stops on the frame pressed. While the frame's name is being
+          // typed (Use case's zoom), the first click only leaves the field and zooms back out, as a click outside a
+          // name being edited does in tldraw; the next one plays. Not while an export holds the film.
           onPointerDown={(e) => {
-            if (e.button !== 0 || !live.current.playing || live.current.frozen) return
-            changePlaying(false)
+            if (e.button !== 0 || live.current.frozen) return
+            if (!live.current.playing && (document.activeElement as HTMLElement | null)?.dataset.filmText) return
+            changePlaying(!live.current.playing)
           }}
         >
           <canvas ref={canvasRef} className="block" style={{ width: cssW, height: cssH }} />
