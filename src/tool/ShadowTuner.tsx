@@ -12,12 +12,13 @@ import { popLab } from './pop-lab'
  * "Copy numbers" gives the values that become POP_SHADOW's in option-d.ts.
  *
  * To watch it: Play the pop (on the slot picked here, slower if asked), or Hold it at one moment and move the
- * Moment slider through it. The handoff's numbers: 0 10 9, black 28%, on a 960 film, cast by the Figma's sticker box.
+ * Moment slider through it. Reset goes back to the film's own (POP_SHADOW: hers since 7 Dec, late night, 0 10 29 at
+ * 8%, cast by 1.23× the cut; the handoff's were 0 10 9 at 28%, cast by the Figma's sticker box, 1.43×).
  */
 
 const SHOW = 'hello.shadowTuner'
 const KEEP = 'hello.popShadow'
-const HANDOFF = { ...POP_SHADOW }
+const FILM = { ...POP_SHADOW }
 
 // What she last set, back on reload (before anything draws).
 if (import.meta.env.DEV) {
@@ -151,7 +152,7 @@ export function ShadowTuner({
       </Row>
 
       <div className="flex gap-2">
-        <Button variant="quiet" onClick={() => change({ ...HANDOFF })}>
+        <Button variant="quiet" onClick={() => change({ ...FILM })}>
           Reset
         </Button>
         <Button variant="quiet" onClick={() => void navigator.clipboard.writeText(numbers).then(() => setCopied(true))}>

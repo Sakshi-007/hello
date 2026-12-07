@@ -195,7 +195,7 @@ const SETTLE_IN = bezier(0.2, 0.8, 0.3, 1)
 /**
  * Pop + Press, how a new sticker arrives (the handoff §5, the mix of M2 and M3; Figma 353:1182), at `ms` since the
  * pick, scaled about its middle: 0–120 the old one to 0.8× and out; at 120 the new one appears lifted, 1.2×, 6 px up on
- * a 960 film, a shadow under it (0 10 9, black 28%); 120–160 it fades in; 160–310 it presses to 0.95×, flat; 310–460
+ * a 960 film, a soft shadow under it (POP_SHADOW); 120–160 it fades in; 160–310 it presses to 0.95×, flat; 310–460
  * it settles to 1×. None picked: the old one only shrinks away, 140 ms. Reduced motion: a 120 ms cross-fade.
  */
 export const POP_MS = 460
@@ -238,10 +238,11 @@ function slotSized(G: Plan, slot: string, it: ShelfItem, tileW: number) {
   return { x, w: w * Math.min(1, most / w, most / (w / ar)) }
 }
 
-/** The lifted shadow (the handoff §5: 0 10 9, black 28%, on a 960 film), and its caster against the sticker's cut: the
- * Figma's sticker box over the cut in it (58 / 40.5, 353:1182). Dev: the stage's shadow tuner (`?shadow`,
- * src/tool/ShadowTuner.tsx) changes these live, to set them by eye. */
-export const POP_SHADOW = { alpha: 0.28, y: 10, blur: 9, box: 58 / 40.5 }
+/** The lifted shadow, on a 960 film, and its caster's size against the sticker's cut. Her numbers, set by eye on the
+ * stage (7 Dec, late night: the handoff's 0 10 9 at 28%, cast by the Figma's 58 / 40.5 box, was too harsh on the
+ * yellow tile): 0 10 29, black 8%, cast by 1.23× the cut. Dev: the shadow tuner (`?shadow`, src/tool/ShadowTuner.tsx)
+ * still changes these live. */
+export const POP_SHADOW = { alpha: 0.08, y: 10, blur: 29, box: 1.23 }
 /** How far off the canvas the caster is drawn, in the canvas's pixels. */
 const FAR = 100000
 
@@ -255,7 +256,7 @@ function slotSticker(ctx: Ctx, G: Plan, slot: string, cx: number, cy: number, ti
     if (a <= 0) return
     const { x, w } = slotSized(G, slot, it, tileW)
     if (shadow > 0) {
-      // The lifted shadow (0 10 9, black 28%, on a 960 film), in the canvas's own pixels. Cast, as in the Figma, by
+      // The lifted shadow (POP_SHADOW, on a 960 film), in the canvas's own pixels. Cast, as in the Figma, by
       // the sticker's whole box (POP_SHADOW.box × its cut), not the cut alone: the sticker is drawn that big far off the
       // canvas, and only its shadow lands here.
       const m = ctx.getTransform()
