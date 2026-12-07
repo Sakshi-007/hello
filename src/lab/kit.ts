@@ -66,6 +66,12 @@ export interface Env {
   colours?: string[]
   /** The lab's sliders for this direction, by tweak id (missing = the tweak's default). */
   tweaks?: Record<string, number>
+  /**
+   * The lab's switch for 9:16 (her ask, 7 Dec night, to compare): the cursors on tldraw's phone interface at this many
+   * times their desktop size (1.4 a 1080p pixel; at the phone's true scale they'd be about 1.9 times). Missing = 1.
+   * The tool never sets it, so its films keep the desktop size until she picks.
+   */
+  phoneCursor?: number
 }
 
 /** A lab slider: a number a direction reads from env.tweaks, so Sakshi can tune it live. */

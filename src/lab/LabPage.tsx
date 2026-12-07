@@ -96,6 +96,8 @@ function readParams() {
     tw: parseTweaks(q.get('tw')),
     /** Bare only: the frame's name, as typed (missing = the researched one, or tldraw's "Frame"). */
     fn: q.get('fn'),
+    /** 9:16's cursors on the phone interface, times their desktop size: 1 or 2 (Env.phoneCursor). */
+    c: q.get('c') === '2' ? 2 : 1,
   }
 }
 
@@ -112,6 +114,7 @@ export function LabPage() {
   const [formatId, setFormatId] = useState<FormatId>(initial.f)
   const [playing, setPlaying] = useState(initial.t === null)
   const [phase, setPhase] = useState(initial.t ?? 0)
+  const [phoneCursor, setPhoneCursor] = useState(initial.c)
 
   const film = FILMS.find((f) => f.id === filmId) ?? FILMS[0]
   const format = FORMATS.find((f) => f.id === formatId) ?? FORMATS[0]
@@ -124,8 +127,9 @@ export function LabPage() {
     q.set('d', film.id)
     q.set('logo', logoName)
     q.set('f', formatId)
+    if (phoneCursor !== 1) q.set('c', String(phoneCursor))
     history.replaceState(null, '', `${location.pathname}?${q}`)
-  }, [initial.bare, film.id, logoName, formatId])
+  }, [initial.bare, film.id, logoName, formatId, phoneCursor])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -145,7 +149,7 @@ export function LabPage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [film])
 
-  const env: Omit<Env, 'variant'> = { logo, name, seed: hash(name), photo }
+  const env: Omit<Env, 'variant'> = { logo, name, seed: hash(name), photo, phoneCursor }
 
   if (initial.bare) {
     // One frame at full output size, for screenshots and stills (headless Chrome). Any direction, at any take.
@@ -203,6 +207,18 @@ export function LabPage() {
               </button>
             ))}
           </div>
+          {formatId === 'vertical' && (
+            <div className="lab-pick">
+              Cursors
+              <div className="seg" role="group" aria-label="Cursors on the phone">
+                {[1, 2].map((c) => (
+                  <button key={c} className={c === phoneCursor ? 'on' : ''} onClick={() => setPhoneCursor(c)}>
+                    {c}×
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="lab-time">
             <button className="play" onClick={() => setPlaying((x) => !x)} aria-label={playing ? 'Pause' : 'Play'}>
               {playing ? '❚❚' : '▶'}

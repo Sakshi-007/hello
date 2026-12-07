@@ -157,7 +157,7 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
   const uf = phone ? pk * PHONE.css : o.ui ?? uiScale(W, u)
   const ud = uf * o.dock
   const m = Math.min(W, H)
-  const S = o.cursor ?? 1.4 * u // the cursors, as her frame has them
+  const S = o.cursor ?? 1.4 * u * (phone ? env.phoneCursor ?? 1 : 1) // the cursors, as her frame has them (the lab can try them bigger on the phone)
   const z = (land ? 0.95 : 1.2) * u
 
   const half = land ? { w: W / 2, h: H } : { w: W, h: H / 2 }

@@ -85,7 +85,8 @@
   background: #f6f5f2;
   font-size: 12px;
 }
-.lab-bar label {
+.lab-bar label,
+.lab-pick {
   display: flex;
   align-items: center;
   gap: 8px;
