@@ -29,7 +29,10 @@ export type Card =
       kind: 'sheet'
       id: SheetId
       name: string
-      /** A still of the sheet's top, 560 × 316 (made for V3's 280 × 158 cards; rail A shows it at 288 × 162). */
+      /**
+       * The card's picture, shown at 288 × 162 (rail A): for the sticker sheet a still of its top, 560 × 316 (made for
+       * V3's 280 × 158 cards); for the art direction the first napkin photo, cropped, 576 × 324.
+       */
       picture: string
     }
 

@@ -73,10 +73,14 @@ export function ArtDirection() {
   )
 }
 
+/**
+ * A pair is its photos' width, or the sheet's inside if that's less (the widest pairs, about 450 to 512, on a 1024
+ * window's 426): then both photos shrink together, keeping their shapes, rather than run past the sheet.
+ */
 function Pair({ pair }: { pair: CanvasPair }) {
   const [a, b] = pair.photos
   return (
-    <figure className="m-0" style={{ width: widthOf(a) + PAIR_GAP + widthOf(b) }}>
+    <figure className="m-0 max-w-full" style={{ width: widthOf(a) + PAIR_GAP + widthOf(b) }}>
       <div className="flex" style={{ gap: PAIR_GAP }}>
         {pair.photos.map((p) => (
           <img
@@ -87,8 +91,9 @@ function Pair({ pair }: { pair: CanvasPair }) {
             height={PHOTO_H}
             loading="lazy"
             decoding="async"
-            className="block shrink-0 bg-white/5"
-            style={{ width: widthOf(p), height: PHOTO_H }}
+            className="block h-auto min-w-0 bg-white/5"
+            // Each takes its share of the pair by its own width, so at full size it's exactly that width.
+            style={{ flex: `${widthOf(p)} 1 0px`, aspectRatio: `${widthOf(p)} / ${PHOTO_H}` }}
           />
         ))}
       </div>

@@ -165,6 +165,20 @@ function controlOf(target: EventTarget | null): HTMLElement | null {
   return el
 }
 
+/**
+ * What Space does away from a control, as the page that listens for it decides (the Videos page's Stage: play and
+ * pause), so the click follows the listener's own rule, and only while it's mounted.
+ */
+let spacePlays: ((target: HTMLElement) => boolean) | null = null
+
+/** Space does something wherever `plays` says, until the returned call. */
+export function listenForSpace(plays: (target: HTMLElement) => boolean): () => void {
+  spacePlays = plays
+  return () => {
+    if (spacePlays === plays) spacePlays = null
+  }
+}
+
 /** Mount once on a page (/videos, later): every press of a control on that page clicks. */
 export function useClickSound() {
   useEffect(() => {
@@ -178,8 +192,14 @@ export function useClickSound() {
       if (e.code !== 'Space' && e.key !== 'Enter') return
       const target = e.target as HTMLElement
       if (isTextField(target) || target.closest('[data-own-click]')) return
-      if (e.code === 'Space') return playClick() // a control presses, or anywhere else Space plays and pauses (Preview)
       const control = controlOf(target)
+      if (e.code === 'Space') {
+        // A focused control presses; anywhere else, only where the page listening for Space says it does something
+        // (listenForSpace: the Videos page's Stage, play and pause). On the sticker sheet or the art direction it
+        // only scrolls, so no click.
+        if (control || spacePlays?.(target)) playClick()
+        return
+      }
       if (control && control.getAttribute('role') !== 'slider') playClick()
     }
     // A touch press isn't a gesture that may start sound until it lifts: let the lift start it.

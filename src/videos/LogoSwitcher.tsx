@@ -22,9 +22,10 @@ const COLUMNS = 3
 
 export function LogoSwitcher({ value, onChange }: { value: string; onChange: (fileName: string) => void }) {
   const [open, setOpen] = useState(false)
-  const picked = SAMPLE_LOGOS.find((s) => s.fileName === value)
+  const found = SAMPLE_LOGOS.findIndex((s) => s.fileName === value)
+  const picked = SAMPLE_LOGOS[found] as (typeof SAMPLE_LOGOS)[number] | undefined
   const tiles = useRef<(HTMLButtonElement | null)[]>([])
-  const pickedIndex = Math.max(0, SAMPLE_LOGOS.findIndex((s) => s.fileName === value))
+  const pickedIndex = Math.max(0, found)
   // The one tile in the tab order (a roving tab stop): the picked one, until the arrows move it.
   const [active, setActive] = useState(pickedIndex)
 
@@ -55,7 +56,6 @@ export function LogoSwitcher({ value, onChange }: { value: string; onChange: (fi
       <Popover.Trigger asChild>
         <button
           type="button"
-          aria-haspopup="listbox"
           className="flex h-8 shrink-0 items-center gap-1.5 rounded bg-muted pr-2 pl-3 text-sm font-medium whitespace-nowrap outline-none hover:bg-field-focus focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-field-focus"
         >
           <span className="text-muted-foreground">{LOGO_WORDS.button}</span>

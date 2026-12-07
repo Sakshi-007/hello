@@ -12,7 +12,7 @@ import { DESKTOP_ONLY } from './words'
  * page still holds together).
  */
 
-export const DESKTOP_MIN_W = 1024
+const DESKTOP_MIN_W = 1024
 
 const QUERY = `(min-width: ${DESKTOP_MIN_W}px)`
 

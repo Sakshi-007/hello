@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { FILMS } from '../lib/films'
 import { loadFonts } from '../lib/fonts'
 import type { PreparedLogo } from '../lib/logo'
@@ -82,14 +82,21 @@ function VideosOnDesktop() {
   // The logo, prepared, and the films' fonts before the first frame: a canvas doesn't wait for a font, and stickers
   // are baked once, so a sticker drawn before its font came stays wrong. A new pick keeps the last logo on screen
   // until it's ready, so the film never goes blank.
+  // A pick that fails goes back to the logo on screen, so the switcher never names a logo the film isn't showing, and
+  // picking it again tries again (preparedSample keeps no failure). Only a failure before any logo shows the error.
+  const lastShown = useRef<string | null>(null)
   useEffect(() => {
     let cancelled = false
     Promise.all([preparedSample(logoName), loadFonts()])
       .then(([prepared]) => {
-        if (!cancelled) setShown({ logo: prepared, fileName: logoName })
+        if (cancelled) return
+        lastShown.current = logoName
+        setShown((s) => (s?.fileName === logoName && s.logo === prepared ? s : { logo: prepared, fileName: logoName }))
       })
       .catch((e: Error) => {
-        if (!cancelled) setError(e.message)
+        if (cancelled) return
+        if (lastShown.current) setLogoName(lastShown.current)
+        else setError(e.message)
       })
     return () => {
       cancelled = true
@@ -101,7 +108,8 @@ function VideosOnDesktop() {
   const ready = shown !== null
   useEffect(() => (ready ? warmInks() : undefined), [ready])
   useEffect(() => {
-    if (ready) void sheetFor('digital')
+    // A failure here waits: the sheet bakes it again when it's opened.
+    if (ready) sheetFor('digital').catch(() => {})
   }, [ready])
 
   // One scene per film, made again only when the logo changes: the stage and the rail's cards share them, and a
@@ -120,6 +128,8 @@ function VideosOnDesktop() {
   return (
     <ToolScope>
       <main className="flex h-dvh">
+        {/* The page's name, for a screen reader's list of headings; on screen it's the tab's title. */}
+        <h1 className="sr-only">{PAGE_TITLE}</h1>
         {scenes && card.kind === 'film' ? (
           <Stage
             film={card.film}

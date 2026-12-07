@@ -2,7 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { filmSeconds, type Film } from '../lib/films'
 import { renderFrame, type Scene } from '../lib/render'
 import { getFormat } from '../lib/types'
+import { listenForSpace } from '../tool/click-sound'
 import { SegmentedControl } from '../tool/designme'
+import { reducedMotion } from '../tool/glide'
+import { getFontsVersion } from '../tool/middle-cut'
 import { PILL_H, PILL_W, Player } from '../tool/Player'
 import { StageLine } from './StageLine'
 import type { FilmWords } from './words'
@@ -55,7 +58,7 @@ const FIXED_H = SWITCH_H + GAP + GAP + PILL_H + TEXT_GAP + TEXT_H
 /** Dev only: `?t=2.2` opens the film paused at 2.2 s, to set beside the Figma's stills (2.2 s). */
 const START_AT = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('t')) || null : null
 
-const stillMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+const stillMotion = reducedMotion
 
 export function Stage({
   film,
@@ -165,13 +168,21 @@ export function Stage({
     let raf = 0
     let last = performance.now()
     let lastReported = -1
+    // What the last frame was drawn from. A still film (paused, or with reduced motion) isn't drawn again every frame:
+    // only when one of these changes (the fonts and the pixel ratio too, as FilmLoop's still is).
+    let drawn: unknown[] = []
     const tick = (now: number) => {
       const dt = (now - last) / 1000
       last = now
       if (live.current.playing && !live.current.scrubbing) {
         live.current.time = (live.current.time + dt) % live.current.seconds
       }
-      draw()
+      const { scene, film, format, time } = live.current
+      const of = [scene, film, format, time, getFontsVersion(), window.devicePixelRatio]
+      if (of.some((v, i) => v !== drawn[i])) {
+        draw()
+        drawn = of
+      }
       const tenth = Math.floor(live.current.time * 10)
       if (tenth !== lastReported) {
         lastReported = tenth
@@ -187,15 +198,20 @@ export function Stage({
   useEffect(() => {
     // Space plays and pauses, except where Space means something already: typing in a field, or pressing a focused
     // button (the pause button presses itself; a tab or a card picks itself).
+    // The same rule tells the click sound when Space does something here, so it clicks only then.
+    const plays = (target: HTMLElement) => !(/INPUT|TEXTAREA|SELECT|BUTTON/.test(target.tagName) || target.isContentEditable)
     const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement
       if (e.code !== 'Space' || e.metaKey || e.ctrlKey || e.altKey) return
-      if (/INPUT|TEXTAREA|SELECT|BUTTON/.test(target.tagName) || target.isContentEditable) return
+      if (!plays(e.target as HTMLElement)) return
       e.preventDefault()
       if (!e.repeat) setPlaying((p) => !p)
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    const unlisten = listenForSpace(plays)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      unlisten()
+    }
   }, [])
 
   return (
@@ -247,7 +263,7 @@ export function Stage({
         <div className="self-center" style={{ marginTop: TEXT_GAP, width: pillW, minHeight: TEXT_H }}>
           <h2 className="text-base leading-6 font-semibold">{words.title}</h2>
           <p className="mt-1 leading-5">{words.text}</p>
-          {words.stoppedAt && <StageLine title={words.title} stoppedAt={words.stoppedAt} />}
+          {words.stoppedAt && <StageLine title={words.title} stoppedAt={words.stoppedAt} width={pillW} />}
         </div>
       </div>
     </div>

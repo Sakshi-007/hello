@@ -186,6 +186,43 @@ shared `src/lib/render.ts` resolved there: both the page's `film` argument and m
 stickers into main with no conflict (`395a3b7`, a merge commit). Main's tree is stickers' tree; /videos, /, /lab and
 /stickers load clean on main's dev server. Main's push to `private` is the main session's (inkwell's).
 
+**V7, the whole check pass on the Videos page (7 Dec, late night; her ask: "you take care of the video part", every
+check here, so that once it's done she only has the films to think about; the films' polish is inkwell's, her call).**
+Main merged in first (`36b17a1`, tool files only). Run in headless Chrome (the extension wasn't connected) from the
+page's own code, at 1x:
+- **Browser:** /videos, /lab, / and /stickers load with no errors and no sideways scroll. The only 404 is
+  `favicon.ico`: the site has none (whole site, not the page's).
+- **Every logo on every film:** 18 logos × 5 films × 4 ratios, at each film's two logo moments (found by drawing each
+  film with and without a logo, 60 points a loop) plus the openings (the colour block, at 0.33 of the loop): every
+  logo draws, none clipped. For the films' polish (inkwell's): in Recommended's 9:16 the colour tile is tall and
+  narrow, so wide logos (Walter P Moore, BlackRock) come out small.
+- **Code review** (13 findings, checked one by one) and **hygiene** (reuse, simplification, efficiency, altitude).
+  Fixed, none visible at the sizes she designed: the stage line takes the pill's width (on a laptop's 625 tall
+  window it stuck out 47 past the pill); a logo that fails to load sends the switcher back to the logo on screen
+  (it named a logo the film wasn't showing, and couldn't be picked again); a sticker sheet bake that fails isn't kept,
+  and passing through the materials bakes only the one on screen in every frame; dragged stickers stay where they
+  were left after a visit to a film (as the sheet's comment promised); the sheet measures before its first paint (no
+  bare frame); Space clicks only where it plays or presses (it clicked on the sheets, where it only scrolls); a paused
+  film isn't redrawn every frame (0 draws in 2 s, was about 120); the art direction's widest pairs shrink to fit a
+  1024 window (512 in a 426 sheet ran past it); a hidden h1 (Project Hello) and h2 (Sticker sheet) for screen
+  readers; the logo button says it opens a dialog, as it does. Hygiene: kit's TAU, clamp, makeCanvas and shuffle (the
+  same order), the shared reduced-motion check, one copy of the drag state, the stickers' order kept between frames,
+  the stage line memoised, Space's rule handed from the stage to the click sound (`listenForSpace`).
+- **Motion, on the production build:** 60 fps throughout (film, hover, ratio, logo menu, tabs, sheet slide, sticker
+  sweep and drag, art direction scroll). One hitch left, below.
+- **Keyboard, reduced motion, small windows:** as V6 (the pause button's ring is on its icon); 1024 × 640,
+  1280 × 720, 1366 × 625 and 1440 × 900 fit with nothing cut.
+
+Hers to decide (V7):
+- **The first click freezes the page** for about 0.4 s in a browser that hasn't played sound yet (420 ms measured in
+  a real Chrome window, 1 ms after): `new AudioContext()` opens the audio device on the main thread. Claude's
+  suggestion: play the click through an audio element, her tuned sound rendered once offline (the press then blocks
+  0.1 ms, the sound starts 3 ms after it). Making the context at load instead moves the freeze into loading (1.1 s).
+- **iPads in landscape** (1133–1366 wide) get the full page, not her desktop-only message; touch can't hover the
+  cards or drag the stickers. Suggestion: show the message to any device without a fine pointer that hovers.
+- Left as they are (would change behaviour): the 18 prepared logos and every baked material are kept for the visit
+  (so a pick swaps in at once); the background warm-up's timing (shared logo code).
+
 Claude's, before the merge (V6):
 - **The checks** as listed in V6, plus her hand-in checklist's logo cases on the page's switcher: a colour logo on
   white, very wide and very tall marks, long names (Walter P Moore). Roam isn't in the samples (her call, 6 Dec).

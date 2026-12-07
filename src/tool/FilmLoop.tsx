@@ -14,7 +14,7 @@ import { getFontsVersion } from './middle-cut'
  * in over the film in a quarter of a second, the film moving and blurring under it. With reduced motion it stays on
  * the still.
  *
- * The Videos page's rail uses it too (src/videos/Rail.tsx), bigger (280 × 158), with films the tool doesn't offer
+ * The Videos page's rail uses it too (src/videos/Rail.tsx), bigger (288 × 162), with films the tool doesn't offer
  * (`film`) and, for those, the whole frame (`crop` 1). Left out, each is the Style card's, as here.
  */
 
