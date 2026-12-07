@@ -10,9 +10,13 @@ export interface SampleLogo {
   url: string
 }
 
+/** Names the file can't spell: written as the brands write them (and as src/lab/brands.ts does). */
+const SPELLED: Record<string, string> = { blackrock: 'BlackRock', geniolearn: 'GenioLearn' }
+
 function displayName(fileName: string): string {
-  return fileName
-    .replace(/\.\w+$/, '')
+  const base = fileName.replace(/\.\w+$/, '')
+  if (base in SPELLED) return SPELLED[base]
+  return base
     .split('-')
     .map((word) => (word === 'ai' ? 'AI' : word[0].toUpperCase() + word.slice(1)))
     .join(' ')

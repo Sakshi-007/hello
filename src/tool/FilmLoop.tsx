@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { filmOf, filmSeconds } from '../lib/films'
+import { filmOf, filmSeconds, type Film } from '../lib/films'
 import { renderFrame, type Scene } from '../lib/render'
 import { getFormat } from '../lib/types'
 import { getFontsVersion } from './middle-cut'
@@ -13,6 +13,9 @@ import { getFontsVersion } from './middle-cut'
  * card: her note, 7 Dec). It plays on from the still, so nothing jumps; when the pointer leaves, the still fades back
  * in over the film in a quarter of a second, the film moving and blurring under it. With reduced motion it stays on
  * the still.
+ *
+ * The Videos page's rail uses it too (src/videos/Rail.tsx), bigger (280 × 158), with films the tool doesn't offer
+ * (`film`) and, for those, the whole frame (`crop` 1). Left out, each is the Style card's, as here.
  */
 
 /**
@@ -44,6 +47,8 @@ let big: HTMLCanvasElement | null = null
  * Always a quick frame (Scene.draft): the card reuses the logo and stickers the preview has baked, drawn to size,
  * and bakes only what nobody has yet. Once the exact ones exist it draws them, so it's the same picture; at 140 wide a
  * near size never shows. Without this, each step of the Size slider baked the card's own (the slider's jank, 7 Dec).
+ *
+ * `film` and `crop` as FilmLoop's: the scene's film and the Style cards' 1.6× unless given.
  */
 export function drawCropped(
   ctx: CanvasRenderingContext2D,
@@ -52,9 +57,11 @@ export function drawCropped(
   phase: number,
   scene: Scene,
   blur = 0,
+  film?: Film,
+  crop = CROP,
 ) {
   const f = getFormat('landscape')
-  const cw = Math.round(f.width / CROP)
+  const cw = Math.round(f.width / crop)
   const ch = Math.round((cw * ph) / pw)
   big ??= document.createElement('canvas')
   if (big.width !== cw || big.height !== ch) {
@@ -66,7 +73,7 @@ export function drawCropped(
   b.clearRect(0, 0, cw, ch)
   b.save()
   b.translate(-Math.round((f.width - cw) / 2), -Math.round((f.height - ch) / 2))
-  renderFrame(b, f.width, f.height, phase, { ...scene, draft: true })
+  renderFrame(b, f.width, f.height, phase, { ...scene, draft: true }, film)
   b.restore()
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.clearRect(0, 0, pw, ph)
@@ -76,17 +83,36 @@ export function drawCropped(
   ctx.filter = 'none'
 }
 
-export function FilmLoop({ scene, from, playing }: { scene: Scene; from: number; playing: boolean }) {
+export function FilmLoop({
+  scene,
+  from,
+  playing,
+  film: given,
+  width = THUMB_W,
+  height = THUMB_H,
+  crop = CROP,
+}: {
+  scene: Scene
+  from: number
+  playing: boolean
+  /** The film to play: the scene's own unless given (the Videos page's films not chosen aren't in the tool's list). */
+  film?: Film
+  /** The picture's size in CSS pixels: the Style card's 140 × 79 unless given. */
+  width?: number
+  height?: number
+  /** How much closer than the whole frame: the Style card's 1.6× unless given; 1 is the whole frame. */
+  crop?: number
+}) {
   const ref = useRef<HTMLCanvasElement>(null)
   // The latest scene and pointer for the loop, without restarting it.
   const live = useRef({ scene, playing })
   live.current = { scene, playing }
-  const film = scene.settings.film
+  const film = given ?? filmOf(scene.settings.film)
 
   useEffect(() => {
     const canvas = ref.current!
     const ctx = canvas.getContext('2d')!
-    const seconds = filmSeconds(filmOf(film))
+    const seconds = filmSeconds(film)
     const reduce = matchMedia('(prefers-reduced-motion: reduce)')
     // The still: the film at `from`, drawn again only when something it shows changes (the scene, the fonts arriving,
     // the screen's pixel size).
@@ -103,13 +129,13 @@ export function FilmLoop({ scene, from, playing }: { scene: Scene; from: number;
       raf = requestAnimationFrame(tick)
       const { scene, playing } = live.current
       const dpr = Math.min(2, window.devicePixelRatio || 1)
-      const pw = Math.round(THUMB_W * dpr)
-      const ph = Math.round(THUMB_H * dpr)
+      const pw = Math.round(width * dpr)
+      const ph = Math.round(height * dpr)
       const of = [scene, getFontsVersion(), pw, ph]
       if (of.some((v, i) => v !== stillOf[i])) {
         still.width = pw
         still.height = ph
-        drawCropped(still.getContext('2d')!, pw, ph, from, scene)
+        drawCropped(still.getContext('2d')!, pw, ph, from, scene, 0, film, crop)
         stillOf = of
         resting = false
       }
@@ -141,7 +167,7 @@ export function FilmLoop({ scene, from, playing }: { scene: Scene; from: number;
         return
       }
       resting = false
-      drawCropped(ctx, pw, ph, ((now - clock) / 1000 / seconds) % 1, scene, veil * BACK_BLUR * ph)
+      drawCropped(ctx, pw, ph, ((now - clock) / 1000 / seconds) % 1, scene, veil * BACK_BLUR * ph, film, crop)
       if (veil > 0) {
         ctx.globalAlpha = veil
         ctx.drawImage(still, 0, 0)
@@ -150,7 +176,7 @@ export function FilmLoop({ scene, from, playing }: { scene: Scene; from: number;
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [film, from])
+  }, [film, from, width, height, crop])
 
-  return <canvas ref={ref} className="block h-[79px] w-[140px]" />
+  return <canvas ref={ref} className="block" style={{ width, height }} />
 }

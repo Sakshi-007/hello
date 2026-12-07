@@ -2,8 +2,8 @@ import { useEffect } from 'react'
 
 /**
  * The click: one short sound each time a control is pressed (her ask, 7 Dec: "on every click inside the
- * editor"). Later the same day she took it off the editor (overkill there) and kept it for /videos only, so no page
- * mounts useClickSound() on this branch yet; /videos takes it, with the tuner, once the branches meet.
+ * editor"). Later the same day she took it off the editor (overkill there) and kept it for /videos only: the Videos
+ * page mounts useClickSound(). The tuner stays parked.
  *
  * The sound: she likes Buzz (bencho.dev/sounds/buzz: warm, about 24 ms at 344 Hz, a clean tone with no noise),
  * but a Bencho sound needs Bencho Pro to use. So the sounds here are from UI SFX (uisfx.com, by Romain Simon;

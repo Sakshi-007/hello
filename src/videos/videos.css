@@ -1,0 +1,63 @@
+/*
+  The Videos page's own measures, where Tailwind's classes can't reach: designme's switch rules are unlayered and
+  reach high, so these use the same ":not(#\#)" as src/tool/designme.css to win.
+*/
+
+/*
+  The rail's tabs (rail A, 280:1469): the switch across the rail, 288 × 44 on the grey, corners 6, 4 in. Its two
+  halves equal (140 × 36 each, corners 4), names Medium 14 and centred. The picked half is ink, its name white; the
+  other's name grey, going ink on hover as before (designme's). The knob still slides (designme's); the names change
+  colour over the same time and ease, so a name never sits white on the grey or grey on the ink for long. With
+  reduced motion, designme's own rule makes both instant.
+*/
+.tool .vid-tabs.dm-sgc-seg:not(#\#) {
+  display: flex;
+  width: 100%;
+  padding: 4px;
+  border-radius: 6px;
+}
+.tool .vid-tabs.dm-sgc-seg:not(#\#) .dm-sgc-k {
+  top: 4px;
+  bottom: 4px;
+  border-radius: var(--radius);
+  background: var(--primary);
+  box-shadow: none;
+}
+.tool .vid-tabs.dm-sgc-seg:not(#\#) button {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: var(--radius);
+  font-size: 14px;
+  line-height: 20px;
+  transition: color 0.42s var(--dm-ease);
+}
+.tool .vid-tabs.dm-sgc-seg:not(#\#) button[aria-selected='true'] {
+  color: var(--primary-foreground);
+}
+
+/*
+  The rail cards' lift (her idea, 7 Dec; her values from the card lab, 7 Dec night; Rail.tsx): under the pointer a
+  card's face rises 4 and takes tldraw's shadow-2 (the lab's kit, `shadow`), in 200 ms on a strong ease-out. Only
+  where there's a pointer that hovers; with reduced motion, the shadow without the rise.
+*/
+.tool .vid-card .vid-face {
+  transition:
+    translate 200ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (hover: hover) {
+  .tool .vid-card:hover .vid-face {
+    translate: 0 -4px;
+    box-shadow:
+      0 0 2px hsl(0 0% 0% / 16%),
+      0 2px 3px hsl(0 0% 0% / 24%),
+      0 2px 6px hsl(0 0% 0% / 10%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tool .vid-card:hover .vid-face {
+    translate: none;
+  }
+}

@@ -1,0 +1,147 @@
+import { useEffect, useMemo, useState } from 'react'
+import { FILMS } from '../lib/films'
+import { loadFonts } from '../lib/fonts'
+import type { PreparedLogo } from '../lib/logo'
+import type { Scene } from '../lib/render'
+import { sampleCustomer } from '../lib/samples'
+import { DEFAULT_SETTINGS } from '../lib/types'
+import { useClickSound } from '../tool/click-sound'
+import { ToolScope } from '../tool/ToolScope'
+import { ArtDirection } from './ArtDirection'
+import { cardOf, RAIL_FILMS, tabOf, type Tab } from './cards'
+import { DesktopOnly, useDesktop } from './DesktopOnly'
+import { LogoSwitcher } from './LogoSwitcher'
+import { preparedSample, warmInks } from './logos'
+import { Rail } from './Rail'
+import { Stage } from './Stage'
+import { sheetFor, type SheetView } from './sheets'
+import { StickerSheet } from './StickerSheet'
+import { FILM_WORDS, PAGE_TITLE } from './words'
+import './videos.css'
+
+/**
+ * The Videos page, at /videos: the link Sakshi sends tldraw ("Videos · the logo switcher", 238:1167). No top bar: the
+ * grey stage on the left with the picked film, and the 320 rail docked on the right, as in the editor. Built in the
+ * tasks of docs/videos-build-plan.md: V1, the frame and the film; V2, the logo switcher; V3, the rail's cards (Rail);
+ * V4, the sticker sheet (StickerSheet); V5, the art direction (ArtDirection).
+ *
+ * It opens on Selected, with Recommended picked and the Google sample (Sakshi, 7 Dec: no choices in the address).
+ * Every press of a control clicks (click-sound.ts): her call, 7 Dec, the sound is for this page, not the editor.
+ */
+
+/** The sample every link opens on. */
+const OPENING_LOGO = 'google.svg'
+
+/**
+ * Dev only, for checking a card beside the Figma: `?film=snap` (any card's id, `art-direction` too) opens on that card,
+ * in its tab. Never in the built site, which always opens on Recommended.
+ */
+const DEV_CARD = import.meta.env.DEV ? new URLSearchParams(location.search).get('film') : null
+
+/** The page, or under a desktop window, her message in its place (DesktopOnly.tsx). */
+export function VideosPage() {
+  usePageHead()
+  return useDesktop() ? <VideosOnDesktop /> : <DesktopOnly />
+}
+
+/**
+ * The page's name in the tab, "Project Hello" (her name for the videos side, 7 Dec), and a noindex, so search
+ * engines skip it (her hand-in plan: the page is unlisted, never linked from the README). Both are this page's
+ * only: the tool and the lab keep index.html's title and stay indexable; leaving puts them back.
+ */
+function usePageHead() {
+  useEffect(() => {
+    const before = document.title
+    document.title = PAGE_TITLE
+    const robots = document.createElement('meta')
+    robots.name = 'robots'
+    robots.content = 'noindex, nofollow'
+    document.head.append(robots)
+    return () => {
+      document.title = before
+      robots.remove()
+    }
+  }, [])
+}
+
+function VideosOnDesktop() {
+  useClickSound()
+  // The picked card, one across both tabs: it's what the stage shows.
+  const [picked, setPicked] = useState(() => (DEV_CARD && cardOf(DEV_CARD) ? DEV_CARD : FILMS[0].id))
+  const [tab, setTab] = useState<Tab>(() => tabOf(picked))
+  const [sizeId, setSizeId] = useState('landscape')
+  // The logo on screen, with the sample it's from: its name gives the film the customer's colour and use, so the two
+  // change together (a new pick's name never meets the last pick's logo).
+  const [shown, setShown] = useState<{ logo: PreparedLogo; fileName: string } | null>(null)
+  // The sample picked in the logo switcher: it stays when the film or the tab changes.
+  const [logoName, setLogoName] = useState(OPENING_LOGO)
+  const [error, setError] = useState<string | null>(null)
+  // The sticker sheet's material: it stays when you go to a film and come back, as the logo does.
+  const [material, setMaterial] = useState<SheetView>('digital')
+
+  // The logo, prepared, and the films' fonts before the first frame: a canvas doesn't wait for a font, and stickers
+  // are baked once, so a sticker drawn before its font came stays wrong. A new pick keeps the last logo on screen
+  // until it's ready, so the film never goes blank.
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([preparedSample(logoName), loadFonts()])
+      .then(([prepared]) => {
+        if (!cancelled) setShown({ logo: prepared, fileName: logoName })
+      })
+      .catch((e: Error) => {
+        if (!cancelled) setError(e.message)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [logoName])
+
+  // Once the first film is up, the menu's 18 logos are drawn in the page's quiet moments, ready when it opens, and the
+  // sticker sheet's stickers are baked, so it opens at once too (in its first material only: sheets.ts).
+  const ready = shown !== null
+  useEffect(() => (ready ? warmInks() : undefined), [ready])
+  useEffect(() => {
+    if (ready) void sheetFor('digital')
+  }, [ready])
+
+  // One scene per film, made again only when the logo changes: the stage and the rail's cards share them, and a
+  // card's still is drawn again only when its scene changes (FilmLoop).
+  const scenes = useMemo(() => {
+    if (!shown) return null
+    const name = sampleCustomer(shown.fileName) ?? 'Google'
+    const of = new Map<string, Scene>(
+      RAIL_FILMS.map((f) => [f.id, { settings: { ...DEFAULT_SETTINGS, film: f.id }, logo: shown.logo, name }]),
+    )
+    return (filmId: string) => of.get(filmId)!
+  }, [shown])
+
+  const card = cardOf(picked)!
+
+  return (
+    <ToolScope>
+      <main className="flex h-dvh">
+        {scenes && card.kind === 'film' ? (
+          <Stage
+            film={card.film}
+            scene={scenes(card.film.id)}
+            words={FILM_WORDS[card.film.id] ?? { title: card.name, text: '' }}
+            sizeId={sizeId}
+            onSize={setSizeId}
+            still={card.from}
+            logoSwitcher={<LogoSwitcher value={logoName} onChange={setLogoName} />}
+          />
+        ) : card.id === 'sticker-sheet' ? (
+          <StickerSheet material={material} onMaterial={setMaterial} />
+        ) : card.id === 'art-direction' ? (
+          <ArtDirection />
+        ) : (
+          <div className="grid min-w-0 flex-1 place-items-center bg-stage">
+            {error && <p className="text-muted-foreground">{error}</p>}
+          </div>
+        )}
+
+        <Rail tab={tab} onTab={setTab} picked={picked} onPick={setPicked} sceneOf={scenes} />
+      </main>
+    </ToolScope>
+  )
+}

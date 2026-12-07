@@ -20,6 +20,7 @@
 /* Only the tool's own files are scanned for classes, so the lab's class names never become utilities. */
 @source './';
 @source '../components/ui';
+@source '../videos';
 
 /*
   The UI font: Google Sans Flex, cut by scripts/make-ui-font.py with its roundness (ROND 100), optical size

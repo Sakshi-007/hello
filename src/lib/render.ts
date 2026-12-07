@@ -1,7 +1,7 @@
 import { hash, setCursorLift, type CursorLift, type Env, type SafeArea } from '../lab/kit'
 import { CURSOR_COLOURS } from '../lab/directions/notes'
 import { selectionBox } from '../lab/tl-shapes'
-import { filmOf } from './films'
+import { filmOf, type Film } from './films'
 import { sizeForFrame } from './logo-size'
 import type { PreparedLogo } from './logo'
 import { stickerStyleOf } from './sticker-style'
@@ -58,14 +58,22 @@ export function envFor(scene: Scene, variant: number): Env {
  * everything from the frame's short side, so a frame looks the same at every output size.
  *
  * @param phase 0 – 1, position within the loop (whatever the film's length)
+ * @param film which film to draw: the scene's own by default. The Videos page passes the films the tool doesn't
+ *   offer (films.ts BEHIND_THE_SCENES), which `filmOf` would turn into Recommended.
  */
-export function renderFrame(ctx: CanvasRenderingContext2D, W: number, H: number, phase: number, scene: Scene) {
-  const film = filmOf(scene.settings.film)
+export function renderFrame(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  phase: number,
+  scene: Scene,
+  film: Film = filmOf(scene.settings.film),
+) {
   const p = ((phase % 1) + 1) % 1
   ctx.save()
   setCursorLift(scene.cursorLift ?? null)
   try {
-    film.direction.draw(ctx, W, H, p, envAt(scene, W, H))
+    film.direction.draw(ctx, W, H, p, envAt(scene, W, H, film))
   } finally {
     setCursorLift(null)
     ctx.restore()
@@ -73,9 +81,9 @@ export function renderFrame(ctx: CanvasRenderingContext2D, W: number, H: number,
 }
 
 /** The scene as a frame W × H reads it: the logo at its Size for that ratio (T7), so the preview, the Style cards and
- * every export each draw their own ratio's. */
-function envAt(scene: Scene, W: number, H: number): Env {
-  const film = filmOf(scene.settings.film)
+ * every export each draw their own ratio's. `film` as in renderFrame: the scene's own unless one is passed, so a film
+ * the tool doesn't offer keeps its own variant. */
+function envAt(scene: Scene, W: number, H: number, film: Film = filmOf(scene.settings.film)): Env {
   return { ...envFor(scene, film.variant), logoSize: scene.liveSize ?? sizeForFrame(scene.settings.logoSizes, W, H) }
 }
 
