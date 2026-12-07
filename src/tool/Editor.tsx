@@ -12,6 +12,7 @@ import { isAcceptedFile, logoPalettes, NEUTRAL_PALETTES, lowContrastShare, prepa
 import { envFor, type Scene } from '../lib/render'
 import { sampleCustomer } from '../lib/samples'
 import { DEFAULT_SETTINGS, type Palette, type ProjectRecord, type Settings } from '../lib/types'
+import { useClickSound } from './click-sound'
 import { ChevronLeft } from './icons'
 import { Panel } from './Panel'
 import { Preview } from './Preview'
@@ -35,6 +36,7 @@ export function Editor() {
   const [logoName, setLogoName] = useState<string | null>(null)
   const [logoError, setLogoError] = useState<string | null>(null)
   const [, setSaveState] = useState<SaveState>('saved')
+  useClickSound()
 
   // ── Load ──
   useEffect(() => {
