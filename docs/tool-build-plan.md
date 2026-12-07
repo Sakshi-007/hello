@@ -276,6 +276,40 @@ Each group is built with its interaction: its control, the films reading it, and
 - The films keep the selection box, the frame and the stickers spaced and in the safe area at every size, at every
   ratio: most of the work.
 - The logo's handles show while `editing === 'logo'` and go on play.
+- **Done (Mon 7 Dec).** What it is:
+  - `src/lib/logo-size.ts`: the config (`LOGO_SIZE`, each ratio's min, max and start: 50%, 130%, 100% for all four
+    now), `ratioOf(W, H)`, and the helpers. A video keeps `settings.logoSizes`, only the ratios that were changed
+    (`{ "9:16": 0.8 }`); a missing one is at its start. `logoScale` is gone: no film ever read it, and an older
+    video's is dropped on opening (`db.ts`). Dev only: `?size=70-130` tries another range on every ratio.
+  - The films read it in one place: `renderFrame` gives the film `env.logoSize` for the frame's own ratio, so the
+    preview, the Style cards (16:9) and every export each draw their ratio's size. Any other shape (4:5) draws 100%.
+  - `layout()` in `making.ts` (both films' layout) scales the logo after its usual sizing. Smaller is always fine.
+    Bigger stops where it would leave the safe area: the width the frame's least side padding allows, 40% of its half
+    of the screen, and a frame that still fits between the top bar and the toolbar. The sticker never changes size
+    (it's sized by Google's wordmark at 100%). Option D's drop keeps Google's at 100% as its reference, so a bigger
+    logo zooms the tile out as a longer one does; the size shows once the canvas fills the screen.
+  - Found at 1:1 (and 4:3 for long logos): the frame went under tldraw's style panel (top right) as the logo grew,
+    and BlackRock's already did at 100%. New rule, for the films that show the panel (`panel: true`, Option D and
+    Selection): the frame's sides narrow first, down to their least, then a bigger Size stops before the frame's top
+    right reaches under the panel (or the frame sits below it, as on 9:16). The film's own size never gets smaller:
+    BlackRock at 1:1 keeps its logo and gets tighter sides. Snap open and Pull it in (behind the scenes) unchanged.
+  - Measured at 130% (job tmp t7/cap.mjs): Google and Walter P Moore reach the full 130% at every ratio (Google's
+    frame at 1:1 with tighter sides). A long logo stops earlier: BlackRock at 115% on 16:9, 102% on 4:3 and 100% on
+    1:1 and 9:16, so there the slider's top end does nothing. T8's grid will show why while dragging.
+  - The panel's Size row (188:1100): "Size · 16:9" (the ratio the stage shows; the Figma's label says only "Size",
+    so the slider is shorter than its 236), the slider 50–130% in 1% steps, its knob at 62% of the track at 100% as in
+    the Figma. No number on screen; a screen reader hears "Logo size, 16:9" and the percentage (the slider now puts
+    its name and value on the knob). Disabled until there's a logo. Switching the stage's ratio switches which size
+    it moves. Reset (shows when the shown ratio's differs) sets back only that ratio.
+  - The logo's handles: tldraw's own selection (`selectionBox`, the films' interface scale) round the logo, drawn
+    over the preview only, while the Logo group is being edited and the film is paused on the logo's slot. Scrubbing
+    away or playing hides them. Each film gives its logo's box at the slot (`Direction.logoBox`).
+  - Checked: contact sheets of both films at their slots, every ratio, 50 / 100 / 130%, Google, BlackRock and Walter
+    P Moore (job tmp t7/sizes.mjs), and both films over time at 130% and 50% (t7/time.mjs); in the editor (t7/ed.mjs):
+    drag to 130%, keyboard to 80% on 9:16, sizes kept per ratio and saved, Reset only the shown ratio, handles on
+    Recommended (7.75 s) and Calm (2.5 s), gone on play; no console errors; typecheck and build pass.
+  - Not done here: the file chip's thumbnail shows the logo in its colours (the Figma's is made black): T8, with the
+    PNG background removal.
 
 **T8 · PNG background removal and the safe-area grid (M)** · 188:1467
 - **Before it, ask her:** what happens if play is pressed mid-resize.

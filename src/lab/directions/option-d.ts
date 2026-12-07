@@ -302,7 +302,7 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const t = (id: string) => tweak(env, TWEAKS, id)
   const over = t('overlap') / 100
   const lift = t('logoUp') / 100
-  const lay = (e: Env, s: number, below?: number) => layout(ctx, W, H, e, { dock: 1, topBar: BROWSER.h + 46, long: 1, welcome: peelWelcome(s), below })
+  const lay = (e: Env, s: number, below?: number) => layout(ctx, W, H, e, { dock: 1, topBar: BROWSER.h + 46, long: 1, welcome: peelWelcome(s), below, panel: true })
   // Full screen, the frame holds the sticker under the logo, as far over it as in the drop (9:16: the sticker
   // is taller than the frame's usual bottom padding, which pushed it up over long logos, 40% of BlackRock's).
   const fits = (e: Env, gh?: number): Layout => {
@@ -318,7 +318,9 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   // logo there: s times bigger on the canvas where the tile is zoomed out s times as far (V / Google's V,
   // solved by passes: the sticker's size moves V, less than in step, so they settle), on the same logo and
   // frame (Ld). The zoom to full screen eases it back to its usual size (makingAt).
-  const Lg = fits({ ...env, logo: GOOGLE_SHAPE })
+  // Google's at the film's own size, whatever the logo's Size (T7): a bigger logo then zooms the drop's tile out, as
+  // a longer one does, and the sticker stays the size it is on Google's there.
+  const Lg = fits({ ...env, logo: GOOGLE_SHAPE, logoSize: 1 })
   const gh = Lg.logo.h
   const L = fits(env, gh)
   const Vg = dropOf(Lg, 1, true, gh, canvasW, canvasH, over, lift).V
@@ -747,4 +749,10 @@ export const optionD: Direction = {
   tweaks: TWEAKS,
   seconds: (v) => loopOf(v) / 1000,
   draw,
+  // At its slot, the stay (7.75 s), the canvas fills the screen as laid out: the logo is where the layout puts it.
+  logoBox: (ctx, W, H, env) => {
+    if (!env.logo) return null
+    const { L } = plan(ctx, W, H, env)
+    return { box: L.logo, ui: L.uf }
+  },
 }

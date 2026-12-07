@@ -1,6 +1,8 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import { filmOf, filmSeconds } from '../lib/films'
-import { renderFrame, type Scene } from '../lib/render'
+import type { Ratio } from '../lib/logo-size'
+import { drawLogoHandles, renderFrame, type Scene } from '../lib/render'
+import { slotOf } from '../lib/slots'
 import { getFormat } from '../lib/types'
 import { SegmentedControl } from './designme'
 import { PILL_H, PILL_W, Player } from './Player'
@@ -28,6 +30,16 @@ const SIZES = [
   { value: 'vertical', label: '9:16' },
   { value: 'classic', label: '4:3' },
 ]
+
+/** The size switch's value for a video's preview size: one it doesn't offer (an older video's 4:5) shows as 16:9. */
+export function previewSize(previewFormat: string): string {
+  return SIZES.some((s) => s.value === previewFormat) ? previewFormat : 'landscape'
+}
+
+/** The ratio the stage shows, which the Size row edits (T7). */
+export function previewRatio(previewFormat: string): Ratio {
+  return getFormat(previewSize(previewFormat)).ratio as Ratio
+}
 
 const SWITCH_H = 32
 const GAP = 24
@@ -61,14 +73,14 @@ export function Preview({
   /** Lets the editor jump the film to a group's slot. */
   handle?: Ref<PreviewHandle>
   /**
-   * The group being edited, whose handles show on the film (from T7: the logo's), or null. It's on the film's box as
-   * `data-editing` until then.
+   * The group being edited, or null; it's on the film's box as `data-editing`. While it's the logo (T7), the logo's
+   * handles show on the film as long as it's paused on the logo's slot: scrubbing away or playing hides them.
    */
   editing?: string | null
   /** Play was pressed (the button or Space): the editor hides every handle, and the film plays on from where it is. */
   onPlay?: () => void
 }) {
-  const sizeId = SIZES.some((s) => s.value === previewFormat) ? previewFormat : 'landscape'
+  const sizeId = previewSize(previewFormat)
   const format = getFormat(sizeId)
   const logo = scene.logo
   const seconds = filmSeconds(filmOf(scene.settings.film))
@@ -81,8 +93,9 @@ export function Preview({
   const [dragOver, setDragOver] = useState(false)
 
   // Latest values for the animation loop without restarting it.
-  const live = useRef({ scene, format, seconds, time: START_AT ?? 0, playing: START_AT === null, frozen, scrubbing: false })
+  const live = useRef({ scene, format, seconds, time: START_AT ?? 0, playing: START_AT === null, frozen, scrubbing: false, handlesAt: null as number | null })
   live.current.scene = scene
+  live.current.handlesAt = editing === 'logo' ? (slotOf(scene.settings.film, 'logo')?.at ?? null) : null
   live.current.format = format
   live.current.seconds = seconds
   live.current.playing = playing
@@ -143,7 +156,7 @@ export function Preview({
   const draw = () => {
     const canvas = canvasRef.current
     if (!canvas || !cssW || !cssH) return
-    const { scene, format, time, seconds } = live.current
+    const { scene, format, time, seconds, playing, handlesAt } = live.current
     // Drawn at display size, as the lab does (never bigger than the export): the films size
     // everything from the frame's short side, so this is the exported frame, smaller.
     const dpr = Math.min(2, window.devicePixelRatio || 1)
@@ -156,6 +169,7 @@ export function Preview({
     const ctx = canvas.getContext('2d')!
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     renderFrame(ctx, pw, ph, time / seconds, scene)
+    if (handlesAt !== null && !playing && Math.abs(time - handlesAt) < 1e-3) drawLogoHandles(ctx, pw, ph, scene)
     // The track fills every frame, not only when the time's tenth changes, so it moves smoothly.
     if (playedRef.current) playedRef.current.style.transform = `scaleX(${time / seconds})`
   }

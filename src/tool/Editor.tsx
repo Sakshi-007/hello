@@ -11,13 +11,14 @@ import { filmOf } from '../lib/films'
 import { isAcceptedFile, logoPalettes, NEUTRAL_PALETTES, lowContrastShare, prepareLogo, type PreparedLogo } from '../lib/logo'
 import { envFor, type Scene } from '../lib/render'
 import { sampleCustomer } from '../lib/samples'
+import { LOGO_SIZE, sizeChanged, sizeOf, withSize } from '../lib/logo-size'
 import { slotOf } from '../lib/slots'
-import { DEFAULT_SETTINGS, type Palette, type ProjectRecord, type Settings } from '../lib/types'
+import type { Palette, ProjectRecord, Settings } from '../lib/types'
 import { useClickSound } from './click-sound'
 import { ClickTuner, tunerShown } from './ClickTuner'
 import { ChevronLeft } from './icons'
 import { Panel } from './Panel'
-import { Preview, type PreviewHandle } from './Preview'
+import { Preview, previewRatio, type PreviewHandle } from './Preview'
 import { ToolScope } from './ToolScope'
 
 /**
@@ -173,6 +174,8 @@ export function Editor() {
 
   const customer = customerOf(name, logoName)
   const scene: Scene = { settings, logo, name: customer }
+  // Size edits the ratio the stage shows (T7): switching the stage's size switches which one the slider moves.
+  const ratio = previewRatio(settings.previewFormat)
 
   return (
     <ToolScope>
@@ -203,8 +206,11 @@ export function Editor() {
             logoName={logoName}
             logoError={logoError}
             onLogoFile={handleFile}
-            logoChanged={settings.logoScale !== DEFAULT_SETTINGS.logoScale}
-            onLogoReset={() => update('logoScale', DEFAULT_SETTINGS.logoScale)}
+            sizeRatio={ratio}
+            logoSize={sizeOf(settings.logoSizes, ratio)}
+            onLogoSize={(v) => update('logoSizes', withSize(settings.logoSizes, ratio, v))}
+            logoChanged={sizeChanged(settings.logoSizes, ratio)}
+            onLogoReset={() => update('logoSizes', withSize(settings.logoSizes, ratio, LOGO_SIZE[ratio].start))}
             frameName={settings.frameName}
             frameNameShown={settings.frameName.trim() || tldrawUse(customer) || 'Frame'}
             onFrameName={(v) => update('frameName', v)}

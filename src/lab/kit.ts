@@ -32,6 +32,11 @@ export interface Env {
    * Missing = the researched one for a sample logo (brands.ts tldrawUse), else tldraw's "Frame".
    */
   frame?: string
+  /**
+   * The logo's Size, as a share of the film's own (missing = 1, the film's own). The tool's Size slider (T7), per
+   * ratio (lib/logo-size.ts). Films that lay out with making.ts read it there; it never goes past the safe area.
+   */
+  logoSize?: number
   /** The lab's sliders for this direction, by tweak id (missing = the tweak's default). */
   tweaks?: Record<string, number>
 }
@@ -74,6 +79,11 @@ export interface Direction {
   /** A variant's loop, in seconds, where it isn't the film's 8 (Option D's three people: 9, a 1 s stay before the close). */
   seconds?: (variant: number) => number
   draw(ctx: Ctx, W: number, H: number, p: number, env: Env): void
+  /**
+   * Where their logo is on the screen W x H at its slot (lib/slots.ts), and tldraw's interface scale there: the
+   * tool draws the logo's handles on it while its Size is being changed (T7). Films without one show none.
+   */
+  logoBox?: (ctx: Ctx, W: number, H: number, env: Env) => { box: Box; ui: number } | null
 }
 
 /** How long a variant's loop is, in seconds. */

@@ -2,9 +2,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Slider } from '@/components/ui/slider'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { FILMS } from '../lib/films'
 import { ACCEPTED_TYPES, opticalShift, type PreparedLogo } from '../lib/logo'
+import { LOGO_SIZE_STEP, sizeRange, type Ratio } from '../lib/logo-size'
 import type { Scene } from '../lib/render'
 import { FilmLoop } from './FilmLoop'
 import { ChevronUp, Download, Reset, Star, Upload } from './icons'
@@ -170,6 +172,9 @@ export function Panel({
   logoName,
   logoError,
   onLogoFile,
+  sizeRatio,
+  logoSize,
+  onLogoSize,
   logoChanged,
   onLogoReset,
   frameName,
@@ -185,7 +190,12 @@ export function Panel({
   logoName: string | null
   logoError: string | null
   onLogoFile: (file: File) => void
-  /** The logo's settings (its Size, from T7) differ from the defaults. */
+  /** The ratio the stage shows: the Size row changes that ratio's size, and says which (T7). */
+  sizeRatio: Ratio
+  /** That ratio's size, a share of the film's own (1 = 100%). */
+  logoSize: number
+  onLogoSize: (size: number) => void
+  /** The shown ratio's Size differs from where it starts: Reset sets back only that one. */
   logoChanged: boolean
   onLogoReset: () => void
   /** As typed; empty means the film shows its own (frameNameShown). */
@@ -232,6 +242,7 @@ export function Panel({
               </div>
               {logoError && <p className="text-xs text-destructive">{logoError}</p>}
             </div>
+            <SizeRow ratio={sizeRatio} size={logoSize} onSize={onLogoSize} disabled={!logo} />
           </Group>
           <Group
             onEdit={onEdit}
@@ -259,6 +270,31 @@ export function Panel({
       </div>
       <ExportRow />
     </aside>
+  )
+}
+
+/**
+ * Size (188:1100): the label, 12 apart from the slider, which fills the rest of the row. The label says which ratio
+ * it changes ("Size · 16:9", her interaction notes), since each ratio keeps its own; the Figma's says "Size", so the
+ * slider is a little shorter than its 236. No number, as the Figma has none: a screen reader hears the percentage.
+ */
+function SizeRow({ ratio, size, onSize, disabled }: { ratio: Ratio; size: number; onSize: (size: number) => void; disabled: boolean }) {
+  const { min, max } = sizeRange(ratio)
+  return (
+    <div className="flex h-9 items-center gap-3">
+      <span className="shrink-0 text-xs text-muted-foreground">Size · {ratio}</span>
+      <Slider
+        min={min}
+        max={max}
+        step={LOGO_SIZE_STEP}
+        value={[size]}
+        onValueChange={([v]) => onSize(v)}
+        disabled={disabled}
+        aria-label={`Logo size, ${ratio}`}
+        aria-valuetext={`${Math.round(size * 100)}%`}
+        className="min-w-0 flex-1"
+      />
+    </div>
   )
 }
 
