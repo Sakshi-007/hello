@@ -411,6 +411,9 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
   the lifted shadow is cast, as in the Figma's picture, by the sticker's whole box (58 / 40.5 of its cut,
   `SHADOW_BOX`), not the cut alone, which looked flat beside it. The dim read off the stage every frame: in, across
   and out each about 200 ms, no jump. **N9a done.**
+- **The lifted shadow, by eye** (Mon 7 Dec, late night, her numbers): the handoff's 0 10 9 at 28% was too harsh on the
+  yellow tile. Set on the stage with the dev tuner (`?shadow`, ShadowTuner.tsx): **0 10 29, black 8%, cast by 1.23×
+  the cut** (was the Figma's 58 / 40.5 box, 1.43×). `POP_SHADOW` in option-d.ts (`15a0e23`).
 
 **N9b · Calm's extra sticker: its place, Size and Angle (M)** · 348:1168, 353:1206, 348:1279
 - **Dropped** (Mon 7 Dec, night, her call): "I'll have to solve for a complexity which will add a variable in the
