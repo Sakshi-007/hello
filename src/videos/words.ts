@@ -1,6 +1,6 @@
 /**
  * Every word on the Videos page, in one place, so Sakshi can change any of them here. Where her words aren't written
- * yet, a bracketed placeholder stands in (the Figma's own, e.g. "[What Lite is, in your words]").
+ * yet, a bracketed placeholder stands in (the Figma's own, e.g. "[Why it was dropped, in your words]").
  *
  * Keyed by the lab's film id (films.ts), so each film finds its title and the text under it.
  */
@@ -20,33 +20,33 @@ export const FILM_WORDS: Record<string, FilmWords> = {
   // Selected: the two the tool makes.
   'figma-d': {
     title: 'Recommended',
-    // Claude's draft from her Option D notes (the Figma's text, 238:1190).
-    text: 'Three people make one welcome together on tldraw’s canvas: one sticks it on, one moves it, one draws the frame round their logo.',
+    // Her words (7 Dec, Notion "Art Direction Polish", locked, as written), in place of Claude's draft.
+    text: 'It opens and closes on tldraw, so the brand frames the whole video. The customer’s logo appears in the first half second, on its own brand colour. That’s the hook: people see who tldraw is now working with, so they don’t scroll past. When the welcome sticker drops, that colour block turns into a canvas, and as you zoom in you see it was a tldraw canvas all along.',
   },
   // Calm is now Lite (her name, 7 Dec: "it is a bit light, a lighter version of the same thing"). The tool's own Style
   // card still says Calm (src/tool/Panel.tsx, inkwell's).
   selection: {
     title: 'Lite',
-    text: '[What Lite is, in your words]',
+    // Her words (7 Dec, locked, as written).
+    text: 'The same story with less going on. The logo still lands in the first half second, and the whole thing plays as one piece in 8 seconds, as the brief asked. The motion comes from the canvas’s own selection handles, so the tool itself does the reveal.',
   },
   // Behind the scenes · Not chosen. Her final copy and names (7 Dec, Notion "Art Direction Polish", "use as written"):
   // Snap open is now "A splash of colour", Recommended B "Canvas in canvas"; Pull it in keeps its name.
-  // `stoppedAt`: a stand-in, Building for all three (the handoff's example, 307:2042), until she says where each
-  // stopped: Idea, Direction, Building, Refining or Polish.
+  // `stoppedAt`: hers (7 Dec): A splash of colour and Canvas in canvas at Timing, Pull it in at Blocking.
   snap: {
     title: 'A splash of colour',
     text: 'The only cut with colour in it, made to see how it would look. Nothing wrong with the idea or the motion, but the others were stronger, and for a brand that barely uses colour, this was the one to let go.',
-    stoppedAt: 'Building',
+    stoppedAt: 'Timing',
   },
   pull: {
     title: 'Pull it in',
-    text: 'A Mac screen where Google’s logo gets pulled into tldraw, acting out exactly what’s happening: a customer coming into tldraw to build on top of it. I liked that the motion tells the story, but visually it felt too simple, and the selected ones were stronger.',
-    stoppedAt: 'Building',
+    text: 'A Mac screen where the logo gets pulled into tldraw, acting out exactly what’s happening: a customer coming into tldraw to build on top of it. I liked that the motion tells the story, but visually it felt too simple, and the selected ones were stronger.',
+    stoppedAt: 'Blocking',
   },
   'rec-b': {
     title: 'Canvas in canvas',
     text: 'A nod to tldraw’s canvas-in-canvas feature: the black screen is one canvas, and you zoom into another one inside it. The movement felt native to the tool, but in 8 seconds it was too much at once. It could work in a 12-second cut with more room to breathe.',
-    stoppedAt: 'Building',
+    stoppedAt: 'Timing',
   },
 }
 

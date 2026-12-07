@@ -20,7 +20,8 @@ import { PILL_W } from '../tool/Player'
  * Measured from the tag's top (the Figma's y 274).
  */
 
-export const STAGES = ['Idea', 'Direction', 'Building', 'Refining', 'Polish'] as const
+/** Her stage names (7 Dec, Notion "Art Direction Polish"), replacing the handoff's Direction, Building and Refining. */
+export const STAGES = ['Idea', 'Sketch', 'Blocking', 'Timing', 'Polish'] as const
 export type StageName = (typeof STAGES)[number]
 
 const INK = '#0a0a0a'

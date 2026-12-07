@@ -172,9 +172,12 @@ P Moore)
    names: Snap open is now "A splash of colour", Recommended B "Canvas in canvas", Pull it in keeps its name).
 6. **Before V5b:** the stage line, G or L (307:2042); and for each dropped video (A splash of colour, Pull it in,
    Canvas in canvas), the stage it stopped at: Idea, Direction, Building, Refining or Polish. **Built both, with a
-   G / L switch (`8dedf25`), her ask to compare; stops are Building for all three until she says.**
+   G / L switch (`8dedf25`), her ask to compare. Answered (7 Dec): G, with 40 above it (`7234474`); her stage names
+   Idea, Sketch, Blocking, Timing, Polish; A splash of colour and Canvas in canvas stopped at Timing, Pull it in at
+   Blocking.**
 7. ~~**Any time before V6:** the art direction's group names, if she wants them to point to the use cases.~~
    **Answered (7 Dec, `7e72c0e`):** For leaving your mark, For working things out, For keeping a record, For memory,
    For the kitchen table, For a story on the move, For marking a place.
-8. **Calm is now Lite** (her name, 7 Dec, `Videos: Calm is now Lite`); its text is still to write. The tool's Style
-   card (inkwell's) still says Calm.
+8. **Calm is now Lite** (her name, 7 Dec, `Videos: Calm is now Lite`). The tool's Style card (inkwell's) still says
+   Calm. **Her words for Recommended and Lite** landed the same night (Notion, locked), with "the logo" in Pull it
+   in's text; every placeholder in words.ts is now hers but the Google Drive link.
