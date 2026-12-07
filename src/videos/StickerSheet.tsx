@@ -27,7 +27,7 @@ import { STICKER_WORDS } from './words'
  *
  * Her ask after that (7 Dec): a fifth choice, Others, with her line on the right, "Other materials that I experimented
  * with but did not choose.", and under it the nine materials she dropped, each a name row like "Text stickers" over
- * one row of four stickers picked at random (sheets.ts). Same grid, same light.
+ * one row of four stickers picked at random (sheets.ts), on the same grid. Then (same night) held still: no sweep there.
  */
 
 const VIEWS: { value: SheetView; label: string }[] = [
@@ -43,8 +43,6 @@ const SWEEP_MS = 10000
 const TAU = Math.PI * 2
 const TOP = 40
 const GAP = 24
-/** The most time a frame spends lighting stickers again, in ms. */
-const RELIGHT_MS = 7
 
 /** Four stickers to a row. */
 const COLS = 4
@@ -123,6 +121,7 @@ export function StickerSheet({ material, onMaterial }: { material: SheetView; on
   const insetX = Math.min(120, Math.round(stageW * 0.107))
   const sheetW = Math.max(0, Math.floor(stageW - insetX * 2))
   const grid = useMemo(() => (shown && sheetW ? gridOf(shown.sheet, sheetW) : null), [shown, sheetW])
+  const still = shown?.material === 'others'
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -145,12 +144,7 @@ export function StickerSheet({ material, onMaterial }: { material: SheetView; on
     const own = W / sheetW
     const half = grid.cellH / 2
 
-    // Only the stickers on screen are lit again each frame; the rest catch up as they scroll in. And only as many as
-    // fit in RELIGHT_MS, taken in turn: the four materials always fit, so every sticker in view is lit each frame; the
-    // materials not chosen can cost more than a frame (five of them work their light out afresh each time), so some
-    // keep the last light for a frame or two while the sweep holds 60 fps. Each sticker's last cost is the estimate.
-    const cost = new Map<SheetSticker, number>()
-    let turn = 0
+    // Only the stickers on screen are lit again each frame; the rest catch up as they scroll in.
     const view = (): [number, number] => {
       const r = canvas.getBoundingClientRect()
       const s = wrap.getBoundingClientRect()
@@ -172,26 +166,15 @@ export function StickerSheet({ material, onMaterial }: { material: SheetView; on
       ctx.setTransform(k, 0, 0, k, 0, 0)
       ctx.imageSmoothingQuality = 'high'
       const light = sheetLight(grid.height * own, at)
-      const n = grid.cells.length
-      const lit = new Set<number>()
-      let spent = 0
-      for (let j = 0; j < n && spent < RELIGHT_MS; j++) {
-        const i = (turn + j) % n
-        const c = grid.cells[i]
-        if (only && !(c.y + half > only[0] && c.y - half < only[1])) continue
-        lit.add(i)
-        spent += cost.get(c.s) ?? 0
-        turn = (i + 1) % n
-      }
-      grid.cells.forEach((c, i) => {
+      for (const c of grid.cells) {
+        const inView = !only || (c.y + half > only[0] && c.y - half < only[1])
         const pose = { x: c.x * own, y: c.y * own, rot: 0, scale: grid.scale, lift: 0, opacity: 1 }
-        if (!lit.has(i)) return c.s.draw(ctx, pose, light, grid.scale, false)
-        const t0 = performance.now()
-        c.s.draw(ctx, pose, light, grid.scale, true)
-        cost.set(c.s, performance.now() - t0)
-      })
+        c.s.draw(ctx, pose, light, grid.scale, inView)
+      }
     }
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    // Others is held still (her call, 7 Dec: the sweep added nothing there), lit from the top left, where
+    // the stickers were made; so is every sheet with reduced motion.
+    if (still || matchMedia('(prefers-reduced-motion: reduce)').matches) {
       draw(-1)
       return
     }
@@ -205,7 +188,7 @@ export function StickerSheet({ material, onMaterial }: { material: SheetView; on
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [grid, sheetW])
+  }, [grid, sheetW, still])
 
   return (
     <div ref={wrapRef} className="relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-stage">
