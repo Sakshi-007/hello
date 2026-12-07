@@ -12,6 +12,7 @@ import { crew } from './split'
 import { HOLD, logoOne, SETTLE, theirSelection } from './split-pull'
 import { BROWSER, crossing, drawer, semicolonPath, spring } from './snap'
 import { dockHidden, dockMargin, tlChrome, tlToolbar } from '../interface'
+import { isPhone } from '../phone'
 
 /*
  * Option D, "tidy grid that reflows": Sakshi's own option (her Figma, 6 Dec, Frame 7's bottom row;
@@ -51,6 +52,9 @@ import { dockHidden, dockMargin, tlChrome, tlToolbar } from '../interface'
  *
  * Sizes are her frames' (1920 x 1080) in 1080p pixels. In 9:16 the whole grid is turned a quarter
  * (rows for columns), and the canvas is the screen's shape in every format, so it zooms to fill it.
+ * On the phone (9:16) the lab can try the whole grid bigger, the mark included (Env.phoneGrid; her ask, 7 Dec
+ * night): every tile, the canvas tile and what's on it (their wordmark, Mei and her sticker) grow together, so
+ * the zoom has less far to go.
  */
 
 /** The loop, by variant. The film was 8 s; her note (7 Dec: "it feels too rushed") asked for a 1 s stay
@@ -283,8 +287,10 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env, phone = false) {
   const ST = states(cl, ch)
   // 9:16: the plan turned a quarter (rows for columns).
   for (const id of Object.keys(ST) as Id[]) if (!wide) ST[id] = ST[id].map((s) => ({ ...s, x: s.y, y: s.x, w: s.h, h: s.w }))
-  const canvasW = (wide ? cl : ch) * u
-  const canvasH = (wide ? ch : cl) * u
+  // The grid's 1080p pixel: u, or bigger on the phone where the lab asks (Env.phoneGrid).
+  const ug = u * (phone && isPhone(W, H) ? env.phoneGrid ?? 1 : 1)
+  const canvasW = (wide ? cl : ch) * ug
+  const canvasH = (wide ? ch : cl) * ug
 
   // The making, laid out as tldraw.com fills the screen (Snap open's interface: the browser, tldraw.com's bar),
   // with the welcome `s` times its usual size.
@@ -473,7 +479,7 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env, phone = false) {
   const CUT = st.released
   // cG: the tile's zoom on the canvas for Google's shape (c0 there), so a film built on this one
   // (Recommended B) can size its cursors the same on every logo.
-  return { L, u, m, S, C, wide, ST, canvasW, canvasH, F, c0, cG: canvasH / Vg, M, makingAt, carries, who, ZOOM, CUT, peel }
+  return { L, u, ug, m, S, C, wide, ST, canvasW, canvasH, F, c0, cG: canvasH / Vg, M, makingAt, carries, who, ZOOM, CUT, peel }
 }
 
 export type Plan = ReturnType<typeof plan>
@@ -484,10 +490,10 @@ export const pushAt = (ms: number, zoom: number) => 1 + PUSH * clamp(ms / zoom)
 /* ---------------------------------------------------------------- drawing */
 
 export function tileBox(G: Plan, t: St, P: number, Z: number): Box & { r: number } {
-  const { u, C } = G
-  const w = t.w * u * P * Z
-  const h = t.h * u * P * Z
-  return { x: C[0] + t.x * u * P * Z - w / 2, y: C[1] + t.y * u * P * Z - h / 2, w, h, r: t.r * u * P * Z }
+  const { ug, C } = G
+  const w = t.w * ug * P * Z
+  const h = t.h * ug * P * Z
+  return { x: C[0] + t.x * ug * P * Z - w / 2, y: C[1] + t.y * ug * P * Z - h / 2, w, h, r: t.r * ug * P * Z }
 }
 
 export function rr(ctx: Ctx, b: Box, r: number) {
@@ -511,15 +517,15 @@ export function face(ctx: Ctx, G: Plan, id: Id, b: Box & { r: number }, a: numbe
   } else if (id === 'select') {
     ctx.fillStyle = YELLOW
     ctx.fill()
-    placeSticker(ctx, baked(SELECT, G.u, G.peel), cx, cy, 0.52 * b.w, 0, 0, G.u)
+    placeSticker(ctx, baked(SELECT, G.ug, G.peel), cx, cy, 0.52 * b.w, 0, 0, G.ug)
   } else if (id === 'build') {
     ctx.fillStyle = TL.canvas
     ctx.fill()
-    placeSticker(ctx, baked(BUILD, G.u, G.peel), cx, cy, 0.62 * b.w, 0, 0, G.u)
+    placeSticker(ctx, baked(BUILD, G.ug, G.peel), cx, cy, 0.62 * b.w, 0, 0, G.ug)
   } else if (id === 'hand') {
     ctx.fillStyle = handBlue
     ctx.fill()
-    placeSticker(ctx, baked(HAND, G.u, G.peel), cx, cy, 0.52 * b.w, 0, 0, G.u)
+    placeSticker(ctx, baked(HAND, G.ug, G.peel), cx, cy, 0.52 * b.w, 0, 0, G.ug)
   }
   ctx.restore()
 }
@@ -623,13 +629,13 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
   const ms = p * loopOf(env.variant)
   const CLOSE = closeOf(env.variant)
   const G = plan(ctx, W, H, env, true)
-  const { u, C, L } = G
+  const { ug, C, L } = G
   const brand = brandColour(env) ?? DARK
   ctx.fillStyle = BLACK
   ctx.fillRect(0, 0, W, H)
 
   // The close's last overshoot, carried into the start of the next loop: the mark lands.
-  const T = 106 * u
+  const T = 106 * ug
   const sTail = spring(ms + crossing(RC), RC)
   const tail = Math.pow(T / W, sTail - 1)
 
@@ -651,7 +657,7 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
     // night: "from the second frame itself, the logo should be there"; the whole wordmark, not a mark,
     // because not every brand has one). It cuts to the canvas when "Welcome to tldraw" pops up (CUT).
     const pb = box('partner')
-    pb.r = lerp(t.partner.r * u * P, 0, s)
+    pb.r = lerp(t.partner.r * ug * P, 0, s)
     const isCanvas = ms >= G.CUT
 
     // Tiles: the partner's under the mark until it has come out (it starts behind it), on top from the canvas on.

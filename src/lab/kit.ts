@@ -72,6 +72,12 @@ export interface Env {
    * The tool never sets it, so its films keep the desktop size until she picks.
    */
   phoneCursor?: number
+  /**
+   * The lab's switch for Recommended on 9:16 (her ask, 7 Dec night: "a bit bigger... 1.5x or... 2x"): the grid,
+   * from the mark at the start to the five tiles before the zoom, at this many times its size. Missing = 1. The
+   * tool never sets it, so its films keep 1 until she picks.
+   */
+  phoneGrid?: number
 }
 
 /** A lab slider: a number a direction reads from env.tweaks, so Sakshi can tune it live. */

@@ -98,6 +98,8 @@ function readParams() {
     fn: q.get('fn'),
     /** 9:16's cursors on the phone interface, times their desktop size: 1 or 2 (Env.phoneCursor). */
     c: q.get('c') === '2' ? 2 : 1,
+    /** Recommended's grid on 9:16, times its size: 1, 1.5 or 2 (Env.phoneGrid). */
+    g: [1.5, 2].includes(Number(q.get('g'))) ? Number(q.get('g')) : 1,
   }
 }
 
@@ -115,6 +117,7 @@ export function LabPage() {
   const [playing, setPlaying] = useState(initial.t === null)
   const [phase, setPhase] = useState(initial.t ?? 0)
   const [phoneCursor, setPhoneCursor] = useState(initial.c)
+  const [phoneGrid, setPhoneGrid] = useState(initial.g)
 
   const film = FILMS.find((f) => f.id === filmId) ?? FILMS[0]
   const format = FORMATS.find((f) => f.id === formatId) ?? FORMATS[0]
@@ -128,8 +131,9 @@ export function LabPage() {
     q.set('logo', logoName)
     q.set('f', formatId)
     if (phoneCursor !== 1) q.set('c', String(phoneCursor))
+    if (phoneGrid !== 1) q.set('g', String(phoneGrid))
     history.replaceState(null, '', `${location.pathname}?${q}`)
-  }, [initial.bare, film.id, logoName, formatId, phoneCursor])
+  }, [initial.bare, film.id, logoName, formatId, phoneCursor, phoneGrid])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -149,7 +153,7 @@ export function LabPage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [film])
 
-  const env: Omit<Env, 'variant'> = { logo, name, seed: hash(name), photo, phoneCursor }
+  const env: Omit<Env, 'variant'> = { logo, name, seed: hash(name), photo, phoneCursor, phoneGrid }
 
   if (initial.bare) {
     // One frame at full output size, for screenshots and stills (headless Chrome). Any direction, at any take.
@@ -207,18 +211,8 @@ export function LabPage() {
               </button>
             ))}
           </div>
-          {formatId === 'vertical' && (
-            <div className="lab-pick">
-              Cursors
-              <div className="seg" role="group" aria-label="Cursors on the phone">
-                {[1, 2].map((c) => (
-                  <button key={c} className={c === phoneCursor ? 'on' : ''} onClick={() => setPhoneCursor(c)}>
-                    {c}×
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+          {formatId === 'vertical' && film.id === 'figma-d' && <Pick label="Grid" values={[1, 1.5, 2]} value={phoneGrid} onPick={setPhoneGrid} />}
+          {formatId === 'vertical' && <Pick label="Cursors" values={[1, 2]} value={phoneCursor} onPick={setPhoneCursor} />}
           <div className="lab-time">
             <button className="play" onClick={() => setPlaying((x) => !x)} aria-label={playing ? 'Pause' : 'Play'}>
               {playing ? '❚❚' : '▶'}
@@ -239,6 +233,22 @@ export function LabPage() {
 
         {fontsReady && <Player dir={film.direction} env={{ ...env, variant: film.variant }} format={format} playing={playing} phase={phase} onPhase={setPhase} />}
       </main>
+    </div>
+  )
+}
+
+/** A lab switch for the phone (9:16): a size, times the film's own. */
+function Pick({ label, values, value, onPick }: { label: string; values: number[]; value: number; onPick: (v: number) => void }) {
+  return (
+    <div className="lab-pick">
+      {label}
+      <div className="seg" role="group" aria-label={`${label} on the phone`}>
+        {values.map((v) => (
+          <button key={v} className={v === value ? 'on' : ''} onClick={() => onPick(v)}>
+            {v}×
+          </button>
+        ))}
+      </div>
     </div>
   )
 }

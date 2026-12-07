@@ -181,7 +181,7 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
   const gap = 0.025 * m // and clear the logo by this much
 
   // The frame's room: between the interface along the top (and the frame's name above the frame) and the toolbar.
-  // On the phone, its address bar and tldraw's top row; its toolbar and tray (phone.ts).
+  // On the phone, tldraw's top row (no address bar); its toolbar and tray (phone.ts).
   const topUI = (phone ? PHONE.top * pk : o.topBar * uf) + 28 * uf // the interface along the top, and the frame's name above the frame
   const trayTop = phone ? H - phoneDockMargin(pk) - phoneDockHeight(pk) : H - (8 + 48 + 42) * ud
   const floor = trayTop - 16 * ud // the frame's bottom edge clears the toolbar's tray

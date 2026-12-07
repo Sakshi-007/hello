@@ -1,6 +1,6 @@
 import { madeWith, stylePanel, toolbar, toolCentre, TOOL, type Box, type Ctx, type ToolbarOptions } from './kit'
 import type { Layout } from './making'
-import { PHONE, phoneBar, phoneDockMargin, phoneToolbar, phoneToolCentre, phoneTop, phoneWatermark } from './phone'
+import { PHONE, phoneDockMargin, phoneToolbar, phoneToolCentre, phoneTop, phoneWatermark } from './phone'
 import { browserBar, topBar, zoomTab } from './directions/snap'
 
 /*
@@ -9,8 +9,8 @@ import { browserBar, topBar, zoomTab } from './directions/snap'
  * closes.
  */
 
-/** tldraw.com's interface on the window `wb`'s edges, all but the toolbar: the browser's bar, tldraw's top bar
- * (the desktop's also has the style panel, the zoom, "Made with tldraw"; the phone's, its watermark). */
+/** tldraw.com's interface on the window `wb`'s edges, all but the toolbar: the browser's bar (not on the
+ * phone), tldraw's top bar (the desktop's also has the style panel, the zoom, "Made with tldraw"; the phone's, its watermark). */
 export function tlChrome(ctx: Ctx, L: Layout, wb: Box, c: number, alpha: number) {
   if (alpha <= 0) return
   ctx.save()
@@ -20,7 +20,6 @@ export function tlChrome(ctx: Ctx, L: Layout, wb: Box, c: number, alpha: number)
   ctx.globalAlpha = alpha
   if (L.phone) {
     const k = L.pk * c
-    phoneBar(ctx, wb, k)
     phoneTop(ctx, wb, k)
     phoneWatermark(ctx, wb, k, wb.y + wb.h - phoneDockMargin(k))
   } else {

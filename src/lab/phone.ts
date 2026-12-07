@@ -7,9 +7,11 @@ import { TL_WATERMARK, type TlIcon } from './tldraw-ui'
  * 4:3 keep the desktop's). Drawn in code from her phone's screenshot (tldraw.com in Chrome on Android, 630 × 1400 as
  * she sent it, 7 Dec night): every size here is in that screenshot's pixels, so `k`, film pixels per screenshot
  * pixel, is the film's width over 630 once tldraw fills the screen. Her phone's own status bar, its black browser bar
- * and its gesture bar are left out (her words: "don't include anything regarding the phone"). The address bar is the
- * desktop films' light one, laid out as a phone's. Left out too, her call: "Back to content" (tldraw only shows it
- * once you've scrolled away from your shapes). Share, not "Sign in to share", as on the desktop films.
+ * and its gesture bar are left out (her words: "don't include anything regarding the phone"), and so is an address
+ * bar (her call, 7 Dec night: "it's just a creative decision... I need it to be minimal"): tldraw's own top row is the
+ * screen's top. A light one, the desktop films', was drawn in 04e0999 (phoneBar), if it's ever wanted back. Left out
+ * too, her call: "Back to content" (tldraw only shows it once you've scrolled away from your shapes). Share, not
+ * "Sign in to share", as on the desktop films.
  */
 
 /** Whether a W × H screen gets tldraw's phone interface: 9:16 only. */
@@ -20,10 +22,8 @@ export const PHONE = {
   w: 630,
   /** A CSS pixel, in the screenshot's pixels (the phone is 411 CSS pixels wide): tldraw's own scale on it. */
   css: 630 / 411,
-  /** The address bar's height. */
-  bar: 86,
-  /** The address bar and tldraw's top row (its logo, its menu, Share): the canvas is free below this. */
-  top: 141,
+  /** tldraw's top row (its logo, its menu, Share), the screen's top (no address bar, her call): the canvas is free below this. */
+  top: 55,
   /** The toolbar's bottom edge above the screen's (tldraw's 8 CSS px; her phone's gesture bar left out). */
   margin: 12,
   /** The toolbar (8 tools and the chevron), the style button beside it, and the quick actions' tray, which shows
@@ -34,7 +34,6 @@ export const PHONE = {
 }
 
 const LIGHT = UI.light
-const BAR = { bg: '#f5f9f8', line: '#edf0f1', pill: '#e8edec', icon: '#6e6f6f' } // the desktop films' browser colours
 const SHARE = '#3783f2' // her phone's
 const WORD = '#1d1d1d'
 const MENU = '#626365'
@@ -57,78 +56,9 @@ function stroked(ctx: Ctx, k: number, w: number, color: string, draw: (c: Ctx) =
   ctx.restore()
 }
 
-/** The browser's bar along the window's top (`b`), `k` film pixels per screenshot pixel. */
-export function phoneBar(ctx: Ctx, b: Box, k: number) {
-  const x = (v: number) => b.x + v * k
-  const cy = b.y + 47 * k
-  ctx.fillStyle = BAR.bg
-  ctx.fillRect(b.x, b.y, b.w, PHONE.bar * k)
-  ctx.fillStyle = BAR.line
-  ctx.fillRect(b.x, b.y + (PHONE.bar - 1) * k, b.w, k)
-  // Home: a house, its door a gap in its floor.
-  stroked(ctx, k, 2.4, BAR.icon, (c) => {
-    c.beginPath()
-    c.moveTo(x(29), cy + 10 * k)
-    c.lineTo(x(23.5), cy + 10 * k)
-    c.lineTo(x(23.5), cy - 2 * k)
-    c.lineTo(x(33), cy - 9.5 * k)
-    c.lineTo(x(42.5), cy - 2 * k)
-    c.lineTo(x(42.5), cy + 10 * k)
-    c.lineTo(x(37), cy + 10 * k)
-    c.lineTo(x(37), cy + 3 * k)
-    c.lineTo(x(29), cy + 3 * k)
-    c.closePath()
-    c.stroke()
-  })
-  // The address: a pill, the site's settings (two sliders) and the site.
-  ctx.fillStyle = BAR.pill
-  roundRect(ctx, x(66), cy - 26.5 * k, 360 * k, 53 * k, 26.5 * k)
-  ctx.fill()
-  stroked(ctx, k, 2.2, BAR.icon, (c) => {
-    c.beginPath()
-    c.moveTo(x(87), cy - 6 * k)
-    c.lineTo(x(98), cy - 6 * k)
-    c.moveTo(x(78), cy + 6 * k)
-    c.lineTo(x(89), cy + 6 * k)
-    c.stroke()
-    c.beginPath()
-    c.arc(x(81), cy - 6 * k, 3 * k, 0, Math.PI * 2)
-    c.moveTo(x(98) + 3 * k, cy + 6 * k)
-    c.arc(x(95), cy + 6 * k, 3 * k, 0, Math.PI * 2)
-    c.stroke()
-  })
-  ctx.font = fit(ctx, 'tldraw.com', '400 {s} Inter, sans-serif', 87 * k)
-  ctx.fillStyle = BAR.icon
-  ctx.textBaseline = 'alphabetic'
-  ctx.fillText('tldraw.com', x(112), cy + 6.5 * k)
-  // Right: a new tab, the tabs (one), the menu.
-  stroked(ctx, k, 2.6, BAR.icon, (c) => {
-    c.beginPath()
-    c.moveTo(x(451), cy)
-    c.lineTo(x(472), cy)
-    c.moveTo(x(461.5), cy - 10.5 * k)
-    c.lineTo(x(461.5), cy + 10.5 * k)
-    c.stroke()
-  })
-  stroked(ctx, k, 2.4, BAR.icon, (c) => {
-    roundRect(c, x(518.5), cy - 11.5 * k, 23 * k, 23 * k, 5 * k)
-    c.stroke()
-  })
-  ctx.font = `700 ${11 * k}px Inter, sans-serif`
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.fillText('1', x(530), cy + 0.5 * k)
-  ctx.textAlign = 'left'
-  for (const dy of [-8.5, 0, 8.5]) {
-    ctx.beginPath()
-    ctx.arc(x(596), cy + dy * k, 2.6 * k, 0, Math.PI * 2)
-    ctx.fill()
-  }
-}
-
-/** tldraw.com's own top row on a phone, under the browser's bar: its logo and menu, and Share. */
+/** tldraw.com's own top row on a phone, along the screen's top: its logo and menu, and Share. */
 export function phoneTop(ctx: Ctx, b: Box, k: number) {
-  const top = b.y + PHONE.bar * k // the page's top
+  const top = b.y // the page's top
   const cy = top + 32.5 * k
   tldrawMark(ctx, b.x + 16 * k, top + 18 * k, 24 * k, WORD)
   ctx.font = fit(ctx, 'tldraw', '800 {s} Inter, sans-serif', 63 * k)
