@@ -96,9 +96,9 @@ export const RAIL: Record<Tab, CardGroup[]> = {
     {
       id: 'whats-next',
       header: GROUP_WORDS.whatsNext,
-      // The Figma's still (228:1273): "Napkin Sketch.jpg" by Audrey.m.mckee, CC BY-SA 3.0, Wikimedia Commons
-      // (https://commons.wikimedia.org/wiki/File:Napkin_Sketch.jpg), one of the open-licence canvases, cropped to the
-      // card. Credited with the rest on the art direction sheet (V5), whose top then becomes this picture.
+      // The sheet's own top (V5), as the sticker sheet's: its top 880 × 497 captured at 560 × 316 (DevTools screenshot,
+      // clip scale 0.318 at 2x, WebP 90). Until V5 it was the Figma's still, an open-licence napkin sketch, gone with
+      // the open-licence set. Capture it again when the sheet's top changes (her vision, in words.ts).
       cards: [sheetCard('art-direction', '/videos/cards/art-direction.webp')],
     },
   ],

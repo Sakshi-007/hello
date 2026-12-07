@@ -99,7 +99,9 @@ P Moore)
   the canvases in their groups (Claude's six, Hands, …), each pair with its credit as a real link (author, licence,
   source) from `sakshi-assets/hello/canvases-board-credits.md`.
 - The photos are committed with the page (her call, 7 Dec), in `public/videos/art-direction/`, each saved at twice
-  the size it shows and compressed. Their total weight is written here when it's known.
+  the size it shows and compressed. **Built (V5):** the Cosmos set (76:2, her answer to question 3) with its own
+  credits (`sakshi-assets/hello/canvases-cosmos-credits.md`) and its own note; 88 photos at 320 tall (160 on the
+  sheet), WebP 80: 1.5 MB in all, loaded as you scroll.
 - Done when: it matches 228:1281 and 216:1314 side by side, every credit links to its source, and the photos load as
   you scroll (not all at once).
 

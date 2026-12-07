@@ -7,6 +7,7 @@ import { sampleCustomer } from '../lib/samples'
 import { DEFAULT_SETTINGS } from '../lib/types'
 import { useClickSound } from '../tool/click-sound'
 import { ToolScope } from '../tool/ToolScope'
+import { ArtDirection } from './ArtDirection'
 import { cardOf, RAIL_FILMS, tabOf, type Tab } from './cards'
 import { LogoSwitcher } from './LogoSwitcher'
 import { preparedSample, warmInks } from './logos'
@@ -14,14 +15,14 @@ import { Rail } from './Rail'
 import { Stage } from './Stage'
 import { sheetFor, type SheetView } from './sheets'
 import { StickerSheet } from './StickerSheet'
-import { FILM_WORDS, SHEET_WORDS } from './words'
+import { FILM_WORDS } from './words'
 import './videos.css'
 
 /**
  * The Videos page, at /videos: the link Sakshi sends tldraw ("Videos · the logo switcher", 238:1167). No top bar: the
  * grey stage on the left with the picked film, and the 320 rail docked on the right, as in the editor. Built in the
  * tasks of docs/videos-build-plan.md: V1, the frame and the film; V2, the logo switcher; V3, the rail's cards (Rail);
- * V4, the sticker sheet (StickerSheet). The art direction comes in V5; until then the stage says so.
+ * V4, the sticker sheet (StickerSheet); V5, the art direction (ArtDirection).
  *
  * It opens on Selected, with Recommended picked and the Google sample (Sakshi, 7 Dec: no choices in the address).
  * Every press of a control clicks (click-sound.ts): her call, 7 Dec, the sound is for this page, not the editor.
@@ -103,13 +104,11 @@ export function VideosPage() {
           />
         ) : card.id === 'sticker-sheet' ? (
           <StickerSheet material={material} onMaterial={setMaterial} />
+        ) : card.id === 'art-direction' ? (
+          <ArtDirection />
         ) : (
           <div className="grid min-w-0 flex-1 place-items-center bg-stage">
-            {error ? (
-              <p className="text-muted-foreground">{error}</p>
-            ) : (
-              card.id === 'art-direction' && <p className="text-muted-foreground">{SHEET_WORDS[card.id].soon}</p>
-            )}
+            {error && <p className="text-muted-foreground">{error}</p>}
           </div>
         )}
 

@@ -51,10 +51,28 @@ export const GROUP_WORDS = {
   whatsNext: 'What’s next',
 }
 
-/** The two sheets: the name on each card, and what the stage says until the art direction is built (V5). */
+/** The two sheets: the name on each card. */
 export const SHEET_WORDS = {
   'sticker-sheet': { title: 'Sticker sheet' },
-  'art-direction': { title: 'Art direction', soon: '[The art direction comes in V5]' },
+  'art-direction': { title: 'Art direction' },
+}
+
+/**
+ * The art direction sheet (V5; 228:1331, "Vision · before the art direction starts"): the words before the photos, top
+ * to bottom. The brand paragraph is her brand line; the vision is hers to write. The canvases' group names, captions
+ * and credits are in canvases.ts, with the photos.
+ */
+export const ART_WORDS = {
+  label: 'What’s next',
+  heading: 'Canvases have always been versatile',
+  proposal: 'A proposal for the overall branding, if this is something tldraw is interested in.',
+  brand:
+    'People have always found a canvas for their work. A cave wall held a story, a chalkboard held a proof, a city wall held a voice, and a doorstep held a welcome. The canvas was never for one thing. tldraw brings that range to software: the same canvas sits under Google’s Stitch, Canary’s floor plans and Padlet’s classrooms.',
+  vision: '[Your vision: why this would be good for tldraw’s branding, in your words]',
+  /** The images' note: the Cosmos section's own (79:51), as the stand-in's spoke of the open-licence set. */
+  note: 'Images for representation only: each belongs to its photographer and is credited under its pair. Found on Cosmos (cosmos.so); where the photographer isn’t known, the credit says where the image was found.',
+  /** Before each pair's two credits. */
+  photos: 'Photos:',
 }
 
 /**
