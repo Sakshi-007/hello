@@ -553,7 +553,13 @@ first); then N9a on.
     Why: in the editor the logo is the customer's; samples are for trying, so they sit where a logo is chosen (New
     video, her 205:1234, and Replace), not beside it every time Logo opens.
   - Picking one is the same as dropping its file in (`loadSampleLogo` → `onLogoFile`); it shows picked at once.
-  - Next: her pick; take out the other two and the switch; then step 2, the safe area.
+  - **Her pick: C, the menu**, "a bit cleaner, fewer logos in one view", two versions to try. A and B are gone. The
+    menu is now as wide as the file's button (its edges on it), Upload, a hairline, "Samples", then the samples
+    scrolling inside it, the picked one in view on opening. On a dev switch (`?menu=1|2`, localStorage
+    'hello:sample-menu'; `SampleMenu` in Samples.tsx):
+    - 1 · Two across: 64 tall tiles, three rows and half of a fourth in view (six whole), picked #e6e6e6.
+    - 2 · List: one logo a row (44), left-aligned on Upload's text, the picked one ticked; six and a half in view.
+  - Next: her pick of 1 or 2; take out the other and the switch; then step 2, the safe area.
 
 **N17 · Cursors on the film: bigger, with a dotted ring (S)** · her ask, Mon 7 Dec, late night
 - Why (her words, summarised): every slot already has something on the film that answers its group: the logo is

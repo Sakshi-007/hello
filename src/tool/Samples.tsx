@@ -1,182 +1,210 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react'
+import { Popover } from 'radix-ui'
 import { SAMPLE_LOGOS, type SampleLogo } from '../lib/samples'
 import { INK_BOX, inkTile, type InkTile } from '../videos/logos'
+import { Check, Upload } from './icons'
 
 /**
- * The sample logos in the Logo group (N18, her ask, Mon 7 Dec, night): every logo the tool comes with, one click from
- * the video. Three ways, on a dev switch until she picks (`?samples=a|b|c`, kept in this browser):
- * - A · Strip, her idea: one row under the logo's file, scrolling sideways, on the grey track of her New video dialog
- *   (206:1254: the picked one white).
- * - B · Grid, her New video dialog's own track (206:1254) at the panel's width: all of them at once, three across.
- * - C · Menu, Claude's pick: none in the panel; Replace opens a menu, an upload on top and the samples under it, in the
- *   Videos page's logo menu (238:1376: the picked one #e6e6e6). The panel stays the customer's file and its Size.
+ * The sample logos (N18, her ask, Mon 7 Dec, night): every logo the tool comes with, one click from the video. Her pick
+ * of three ways: the menu. The logo's file button (Replace) opens it under itself, as wide as the panel's column: an
+ * upload on top, then the samples, a few at a time, scrolling inside the menu. Her ask after: "a bit cleaner, fewer
+ * logos in one view", two versions, on a dev switch until she picks (`?menu=1|2`, kept in this browser):
+ * - 1 · Two across: big tiles, six in view (three rows and the top of a fourth, so it says it scrolls).
+ * - 2 · List: one logo a row, left-aligned, the picked one ticked, as a plain menu; six and a half in view.
  *
  * Each logo is the Videos page's ink tile (videos/logos.ts inkTile: their logo in one ink, fitted in 76 × 24, centred
  * as the eye sees it), so the tool and the Videos page show the samples the same way. Picking one is the same as
  * dropping its file in.
  */
 
-export type SampleWay = 'a' | 'b' | 'c'
-export const SAMPLE_WAYS: [SampleWay, string][] = [
-  ['a', 'Strip'],
-  ['b', 'Grid'],
-  ['c', 'Menu'],
+export type MenuLook = 1 | 2
+export const MENU_LOOKS: [MenuLook, string][] = [
+  [1, 'Two across'],
+  [2, 'List'],
 ]
-const STORE = 'hello:samples'
-const isWay = (v: string | null): v is SampleWay => v === 'a' || v === 'b' || v === 'c'
-let way: SampleWay = (() => {
-  const asked = new URLSearchParams(location.search).get('samples')
-  if (isWay(asked)) {
-    localStorage.setItem(STORE, asked)
+const STORE = 'hello:sample-menu'
+const asLook = (v: string | null): MenuLook | null => (v === '1' ? 1 : v === '2' ? 2 : null)
+let look: MenuLook = (() => {
+  const asked = asLook(new URLSearchParams(location.search).get('menu'))
+  if (asked) {
+    localStorage.setItem(STORE, String(asked))
     return asked
   }
-  const kept = localStorage.getItem(STORE)
-  return isWay(kept) ? kept : 'a'
+  return asLook(localStorage.getItem(STORE)) ?? 1
 })()
 const listeners = new Set<() => void>()
-function setWay(next: SampleWay) {
-  way = next
-  localStorage.setItem(STORE, next)
+function setLook(next: MenuLook) {
+  look = next
+  localStorage.setItem(STORE, String(next))
   listeners.forEach((l) => l())
 }
-export function useSampleWay(): SampleWay {
+export function useMenuLook(): MenuLook {
   return useSyncExternalStore(
     (l) => (listeners.add(l), () => listeners.delete(l)),
-    () => way,
+    () => look,
   )
 }
 
-/** Dev only, in the stage's bottom-left corner: which way the samples show. */
+/** Dev only, in the stage's bottom-left corner: which version of the menu. */
 export function SampleSwitch() {
-  const now = useSampleWay()
+  const now = useMenuLook()
   return (
-    <div className="absolute bottom-3 left-3 flex items-center gap-1 text-xs text-muted-foreground" aria-label="Samples (dev)">
+    <div className="absolute bottom-3 left-3 flex items-center gap-1 text-xs text-muted-foreground" aria-label="Sample menu (dev)">
       <span className="mr-1">Samples</span>
-      {SAMPLE_WAYS.map(([w, name]) => (
+      {MENU_LOOKS.map(([l, name]) => (
         <button
-          key={w}
+          key={l}
           type="button"
-          aria-pressed={w === now}
-          className={`h-6 rounded px-2 font-medium ${w === now ? 'bg-foreground text-background' : 'hover:bg-field'}`}
-          onClick={() => setWay(w)}
+          aria-pressed={l === now}
+          className={`h-6 rounded px-2 font-medium ${l === now ? 'bg-foreground text-background' : 'hover:bg-field'}`}
+          onClick={() => setLook(l)}
         >
-          {w.toUpperCase()} · {name}
+          {l} · {name}
         </button>
       ))}
     </div>
   )
 }
 
-/* ---------------------------------------------------------------- the tiles */
+/* ---------------------------------------------------------------- the menu */
 
-type Look = 'strip' | 'grid' | 'menu'
+/** Two across: a tile's height, and how many rows show (the half row says there's more). */
+const TILE_H = 64
+const ROWS_SEEN = 3.5
+/** List: a row's height, and how many show. */
+const ROW_H = 44
+const ROWS_SEEN_LIST = 6.5
+const GAP = 4
 
 /**
- * The samples as one list box: one tab stop (the picked one, until the arrows move it), the arrows move through them
- * (up and down by a row in a grid), Home and End go to the ends, Return, Space or a click picks.
+ * The menu round the logo's file button: a press on it opens the menu under it, the same width, its edges on the
+ * button's. Upload first (where the focus goes), a hairline, then the samples.
  */
-export function SampleTiles({
-  look,
+export function SampleMenu({
+  open,
+  onOpenChange,
+  onUpload,
   picked,
   onPick,
-  focusPicked = false,
+  children,
 }: {
-  look: Look
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onUpload: () => void
+  /** The logo in now, if it's a sample (or the one just picked, while its file loads). */
   picked: string | null
-  onPick: (sample: SampleLogo) => void
-  /** The menu opens on the picked logo, as the Videos page's does. */
-  focusPicked?: boolean
+  onPick: (s: SampleLogo) => void
+  /** The button. */
+  children: ReactNode
 }) {
+  const now = useMenuLook()
+  return (
+    <Popover.Root open={open} onOpenChange={onOpenChange}>
+      <Popover.Trigger asChild>{children}</Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          side="bottom"
+          align="start"
+          sideOffset={4}
+          collisionPadding={8}
+          className="z-50 flex w-(--radix-popover-trigger-width) flex-col rounded bg-popover p-1 text-popover-foreground shadow-[0_1px_3px_rgba(0,0,0,0.06),0_8px_24px_rgba(0,0,0,0.1)] outline-none"
+        >
+          <button
+            type="button"
+            onClick={onUpload}
+            className="flex h-10 shrink-0 items-center gap-2 rounded-[3px] px-3 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Upload />
+            Upload an SVG or PNG
+          </button>
+          <div className="mx-3 my-1 h-px shrink-0 bg-border" />
+          <span className="px-3 pt-1.5 pb-1 text-xs text-muted-foreground">Samples</span>
+          <SampleList key={now} look={now} picked={picked} onPick={onPick} />
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  )
+}
+
+/**
+ * The samples as one list box, scrolling inside the menu: one tab stop (the picked one, until the arrows move it), the
+ * arrows move through them (up and down by a row), Home and End go to the ends, Return, Space or a click picks. It
+ * opens with the picked one in view.
+ */
+function SampleList({ look, picked, onPick }: { look: MenuLook; picked: string | null; onPick: (s: SampleLogo) => void }) {
   const tiles = useRef<(HTMLButtonElement | null)[]>([])
   const box = useRef<HTMLDivElement>(null)
   const pickedIndex = SAMPLE_LOGOS.findIndex((s) => s.fileName === picked)
   const [active, setActive] = useState(Math.max(0, pickedIndex))
-  const columns = look === 'strip' ? Infinity : 3
+  const columns = look === 1 ? 2 : 1
 
-  // The strip opens with the picked logo in view, in its middle where it can be.
   useLayoutEffect(() => {
-    const strip = box.current
+    const list = box.current
     const tile = tiles.current[pickedIndex]
-    if (look !== 'strip' || !strip || !tile) return
-    strip.scrollLeft = tile.offsetLeft - (strip.clientWidth - tile.offsetWidth) / 2
-    // Only on opening: a click picks a tile that's already in view.
+    if (!list || !tile) return
+    list.scrollTop = tile.offsetTop - list.offsetTop - (list.clientHeight - tile.offsetHeight) / 2
+    // Only on opening.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  useEffect(() => {
-    if (focusPicked) tiles.current[Math.max(0, pickedIndex)]?.focus()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  // A mouse wheel (up and down only) scrolls the strip sideways while it can go that way; at its ends the panel scrolls.
-  useEffect(() => {
-    const strip = box.current
-    if (look !== 'strip' || !strip) return
-    const wheel = (e: WheelEvent) => {
-      if (Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return
-      const end = strip.scrollWidth - strip.clientWidth
-      if ((e.deltaY < 0 && strip.scrollLeft <= 0) || (e.deltaY > 0 && strip.scrollLeft >= end - 1)) return
-      e.preventDefault()
-      strip.scrollLeft += e.deltaY
-    }
-    strip.addEventListener('wheel', wheel, { passive: false })
-    return () => strip.removeEventListener('wheel', wheel)
-  }, [look])
 
   const move = (e: KeyboardEvent, i: number) => {
     const last = SAMPLE_LOGOS.length - 1
     const to =
-      e.key === 'ArrowRight' ? Math.min(last, i + 1)
-      : e.key === 'ArrowLeft' ? Math.max(0, i - 1)
-      : e.key === 'ArrowDown' && columns !== Infinity ? (i + columns <= last ? i + columns : i)
-      : e.key === 'ArrowUp' && columns !== Infinity ? (i - columns >= 0 ? i - columns : i)
+      e.key === 'ArrowRight' && columns > 1 ? Math.min(last, i + 1)
+      : e.key === 'ArrowLeft' && columns > 1 ? Math.max(0, i - 1)
+      : e.key === 'ArrowDown' ? (i + columns <= last ? i + columns : i)
+      : e.key === 'ArrowUp' ? (i - columns >= 0 ? i - columns : i)
       : e.key === 'Home' ? 0
       : e.key === 'End' ? last
       : null
     if (to === null) return
     e.preventDefault()
     setActive(to)
-    tiles.current[to]?.focus({ preventScroll: look === 'strip' })
-    if (look === 'strip') tiles.current[to]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    tiles.current[to]?.focus({ preventScroll: true })
+    tiles.current[to]?.scrollIntoView({ block: 'nearest' })
   }
 
-  const frame =
-    look === 'strip' ? 'flex gap-1 overflow-x-auto rounded bg-muted p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
-    : look === 'grid' ? 'grid grid-cols-3 gap-1 rounded bg-muted p-1'
-    : 'grid grid-cols-[repeat(3,104px)] gap-1'
-  // On the grey track (A, B: her New video's): the picked one white, the one under the pointer a shade darker. In the
-  // menu (C: the Videos page's): the picked one #e6e6e6, the one under the pointer #f2f2f2.
-  const tile =
-    look === 'menu'
-      ? 'h-14 hover:bg-muted aria-selected:bg-field-focus'
-      : `${look === 'strip' ? 'h-14 w-[104px] shrink-0' : 'h-[52px]'} hover:bg-field-hover aria-selected:bg-background`
-
+  const seen = look === 1 ? ROWS_SEEN * TILE_H + Math.floor(ROWS_SEEN) * GAP : ROWS_SEEN_LIST * ROW_H
   return (
-    <div ref={box} role="listbox" aria-label="Sample logos" aria-orientation={look === 'strip' ? 'horizontal' : undefined} className={frame}>
-      {SAMPLE_LOGOS.map((s, i) => (
-        <button
-          key={s.fileName}
-          ref={(el) => {
-            tiles.current[i] = el
-          }}
-          type="button"
-          role="option"
-          aria-selected={s.fileName === picked}
-          aria-label={s.name}
-          tabIndex={i === active ? 0 : -1}
-          onKeyDown={(e) => move(e, i)}
-          onFocus={() => setActive(i)}
-          onClick={() => onPick(s)}
-          className={`grid place-items-center rounded-[3px] outline-none transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-ring ${tile}`}
-        >
-          <InkLogo fileName={s.fileName} name={s.name} />
-        </button>
-      ))}
+    <div
+      ref={box}
+      role="listbox"
+      aria-label="Sample logos"
+      style={{ maxHeight: seen }}
+      className={`overflow-y-auto overscroll-contain [scrollbar-width:thin] ${look === 1 ? 'grid grid-cols-2 gap-1' : 'flex flex-col'}`}
+    >
+      {SAMPLE_LOGOS.map((s, i) => {
+        const on = s.fileName === picked
+        return (
+          <button
+            key={s.fileName}
+            ref={(el) => {
+              tiles.current[i] = el
+            }}
+            type="button"
+            role="option"
+            aria-selected={on}
+            aria-label={s.name}
+            tabIndex={i === active ? 0 : -1}
+            onKeyDown={(e) => move(e, i)}
+            onFocus={() => setActive(i)}
+            onClick={() => onPick(s)}
+            style={{ height: look === 1 ? TILE_H : ROW_H }}
+            className={`shrink-0 rounded-[3px] outline-none transition-colors duration-100 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${
+              look === 1 ? 'grid place-items-center aria-selected:bg-field-focus' : 'flex items-center justify-between px-3'
+            }`}
+          >
+            <InkLogo fileName={s.fileName} name={s.name} left={look === 2} />
+            {look === 2 && on && <Check className="shrink-0" />}
+          </button>
+        )
+      })}
     </div>
   )
 }
 
-/** One sample in ink, fitted in 76 × 24 and centred as the eye sees it; its name until it's drawn (or if it fails). */
-function InkLogo({ fileName, name }: { fileName: string; name: string }) {
+/** One sample in ink, fitted in 76 × 24 (centred as the eye sees it); its name until it's drawn (or if it fails). */
+function InkLogo({ fileName, name, left = false }: { fileName: string; name: string; left?: boolean }) {
   const [tile, setTile] = useState<InkTile | null>(null)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
@@ -197,7 +225,7 @@ function InkLogo({ fileName, name }: { fileName: string; name: string }) {
       src={tile.url}
       alt=""
       draggable={false}
-      style={{ width: tile.w, height: tile.h, transform: tile.dy ? `translateY(${tile.dy}px)` : undefined }}
+      style={{ width: tile.w, height: tile.h, transform: tile.dy ? `translateY(${tile.dy}px)` : undefined, marginRight: left ? 'auto' : undefined }}
     />
   )
 }

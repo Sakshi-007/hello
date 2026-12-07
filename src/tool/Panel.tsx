@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input'
 import { ToggleCardBadge, ToggleCardName } from '@/components/ui/toggle'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { CardFace, CardGroup } from '@/components/ui/card-pick'
-import { Popover, Slider as SliderPrimitive } from 'radix-ui'
+import { Slider as SliderPrimitive } from 'radix-ui'
 import { LIGHT } from '../lab/directions/peel'
 import { fitLogo } from '../lab/kit'
 import { CURSOR_COLOURS } from '../lab/directions/notes'
@@ -28,7 +28,7 @@ import { FilmLoop } from './FilmLoop'
 import { GLIDE_EASE, GLIDE_HELD_MS, GLIDE_MS, reducedMotion } from './glide'
 import { ExportSheet, type ExportBlocked } from './ExportSheet'
 import { MiddleCut } from './MiddleCut'
-import { SampleTiles, useSampleWay } from './Samples'
+import { SampleMenu } from './Samples'
 import { Alert as AlertIcon, ChevronDown, ChevronUp, Download, Reset, Star, Upload } from './icons'
 
 /**
@@ -892,9 +892,8 @@ export function Panel({
 }) {
   const fileInput = useRef<HTMLInputElement>(null)
   const [exportOpen, setExportOpen] = useState(false)
-  // N18: the samples (Samples.tsx), three ways until she picks. A picked one shows as picked at once, while its file
-  // loads; then it's the logo's own name that says so.
-  const sampleWay = useSampleWay()
+  // N18: the samples (Samples.tsx), in a menu the file's button opens (her pick). A picked one shows as picked at
+  // once, while its file loads; then it's the logo's own name that says so.
   const [sampleMenu, setSampleMenu] = useState(false)
   const [pendingSample, setPendingSample] = useState<string | null>(null)
   const pickSample = (s: SampleLogo) => {
@@ -958,11 +957,10 @@ export function Panel({
             />
             <div className="flex flex-col gap-2">
               {/* The file as a preview tile (the design polish, 280:1174, 280:1508): tile, name and Replace are one
-                  button, one tab stop; a click anywhere on it opens the file picker. Replace stays in view, for touch
-                  and the keyboard. Hover anywhere: the tile and Replace darken; the logo doesn't change. */}
-              {/* C (N18): the same button opens a menu instead, an upload and the samples. */}
-              <MaybeSampleMenu
-                on={sampleWay === 'c'}
+                  button, one tab stop. A click anywhere on it opens the menu under it (N18, her pick of three ways): an
+                  upload, then the samples. Replace stays in view, for touch and the keyboard. Hover anywhere: the tile
+                  and Replace darken; the logo doesn't change. */}
+              <SampleMenu
                 open={sampleMenu}
                 onOpenChange={setSampleMenu}
                 onUpload={() => {
@@ -974,8 +972,7 @@ export function Panel({
               >
               <button
                 type="button"
-                aria-label={sampleWay === 'c' ? 'Replace logo, or try a sample' : 'Replace logo'}
-                onClick={() => sampleWay !== 'c' && fileInput.current?.click()}
+                aria-label="Replace logo, or try a sample"
                 className="group/file flex flex-col gap-2 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 <span className="relative block h-28 w-full overflow-hidden rounded bg-field transition-colors group-hover/file:bg-field-hover">
@@ -986,15 +983,11 @@ export function Panel({
                   <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-quiet transition-colors group-hover/file:text-foreground">
                     <Upload />
                     Replace
-                    {sampleWay === 'c' && <ChevronDown className="-mr-1 size-3.5" />}
+                    <ChevronDown className="-mr-1 size-3.5" />
                   </span>
                 </span>
               </button>
-              </MaybeSampleMenu>
-              {/* A and B (N18): the samples under the file, on her New video's grey track. */}
-              {sampleWay !== 'c' && (
-                <SampleTiles key={sampleWay} look={sampleWay === 'a' ? 'strip' : 'grid'} picked={pickedSample} onPick={pickSample} />
-              )}
+              </SampleMenu>
               {/* N8: the file that couldn't be used, in the panel's red line, said as it comes (role alert); the logo
                   already in stays, with its own note (if any) under it. */}
               {logoError && (
@@ -1262,55 +1255,6 @@ const TILE_H = 112
 const TILE_SCALE = Math.sqrt((132 * 43.9) / 0.9) / TILE_H
 const TILE_MAX_W = 0.8
 const TILE_MAX_H = 0.64
-
-/**
- * C · Menu (N18, Claude's pick): the file's button opens a menu under it, its right edge on the panel's: an upload on
- * top, the samples under it, the Videos page's logo menu (238:1376) with an upload row. Off, it's the button alone.
- */
-function MaybeSampleMenu({
-  on,
-  open,
-  onOpenChange,
-  onUpload,
-  picked,
-  onPick,
-  children,
-}: {
-  on: boolean
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  onUpload: () => void
-  picked: string | null
-  onPick: (s: SampleLogo) => void
-  children: ReactNode
-}) {
-  if (!on) return children
-  return (
-    <Popover.Root open={open} onOpenChange={onOpenChange}>
-      <Popover.Trigger asChild>{children}</Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          side="bottom"
-          align="end"
-          sideOffset={4}
-          collisionPadding={8}
-          className="z-50 flex flex-col gap-1 rounded bg-popover p-1 text-popover-foreground shadow-[0_1px_3px_rgba(0,0,0,0.06),0_8px_24px_rgba(0,0,0,0.1)] outline-none"
-        >
-          <button
-            type="button"
-            onClick={onUpload}
-            className="flex h-10 items-center gap-2 rounded-[3px] px-3 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Upload />
-            Upload an SVG or PNG
-          </button>
-          <span className="px-3 pt-2 pb-1 text-xs text-muted-foreground">Or try a sample</span>
-          <SampleTiles look="menu" picked={picked} onPick={onPick} />
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
-  )
-}
 
 function LogoThumb({ logo }: { logo: PreparedLogo }) {
   const ref = useRef<HTMLCanvasElement>(null)
