@@ -11,10 +11,12 @@ import { filmOf } from '../lib/films'
 import { isAcceptedFile, logoPalettes, NEUTRAL_PALETTES, lowContrastShare, prepareLogo, type PreparedLogo } from '../lib/logo'
 import { envFor, type Scene } from '../lib/render'
 import { sampleCustomer } from '../lib/samples'
-import { DEFAULT_SETTINGS, type Palette, type ProjectRecord, type Settings } from '../lib/types'
+import { LOGO_SIZE, sizeChanged, sizeOf, withSize } from '../lib/logo-size'
+import { slotOf } from '../lib/slots'
+import type { Palette, ProjectRecord, Settings } from '../lib/types'
 import { ChevronLeft } from './icons'
 import { Panel } from './Panel'
-import { Preview } from './Preview'
+import { Preview, previewRatio, type PreviewHandle } from './Preview'
 import { ToolScope } from './ToolScope'
 
 /**
@@ -35,6 +37,28 @@ export function Editor() {
   const [logoName, setLogoName] = useState<string | null>(null)
   const [logoError, setLogoError] = useState<string | null>(null)
   const [, setSaveState] = useState<SaveState>('saved')
+
+  // ── Editing (T7a) ──
+  // Opening a group, or focusing one of its controls, pauses the film on that group's slot (src/lib/slots.ts), so
+  // the edit is seen as it's made. Play hides every handle (editing goes back to null) and plays on from there; the
+  // group stays open. Shutting the group hides them too, and leaves the film where it is.
+  const preview = useRef<PreviewHandle>(null)
+  const [editing, setEditing] = useState<string | null>(null)
+  const filmId = settings ? filmOf(settings.film).id : null
+  const jumpTo = (film: string | null, group: string | null) => {
+    const slot = film && group ? slotOf(film, group) : undefined
+    if (slot) preview.current?.jump(slot.at)
+  }
+  const edit = (group: string | null) => {
+    setEditing(group)
+    jumpTo(filmId, group)
+  }
+  // Another film picked while editing: land on the same group's slot in it (the stage starts a new film from 0
+  // first, as its own effect runs before this one).
+  useEffect(() => {
+    jumpTo(filmId, editing)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filmId])
 
   // ── Load ──
   useEffect(() => {
@@ -146,6 +170,8 @@ export function Editor() {
 
   const customer = customerOf(name, logoName)
   const scene: Scene = { settings, logo, name: customer }
+  // Size edits the ratio the stage shows (T7): switching the stage's size switches which one the slider moves.
+  const ratio = previewRatio(settings.previewFormat)
 
   return (
     <ToolScope>
@@ -166,6 +192,9 @@ export function Editor() {
             previewFormat={settings.previewFormat}
             onPreviewFormat={(id) => update('previewFormat', id)}
             onDropFile={handleFile}
+            handle={preview}
+            editing={editing}
+            onPlay={() => setEditing(null)}
           />
           <Panel
             onFilm={(id) => update('film', id)}
@@ -173,13 +202,17 @@ export function Editor() {
             logoName={logoName}
             logoError={logoError}
             onLogoFile={handleFile}
-            logoChanged={settings.logoScale !== DEFAULT_SETTINGS.logoScale}
-            onLogoReset={() => update('logoScale', DEFAULT_SETTINGS.logoScale)}
+            sizeRatio={ratio}
+            logoSize={sizeOf(settings.logoSizes, ratio)}
+            onLogoSize={(v) => update('logoSizes', withSize(settings.logoSizes, ratio, v))}
+            logoChanged={sizeChanged(settings.logoSizes, ratio)}
+            onLogoReset={() => update('logoSizes', withSize(settings.logoSizes, ratio, LOGO_SIZE[ratio].start))}
             frameName={settings.frameName}
             frameNameShown={settings.frameName.trim() || tldrawUse(customer) || 'Frame'}
             onFrameName={(v) => update('frameName', v)}
             scene={scene}
             cursorNames={crew(envFor(scene, filmOf(settings.film).variant)).map((p) => p.name)}
+            onEdit={edit}
           />
         </div>
       </div>

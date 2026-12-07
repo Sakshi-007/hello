@@ -2,9 +2,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Slider } from '@/components/ui/slider'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { FILMS } from '../lib/films'
 import { ACCEPTED_TYPES, opticalShift, type PreparedLogo } from '../lib/logo'
+import { LOGO_SIZE_STEP, sizeRange, type Ratio } from '../lib/logo-size'
 import type { Scene } from '../lib/render'
 import { FilmLoop } from './FilmLoop'
 import { ChevronUp, Download, Reset, Star, Upload } from './icons'
@@ -105,6 +107,10 @@ function NotYet({ children }: { children: ReactNode }) {
  * One of the groups that open one at a time (188:999 all shut, 188:2047 long values). Shut, its row shows what it's
  * set to, cut in the middle to fit. Open, Reset shows only if something in it differs from its default; pressing it
  * puts everything back and hands focus to the group's row, since Reset itself goes away.
+ *
+ * Editing it (T7a): opening it (the Accordion's change), focus coming into one of its controls from outside them, or
+ * Reset, calls `onEdit`, and the film pauses on the group's slot (src/lib/slots.ts). Moving between its own controls
+ * doesn't, so a moment found by scrubbing stays until focus comes back from the film.
  */
 function Group({
   id,
@@ -112,6 +118,7 @@ function Group({
   value,
   changed = false,
   onReset,
+  onEdit,
   children,
 }: {
   id: string
@@ -119,6 +126,7 @@ function Group({
   value?: string
   changed?: boolean
   onReset?: () => void
+  onEdit: (id: string) => void
   children: ReactNode
 }) {
   const row = useRef<HTMLButtonElement>(null)
@@ -134,6 +142,7 @@ function Group({
               aria-label={`Reset ${name}`}
               onClick={() => {
                 onReset()
+                onEdit(id)
                 row.current?.focus()
               }}
             >
@@ -145,7 +154,13 @@ function Group({
       >
         {name}
       </AccordionTrigger>
-      <AccordionContent>{children}</AccordionContent>
+      <AccordionContent
+        onFocus={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onEdit(id)
+        }}
+      >
+        {children}
+      </AccordionContent>
     </AccordionItem>
   )
 }
@@ -157,12 +172,16 @@ export function Panel({
   logoName,
   logoError,
   onLogoFile,
+  sizeRatio,
+  logoSize,
+  onLogoSize,
   logoChanged,
   onLogoReset,
   frameName,
   frameNameShown,
   onFrameName,
   cursorNames,
+  onEdit,
 }: {
   /** What the films draw (its film is the one picked): Style's cards play it in each film. */
   scene: Scene
@@ -171,7 +190,12 @@ export function Panel({
   logoName: string | null
   logoError: string | null
   onLogoFile: (file: File) => void
-  /** The logo's settings (its Size, from T7) differ from the defaults. */
+  /** The ratio the stage shows: the Size row changes that ratio's size, and says which (T7). */
+  sizeRatio: Ratio
+  /** That ratio's size, a share of the film's own (1 = 100%). */
+  logoSize: number
+  onLogoSize: (size: number) => void
+  /** The shown ratio's Size differs from where it starts: Reset sets back only that one. */
   logoChanged: boolean
   onLogoReset: () => void
   /** As typed; empty means the film shows its own (frameNameShown). */
@@ -181,14 +205,17 @@ export function Panel({
   onFrameName: (name: string) => void
   /** The three people whose cursors the film shows (typed in T12; the film's own for now). */
   cursorNames: string[]
+  /** A group is being edited (opened, or a control in it focused or reset): the film jumps to its slot. Null when
+   * the open group shuts. */
+  onEdit: (group: string | null) => void
 }) {
   const fileInput = useRef<HTMLInputElement>(null)
   return (
     <aside className="flex w-80 shrink-0 flex-col bg-background" aria-label="Video settings">
       <div className="min-h-0 flex-1 overflow-y-auto">
         <StyleGroup scene={scene} onFilm={onFilm} />
-        <Accordion type="single" collapsible>
-          <Group id="logo" name="Logo" value={logoName ?? undefined} changed={logoChanged} onReset={onLogoReset}>
+        <Accordion type="single" collapsible onValueChange={(v) => onEdit(v || null)}>
+          <Group onEdit={onEdit} id="logo" name="Logo" value={logoName ?? undefined} changed={logoChanged} onReset={onLogoReset}>
             <input
               ref={fileInput}
               type="file"
@@ -215,8 +242,10 @@ export function Panel({
               </div>
               {logoError && <p className="text-xs text-destructive">{logoError}</p>}
             </div>
+            <SizeRow ratio={sizeRatio} size={logoSize} onSize={onLogoSize} disabled={!logo} />
           </Group>
           <Group
+            onEdit={onEdit}
             id="frame-name"
             name="Frame name"
             value={frameNameShown}
@@ -231,16 +260,41 @@ export function Panel({
               aria-label="Frame name"
             />
           </Group>
-          <Group id="stickers" name="Stickers" value={STICKER_STYLE}>
+          <Group onEdit={onEdit} id="stickers" name="Stickers" value={STICKER_STYLE}>
             <NotYet>Its choices come in T10 and T11.</NotYet>
           </Group>
-          <Group id="cursors" name="Cursors" value={cursorNames.join(', ')}>
+          <Group onEdit={onEdit} id="cursors" name="Cursors" value={cursorNames.join(', ')}>
             <NotYet>Its names and colours come in T12.</NotYet>
           </Group>
         </Accordion>
       </div>
       <ExportRow />
     </aside>
+  )
+}
+
+/**
+ * Size (188:1100): the label, 12 apart from the slider, which fills the rest of the row. The label says which ratio
+ * it changes ("Size · 16:9", her interaction notes), since each ratio keeps its own; the Figma's says "Size", so the
+ * slider is a little shorter than its 236. No number, as the Figma has none: a screen reader hears the percentage.
+ */
+function SizeRow({ ratio, size, onSize, disabled }: { ratio: Ratio; size: number; onSize: (size: number) => void; disabled: boolean }) {
+  const { min, max } = sizeRange(ratio)
+  return (
+    <div className="flex h-9 items-center gap-3">
+      <span className="shrink-0 text-xs text-muted-foreground">Size · {ratio}</span>
+      <Slider
+        min={min}
+        max={max}
+        step={LOGO_SIZE_STEP}
+        value={[size]}
+        onValueChange={([v]) => onSize(v)}
+        disabled={disabled}
+        aria-label={`Logo size, ${ratio}`}
+        aria-valuetext={`${Math.round(size * 100)}%`}
+        className="min-w-0 flex-1"
+      />
+    </div>
   )
 }
 

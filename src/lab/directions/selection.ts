@@ -112,7 +112,7 @@ type P = [number, number]
 
 export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   // The making, as Snap open lays it out (her frame 5 is Snap open's main): the browser, tldraw.com's bar.
-  const L = layout(ctx, W, H, env, { dock: 1, topBar: BROWSER.h + 46, long: 1 })
+  const L = layout(ctx, W, H, env, { dock: 1, topBar: BROWSER.h + 46, long: 1, panel: true })
   const { u, S, uf } = L
   const C: P = [W / 2, H / 2]
   const t = (id: string) => tweak(env, TWEAKS, id)
@@ -461,4 +461,10 @@ export const selection: Direction = {
   frameName: true,
   seconds: () => LOOP / 1000,
   draw,
+  // At its slot (2.5 s) tldraw fills the screen as laid out: the logo is where the layout puts it.
+  logoBox: (ctx, W, H, env) => {
+    if (!env.logo) return null
+    const { L } = plan(ctx, W, H, env)
+    return { box: L.logo, ui: L.uf }
+  },
 }

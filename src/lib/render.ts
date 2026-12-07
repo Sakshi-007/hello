@@ -1,5 +1,7 @@
 import { hash, type Env } from '../lab/kit'
+import { selectionBox } from '../lab/tl-shapes'
 import { filmOf, type Film } from './films'
+import { sizeForFrame } from './logo-size'
 import type { PreparedLogo } from './logo'
 import type { Settings } from './types'
 
@@ -47,6 +49,26 @@ export function renderFrame(
 ) {
   const p = ((phase % 1) + 1) % 1
   ctx.save()
-  film.direction.draw(ctx, W, H, p, envFor(scene, film.variant))
+  film.direction.draw(ctx, W, H, p, envAt(scene, W, H, film))
+  ctx.restore()
+}
+
+/** The scene as a frame W × H reads it: the logo at its Size for that ratio (T7), so the preview, the Style cards and
+ * every export each draw their own ratio's. `film` as in renderFrame: the scene's own unless one is passed, so a film
+ * the tool doesn't offer keeps its own variant. */
+function envAt(scene: Scene, W: number, H: number, film: Film = filmOf(scene.settings.film)): Env {
+  return { ...envFor(scene, film.variant), logoSize: sizeForFrame(scene.settings.logoSizes, W, H) }
+}
+
+/**
+ * The logo's handles (T7): tldraw's own selection (its blue box, white corner squares, at the film's interface scale)
+ * round their logo where the film has it at the logo's slot. The preview draws them over the frame while the Logo
+ * group is being edited; an export never does.
+ */
+export function drawLogoHandles(ctx: CanvasRenderingContext2D, W: number, H: number, scene: Scene) {
+  const at = filmOf(scene.settings.film).direction.logoBox?.(ctx, W, H, envAt(scene, W, H))
+  if (!at) return
+  ctx.save()
+  selectionBox(ctx, at.box.x, at.box.y, at.box.w, at.box.h, at.ui)
   ctx.restore()
 }

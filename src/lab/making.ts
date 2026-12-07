@@ -1,4 +1,4 @@
-import { clamp, cursor, lerp, toolCentre, TOOL, uiScale, type Box, type Ctx, type Env } from './kit'
+import { clamp, cursor, lerp, STYLE_PANEL_H, STYLE_PANEL_W, toolCentre, TOOL, uiScale, type Box, type Ctx, type Env } from './kit'
 import { aim, at, drift, minJerk, press, type AimOptions, type Move, type P } from './hand'
 import { tldrawUse } from './brands'
 import { opticalShift } from '../lib/logo'
@@ -81,6 +81,9 @@ export type LayoutOptions = {
   /** The least room under the logo inside the frame (default: what the sticker on its corner needs). Option D
    * stands the sticker under the logo first, which can need more (9:16, where the sticker is big). */
   below?: number
+  /** tldraw's style panel is on the screen, top right, where the film is full screen (Option D, Selection): the
+   * frame keeps clear of it. */
+  panel?: boolean
 }
 
 export type Layout = {
@@ -140,15 +143,13 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
   const S = o.cursor ?? 1.4 * u // the cursors, as her frame has them
   const z = (land ? 0.95 : 1.2) * u
 
-  // The logo (her note, 6 Dec: "for Playground the logo is becoming smaller, we don't want that";
-  // make the frame wider, not taller). Every logo gets Google's height; a longer one keeps it and
-  // grows wider, and the frame widens with it.
   const half = land ? { w: W / 2, h: H } : { w: W, h: H / 2 }
   const sidesMin = 0.06 * m // the frame's side padding never goes below this; past it the logo shrinks
-  const { w: lw, h: lh } = env.logo ? logoSize(env.logo.width / env.logo.height, half, W * 0.86 - 2 * sidesMin, o.long) : { w: 0, h: 0 }
+  const maxW = W * 0.86 - 2 * sidesMin
 
-  // The sticker, stuck: upright size at the canvas zoom, and its reach from its centre, tilted.
-  const google = logoSize(GOOGLE, half, W * 0.86 - 2 * sidesMin, o.long).w
+  // The sticker, stuck: upright size at the canvas zoom, and its reach from its centre, tilted. It's sized by
+  // Google's wordmark at the film's own size, so the logo's Size never changes it.
+  const google = logoSize(GOOGLE, half, maxW, o.long).w
   const st = (o.welcome ?? OLD_WELCOME)(ctx, { z, google, u })
   const tilt = st.tilt
   const sw = st.w * z
@@ -161,24 +162,79 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
   const edge = 0.03 * m // its tilted corners stay this far inside the screen
   const gap = 0.025 * m // and clear the logo by this much
 
-  // The frame.
+  // The frame's room: between the interface along the top (and the frame's name above the frame) and the toolbar.
   const topUI = o.topBar * uf + 28 * uf // the interface along the top, and the frame's name above the frame
   const trayTop = H - (8 + 48 + 42) * ud
   const floor = trayTop - 16 * ud // the frame's bottom edge clears the toolbar's tray
-  let pl = 0.169 * m
-  let pt = 0.178 * m
-  const room = W * 0.86 - lw
-  if (2 * pl > room) pl = Math.max(sidesMin, room / 2)
   const pbMin = Math.max(hy + up + gap, o.below ?? 0)
-  let pb = Math.max(pt, pbMin)
   const avail = floor - topUI - 30 * u
-  if (pt + lh + pb > avail) {
-    // Too tall: the top padding gives first (down to 30% of hers), then the bottom (down to clear the sticker).
-    pt = Math.max(0.3 * pt, avail - lh - pb)
-    pb = Math.max(pbMin, avail - lh - pt)
+  const PT = 0.178 * m
+
+  // The logo (her note, 6 Dec: "for Playground the logo is becoming smaller, we don't want that";
+  // make the frame wider, not taller). Every logo gets Google's height; a longer one keeps it and
+  // grows wider, and the frame widens with it.
+  // Then its Size (T7, env.logoSize: a share of that). Smaller is always fine. Bigger stops where it would leave
+  // the safe area: as wide as the frame's narrowest sides allow, no taller than 40% of its half of the screen, and
+  // short enough that the frame (its top padding at its least, its bottom what the sticker needs) still fits
+  // between the top bar and the toolbar. It never comes out smaller than the film's own.
+  const base = env.logo ? logoSize(env.logo.width / env.logo.height, half, maxW, o.long) : { w: 0, h: 0 }
+  const grow = env.logoSize ?? 1
+  let k = grow
+  if (grow > 1 && base.h > 0) {
+    const fits = Math.min(maxW / base.w, (0.4 * half.h) / base.h, (avail - 0.3 * PT - pbMin) / base.h)
+    k = Math.max(1, Math.min(grow, fits))
   }
-  const fh = pt + lh + pb
-  const fy = clamp((topUI + floor) / 2 - fh / 2, topUI + 30 * u, floor - fh)
+
+  // tldraw's style panel, top right, on the films that show it (o.panel): the frame never goes under it. Its
+  // top-right corner stays left of the panel (2% clear), or the whole frame sits below it (9:16).
+  const px = W - (8 + STYLE_PANEL_W) * uf - 0.02 * m
+  const pBottom = (88 + STYLE_PANEL_H) * uf + 0.02 * m
+
+  // The frame round a logo lw x lh: her padding; the top and bottom give where the screen is short, and it's
+  // centred between the top bar and the toolbar. The sides narrow where the screen is tight (86% of its width),
+  // or where the frame would reach under the style panel (T7: Size on 1:1, and BlackRock on 1:1 and 4:3 at the
+  // film's own size, whose frame did), down to their least.
+  const frameFor = (lw: number, lh: number) => {
+    let pt = PT
+    let pb = Math.max(pt, pbMin)
+    if (pt + lh + pb > avail) {
+      // Too tall: the top padding gives first (down to 30% of hers), then the bottom (down to clear the sticker).
+      pt = Math.max(0.3 * pt, avail - lh - pb)
+      pb = Math.max(pbMin, avail - lh - pt)
+    }
+    const fh = pt + lh + pb
+    const fy = clamp((topUI + floor) / 2 - fh / 2, topUI + 30 * u, floor - fh)
+    const widest = o.panel && fy < pBottom ? Math.min(W * 0.86, 2 * (px - W / 2)) : W * 0.86
+    let pl = 0.169 * m
+    const room = widest - lw
+    if (2 * pl > room) pl = Math.max(sidesMin, room / 2)
+    return { pl, pt, pb, fh, fy }
+  }
+
+  // A bigger Size also stops where even the least side padding would put the frame under the panel. Only growing
+  // stops there: the film's own size is never made smaller.
+  if (o.panel && k > 1) {
+    const clear = (q: number) => {
+      const f = frameFor(base.w * q, base.h * q)
+      return W / 2 + (base.w * q) / 2 + f.pl <= px + 0.5 || f.fy >= pBottom
+    }
+    if (!clear(k)) {
+      let lo = 1
+      let hi = k
+      if (clear(1))
+        for (let i = 0; i < 24; i++) {
+          const mid = (lo + hi) / 2
+          if (clear(mid)) lo = mid
+          else hi = mid
+        }
+      k = lo
+    }
+  }
+  const lw = base.w * k
+  const lh = base.h * k
+
+  // The frame.
+  const { pl, pt, pb, fh, fy } = frameFor(lw, lh)
   // In the frame's middle as the eye sees it (her answer, 7 Dec: "optical, everywhere a logo is centred"):
   // a logo with a tail (Runway's y) sits that much lower than its box would.
   const logo: Box = { x: W / 2 - lw / 2, y: fy + pt + opticalShift(env.logo, lh), w: lw, h: lh }

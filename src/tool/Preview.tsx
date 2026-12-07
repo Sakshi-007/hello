@@ -1,6 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import { filmOf, filmSeconds } from '../lib/films'
-import { renderFrame, type Scene } from '../lib/render'
+import type { Ratio } from '../lib/logo-size'
+import { drawLogoHandles, renderFrame, type Scene } from '../lib/render'
+import { slotOf } from '../lib/slots'
 import { getFormat } from '../lib/types'
 import { SegmentedControl } from './designme'
 import { PILL_H, PILL_W, Player } from './Player'
@@ -29,8 +31,24 @@ const SIZES = [
   { value: 'classic', label: '4:3' },
 ]
 
+/** The size switch's value for a video's preview size: one it doesn't offer (an older video's 4:5) shows as 16:9. */
+export function previewSize(previewFormat: string): string {
+  return SIZES.some((s) => s.value === previewFormat) ? previewFormat : 'landscape'
+}
+
+/** The ratio the stage shows, which the Size row edits (T7). */
+export function previewRatio(previewFormat: string): Ratio {
+  return getFormat(previewSize(previewFormat)).ratio as Ratio
+}
+
 const SWITCH_H = 32
 const GAP = 24
+
+/** What the editor can ask of the stage. */
+export interface PreviewHandle {
+  /** Pause on this moment (seconds): a group's slot (src/lib/slots.ts), so an edit is seen as it's made. */
+  jump: (seconds: number) => void
+}
 
 /** Dev only: `?t=2.2` opens the film paused at 2.2 s, to set beside the Figma's still (Option D at 2.2 s). */
 const START_AT = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('t')) || null : null
@@ -41,6 +59,9 @@ export function Preview({
   onPreviewFormat,
   frozen = false,
   onDropFile,
+  handle,
+  editing = null,
+  onPlay,
 }: {
   scene: Scene
   /** A format id; one the switch doesn't offer (an older video's 4:5) shows as 16:9. */
@@ -49,8 +70,17 @@ export function Preview({
   /** Stop drawing (while exporting: the export draws the same film, and they'd share its scratch canvases). */
   frozen?: boolean
   onDropFile: (file: File) => void
+  /** Lets the editor jump the film to a group's slot. */
+  handle?: Ref<PreviewHandle>
+  /**
+   * The group being edited, or null; it's on the film's box as `data-editing`. While it's the logo (T7), the logo's
+   * handles show on the film as long as it's paused on the logo's slot: scrubbing away or playing hides them.
+   */
+  editing?: string | null
+  /** Play was pressed (the button or Space): the editor hides every handle, and the film plays on from where it is. */
+  onPlay?: () => void
 }) {
-  const sizeId = SIZES.some((s) => s.value === previewFormat) ? previewFormat : 'landscape'
+  const sizeId = previewSize(previewFormat)
   const format = getFormat(sizeId)
   const logo = scene.logo
   const seconds = filmSeconds(filmOf(scene.settings.film))
@@ -63,12 +93,31 @@ export function Preview({
   const [dragOver, setDragOver] = useState(false)
 
   // Latest values for the animation loop without restarting it.
-  const live = useRef({ scene, format, seconds, time: START_AT ?? 0, playing: START_AT === null, frozen, scrubbing: false })
+  const live = useRef({ scene, format, seconds, time: START_AT ?? 0, playing: START_AT === null, frozen, scrubbing: false, handlesAt: null as number | null })
   live.current.scene = scene
+  live.current.handlesAt = editing === 'logo' ? (slotOf(scene.settings.film, 'logo')?.at ?? null) : null
   live.current.format = format
   live.current.seconds = seconds
   live.current.playing = playing
   live.current.frozen = frozen
+  const onPlayRef = useRef(onPlay)
+  onPlayRef.current = onPlay
+
+  const changePlaying = (on: boolean) => {
+    setPlaying(on)
+    if (on) onPlayRef.current?.()
+  }
+
+  // The last tenth the time can show (the film loops to 0 before its own end), as the player clamps it.
+  useImperativeHandle(handle, () => ({
+    jump: (seconds) => {
+      const t = Math.min(Math.max(0, seconds), Math.floor(live.current.seconds * 10 - 1e-6) / 10)
+      live.current.time = t
+      live.current.playing = false
+      setTime(t)
+      setPlaying(false)
+    },
+  }))
 
   // A new film starts from its beginning (not the first one: it may open at ?t=).
   const filmId = scene.settings.film
@@ -107,7 +156,7 @@ export function Preview({
   const draw = () => {
     const canvas = canvasRef.current
     if (!canvas || !cssW || !cssH) return
-    const { scene, format, time, seconds } = live.current
+    const { scene, format, time, seconds, playing, handlesAt } = live.current
     // Drawn at display size, as the lab does (never bigger than the export): the films size
     // everything from the frame's short side, so this is the exported frame, smaller.
     const dpr = Math.min(2, window.devicePixelRatio || 1)
@@ -120,6 +169,7 @@ export function Preview({
     const ctx = canvas.getContext('2d')!
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     renderFrame(ctx, pw, ph, time / seconds, scene)
+    if (handlesAt !== null && !playing && Math.abs(time - handlesAt) < 1e-3) drawLogoHandles(ctx, pw, ph, scene)
     // The track fills every frame, not only when the time's tenth changes, so it moves smoothly.
     if (playedRef.current) playedRef.current.style.transform = `scaleX(${time / seconds})`
   }
@@ -159,7 +209,7 @@ export function Preview({
       if (e.code !== 'Space' || e.metaKey || e.ctrlKey || e.altKey) return
       if (/INPUT|TEXTAREA|SELECT|BUTTON/.test(target.tagName) || target.isContentEditable) return
       e.preventDefault()
-      if (!e.repeat) setPlaying((p) => !p)
+      if (!e.repeat) changePlaying(!live.current.playing)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -185,6 +235,7 @@ export function Preview({
         <SegmentedControl as="radio" label="Preview size" options={SIZES} value={sizeId} onValueChange={onPreviewFormat} />
 
         <div
+          data-editing={editing ?? undefined}
           className={`relative self-start shadow-[0_2px_4px_rgba(0,0,0,0.06),0_24px_48px_-12px_rgba(0,0,0,0.28)] ${dragOver ? 'outline-2 outline-offset-4 outline-foreground' : ''}`}
           // Centred on a whole pixel, so the film is never drawn half a pixel off (blurred).
           style={{
@@ -210,7 +261,7 @@ export function Preview({
           seconds={seconds}
           time={time}
           playing={playing}
-          onPlayingChange={setPlaying}
+          onPlayingChange={changePlaying}
           onSeek={(t) => {
             live.current.time = t
             setTime(t)

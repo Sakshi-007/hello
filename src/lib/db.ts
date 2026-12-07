@@ -23,8 +23,10 @@ export async function getProject(id: string): Promise<ProjectRecord | undefined>
   const db = await dbPromise
   const p = await db.get('projects', id)
   if (!p) return undefined
-  // Fill in any settings added after this project was created.
-  return { ...p, settings: { ...DEFAULT_SETTINGS, ...p.settings } }
+  // Fill in any settings added after this project was created. `logoScale` (one size for every ratio, which no film
+  // read) became `logoSizes` in T7; an older video's is dropped, so it opens at the films' own sizes.
+  const { logoScale: _, ...settings } = p.settings as typeof p.settings & { logoScale?: number }
+  return { ...p, settings: { ...DEFAULT_SETTINGS, ...settings } }
 }
 
 export async function createProject(name: string): Promise<ProjectRecord> {

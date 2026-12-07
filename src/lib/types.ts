@@ -1,3 +1,5 @@
+import type { LogoSizes } from './logo-size'
+
 /** A film's usual loop; one can be longer (films.ts filmSeconds). */
 export const LOOP_SECONDS = 8
 export const FPS = 30
@@ -9,8 +11,8 @@ export interface Settings {
   film: string
   /** What the customer uses tldraw for, as typed: the frame's name in the film. Empty = the known one for a sample, else "Frame". */
   frameName: string
-  /** Logo size relative to the short side of the frame, 0.2 – 0.6 */
-  logoScale: number
+  /** The logo's Size, per ratio, as a share of the film's own (logo-size.ts); a ratio not in it is at its start. */
+  logoSizes: LogoSizes
   /** Background colours are picked automatically from the logo. */
   bgColor: string
   bgColor2: string
@@ -55,7 +57,7 @@ export interface Palette {
 export const DEFAULT_SETTINGS: Settings = {
   film: 'figma-d', // Recommended (films.ts FILMS[0])
   frameName: '',
-  logoScale: 0.34,
+  logoSizes: {},
   bgColor: '#f7f7f5',
   bgColor2: '#e6e6e1',
   accentColor: '#3a3a3c',
