@@ -299,6 +299,38 @@ function dimOthers(ctx: Ctx, G: Plan, boxes: Record<Id, Box & { r: number }>) {
   ctx.restore()
 }
 
+/** Where a slot's sticker sits (N9c): its cut's box, centre and size, in the canvas's own pixels. */
+export interface SlotDrawn {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+const slotsDrawn = new Map<string, SlotDrawn>()
+
+/** The slots drawn since the last call, by slot id: the stage asks once a frame, and puts each sticker's badge and
+ * the spot that answers a click where the film drew it. One entry a slot, so a film no one asks (an export) keeps
+ * no more than three. */
+export function takeSlotsDrawn(): Map<string, SlotDrawn> {
+  const out = new Map(slotsDrawn)
+  slotsDrawn.clear()
+  return out
+}
+
+/** Notes where each slot's sticker is, as it sits once it has arrived (its pick, in the middle of its tile). */
+function noteSlots(ctx: Ctx, G: Plan, boxes: Partial<Record<Id, Box>>) {
+  const m = ctx.getTransform()
+  const k = Math.hypot(m.a, m.b)
+  for (const [id, b] of Object.entries(boxes) as [Id, Box][]) {
+    const s = slotById(id)
+    const pick = s ? pickOf(s, G.peel.picks) : null
+    if (!pick) continue
+    const { x, w } = slotSized(G, id, pick, b.w)
+    const c = m.transformPoint({ x: b.x + b.w / 2, y: b.y + b.h / 2 })
+    slotsDrawn.set(id, { x: c.x, y: c.y, w: w * k, h: ((w * cutH(x)) / cutW(x)) * k })
+  }
+}
+
 /* ---------------------------------------------------------------- the grid */
 
 export type Id = 'mark' | 'partner' | 'select' | 'build' | 'hand'
@@ -825,6 +857,8 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
     }
     // A slot open in the tool (N9a): the other tiles dim, the partner's and the mark's too.
     if (G.peel.dim && s === 0) dimOthers(ctx, G, { mark: box('mark'), partner: pb, select: box('select'), build: box('build'), hand: box('hand') })
+    // Where the stickers that can change are, for the stage's badges (N9c): before the zoom, while the grid is a grid.
+    if (s === 0) noteSlots(ctx, G, { select: box('select'), build: box('build'), hand: box('hand') })
 
     // The interface comes in on the window's edges over the zoom's second half; the toolbar comes up as it lands.
     if (s > 0) {

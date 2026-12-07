@@ -40,7 +40,7 @@ decisions and she wants them done):
 | N9a | Stickers: one list of slots and shelves, Recommended's rows in the panel, Pop + Press · **built** | M–L |
 | N9b | ~~Stickers: Calm's extra sticker, its place, Size and Angle~~ **dropped** (her call, Mon 7 Dec, night) | M |
 | N22 | Every grey word on a grey field in `--field-label` (#5c5c5c), not #737373 (4.24:1 on #f2f2f2) · **built** | S |
-| N9c | Stickers on the film: badges, the docked shelf (Recommended's; Lite's + spot went with N9b) | M |
+| N9c | Stickers on the film: badges, the docked shelf (Recommended's; Lite's + spot went with N9b) · **built** | M |
 | N21 | ~~Export: one dialog, the video playing in it, a Download per size~~ **moved to the `export` session** (`Coding/Hello-export`) | M–L |
 | N14 | More sizes: a "+" beside the ratio switch | M–L |
 | N10 | ~~Home and New video, and the first run~~ **moved to the `export` session**, after its N21 | M–L |
@@ -452,6 +452,19 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
   click on the film only closes it, as a click out of the frame's name does (N7); the next click plays.
 - Reduced motion: the dock and badges just appear.
 - Done when: side by side with 347:1363 and 353:1169 at 1440 × 900.
+- **Built** (Mon 7 Dec, late night): `src/tool/StickerSpots.tsx` (`StickerSpots`, `StickerDock`). The film notes where it
+  drew each slot's sticker (option-d.ts `noteSlots` / `takeSlotsDrawn`, one line in `draw()` after the dim, away from the
+  lines the films branch edits); the stage places a spot over each (the cut plus 6, the pointing hand) and its badge
+  every frame, out of React, from the stickers' moment until the zoom, paused (not mid-scrub, not zoomed onto a name).
+  A click: Stickers opens with that row, the film holds at 2.0 s, the shelf docks (Editor `stickerDocked`: only when
+  opened from the film, as on her live page; a row opened in the panel dims but doesn't dock). The dock: Radix radio
+  group, 40 tall items (pictures 40, the sticker 26.4 as 347:1384; words 64, fitted 56 × 32 as her live page), the pick
+  2 px ink, hover 2 px ink at 20%; a pick is `stickerPicks` (Pop + Press, the shelf stays). Shuts: a click on the film
+  (only that), Esc (focus back on the sticker), the same sticker again, another sticker (its shelf takes the place),
+  Play (the row with it). Badges and dock in `tool.css` (`sticker-badge-in` 200 ms from 0.6×, `sticker-dock-in` 160 ms
+  from 8 px below), none with reduced motion. The swap mark is the Figma's path (`Swap` in icons.tsx). Checked at
+  1440 × 900 at 16:9, 1:1, 9:16, 4:3: the badge's centre 3 in and 4 down from the cut's corner (measured), the dock
+  8 above the film's bottom. At 9:16 the word shelf (412 wide) is wider than the film and hangs past its sides.
 
 **N21 · Export: one dialog, the video playing, a Download per size (M–L)** · 382:1164
 - **The handoff came** (Mon 7 Dec, night; she asked to add it to the list): Figma section **"Export dialog · final
