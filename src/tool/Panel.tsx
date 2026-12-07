@@ -14,6 +14,8 @@ import { logoOne } from '../lab/directions/split-pull'
 import type { Who } from '../lab/making'
 import { FILMS, filmOf } from '../lib/films'
 import { ACCEPTED_TYPES, opticalShift, type PreparedLogo } from '../lib/logo'
+import { loadSampleLogo, type SampleLogo } from '../lib/samples'
+import { warmInks } from '../videos/logos'
 import { LOGO_SIZE, LOGO_SIZE_STEP, sizeRange, type Ratio } from '../lib/logo-size'
 import type { Scene } from '../lib/render'
 import { CURSOR_NAME_MAX } from '../lib/types'
@@ -26,7 +28,8 @@ import { FilmLoop } from './FilmLoop'
 import { GLIDE_EASE, GLIDE_HELD_MS, GLIDE_MS, reducedMotion } from './glide'
 import { ExportSheet, type ExportBlocked } from './ExportSheet'
 import { MiddleCut } from './MiddleCut'
-import { Alert as AlertIcon, ChevronUp, Download, Reset, Star, Upload } from './icons'
+import { SampleMenu } from './Samples'
+import { Alert as AlertIcon, ChevronDown, ChevronUp, Download, Reset, Star, Upload } from './icons'
 
 /**
  * The editor's panel ("Final final handoff", 188:2143): 320 wide, docked to the right, full height. Style, then the
@@ -889,6 +892,21 @@ export function Panel({
 }) {
   const fileInput = useRef<HTMLInputElement>(null)
   const [exportOpen, setExportOpen] = useState(false)
+  // N18: the samples (Samples.tsx), in a menu the file's button opens (her pick). A picked one shows as picked at
+  // once, while its file loads; then it's the logo's own name that says so.
+  const [sampleMenu, setSampleMenu] = useState(false)
+  const [pendingSample, setPendingSample] = useState<string | null>(null)
+  const pickSample = (s: SampleLogo) => {
+    setPendingSample(s.fileName)
+    setSampleMenu(false)
+    loadSampleLogo(s)
+      .then((file) => onLogoFile(file))
+      .catch(() => {})
+      .finally(() => setPendingSample(null))
+  }
+  const pickedSample = pendingSample ?? (logo ? logoName : null)
+  // Their ink tiles, drawn one at a time when the page is idle, so they're there when Logo opens.
+  useEffect(() => warmInks(), [])
   // The open group (N8) is held by the editor, so a file that can't be used can open Logo to say why, even when it
   // was dropped on the stage with another group open, or none, and so a mark on the track can open its group (N12).
   // Opening one is an edit like any (the film goes to its slot).
@@ -939,12 +957,22 @@ export function Panel({
             />
             <div className="flex flex-col gap-2">
               {/* The file as a preview tile (the design polish, 280:1174, 280:1508): tile, name and Replace are one
-                  button, one tab stop; a click anywhere on it opens the file picker. Replace stays in view, for touch
-                  and the keyboard. Hover anywhere: the tile and Replace darken; the logo doesn't change. */}
+                  button, one tab stop. A click anywhere on it opens the menu under it (N18, her pick of three ways): an
+                  upload, then the samples. Replace stays in view, for touch and the keyboard. Hover anywhere: the tile
+                  and Replace darken; the logo doesn't change. */}
+              <SampleMenu
+                open={sampleMenu}
+                onOpenChange={setSampleMenu}
+                onUpload={() => {
+                  setSampleMenu(false)
+                  fileInput.current?.click()
+                }}
+                picked={pickedSample}
+                onPick={pickSample}
+              >
               <button
                 type="button"
-                aria-label="Replace logo"
-                onClick={() => fileInput.current?.click()}
+                aria-label="Replace logo, or try a sample"
                 className="group/file flex flex-col gap-2 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 <span className="relative block h-28 w-full overflow-hidden rounded bg-field transition-colors group-hover/file:bg-field-hover">
@@ -955,9 +983,11 @@ export function Panel({
                   <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-quiet transition-colors group-hover/file:text-foreground">
                     <Upload />
                     Replace
+                    <ChevronDown className="-mr-1 size-3.5" />
                   </span>
                 </span>
               </button>
+              </SampleMenu>
               {/* N8: the file that couldn't be used, in the panel's red line, said as it comes (role alert); the logo
                   already in stays, with its own note (if any) under it. */}
               {logoError && (

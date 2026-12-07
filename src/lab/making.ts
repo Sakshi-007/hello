@@ -2,6 +2,7 @@ import { clamp, cursor, lerp, STYLE_PANEL_H, STYLE_PANEL_W, toolCentre, TOOL, ui
 import { aim, at, drift, minJerk, press, type AimOptions, type Move, type P } from './hand'
 import { tldrawUse } from './brands'
 import { opticalShift } from '../lib/logo'
+import { ratioOf, SAFE_AREA } from '../lib/logo-size'
 import { frameShape, hintOutline, selectionBox } from './tl-shapes'
 import { OUT } from './directions/notes'
 import { becoming, HOLD, logoOne, SETTLE, ST, sticker, stickerSize, theirSelection } from './directions/split-pull'
@@ -110,9 +111,10 @@ export type Layout = {
    * lib/logo.ts opticalOf). Wherever the films centre the logo, they centre this. */
   mid: P
   frame: Box
-  /** Where the frame may be (T8): between the top bar (and the frame's name) and the toolbar's tray, 86% of the
-   * screen's width; on the films that show tldraw's style panel, its corner is cut out (right of `notch.x` and above
-   * `notch.y`). The logo's Size stops growing where its frame would leave it. The editor draws it while Size is held. */
+  /** The logo's safe area (N18): its ratio's share of the screen (lib/logo-size.ts SAFE_AREA), centred across and on
+   * the logo's slot. A bigger Size stops at its edge. The editor draws it as soon as Logo opens. For a shape without
+   * one (4:5, 1.91:1), where the frame may be (T8): between the top bar and the toolbar's tray, 86% of the width, the
+   * style panel's corner cut out (right of `notch.x` and above `notch.y`). */
   safe: SafeArea
   name: string
   /** "Welcome to tldraw" once it's stuck: its centre (x, y), its size w x h upright at the canvas zoom,
@@ -153,7 +155,8 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
 
   // The sticker, stuck: upright size at the canvas zoom, and its reach from its centre, tilted. It's sized by
   // Google's wordmark at the film's own size, so the logo's Size never changes it.
-  const google = logoSize(GOOGLE, half, maxW, o.long).w
+  const googleBox = logoSize(GOOGLE, half, maxW, o.long)
+  const google = googleBox.w
   const st = (o.welcome ?? OLD_WELCOME)(ctx, { z, google, u, draft: env.draft || env.stickersDraft })
   const tilt = st.tilt
   const sw = st.w * z
@@ -177,8 +180,9 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
   // The logo (her note, 6 Dec: "for Playground the logo is becoming smaller, we don't want that";
   // make the frame wider, not taller). Every logo gets Google's height; a longer one keeps it and
   // grows wider, and the frame widens with it.
-  // Then its Size (T7, env.logoSize: a share of that). Smaller is always fine. Bigger stops where it would leave
-  // the safe area: as wide as the frame's narrowest sides allow, no taller than 40% of its half of the screen, and
+  // Then its Size (T7, env.logoSize: a share of that). Smaller is always fine. Bigger stops at the logo's safe area
+  // (N18, below), and where the frame would run out of room: as wide as its narrowest sides allow, no taller than 40%
+  // of its half of the screen, and
   // short enough that the frame (its top padding at its least, its bottom what the sticker needs) still fits
   // between the top bar and the toolbar. It never comes out smaller than the film's own.
   const base = env.logo ? logoSize(env.logo.width / env.logo.height, half, maxW, o.long) : { w: 0, h: 0 }
@@ -215,20 +219,37 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
     return { pl, pt, pb, fh, fy }
   }
 
-  // A bigger Size also stops where even the least side padding would put the frame under the panel. Only growing
-  // stops there: the film's own size is never made smaller.
-  if (o.panel && k > 1) {
-    const clear = (q: number) => {
-      const f = frameFor(base.w * q, base.h * q)
-      return W / 2 + (base.w * q) / 2 + f.pl <= px + 0.5 || f.fy >= pBottom
+  // The logo's safe area (N18, lib/logo-size.ts SAFE_AREA): a box centred across the screen and on the logo's slot,
+  // where a Google-shaped logo sits at 100%, as wide and tall as the ratio's shares. The editor shows it as soon as
+  // Logo opens. Other shapes (4:5, 1.91:1) have none: there the frame's room below is the only limit.
+  const share = ratioOf(W, H) ? SAFE_AREA[ratioOf(W, H)!] : null
+  let area: Box | null = null
+  if (share) {
+    const g = frameFor(googleBox.w, googleBox.h)
+    const cy = g.fy + g.pt + googleBox.h / 2
+    area = { x: W / 2 - (share.w * W) / 2, y: cy - (share.h * H) / 2, w: share.w * W, h: share.h * H }
+  }
+
+  // A bigger Size also stops where the logo would leave its safe area (as the eye centres it: a tail sits lower), and
+  // where even the least side padding would put the frame under the panel. Only growing stops there: the film's own
+  // size is never made smaller (BlackRock on 1:1 is past its line at 100%, and stays).
+  if (k > 1 && (o.panel || area)) {
+    const ok = (q: number) => {
+      const lw = base.w * q
+      const lh = base.h * q
+      const f = frameFor(lw, lh)
+      if (o.panel && !(W / 2 + lw / 2 + f.pl <= px + 0.5 || f.fy >= pBottom)) return false
+      if (!area) return true
+      const y = f.fy + f.pt + opticalShift(env.logo, lh)
+      return lw <= area.w + 0.5 && y >= area.y - 0.5 && y + lh <= area.y + area.h + 0.5
     }
-    if (!clear(k)) {
+    if (!ok(k)) {
       let lo = 1
       let hi = k
-      if (clear(1))
+      if (ok(1))
         for (let i = 0; i < 24; i++) {
           const mid = (lo + hi) / 2
-          if (clear(mid)) lo = mid
+          if (ok(mid)) lo = mid
           else hi = mid
         }
       k = lo
@@ -266,8 +287,8 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
   const watch: P = [W / 2 + lw * 0.28, logo.y - 42 * S]
   const dockBottom = H - 8 * ud
 
-  // Where the frame may be: what frameFor and the Size limits above keep it inside.
-  const safe: SafeArea = { x: W * 0.07, y: topUI + 30 * u, w: W * 0.86, h: floor - topUI - 30 * u, notch: o.panel ? { x: px, y: pBottom } : undefined }
+  // The logo's safe area; for a shape without one, where the frame may be (what frameFor keeps it inside).
+  const safe: SafeArea = area ?? { x: W * 0.07, y: topUI + 30 * u, w: W * 0.86, h: floor - topUI - 30 * u, notch: o.panel ? { x: px, y: pBottom } : undefined }
 
   return { W, H, u, m, land, uf, ud, dockBottom, S, z, lw, lh, logo, mid, frame, safe, name, sticker: { x: sx, y: sy, w: sw, h: sh, hx, hy, bh }, rests: { frame: made, sticker: stuck, watch }, tag, welcome: st, google }
 }

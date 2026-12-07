@@ -65,7 +65,7 @@ const MARKED: [id: string, name: string][] = [
 /** Dev only: `?t=2.2` opens the film paused at 2.2 s, to set beside the Figma's still (Option D at 2.2 s). */
 const START_AT = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('t')) || null : null
 
-/** The safe-area grid's fade, in seconds: as long as the knob's halo takes to grow or shrink (Tailwind's 150 ms). */
+/** The safe area's fade, in seconds, in as Logo opens and out on play (150 ms: as long as the Size knob's halo takes). */
 const GRID_FADE = 0.15
 /** Eased out, as the halo's transition is (ease, close enough at this length). */
 const easeGrid = (g: number) => 1 - (1 - g) * (1 - g)
@@ -137,7 +137,6 @@ export function Preview({
   onDropFile,
   handle,
   editing = null,
-  sizing = false,
   glideMs = 0,
   onPlay,
   openGroup = '',
@@ -157,9 +156,6 @@ export function Preview({
    * handles show on the film as long as it's paused on the logo's slot: scrubbing away or playing hides them.
    */
   editing?: string | null
-  /** The logo's Size slider is held (T8): the safe-area grid shows with the handles. It fades in and out over GRID_FADE;
-   * play hides it (the editor lets go of it), and it fades out over the film as it plays on. */
-  sizing?: boolean
   /** How long the logo takes to glide to a new Size (N2): the length the Size field's fill glides in, so they land
    * together. 0 lands at once. */
   glideMs?: number
@@ -187,12 +183,11 @@ export function Preview({
   })
 
   // Latest values for the animation loop without restarting it.
-  const live = useRef({ scene, format, seconds, time: START_AT ?? 0, playing: START_AT === null, frozen, scrubbing: false, handlesAt: null as number | null, sizing, grid: 0, glideMs, naming: null as Naming | null, cursorsAt: new Map<string, [number, number]>(), liftAt: null as number | null, lift: 0 })
+  const live = useRef({ scene, format, seconds, time: START_AT ?? 0, playing: START_AT === null, frozen, scrubbing: false, handlesAt: null as number | null, grid: 0, glideMs, naming: null as Naming | null, cursorsAt: new Map<string, [number, number]>(), liftAt: null as number | null, lift: 0 })
   live.current.scene = scene
   live.current.glideMs = glideMs
   live.current.handlesAt = editing === 'logo' ? (slotOf(scene.settings.film, 'logo')?.at ?? null) : null
   live.current.liftAt = editing === 'cursors' ? (slotOf(scene.settings.film, 'cursors')?.at ?? null) : null
-  live.current.sizing = sizing
   live.current.format = format
   live.current.seconds = seconds
   live.current.playing = playing
@@ -426,8 +421,8 @@ export function Preview({
       if (live.current.playing && !live.current.scrubbing) {
         live.current.time = (live.current.time + dt) % live.current.seconds
       }
-      // The grid: in while Size is held on the logo's slot, out otherwise (and once out, it stays out until held again).
-      const gridTo = live.current.sizing && onSlot(live.current) ? 1 : 0
+      // The safe area (N18): in with the handles, as soon as Logo opens on its slot; out on play or a scrub away.
+      const gridTo = onSlot(live.current) ? 1 : 0
       const g = live.current.grid
       live.current.grid = gridTo > g ? Math.min(1, g + dt / GRID_FADE) : Math.max(0, g - dt / GRID_FADE)
       // The Cursors look: in while Cursors is open on its slot, out otherwise.

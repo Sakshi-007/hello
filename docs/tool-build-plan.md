@@ -538,6 +538,46 @@ first); then N9a on.
 - She said the grid itself "needs a little bit of work" first: ask her what, before building (one question at a time).
 - The grid today: `render.ts` `drawLogoGuides` / `safeGrid` (dashed edge, thirds, ink at low opacity, her round-6
   drawing, Figma `146:1554`); the stage fades it over `GRID_FADE` while Size is held on the logo's slot (Preview).
+- **What the grid needs (her answer, Mon 7 Dec, night):** the grid lines show as soon as Logo opens, plus a SAFE AREA
+  per ratio (1:1, 16:9, 4:3, and 9:16): inside it stays white, outside it a very light red tint. Claude recommends
+  each ratio's safe area from all the logos; she changes it if she doesn't like it. First, though (her order): all the
+  sample logos in the tool, so the safe area can be judged with every one of them.
+- **Step 1, the samples in the Logo group (built, Mon 7 Dec, night).** Three ways on a dev switch (stage bottom-left,
+  `?samples=a|b|c`, localStorage 'hello:samples'; `src/tool/Samples.tsx`), each the Videos page's ink tiles
+  (`videos/logos.ts` inkTile, imported, not changed), all 18:
+  - A · Strip (her idea): one row under the file, scrolling sideways (a mouse wheel too), 104 × 56 tiles on her New
+    video's grey track (206:1254), the picked one white and in the middle on opening.
+  - B · Grid: her New video track at the panel's width, three across, all 18 at once (pushes Size down a lot).
+  - C · Menu (Claude's recommendation): nothing new in the panel; the file's button (Replace, now with a chevron)
+    opens a menu under it: "Upload an SVG or PNG", then "Or try a sample" and the Videos page's logo menu (238:1376).
+    Why: in the editor the logo is the customer's; samples are for trying, so they sit where a logo is chosen (New
+    video, her 205:1234, and Replace), not beside it every time Logo opens.
+  - Picking one is the same as dropping its file in (`loadSampleLogo` → `onLogoFile`); it shows picked at once.
+  - **Her pick: C, the menu**, "a bit cleaner, fewer logos in one view", two versions to try. A and B are gone. The
+    menu is now as wide as the file's button (its edges on it), Upload, a hairline, "Samples", then the samples
+    scrolling inside it, the picked one in view on opening. On a dev switch (`?menu=1|2`, localStorage
+    'hello:sample-menu'; `SampleMenu` in Samples.tsx):
+    - 1 · Two across: 64 tall tiles, three rows and half of a fourth in view (six whole), picked #e6e6e6.
+    - 2 · List: one logo a row (44), left-aligned on Upload's text, the picked one ticked; six and a half in view.
+  - **Her pick: 1, two across** (Mon 7 Dec, night). The list and the dev switch are gone. Step 1 is done.
+- **Step 2, the safe area per ratio (built, Mon 7 Dec, night).** Measured all 18 samples in both films at the four
+  ratios, at 100% and 130% (both films place the logo alike). The safe area is now the LOGO's box, not the frame's
+  room (T8): centred across the screen and on the logo's slot (where a Google-shaped logo sits at 100%), as wide and
+  tall as its ratio's shares, `SAFE_AREA` in `lib/logo-size.ts` (one place for her to change):
+  - 16:9: 66% × 28%. 4:3: 66% × 21%. 1:1: 55% × 16%. 9:16: 74% × 16%.
+  - Wide: on 16:9 and 4:3 the longest logo at 100% fits (BlackRock, 65%) and the next (Snaptrude) still reaches 130%;
+    9:16's long logos all meet the screen's sides at 100% already; on 1:1, past 55% the frame runs under tldraw's
+    style panel (the stop T7 already had), so BlackRock, at 100%, is the one sample past its line there.
+  - Tall: every sample reaches 130%, tails too (Tooning, Google and Runway sit lower, centred as the eye sees them).
+  - A bigger Size stops at its edge (`making.ts` layout, with the old limits). The one change on the films: BlackRock
+    on 16:9 now stops at 102% (it grew to 115%, its frame almost at the screen's edges). Nothing else moves.
+  - On the stage it shows as soon as Logo opens on its slot, with the handles (no longer only while Size is held),
+    fading in and out over 150 ms: outside it, the whole screen takes tldraw's red (#e03131) at 6%; inside it's left
+    as the film has it; its edge dashed and thirds inside, as before (`render.ts` `safeGrid`).
+  - Shapes without one (4:5, 1.91:1 exports) keep the frame's room as their only limit.
+  - Stills: sakshi-assets `hello/tool-n18-safe/`.
+  - **Open, one question for her:** BlackRock on 1:1 at 100% sits past its line (its frame already ran under the
+    style panel). Let the films shrink a logo to fit its safe area at 100%, or leave it?
 
 **N17 · Cursors on the film: bigger, with a dotted ring (S)** · her ask, Mon 7 Dec, late night
 - Why (her words, summarised): every slot already has something on the film that answers its group: the logo is
