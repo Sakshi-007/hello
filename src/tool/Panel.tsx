@@ -175,6 +175,7 @@ export function Panel({
   sizeRatio,
   logoSize,
   onLogoSize,
+  onLogoSizeHeld,
   logoChanged,
   onLogoReset,
   frameName,
@@ -195,6 +196,8 @@ export function Panel({
   /** That ratio's size, a share of the film's own (1 = 100%). */
   logoSize: number
   onLogoSize: (size: number) => void
+  /** The Size slider is held (dragged, or an arrow key held down) or let go: the films draw quick frames meanwhile. */
+  onLogoSizeHeld: (held: boolean) => void
   /** The shown ratio's Size differs from where it starts: Reset sets back only that one. */
   logoChanged: boolean
   onLogoReset: () => void
@@ -242,7 +245,7 @@ export function Panel({
               </div>
               {logoError && <p className="text-xs text-destructive">{logoError}</p>}
             </div>
-            <SizeRow ratio={sizeRatio} size={logoSize} onSize={onLogoSize} disabled={!logo} />
+            <SizeRow ratio={sizeRatio} size={logoSize} onSize={onLogoSize} onHeld={onLogoSizeHeld} disabled={!logo} />
           </Group>
           <Group
             onEdit={onEdit}
@@ -277,8 +280,25 @@ export function Panel({
  * Size (188:1100): the label, 12 apart from the slider, which fills the rest of the row. The label says which ratio
  * it changes ("Size · 16:9", her interaction notes), since each ratio keeps its own; the Figma's says "Size", so the
  * slider is a little shorter than its 236. No number, as the Figma has none: a screen reader hears the percentage.
+ *
+ * `onHeld` says when it's held: from the press to the release (Radix holds the pointer, so the release always comes
+ * here), or while a key that moves it is down. The editor draws quick frames meanwhile (Env.draft).
  */
-function SizeRow({ ratio, size, onSize, disabled }: { ratio: Ratio; size: number; onSize: (size: number) => void; disabled: boolean }) {
+const MOVE_KEYS = /^(Arrow(Left|Right|Up|Down)|Page(Up|Down)|Home|End)$/
+
+function SizeRow({
+  ratio,
+  size,
+  onSize,
+  onHeld,
+  disabled,
+}: {
+  ratio: Ratio
+  size: number
+  onSize: (size: number) => void
+  onHeld: (held: boolean) => void
+  disabled: boolean
+}) {
   const { min, max } = sizeRange(ratio)
   return (
     <div className="flex h-9 items-center gap-3">
@@ -289,6 +309,12 @@ function SizeRow({ ratio, size, onSize, disabled }: { ratio: Ratio; size: number
         step={LOGO_SIZE_STEP}
         value={[size]}
         onValueChange={([v]) => onSize(v)}
+        onPointerDown={(e) => e.button === 0 && onHeld(true)}
+        onPointerUp={() => onHeld(false)}
+        onLostPointerCapture={() => onHeld(false)}
+        onKeyDown={(e) => MOVE_KEYS.test(e.key) && onHeld(true)}
+        onKeyUp={() => onHeld(false)}
+        onBlur={() => onHeld(false)}
         disabled={disabled}
         aria-label={`Logo size, ${ratio}`}
         aria-valuetext={`${Math.round(size * 100)}%`}

@@ -137,9 +137,8 @@ const FIT = 0.8
 const TILT = 0.12
 
 /** The welcome, `s` times its size on the making (STICK_W of Google's wordmark); baked sharper when bigger. */
-const peelWelcome = (s = 1): WelcomeArt => (_ctx, { z, google, u }) => {
-  const k = 2 * u * Math.max(1, s)
-  const x = { b: bakeFor(WELCOME, WELCOME_TEXT, WELCOME_LOOK, k), k }
+const peelWelcome = (s = 1): WelcomeArt => (_ctx, { z, google, u, draft }) => {
+  const x = welcomeBake(2 * u * Math.max(1, s), draft)
   const w = (s * STICK_W * google) / z
   return {
     w,
@@ -150,6 +149,21 @@ const peelWelcome = (s = 1): WelcomeArt => (_ctx, { z, google, u }) => {
       drawSticker(ctx, x.b, { x: cx, y: cy, rot: TILT, scale, lift, opacity: 1 }, LIGHT, u * Math.min(1, scale * 2))
     },
   }
+}
+
+/**
+ * The welcome baked at `k` pixels a unit. In the drop its `s` follows the logo's Size, so each step of the Size slider
+ * wanted a new bake, longer than a frame (the slider's jank, 7 Dec). While the slider is held (`draft`) the nearest
+ * bake made so far is drawn instead: the smallest at least as sharp, else the sharpest. Let go, and it's baked exactly.
+ */
+const welcomeKs: number[] = []
+function welcomeBake(k: number, draft = false): { b: Baked; k: number } {
+  if (draft && welcomeKs.length) k = welcomeKs.filter((m) => m >= k).sort((a, b) => a - b)[0] ?? Math.max(...welcomeKs)
+  if (!welcomeKs.includes(k)) {
+    welcomeKs.push(k)
+    if (welcomeKs.length > 24) welcomeKs.shift()
+  }
+  return { b: bakeFor(WELCOME, WELCOME_TEXT, WELCOME_LOOK, k), k }
 }
 
 /** The third sticker (her right frame): peel's "drawn and selected" scribble, from the sheet's extras. */
@@ -595,7 +609,7 @@ function wordmark(ctx: Ctx, G: Plan, env: Env, b: Box & { r: number }, ms: numbe
   ctx.save()
   rr(ctx, b, b.r)
   ctx.clip()
-  ctx.drawImage(logoOne(env.logo, L.lw, L.lh, light ? BLACK : WHITE), g.x, g.y, g.w, g.h)
+  ctx.drawImage(logoOne(env.logo, L.lw, L.lh, light ? BLACK : WHITE, env.draft), g.x, g.y, g.w, g.h)
   ctx.restore()
 }
 

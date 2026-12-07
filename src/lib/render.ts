@@ -14,6 +14,8 @@ export interface Scene {
    * finds that brand's colour and what they use tldraw for (lab/brands.ts).
    */
   name: string
+  /** The Size slider is held: a quick frame (Env.draft). Only the editor's preview and Style cards set it. */
+  draft?: boolean
 }
 
 /** The tool's scene as the lab's films read it (the same shape the lab builds from its own controls). */
@@ -28,6 +30,7 @@ export function envFor(scene: Scene, variant: number): Env {
     photo: null,
     // Empty = what the customer is known to use tldraw for (a sample), else tldraw's own "Frame".
     frame: frame || undefined,
+    draft: scene.draft,
   }
 }
 

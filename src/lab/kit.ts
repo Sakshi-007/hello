@@ -37,6 +37,12 @@ export interface Env {
    * ratio (lib/logo-size.ts). Films that lay out with making.ts read it there; it never goes past the safe area.
    */
   logoSize?: number
+  /**
+   * A quick frame, while the tool's Size slider is held: films reuse the logo and stickers they've already baked,
+   * drawn to size, instead of baking new ones at every step (a bake takes longer than a frame). Let go and they bake
+   * exactly again. Exports never draft.
+   */
+  draft?: boolean
   /** The lab's sliders for this direction, by tweak id (missing = the tweak's default). */
   tweaks?: Record<string, number>
 }
@@ -239,6 +245,10 @@ export function idOf(o: object | null): number {
 }
 
 const cache = new Map<string, unknown>()
+/** What memo has kept for a key, if it still has it (nothing is built). */
+export function memoGet<T>(key: string): T | undefined {
+  return cache.get(key) as T | undefined
+}
 /** Build something expensive once per key (textures, masks, samplings). */
 export function memo<T>(key: string, build: () => T): T {
   if (cache.has(key)) {
