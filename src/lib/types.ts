@@ -24,6 +24,9 @@ export interface Settings {
   stickerText: string
   /** The three cursors' names, as typed (N3), in the crew's order (split.ts crew). An empty one is the film's own. */
   cursorNames: string[]
+  /** The three cursors' colours, as picked (N4): ids from the seven (notes.ts CURSOR_COLOURS), in the crew's order. An
+   * empty one is the film's own. */
+  cursorColours: string[]
   /** Background colours are picked automatically from the logo. */
   bgColor: string
   bgColor2: string
@@ -72,6 +75,7 @@ export const DEFAULT_SETTINGS: Settings = {
   stickerStyle: 'digital',
   stickerText: '',
   cursorNames: ['', '', ''],
+  cursorColours: ['', '', ''],
   bgColor: '#f7f7f5',
   bgColor2: '#e6e6e1',
   accentColor: '#3a3a3c',

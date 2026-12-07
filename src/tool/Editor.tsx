@@ -190,8 +190,9 @@ export function Editor() {
 
   const customer = customerOf(name, logoName)
   const scene: Scene = { settings, logo, name: customer, draft: sizing }
-  // The people the film shows when no name is typed (N3): their own names, seeded from the customer's, and colours.
-  const ownCrew = crew({ ...envFor(scene, filmOf(settings.film).variant), names: undefined })
+  // The people the film shows when nothing is typed or picked (N3, N4): their own names, seeded from the customer's,
+  // and colours.
+  const ownCrew = crew({ ...envFor(scene, filmOf(settings.film).variant), names: undefined, colours: undefined })
   // Size edits the ratio the stage shows (T7): switching the stage's size switches which one the slider moves.
   const ratio = previewRatio(settings.previewFormat)
   const setLogoSize = (v: number, ms: number) => {
@@ -252,6 +253,8 @@ export function Editor() {
             cursorNames={settings.cursorNames}
             cursorCrew={ownCrew}
             onCursorNames={(v) => update('cursorNames', v)}
+            cursorColours={settings.cursorColours}
+            onCursorColours={(v) => update('cursorColours', v)}
             onEdit={edit}
           />
         </div>

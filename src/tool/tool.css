@@ -167,3 +167,107 @@
     opacity: 0;
   }
 }
+
+/* Cursors' colours (N4; the design polish 280:1258, 280:1602, 280:1636 and the live page, look B). A tile, 36 square,
+   corners 8: at rest its colour at 16% on white with a 14 dot; hovered 26%, the dot 18; picked, the colour fills it,
+   the dot shrinks away and a white tick draws in. A press dips it to 94% (110 ms, on the 220 ms curve). The Flood
+   (.swatch-flood) is a circle the Panel grows from the point pressed; the pick lands at 85% of it. */
+.swatch-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border-radius: 8px;
+  background-color: color-mix(in srgb, var(--c) 16%, var(--background));
+  transition:
+    transform 220ms cubic-bezier(0.2, 0, 0, 1),
+    background-color 140ms;
+}
+.swatch-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background-color: var(--c);
+  transition: transform 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+.swatch-tick {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  opacity: 0;
+  transition: opacity 120ms;
+}
+.swatch-tick path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 140ms cubic-bezier(0.2, 0, 0, 1);
+}
+.swatch-flood {
+  position: absolute;
+  z-index: 2;
+  border-radius: 50%;
+  background-color: var(--c);
+  pointer-events: none;
+  transform: scale(0);
+}
+@media (hover: hover) {
+  .swatch:hover .swatch-tile {
+    background-color: color-mix(in srgb, var(--c) 26%, var(--background));
+  }
+  .swatch:hover .swatch-dot {
+    transform: scale(1.2857); /* 18 */
+  }
+}
+.swatch[data-pressed] .swatch-tile {
+  transform: scale(0.94);
+}
+.swatch[data-pressed] .swatch-dot {
+  transform: scale(1.1);
+}
+.swatch[aria-checked='true'] .swatch-tile {
+  background-color: var(--c);
+}
+.swatch[aria-checked='true'] .swatch-dot {
+  transform: scale(0);
+}
+.swatch[aria-checked='true'] .swatch-tick {
+  opacity: 1;
+}
+.swatch[aria-checked='true'] .swatch-tick path {
+  stroke-dashoffset: 0;
+}
+/* The name's chip takes a new colour in 160 ms. */
+.cursor-chip {
+  transition:
+    background-color 160ms,
+    scale 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+/* Reduced motion: no Flood, no dip, no tick drawing; a pick lands in a 120 ms fade. */
+@media (prefers-reduced-motion: reduce) {
+  .swatch-tile,
+  .swatch-dot,
+  .swatch-tick,
+  .swatch-tick path,
+  .cursor-chip {
+    transition-duration: 120ms;
+    transition-timing-function: linear;
+  }
+  .swatch[data-pressed] .swatch-tile,
+  .swatch[data-pressed] .swatch-dot {
+    transform: none;
+  }
+  .swatch-tick path {
+    transition-property: none;
+  }
+}

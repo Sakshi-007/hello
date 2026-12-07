@@ -53,6 +53,11 @@ export interface Env {
    * empty one is the film's own, seeded from the customer's name.
    */
   names?: string[]
+  /**
+   * Their colours, as picked in the tool's Cursors (N4), in the same order: one of the seven's hex (notes.ts
+   * CURSOR_COLOURS). A missing or empty one is the film's own.
+   */
+  colours?: string[]
   /** The lab's sliders for this direction, by tweak id (missing = the tweak's default). */
   tweaks?: Record<string, number>
 }
