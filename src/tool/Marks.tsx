@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { cubicBezier, reducedMotion as reduced } from './glide'
 
 /**
@@ -15,8 +15,14 @@ import { cubicBezier, reducedMotion as reduced } from './glide'
  * - Open, P's open: the window at 24%, the 8 dot. The flag stays up while the group is open (her call, Mon 7 Dec,
  *   night: "it should stay"), same 1 px line, same words.
  *
- * The flag (line and tag) has no motion of its own: it's there the frame the pointer arrives and gone the frame it
- * leaves (her ask: no fade, no rise, "quick, short"). Only P's window fades and P's dot grows.
+ * How the flag arrives is open: four ways, all short, none with a fade or a rise (her ask: "quick, short"), switchable
+ * on the live tool (`?flag=a|b|c|d`, kept in this browser, and the dev switch in the stage's corner):
+ *   A, at once: line and tag are there the frame the pointer arrives.
+ *   B, line first: the line draws up from the track's foot in 70 ms; the tag is there the moment it reaches the top.
+ *   C, unfurl: the line at once; the tag opens sideways out of the line, left to right, in 100 ms.
+ *   D, pop: the line at once; the tag grows from its square corner on the line, 60% to full, in 120 ms.
+ * In all four the flag goes at once when the pointer leaves, and nothing moves between hover and open. P's window
+ * fade and P's dot growth stay as they were.
  * Each mark answers over a 16 px column.
  *
  * The other three looks (O, Q, R) and the switch between them came out with her pick; they're in the history
@@ -133,9 +139,49 @@ const move = (state: State, props: string) => ({
 /** P's window: 16% under the pointer, 24% open. */
 const WINDOW: Record<State, number> = { rest: 0, hover: 0.16, open: 0.24 }
 
+/** How the flag arrives (open: her pick by feel). */
+export type FlagIn = 'a' | 'b' | 'c' | 'd'
+export const FLAG_INS: [FlagIn, string][] = [
+  ['a', 'At once'],
+  ['b', 'Line first'],
+  ['c', 'Unfurl'],
+  ['d', 'Pop'],
+]
+const FLAG_KEY = 'hello:flag'
+let flagIn: FlagIn = (() => {
+  const ok = (v: string | null): v is FlagIn => FLAG_INS.some(([f]) => f === v)
+  const asked = new URLSearchParams(location.search).get('flag')
+  if (ok(asked)) localStorage.setItem(FLAG_KEY, asked)
+  const kept = localStorage.getItem(FLAG_KEY)
+  return ok(asked) ? asked : ok(kept) ? kept : 'a'
+})()
+const flagListeners = new Set<() => void>()
+export function setFlagIn(f: FlagIn) {
+  flagIn = f
+  localStorage.setItem(FLAG_KEY, f)
+  flagListeners.forEach((l) => l())
+}
+export function useFlagIn(): FlagIn {
+  return useSyncExternalStore(
+    (l) => (flagListeners.add(l), () => flagListeners.delete(l)),
+    () => flagIn,
+  )
+}
+
+/** B's line, and how long the tag waits for it. */
+const LINE_MS = 70
+/** Each way's entrance, for the line and for the tag (tool.css keyframes); played once, when the flag mounts. */
+const FLAG_ANIM: Record<FlagIn, { line?: string; tag?: string }> = {
+  a: {},
+  b: { line: `mark-line-up ${LINE_MS}ms ${EASE}`, tag: `mark-tag-wait ${LINE_MS}ms` },
+  c: { tag: `mark-tag-unfurl 100ms ${EASE}` },
+  d: { tag: `mark-tag-pop 120ms ${EASE}` },
+}
+
 /** One mark's drawing, in a box at its moment (0 wide, the track's height). */
-function MarkShape({ state, mark }: { state: State; mark: Mark }) {
+function MarkShape({ state, mark, way }: { state: State; mark: Mark; way: FlagIn }) {
   const flag = state !== 'rest'
+  const anim = reduced() ? {} : FLAG_ANIM[way]
   return (
     <>
       {/* The window round the moment: 0.3 s of film drawn 17 wide (her drawing), the track's height. */}
@@ -143,19 +189,45 @@ function MarkShape({ state, mark }: { state: State; mark: Mark }) {
         className="absolute top-0"
         style={{ left: -8.5, width: 17, height: TRACK_H, background: BLUE, opacity: WINDOW[state], ...move(state, 'opacity') }}
       />
-      {/* The flag's line: 1 px, from the track's foot up to the tag. No transition: it's there or it isn't. */}
-      {flag && <div className="absolute" style={{ left: -0.5, top: -TAG_GAP, width: 1, height: POLE, background: BLUE }} />}
+      {/* The flag's line: 1 px, from the track's foot up to the tag. */}
+      {flag && (
+        <div
+          className="absolute"
+          style={{ left: -0.5, top: -TAG_GAP, width: 1, height: POLE, background: BLUE, transformOrigin: 'bottom', animation: anim.line }}
+        />
+      )}
       <Svg shape={state === 'rest' ? 'dot' : 'dotBig'} />
       {/* The tag: its square corner on the line's top. */}
       {flag && (
         <div
           className="absolute rounded-[6px] rounded-bl-none px-[6px] py-[3px] font-['Inter'] text-[12px] leading-4 font-normal whitespace-nowrap text-white"
-          style={{ left: -0.5, bottom: TRACK_H + TAG_GAP, background: BLUE }}
+          style={{ left: -0.5, bottom: TRACK_H + TAG_GAP, background: BLUE, transformOrigin: 'left bottom', animation: anim.tag }}
         >
           Edit {mark.name.toLowerCase()}
         </div>
       )}
     </>
+  )
+}
+
+/** Dev only, until she picks: the four ways the flag arrives. Not part of the design. */
+export function FlagSwitch() {
+  const way = useFlagIn()
+  return (
+    <div className="absolute bottom-3 left-3 flex items-center gap-1 text-xs text-muted-foreground" aria-label="Flag (dev)">
+      <span className="mr-1">Flag</span>
+      {FLAG_INS.map(([f, name]) => (
+        <button
+          key={f}
+          type="button"
+          aria-pressed={f === way}
+          className={`h-6 rounded px-2 font-medium ${f === way ? 'bg-foreground text-background' : 'hover:bg-field'}`}
+          onClick={() => setFlagIn(f)}
+        >
+          {f.toUpperCase()} · {name}
+        </button>
+      ))}
+    </div>
   )
 }
 
@@ -190,6 +262,7 @@ export function Marks({
   hover: string | null
   onHover: (id: string | null) => void
 }) {
+  const way = useFlagIn()
   return (
     <div className="pointer-events-none absolute inset-0" aria-hidden>
       {marks.map((mark) => {
@@ -207,7 +280,7 @@ export function Marks({
           >
             {/* Only the column answers the pointer: the shapes and the flag don't. */}
             <div className="pointer-events-none absolute" style={{ left: COLUMN / 2, top: PAD, width: 0, height: TRACK_H }}>
-              <MarkShape state={state} mark={mark} />
+              <MarkShape state={state} mark={mark} way={way} />
             </div>
           </div>
         )

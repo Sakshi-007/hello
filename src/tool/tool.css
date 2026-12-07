@@ -169,6 +169,30 @@
   }
 }
 
+/* The marks' flag (N12, Marks.tsx), four ways in while she picks. B: the line draws up from the track's foot and the
+   tag waits for it. C: the tag opens sideways out of the line. D: the tag grows from its square corner. No fades. */
+@keyframes mark-line-up {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes mark-tag-wait {
+  from,
+  to {
+    visibility: hidden;
+  }
+}
+@keyframes mark-tag-unfurl {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+@keyframes mark-tag-pop {
+  from {
+    transform: scale(0.6);
+  }
+}
+
 /* Cursors' colours (N4; the design polish 280:1258, 280:1602, 280:1636 and the live page, look B). A tile, 36 square,
    corners 8: at rest its colour at 16% on white with a 14 dot; hovered 26%, the dot 18; picked, the colour fills it,
    the dot shrinks away and a white tick draws in. A press dips it to 94% (110 ms, on the 220 ms curve). The Flood
