@@ -20,8 +20,21 @@ import {
  */
 
 const WHOLE = 200 // the Length slider's end: the whole sound, no fade
+const SHOW = 'hello.clickTuner'
 
-export function ClickTuner() {
+/** Whether the tuner shows: once opened (/tune, or `?tune` on an editor address) it stays on every video until closed. */
+export function tunerShown(): boolean {
+  if (!import.meta.env.DEV) return false
+  if (new URLSearchParams(location.search).has('tune')) showTuner(true)
+  return localStorage.getItem(SHOW) === '1'
+}
+
+export function showTuner(on: boolean) {
+  if (on) localStorage.setItem(SHOW, '1')
+  else localStorage.removeItem(SHOW)
+}
+
+export function ClickTuner({ onClose }: { onClose: () => void }) {
   const [t, setT] = useState<ClickTuning>(getClickTuning)
   const [copied, setCopied] = useState(false)
   useEffect(loadAllClickSounds, [])
@@ -41,9 +54,22 @@ export function ClickTuner() {
     >
       <div className="flex items-baseline justify-between">
         <p className="font-medium">Click sound</p>
-        <a className="text-xs text-muted-foreground underline" href="https://bencho.dev/sounds/buzz" target="_blank" rel="noreferrer">
-          Hear Buzz ↗
-        </a>
+        <div className="flex items-baseline gap-3">
+          <a className="text-xs text-muted-foreground underline" href="https://bencho.dev/sounds/buzz" target="_blank" rel="noreferrer">
+            Hear Buzz ↗
+          </a>
+          <button
+            type="button"
+            aria-label="Close the tuner"
+            className="text-muted-foreground"
+            onClick={() => {
+              showTuner(false)
+              onClose()
+            }}
+          >
+            ×
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-col gap-1" role="radiogroup" aria-label="Sound">

@@ -13,7 +13,7 @@ import { envFor, type Scene } from '../lib/render'
 import { sampleCustomer } from '../lib/samples'
 import { DEFAULT_SETTINGS, type Palette, type ProjectRecord, type Settings } from '../lib/types'
 import { useClickSound } from './click-sound'
-import { ClickTuner } from './ClickTuner'
+import { ClickTuner, tunerShown } from './ClickTuner'
 import { ChevronLeft } from './icons'
 import { Panel } from './Panel'
 import { Preview } from './Preview'
@@ -38,6 +38,7 @@ export function Editor() {
   const [logoError, setLogoError] = useState<string | null>(null)
   const [, setSaveState] = useState<SaveState>('saved')
   useClickSound()
+  const [tuner, setTuner] = useState(tunerShown)
 
   // ── Load ──
   useEffect(() => {
@@ -186,7 +187,7 @@ export function Editor() {
           />
         </div>
       </div>
-      {import.meta.env.DEV && new URLSearchParams(location.search).has('tune') && <ClickTuner />}
+      {tuner && <ClickTuner onClose={() => setTuner(false)} />}
     </ToolScope>
   )
 }
