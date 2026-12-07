@@ -178,16 +178,20 @@ built, and when it's done. Size: S = under an hour, M = a session, L = a long se
     the card. Drawn at the card's own size the films went soft: a logo is baked once and drawn about 10% bigger as it
     grows, which shows at 95 px wide, and the stickers' words stopped reading. Cost: about 1–2 ms a card a frame in
     software; the editor held 60 fps at 1× and 2× pixel density.
-  - Each loop starts at the moment her still in the Figma shows (Recommended 3.8 s, Calm 5.8 s), and with reduced
-    motion it stays there.
+  - Each card rests on the moment her still in the Figma shows (Recommended 3.8 s, Calm 5.8 s) and plays only while
+    the pointer is on it (her note, 7 Dec: playing all the time was worse). It plays on from the still, so nothing
+    jumps. When the pointer leaves, the still fades back in over 250 ms, easing out, while the film keeps moving and
+    blurs under it (up to 3% of the card's height), so the two never read as a double image. A touch doesn't play it;
+    with reduced motion it never plays.
   - Found and fixed: the editor never loaded the films' fonts on opening (only an autosave did), so the stage, and now
     the cards, could bake a sticker in a fallback font and keep it. It now waits for them, as the lab does.
   - The Figma's still stand-ins (`public/kit/stand-ins/thumb-*.png`) are gone; `/kit`'s Style cards play the Google
     sample too.
   - Checked: at 1440 × 900 the cards sit where 188:2145 has them (20 and 162 in, 60 down, 138 × 78), beside her stills
-    at 2×; picking Calm switches the stage; reduced motion gives stills; no console errors; build passes.
-  - Not decided, for her: the cards keep looping while the stage is paused. For T13: the cards don't stop while
-    exporting (the stage has `frozen`); they draw between the export's frames, which is safe but slows it.
+    at 2×; picking Calm switches the stage; at rest both stay still; under the pointer only that card plays; after
+    leaving it lands on exactly its still; reduced motion gives stills; no console errors; build passes.
+  - For T13: a hovered card doesn't stop while exporting (the stage has `frozen`); it draws between the export's
+    frames, which is safe but slows it.
 
 ### Phase 2: the groups
 

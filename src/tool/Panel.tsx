@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -22,9 +22,9 @@ import { ChevronUp, Download, Reset, Star, Upload } from './icons'
 const STICKER_STYLE = 'Digital'
 
 /**
- * The two Style cards, in the Figma's order: Recommended (Option D) and Calm (Selection, renamed later). Each starts
- * its loop at the moment her still in the Figma shows (and stays there with reduced motion): Option D's grid with
- * the welcome on their logo (3.8 s of 9), Selection's frame as the welcome lands (5.8 s of 8).
+ * The two Style cards, in the Figma's order: Recommended (Option D) and Calm (Selection, renamed later). Each rests
+ * on the moment her still in the Figma shows: Option D's grid with the welcome on their logo (3.8 s of 9), Selection's
+ * frame as the welcome lands (5.8 s of 8).
  */
 const STYLES = [
   { film: FILMS[0].id, name: 'Recommended', from: 0.42, badge: true },
@@ -32,10 +32,12 @@ const STYLES = [
 ]
 
 /**
- * Style: always open, so a plain header (no chevron) over the two cards on their grey track. Each card loops its
- * film with the video's own logo and names, closer in (FilmLoop). Picking one switches the film.
+ * Style: always open, so a plain header (no chevron) over the two cards on their grey track. Each card shows its film
+ * with the video's own logo and names, closer in (FilmLoop), and plays it only while a pointer is on it (her note,
+ * 7 Dec: playing all the time was worse). Picking one switches the film.
  */
 export function StyleGroup({ scene, onFilm }: { scene: Scene; onFilm: (id: string) => void }) {
+  const [hovered, setHovered] = useState<string | null>(null)
   return (
     <div className="border-b px-4 pb-6">
       <div className="flex h-12 items-center text-sm font-semibold">Style</div>
@@ -48,8 +50,19 @@ export function StyleGroup({ scene, onFilm }: { scene: Scene; onFilm: (id: strin
           aria-label="Style"
         >
           {STYLES.map((s) => (
-            <ToggleGroupItem key={s.film} value={s.film} aria-label={s.name}>
-              <FilmLoop scene={{ ...scene, settings: { ...scene.settings, film: s.film } }} from={s.from} />
+            <ToggleGroupItem
+              key={s.film}
+              value={s.film}
+              aria-label={s.name}
+              // A hover: a touch has none, so a tap only picks.
+              onPointerEnter={(e) => e.pointerType !== 'touch' && setHovered(s.film)}
+              onPointerLeave={() => setHovered((h) => (h === s.film ? null : h))}
+            >
+              <FilmLoop
+                scene={{ ...scene, settings: { ...scene.settings, film: s.film } }}
+                from={s.from}
+                playing={hovered === s.film}
+              />
               <span className="flex h-8 items-center gap-2">
                 {s.name}
                 {s.badge && (

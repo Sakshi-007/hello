@@ -9,8 +9,20 @@ import { getFontsVersion } from './middle-cut'
  * the films' own renderer, 1.6 times closer than the whole frame so the logo and the cursors read at 138 wide. Her
  * GIFs in the Figma are exactly that: the frame's middle, 1.6×, the film at its own length.
  *
- * It starts at `from` (a phase, 0–1), the moment her still shows; with reduced motion it stays there.
+ * It rests on `from` (a phase, 0–1), the moment her still shows, and plays only while `playing` (the pointer is on the
+ * card: her note, 7 Dec). It plays on from the still, so nothing jumps; when the pointer leaves, the still fades back
+ * in over the film in a quarter of a second, the film moving and blurring under it. With reduced motion it stays on
+ * the still.
  */
+
+/**
+ * How long a card takes to settle back on its still, and how: quick, easing out, never a cut. The film blurs as the
+ * still comes in over it (up to 3% of the card's height), so the two never read as a double image (her note on
+ * Selection's swap, 7 Dec).
+ */
+const BACK_MS = 250
+const BACK_BLUR = 0.03
+const easeOut = (t: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3)
 
 /** How much closer than the whole frame: the Figma's "closer crop, 1.6×". */
 export const CROP = 1.6
@@ -29,7 +41,14 @@ let big: HTMLCanvasElement | null = null
  * it grows, which shows at 95 px wide), and stickers' words stop reading. Only moved, never scaled, while it's drawn,
  * so the films' sizes and caches are the export's.
  */
-export function drawCropped(ctx: CanvasRenderingContext2D, pw: number, ph: number, phase: number, scene: Scene) {
+export function drawCropped(
+  ctx: CanvasRenderingContext2D,
+  pw: number,
+  ph: number,
+  phase: number,
+  scene: Scene,
+  blur = 0,
+) {
   const f = getFormat('landscape')
   const cw = Math.round(f.width / CROP)
   const ch = Math.round((cw * ph) / pw)
@@ -48,41 +67,82 @@ export function drawCropped(ctx: CanvasRenderingContext2D, pw: number, ph: numbe
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.clearRect(0, 0, pw, ph)
   ctx.imageSmoothingQuality = 'high'
+  ctx.filter = blur > 0 ? `blur(${blur}px)` : 'none'
   ctx.drawImage(big, 0, 0, pw, ph)
+  ctx.filter = 'none'
 }
 
-export function FilmLoop({ scene, from }: { scene: Scene; from: number }) {
+export function FilmLoop({ scene, from, playing }: { scene: Scene; from: number; playing: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
-  // The latest scene for the loop, without restarting it.
-  const live = useRef(scene)
-  live.current = scene
+  // The latest scene and pointer for the loop, without restarting it.
+  const live = useRef({ scene, playing })
+  live.current = { scene, playing }
   const film = scene.settings.film
 
   useEffect(() => {
     const canvas = ref.current!
     const ctx = canvas.getContext('2d')!
     const seconds = filmSeconds(filmOf(film))
-    const still = matchMedia('(prefers-reduced-motion: reduce)')
-    const start = performance.now() - from * seconds * 1000
-    // With reduced motion only a change is drawn: a new scene, or the fonts it uses arriving.
-    let drawn: [Scene, number, number] | null = null
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)')
+    // The still: the film at `from`, drawn again only when something it shows changes (the scene, the fonts arriving,
+    // the screen's pixel size).
+    const still = document.createElement('canvas')
+    let stillOf: unknown[] = []
+    let clock = 0 // when the film was at its start, as performance.now() counts
+    let veil = 1 // how much of the still is over the film: 1 at rest, 0 while it plays
+    let veilFrom = 1
+    let veilTo = 1
+    let veilAt = 0
+    let resting = false // the still is on the canvas, so nothing needs drawing
     let raf = 0
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick)
+      const { scene, playing } = live.current
       const dpr = Math.min(2, window.devicePixelRatio || 1)
       const pw = Math.round(THUMB_W * dpr)
       const ph = Math.round(THUMB_H * dpr)
-      if (still.matches) {
-        const key: [Scene, number, number] = [live.current, getFontsVersion(), pw]
-        if (drawn && drawn.every((v, i) => v === key[i])) return
-        drawn = key
-      } else drawn = null
+      const of = [scene, getFontsVersion(), pw, ph]
+      if (of.some((v, i) => v !== stillOf[i])) {
+        still.width = pw
+        still.height = ph
+        drawCropped(still.getContext('2d')!, pw, ph, from, scene)
+        stillOf = of
+        resting = false
+      }
       if (canvas.width !== pw || canvas.height !== ph) {
         canvas.width = pw
         canvas.height = ph
+        resting = false
       }
-      const phase = still.matches ? from : ((now - start) / 1000 / seconds) % 1
-      drawCropped(ctx, pw, ph, phase, live.current)
+      const want = playing && !reduce.matches ? 0 : 1
+      if (want !== veilTo) {
+        if (want === 0 && veil === 1) {
+          // From rest: the film starts where the still is, so the still can go at once.
+          clock = now - from * seconds * 1000
+          veil = veilFrom = veilTo = 0
+        } else {
+          veilFrom = veil
+          veilTo = want
+          veilAt = now
+        }
+      }
+      if (veil !== veilTo) veil = now - veilAt >= BACK_MS ? veilTo : veilFrom + (veilTo - veilFrom) * easeOut((now - veilAt) / BACK_MS)
+      if (veil === 1) {
+        if (!resting) {
+          ctx.setTransform(1, 0, 0, 1, 0, 0)
+          ctx.clearRect(0, 0, pw, ph)
+          ctx.drawImage(still, 0, 0)
+          resting = true
+        }
+        return
+      }
+      resting = false
+      drawCropped(ctx, pw, ph, ((now - clock) / 1000 / seconds) % 1, scene, veil * BACK_BLUR * ph)
+      if (veil > 0) {
+        ctx.globalAlpha = veil
+        ctx.drawImage(still, 0, 0)
+        ctx.globalAlpha = 1
+      }
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
