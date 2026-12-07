@@ -23,22 +23,27 @@ export const LOGO_SIZE: Record<Ratio, { min: number; max: number; start: number 
 }
 
 /**
- * Each ratio's safe area for the logo (N18), as shares of the frame's width and height: a box centred across the
- * screen and on the logo's slot (where a Google-shaped logo sits at 100%). The editor shows it as soon as Logo opens,
- * white inside and a very light red outside, and a bigger Size stops where the logo would leave it. Her ask (7 Dec,
- * night): Claude recommends each from all the sample logos, she changes what she doesn't like. Measured with all 18
- * samples in both films (they place the logo alike):
- * - Wide: on 16:9 and 4:3, 66%: the longest logo at 100% fits (BlackRock, 65%) and the next (Snaptrude) still reaches
- *   130%. On 16:9 that stops BlackRock at 100% (it grew to 115%, its frame almost at the screen's edges). On 9:16,
- *   74%: every long logo already meets the screen's sides at 100%. On 1:1, 55%: past that the frame runs under
- *   tldraw's style panel, so BlackRock, at 100%, is the one sample past the line there.
- * - Tall: every sample reaches 130%, tails too (Tooning's and Google's sit lower, centred as the eye sees them).
+ * Each ratio's safe area for the logo (N18), as shares of the frame's width and height: two boxes centred across the
+ * screen and on the logo's slot (where a Google-shaped logo sits at 100%). The editor shows both as soon as Logo
+ * opens: a very light red outside `max`, `min` dashed inside it. Her ask (7 Dec, night): a min and a max, the logo
+ * sized by her pick C (making.ts logoSize) and kept between them; Claude recommends, she changes what she doesn't like.
+ * - `max`, the most the logo may take, from tldraw's interface, not from any logo (measured in both films, which
+ *   agree). Wide: where the frame, at its least side padding (6% of the short side), meets tldraw's style panel
+ *   (16:9 74%, 1:1 55%, 4:3 66%) or the screen's sides (9:16, 74%; there the frame sits under the panel). Tall: the
+ *   films' own cap, 40% of the logo's half of the screen (9:16: 20%), which comes before the top bar, the frame's name,
+ *   the sticker and the toolbar on every ratio (they leave 53 to 67%).
+ * - `min`, the least it must cover (at least as wide and as tall), so it stays readable where most people see it: a
+ *   phone's feed, which shows a video as wide as its column, about 400 px, whatever the ratio. Tall: 20 px there, the
+ *   height of a post's headline (5% of the width: 16:9 8.9% of the height, 1:1 5%, 9:16 2.8%, 4:3 6.7%). Wide: 60 px
+ *   there, for a stacked or square logo (15% of the width).
+ * A logo too big for `max` at 100% comes out smaller (none of the 18 samples now), one too small for `min` bigger; Size
+ * moves it from there and stops at either line.
  */
-export const SAFE_AREA: Record<Ratio, { w: number; h: number }> = {
-  '16:9': { w: 0.66, h: 0.28 },
-  '1:1': { w: 0.55, h: 0.16 },
-  '9:16': { w: 0.74, h: 0.16 },
-  '4:3': { w: 0.66, h: 0.21 },
+export const SAFE_AREA: Record<Ratio, { min: { w: number; h: number }; max: { w: number; h: number } }> = {
+  '16:9': { min: { w: 0.15, h: 0.089 }, max: { w: 0.74, h: 0.4 } },
+  '1:1': { min: { w: 0.15, h: 0.05 }, max: { w: 0.55, h: 0.4 } },
+  '9:16': { min: { w: 0.15, h: 0.028 }, max: { w: 0.74, h: 0.2 } },
+  '4:3': { min: { w: 0.15, h: 0.067 }, max: { w: 0.66, h: 0.4 } },
 }
 
 /** The Size field's step: 10% (the design polish, N2), so 50% to 130% is nine stops, 100% one of them. */

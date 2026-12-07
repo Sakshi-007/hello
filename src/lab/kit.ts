@@ -114,10 +114,12 @@ export interface Direction {
 }
 
 /**
- * Where a film keeps its frame round the logo, on the screen (T8): the tool shows it, as a grid, while the logo's
- * Size is held. `notch` is a corner taken out of its top right (tldraw's style panel): right of x, above y.
+ * Where a film keeps its logo, on the screen (N18; T8 had it as the frame's room): the tool shows it as soon as Logo
+ * opens. The box is the most the logo may take; `least`, inside it, is the least it must fill one way (lib/logo-size.ts
+ * SAFE_AREA). `notch` is a corner taken out of its top right (tldraw's style panel): right of x, above y.
  */
 export interface SafeArea extends Box {
+  least?: Box
   notch?: { x: number; y: number }
 }
 

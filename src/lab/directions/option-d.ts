@@ -289,7 +289,7 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const peel = peelOf(env)
   const over = t('overlap') / 100
   const lift = t('logoUp') / 100
-  const lay = (e: Env, s: number, below?: number) => layout(ctx, W, H, e, { dock: 1, topBar: BROWSER.h + 46, long: 1, welcome: peelWelcome(s, peel.material), below, panel: true })
+  const lay = (e: Env, s: number, below?: number) => layout(ctx, W, H, e, { dock: 1, topBar: BROWSER.h + 46, long: 0.75, ink: true, welcome: peelWelcome(s, peel.material), below, panel: true })
   // Full screen, the frame holds the sticker under the logo, as far over it as in the drop (9:16: the sticker
   // is taller than the frame's usual bottom padding, which pushed it up over long logos, 40% of BlackRock's).
   const fits = (e: Env, gh?: number): Layout => {
