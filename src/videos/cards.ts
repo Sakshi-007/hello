@@ -88,8 +88,9 @@ export const RAIL: Record<Tab, CardGroup[]> = {
     {
       id: 'made-on-the-way',
       header: GROUP_WORDS.madeOnTheWay,
-      // The Figma's still (228:1264): the top of Frame 5's "Digital · Shantell Sans", the sticker code's own. V4 makes
-      // the sheet itself; its top then becomes this picture.
+      // The sheet's own top (V4): drawn by the sticker code as the sheet opens, in Digital with the light at the top
+      // left, 560 × 316 (scene.ts layoutSheet + drawSheet, scaled to the card), saved as a still so the card needs no
+      // baking. Draw it again if the phrase or the stickers change.
       cards: [sheetCard('sticker-sheet', '/videos/cards/sticker-sheet.webp')],
     },
     {

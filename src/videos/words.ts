@@ -51,10 +51,29 @@ export const GROUP_WORDS = {
   whatsNext: 'What’s next',
 }
 
-/** The two sheets: the name on each card, and what the stage says until the sheet is built (V4, V5). */
+/** The two sheets: the name on each card, and what the stage says until the art direction is built (V5). */
 export const SHEET_WORDS = {
-  'sticker-sheet': { title: 'Sticker sheet', soon: '[The sticker sheet comes in V4]' },
+  'sticker-sheet': { title: 'Sticker sheet' },
   'art-direction': { title: 'Art direction', soon: '[The art direction comes in V5]' },
+}
+
+/**
+ * The sticker sheet (V4). One phrase, every sticker made for it, then the extras (Sakshi, 7 Dec: "just one phrase"),
+ * in Shantell Sans, with a switch at the top for the four materials the tool offers (her ask: "a long list would be a
+ * bad idea but also don't want to hide"). The names are the editor's Sticker style's (Figma, round 7b).
+ */
+export const STICKER_WORDS = {
+  phrase: 'Build on top',
+  /** The switch's name for screen readers. */
+  switch: 'Sticker material',
+  materials: {
+    digital: 'Digital',
+    paper: 'Paper',
+    brushed: 'Aluminium',
+    foil: 'Foil',
+  },
+  /** The sheet, for screen readers. */
+  sheet: (material: string) => `Sticker sheet: every sticker for “Build on top”, then the extras, in ${material}`,
 }
 
 /** The logo switcher (238:1167): the grey word on its button, and the menu's name for screen readers. */

@@ -12,14 +12,16 @@ import { LogoSwitcher } from './LogoSwitcher'
 import { preparedSample, warmInks } from './logos'
 import { Rail } from './Rail'
 import { Stage } from './Stage'
+import { sheetFor, type SheetMaterial } from './sheets'
+import { StickerSheet } from './StickerSheet'
 import { FILM_WORDS, SHEET_WORDS } from './words'
 import './videos.css'
 
 /**
  * The Videos page, at /videos: the link Sakshi sends tldraw ("Videos · the logo switcher", 238:1167). No top bar: the
  * grey stage on the left with the picked film, and the 320 rail docked on the right, as in the editor. Built in the
- * tasks of docs/videos-build-plan.md: V1, the frame and the film; V2, the logo switcher; V3, the rail's cards (Rail).
- * The two sheets come in V4 and V5; until then the stage says so.
+ * tasks of docs/videos-build-plan.md: V1, the frame and the film; V2, the logo switcher; V3, the rail's cards (Rail);
+ * V4, the sticker sheet (StickerSheet). The art direction comes in V5; until then the stage says so.
  *
  * It opens on Selected, with Recommended picked and the Google sample (Sakshi, 7 Dec: no choices in the address).
  * Every press of a control clicks (click-sound.ts): her call, 7 Dec, the sound is for this page, not the editor.
@@ -46,6 +48,8 @@ export function VideosPage() {
   // The sample picked in the logo switcher: it stays when the film or the tab changes.
   const [logoName, setLogoName] = useState(OPENING_LOGO)
   const [error, setError] = useState<string | null>(null)
+  // The sticker sheet's material: it stays when you go to a film and come back, as the logo does.
+  const [material, setMaterial] = useState<SheetMaterial>('digital')
 
   // The logo, prepared, and the films' fonts before the first frame: a canvas doesn't wait for a font, and stickers
   // are baked once, so a sticker drawn before its font came stays wrong. A new pick keeps the last logo on screen
@@ -64,9 +68,13 @@ export function VideosPage() {
     }
   }, [logoName])
 
-  // Once the first film is up, the menu's 18 logos are drawn in the page's quiet moments, ready when it opens.
+  // Once the first film is up, the menu's 18 logos are drawn in the page's quiet moments, ready when it opens, and the
+  // sticker sheet's stickers are baked, so it opens at once too (in its first material only: sheets.ts).
   const ready = shown !== null
   useEffect(() => (ready ? warmInks() : undefined), [ready])
+  useEffect(() => {
+    if (ready) void sheetFor('digital')
+  }, [ready])
 
   // One scene per film, made again only when the logo changes: the stage and the rail's cards share them, and a
   // card's still is drawn again only when its scene changes (FilmLoop).
@@ -93,12 +101,14 @@ export function VideosPage() {
             onSize={setSizeId}
             logoSwitcher={<LogoSwitcher value={logoName} onChange={setLogoName} />}
           />
+        ) : card.id === 'sticker-sheet' ? (
+          <StickerSheet material={material} onMaterial={setMaterial} />
         ) : (
           <div className="grid min-w-0 flex-1 place-items-center bg-stage">
             {error ? (
               <p className="text-muted-foreground">{error}</p>
             ) : (
-              card.kind === 'sheet' && <p className="text-muted-foreground">{SHEET_WORDS[card.id].soon}</p>
+              card.id === 'art-direction' && <p className="text-muted-foreground">{SHEET_WORDS[card.id].soon}</p>
             )}
           </div>
         )}

@@ -117,14 +117,18 @@ P Moore)
   9:16). Taken from her "this is good" on round 3; she didn't object when it was said.
 - The rail's cards play only under the pointer, as the Style cards do (her note on those, 7 Dec), not all the time.
 - The page opens on Selected, with Recommended picked and the Google logo.
+- The sticker sheet's material switch (V4) sits where the sheet's top was, 40 from the top at its left edge, and the
+  sheet 24 under it (96), as the ratio switch sits over the film; it opens on Digital and keeps the pick, as the logo.
 
 ## Questions for her, one at a time, as the tasks reach them
 
 1. ~~**Before V1:** should the page's choices go in its address (`/videos?film=snap&logo=replit`), so a link can open
    on a given film or sheet?~~ **Answered:** no, not needed; every link opens on Recommended (7 Dec).
-2. **Before V4:** what's on the sticker sheet? The Figma's stand-in is Frame 5's "Digital · Shantell Sans" (every
+2. ~~**Before V4:** what's on the sticker sheet? The Figma's stand-in is Frame 5's "Digital · Shantell Sans" (every
    sticker, a section per phrase). The sticker code can draw it live, with the light sweeping across as on `/stickers`,
-   or as a still. Which phrases and which materials (Digital, Paper, Aluminium, Foil)?
+   or as a still. Which phrases and which materials (Digital, Paper, Aluminium, Foil)?~~ **Answered (7 Dec):** one
+   phrase ("Build on top"), live with the light sweeping, Shantell Sans, and a switch at the top for the four
+   materials ("a long list would be a bad idea but also don't want to hide").
 3. **Before V5:** which art direction? The open-licence canvases (49:365, 88 photos, the stand-in), the Cosmos set
    (76:2, 88 photos, the editorial look), or both, one after the other?
 4. **Before V6:** narrow windows and phones aren't designed. Claude's suggestion: under about 900 px wide, the rail goes
