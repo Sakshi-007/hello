@@ -129,10 +129,13 @@ P Moore)
    or as a still. Which phrases and which materials (Digital, Paper, Aluminium, Foil)?~~ **Answered (7 Dec):** one
    phrase ("Build on top"), live with the light sweeping, Shantell Sans, and a switch at the top for the four
    materials ("a long list would be a bad idea but also don't want to hide").
-3. **Before V5:** which art direction? The open-licence canvases (49:365, 88 photos, the stand-in), the Cosmos set
-   (76:2, 88 photos, the editorial look), or both, one after the other?
-4. **Before V6:** narrow windows and phones aren't designed. Claude's suggestion: under about 900 px wide, the rail goes
-   under the stage, the same parts stacked, with nothing new drawn. Or leave it desktop-only?
+3. ~~**Before V5:** which art direction? The open-licence canvases (49:365, 88 photos, the stand-in), the Cosmos set
+   (76:2, 88 photos, the editorial look), or both, one after the other?~~ **Answered (7 Dec):** the Cosmos set
+   (76:2) only.
+4. ~~**Before V6:** narrow windows and phones aren't designed. Claude's suggestion: under about 900 px wide, the rail goes
+   under the stage, the same parts stacked, with nothing new drawn. Or leave it desktop-only?~~ **Answered (7 Dec):**
+   desktop-only. Under desktop size, a message saying it's an interactive tool built for desktop (her idea; its words
+   and the width it starts at are hers to settle in V6). A phone layout is a question for after the submission.
 5. **Any time before V6:** her words, all in `src/videos/words.ts`: the text under Recommended (Claude's draft from her
    Option D notes is there) and under Calm, why each of the three films wasn't chosen, and her vision for the art
    direction.
