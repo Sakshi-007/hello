@@ -395,6 +395,15 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
   another film). Opening a row or picking is an edit (2.0 s). Esc shuts the row, focus back on it; the group's Reset
   puts the style and this film's slots back (`picksReset`) and shuts it. **Next: step 3** (Preview: the dim, Pop +
   Press, reduced motion), then the frame-by-frame check against 353:1182.
+- **Step 3 built** (Mon 7 Dec, night): the stage (Preview.tsx) takes `openSticker` from the Editor. The dim: paused
+  on the stickers' slot with a row open, every other tile goes under black at 60% over 200 ms (CSS `ease`), out the
+  same way; another row opened while dimmed, the light moves across in 200 ms (Env `stickerDim` gained `prev` / `p`,
+  option-d.ts `dimOthers` lights each tile by its share). Pop + Press: the stage keeps the last picks, and a slot
+  whose pick changes (a shelf, Reset) gets `stickerSwaps` for `POP_MS` from the one it replaced; reduced motion from
+  the viewer's setting. Exports never set either. Checked frame by frame against 353:1182 (0, 60, 160, 310, 460 ms):
+  the lifted shadow is cast, as in the Figma's picture, by the sticker's whole box (58 / 40.5 of its cut,
+  `SHADOW_BOX`), not the cut alone, which looked flat beside it. The dim read off the stage every frame: in, across
+  and out each about 200 ms, no jump. **N9a done.**
 
 **N9b · Calm's extra sticker: its place, Size and Angle (M)** · 348:1168, 353:1206, 348:1279
 - Calm's one slot (6.75 s): None (the start) · SDK · Ink · Drawn and selected · Handles · Bound by an arrow (she

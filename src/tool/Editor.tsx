@@ -294,6 +294,7 @@ export function Editor() {
               if (held) holdSize(false)
             }}
             openGroup={openGroup}
+            openSticker={openSticker}
             onMark={(group) => {
               // As the panel opens it: the group opens, the film jumps to its slot and pauses.
               setOpenGroup(group)
