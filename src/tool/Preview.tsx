@@ -1,6 +1,6 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import { filmOf, filmSeconds } from '../lib/films'
-import { sizeForFrame, type Ratio } from '../lib/logo-size'
+import { SAFE_AREA_ON, sizeForFrame, type Ratio } from '../lib/logo-size'
 import { drawLogoGuides, renderFrame, type Scene } from '../lib/render'
 import { slotOf } from '../lib/slots'
 import { getFormat } from '../lib/types'
@@ -422,7 +422,7 @@ export function Preview({
         live.current.time = (live.current.time + dt) % live.current.seconds
       }
       // The safe area (N18): in with the handles, as soon as Logo opens on its slot; out on play or a scrub away.
-      const gridTo = onSlot(live.current) ? 1 : 0
+      const gridTo = SAFE_AREA_ON && onSlot(live.current) ? 1 : 0 // the grid is parked with the safe area (lib/logo-size.ts)
       const g = live.current.grid
       live.current.grid = gridTo > g ? Math.min(1, g + dt / GRID_FADE) : Math.max(0, g - dt / GRID_FADE)
       // The Cursors look: in while Cursors is open on its slot, out otherwise.
