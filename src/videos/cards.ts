@@ -88,9 +88,9 @@ export const RAIL: Record<Tab, CardGroup[]> = {
     {
       id: 'made-on-the-way',
       header: GROUP_WORDS.madeOnTheWay,
-      // The sheet's own top (V4): drawn by the sticker code as the sheet opens, in Digital with the light at the top
-      // left, 560 × 316 (scene.ts layoutSheet + drawSheet, scaled to the card), saved as a still so the card needs no
-      // baking. Draw it again if the phrase or the stickers change.
+      // The sheet's own top (V4): the page's sheet as it opens (Digital, the light held at the top left by reduced
+      // motion), its top 880 × 497 captured at 560 × 316 (DevTools screenshot, clip scale 0.318 at 2x, WebP 90), so
+      // the card needs no baking. Capture it again if the sheet changes.
       cards: [sheetCard('sticker-sheet', '/videos/cards/sticker-sheet.webp')],
     },
     {

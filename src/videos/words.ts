@@ -63,7 +63,13 @@ export const SHEET_WORDS = {
  * bad idea but also don't want to hide"). The names are the editor's Sticker style's (Figma, round 7b).
  */
 export const STICKER_WORDS = {
+  /** The words on the text stickers. */
   phrase: 'Build on top',
+  /** The sheet's two groups (her names, 7 Dec): the stickers with words, then the pictures (the extras). */
+  groups: {
+    text: 'Text stickers',
+    image: 'Image stickers',
+  },
   /** The switch's name for screen readers. */
   switch: 'Sticker material',
   materials: {
@@ -73,7 +79,7 @@ export const STICKER_WORDS = {
     foil: 'Foil',
   },
   /** The sheet, for screen readers. */
-  sheet: (material: string) => `Sticker sheet: every sticker for “Build on top”, then the extras, in ${material}`,
+  sheet: (material: string) => `Sticker sheet in ${material}: text stickers saying “Build on top”, then image stickers`,
 }
 
 /** The logo switcher (238:1167): the grey word on its button, and the menu's name for screen readers. */
