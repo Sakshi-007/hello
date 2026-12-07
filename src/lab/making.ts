@@ -2,7 +2,7 @@ import { clamp, cursor, lerp, STYLE_PANEL_H, STYLE_PANEL_W, toolCentre, TOOL, ui
 import { aim, at, drift, minJerk, press, type AimOptions, type Move, type P } from './hand'
 import { tldrawUse } from './brands'
 import { opticalShift } from '../lib/logo'
-import { ratioOf, SAFE_AREA } from '../lib/logo-size'
+import { ratioOf, SAFE_AREA, SAFE_AREA_ON } from '../lib/logo-size'
 import { frameShape, hintOutline, selectionBox } from './tl-shapes'
 import { OUT } from './directions/notes'
 import { becoming, HOLD, logoOne, SETTLE, ST, sticker, stickerSize, theirSelection } from './directions/split-pull'
@@ -225,7 +225,7 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
   // big one (tldraw's interface is outside it) and covers the small one, at least as wide and as tall (so it's never
   // too small to read). The editor shows both as soon as Logo opens. Other shapes (4:5, 1.91:1) have none: there the frame's room
   // is the only limit.
-  const share = ratioOf(W, H) ? SAFE_AREA[ratioOf(W, H)!] : null
+  const share = SAFE_AREA_ON && ratioOf(W, H) ? SAFE_AREA[ratioOf(W, H)!] : null // parked: SAFE_AREA_ON
   let area: Box | null = null
   let least: Box | null = null
   if (share) {
