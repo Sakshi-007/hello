@@ -1,0 +1,50 @@
+/**
+ * How the logo's Size moves to a stop (N2, the design polish's "Motion, all in one place"): the Size field's fill and
+ * edge, and the stage's logo, glide together. The field glides in CSS, the stage in its own frame loop; both read the
+ * curve and the lengths from here, so they land together.
+ */
+
+/** While the field is held (a press, a drag, a key held down): quick, so the fill keeps up with the pointer. */
+export const GLIDE_HELD_MS = 90
+/** A single key press, or Reset: long enough to see the logo grow or shrink. */
+export const GLIDE_MS = 220
+
+/** The curve, for CSS. */
+export const GLIDE_EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
+
+/** The same curve for the stage's frame loop: t (0 to 1, time) to how far along (0 to 1). */
+export const glideEase = cubicBezier(0.2, 0.8, 0.2, 1)
+
+/** Reduced motion: no glides, the size lands at once. */
+export function reducedMotion(): boolean {
+  return typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+/** CSS's cubic-bezier() as a function: x is found by Newton's method, falling back to halving. */
+function cubicBezier(x1: number, y1: number, x2: number, y2: number) {
+  const at = (a: number, b: number, t: number) => 3 * a * (1 - t) * (1 - t) * t + 3 * b * (1 - t) * t * t + t * t * t
+  const slope = (a: number, b: number, t: number) => 3 * a * (1 - t) * (1 - t) + 6 * (b - a) * (1 - t) * t + 3 * (1 - b) * t * t
+  return (x: number) => {
+    if (x <= 0) return 0
+    if (x >= 1) return 1
+    let t = x
+    for (let i = 0; i < 8; i++) {
+      const dx = at(x1, x2, t) - x
+      if (Math.abs(dx) < 1e-6) return at(y1, y2, t)
+      const d = slope(x1, x2, t)
+      if (Math.abs(d) < 1e-6) break
+      t = Math.min(1, Math.max(0, t - dx / d))
+    }
+    let lo = 0
+    let hi = 1
+    t = x
+    for (let i = 0; i < 30; i++) {
+      const v = at(x1, x2, t)
+      if (Math.abs(v - x) < 1e-6) break
+      if (v < x) lo = t
+      else hi = t
+      t = (lo + hi) / 2
+    }
+    return at(y1, y2, t)
+  }
+}

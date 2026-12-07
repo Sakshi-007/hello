@@ -17,6 +17,11 @@ export interface Scene {
   name: string
   /** The Size slider is held: a quick frame (Env.draft). Only the editor's preview and Style cards set it. */
   draft?: boolean
+  /**
+   * The logo's size mid-glide (N2): the stage draws its own ratio's logo at this size while it glides to the stop
+   * picked, with the Size field's fill. Only the stage sets it, and only for its own frame.
+   */
+  liveSize?: number
 }
 
 /** The tool's scene as the lab's films read it (the same shape the lab builds from its own controls). */
@@ -56,7 +61,7 @@ export function renderFrame(ctx: CanvasRenderingContext2D, W: number, H: number,
  * every export each draw their own ratio's. */
 function envAt(scene: Scene, W: number, H: number): Env {
   const film = filmOf(scene.settings.film)
-  return { ...envFor(scene, film.variant), logoSize: sizeForFrame(scene.settings.logoSizes, W, H) }
+  return { ...envFor(scene, film.variant), logoSize: scene.liveSize ?? sizeForFrame(scene.settings.logoSizes, W, H) }
 }
 
 /**

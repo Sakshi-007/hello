@@ -82,6 +82,12 @@
   --color-warning-foreground: var(--warning-foreground);
   --color-stage: var(--stage);
   --color-played: var(--played);
+  --color-field-label: var(--field-label);
+  --color-size-fill: var(--size-fill);
+  --color-size-fill-hover: var(--size-fill-hover);
+  --color-size-fill-held: var(--size-fill-held);
+  --color-size-stop: var(--size-stop);
+  --color-size-stop-start: var(--size-stop-start);
 
   /* Corners 4, everywhere (shadcn's steps all land on it); round things use rounded-full. */
   --radius-xs: var(--radius);
@@ -126,6 +132,12 @@
     --warning-foreground: #6b3f00;
     --stage: #d9d9d9; /* the editor's stage, round the film */
     --played: #e0e0e0; /* the player's track, as far as the film has played */
+    --field-label: #5c5c5c; /* a label inside a grey field: #737373 fails 4.5:1 on it (Size, 280:1742) */
+    --size-fill: #e3e3e3; /* the Size field's fill, as far as the size goes */
+    --size-fill-hover: #dddddd;
+    --size-fill-held: #d6d6d6;
+    --size-stop: #c4c4c4; /* the Size field's dots, one at each 10% */
+    --size-stop-start: #8f8f8f; /* the dot at 100%, where Size starts */
 
     font-weight: var(--font-weight-normal);
     font-size: var(--text-sm);
@@ -139,5 +151,19 @@
   :where(.tool) * {
     border-color: var(--border);
     outline-color: color-mix(in oklab, var(--ring) 50%, transparent);
+  }
+}
+
+/* The Size field's Reset comes in (N2): from 85% and clear, 160 ms on the glide's curve; it goes at once. With reduced
+   motion, a 120 ms fade. */
+@keyframes size-reset-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+@keyframes size-reset-fade {
+  from {
+    opacity: 0;
   }
 }

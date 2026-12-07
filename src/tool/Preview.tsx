@@ -1,10 +1,11 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import { filmOf, filmSeconds } from '../lib/films'
-import type { Ratio } from '../lib/logo-size'
+import { sizeForFrame, type Ratio } from '../lib/logo-size'
 import { drawLogoGuides, renderFrame, type Scene } from '../lib/render'
 import { slotOf } from '../lib/slots'
 import { getFormat } from '../lib/types'
 import { SegmentedControl } from './designme'
+import { glideEase, reducedMotion } from './glide'
 import { PILL_H, PILL_W, Player } from './Player'
 
 /**
@@ -70,6 +71,7 @@ export function Preview({
   handle,
   editing = null,
   sizing = false,
+  glideMs = 0,
   onPlay,
 }: {
   scene: Scene
@@ -89,6 +91,9 @@ export function Preview({
   /** The logo's Size slider is held (T8): the safe-area grid shows with the handles. It fades in and out over GRID_FADE;
    * play hides it (the editor lets go of it), and it fades out over the film as it plays on. */
   sizing?: boolean
+  /** How long the logo takes to glide to a new Size (N2): the length the Size field's fill glides in, so they land
+   * together. 0 lands at once. */
+  glideMs?: number
   /** Play was pressed (the button or Space): the editor hides every handle, and the film plays on from where it is. */
   onPlay?: () => void
 }) {
@@ -105,8 +110,9 @@ export function Preview({
   const [dragOver, setDragOver] = useState(false)
 
   // Latest values for the animation loop without restarting it.
-  const live = useRef({ scene, format, seconds, time: START_AT ?? 0, playing: START_AT === null, frozen, scrubbing: false, handlesAt: null as number | null, sizing, grid: 0 })
+  const live = useRef({ scene, format, seconds, time: START_AT ?? 0, playing: START_AT === null, frozen, scrubbing: false, handlesAt: null as number | null, sizing, grid: 0, glideMs })
   live.current.scene = scene
+  live.current.glideMs = glideMs
   live.current.handlesAt = editing === 'logo' ? (slotOf(scene.settings.film, 'logo')?.at ?? null) : null
   live.current.sizing = sizing
   live.current.format = format
@@ -166,10 +172,32 @@ export function Preview({
   const pillW = Math.min(PILL_W, Math.floor(box.w - insetX * 2))
   const top = Math.max(0, Math.floor((box.h - groupH) / 2))
 
-  const draw = () => {
+  // The logo's Size glides to the stop picked (N2), as the Size field's fill does: from wherever it is now, so a new
+  // stop mid-glide carries on from there, as a CSS transition would. Another ratio or film lands at once.
+  const glide = useRef<{ key: string; from: number; to: number; t0: number; ms: number } | null>(null)
+  const sizeNow = (now: number): number | undefined => {
+    const { scene, format } = live.current
+    const to = sizeForFrame(scene.settings.logoSizes, format.width, format.height)
+    const key = `${scene.settings.film} ${format.width}x${format.height}`
+    let g = glide.current
+    if (!g || g.key !== key) g = glide.current = { key, from: to, to, t0: now, ms: 0 }
+    else if (g.to !== to) {
+      const ms = reducedMotion() ? 0 : live.current.glideMs
+      g = glide.current = { key, from: at(g, now), to, t0: now, ms }
+    }
+    return now - g.t0 < g.ms ? at(g, now) : undefined
+  }
+  const at = (g: { from: number; to: number; t0: number; ms: number }, now: number) =>
+    g.ms > 0 ? g.from + (g.to - g.from) * glideEase(Math.min(1, (now - g.t0) / g.ms)) : g.to
+
+  const draw = (now = performance.now()) => {
     const canvas = canvasRef.current
     if (!canvas || !cssW || !cssH) return
-    const { scene, format, time, seconds, grid } = live.current
+    const { format, time, seconds, grid } = live.current
+    // Mid-glide, the logo between two stops: drawn quick (Env.draft), as while the field is held, so no frame waits on
+    // a bake; it bakes exactly once it lands.
+    const liveSize = sizeNow(now)
+    const scene = liveSize === undefined ? live.current.scene : { ...live.current.scene, liveSize, draft: true }
     // Drawn at display size, as the lab does (never bigger than the export): the films size
     // everything from the frame's short side, so this is the exported frame, smaller.
     const dpr = Math.min(2, window.devicePixelRatio || 1)
@@ -206,7 +234,7 @@ export function Preview({
       const gridTo = live.current.sizing && onSlot(live.current) ? 1 : 0
       const g = live.current.grid
       live.current.grid = gridTo > g ? Math.min(1, g + dt / GRID_FADE) : Math.max(0, g - dt / GRID_FADE)
-      draw()
+      draw(now)
       const tenth = Math.floor(live.current.time * 10)
       if (tenth !== lastReported) {
         lastReported = tenth

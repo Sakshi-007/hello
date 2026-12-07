@@ -30,7 +30,7 @@ list from where the build stands. One task per session, as before.
   `get_design_context` before building it.
 - **The interaction design:** her Notion ("Editor interaction prompt (latest)", "Plan, next steps and parked
   ideas"), read twice; every note not yet built is a task below.
-- **Done so far:** T1 to T10 (T3 is `d8ebf8b`, T7a, T9 + T10), then N1. The old tasks still open (T9b, T11, T12, T13,
+- **Done so far:** T1 to T10 (T3 is `d8ebf8b`, T7a, T9 + T10), then N1 and N2. The old tasks still open (T9b, T11, T12, T13,
   T14, T15) moved into this list; their notes further down stay as the record.
 - **Kept, though 280:1164's frames show otherwise:** the group is "Use case", its field "What they're building"
   (the frames still say "Tagline"); the second card stays "Calm".
@@ -97,6 +97,20 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
   quick frames (`717a0da`), the safe-area grid while held (T8), play wins mid-drag.
 - To feel it: https://claude.ai/artifact/3GGiucfK8jr5PFYwHaqVXH (B only, the second of four).
 - Done when: every state in 280:1742 matches side by side, and the stage's logo glides with the fill at 60 fps.
+- **Built** (Mon 7 Dec, night). Checked against 280:1742 and 280:1174 at 1440 × 900, 2×: the field 244 × 36, the dots
+  at 29.5 … 212.5 (100%'s #8f8f8f), the edge 2 × 16 at 151.5 for 100% and 182 for 110%, the fill 152.5 and 183, Reset
+  at 252, 24 under the file. Every state matches: rest, held (#d6d6d6), let go, keyboard focus (the ring round the
+  field), Reset hovered (#e8e8e8, ink icon, tooltip "Reset size"), 50%. Keys: → 110, Page Up/Down ±30, Home/End the
+  ends. The glide, measured frame by frame: Reset 130 → 100, a key, a drag: no frame over 17 ms while it moves, the
+  stage's logo and the fill land together (the stage starts about a frame ahead). A key's one exact bake (81 ms) still
+  lands after it stops, as before (`717a0da`).
+  Code: `SizeRow` in `Panel.tsx` on Radix's Root and Thumb (the thumb is invisible, where the edge is: it's what the
+  keyboard and a screen reader land on); `src/tool/glide.ts` (90 / 220 ms, the curve, for CSS and the stage);
+  `Scene.liveSize` lets the stage draw its own ratio's logo mid-glide, quick (Env.draft) until it lands; `sizeOf`
+  rounds a size saved in 1% steps to the nearest stop. Colours as tokens in `tool.css` (`field-label`, `size-fill…`,
+  `size-stop…`). Calls of ours, to look at: at 50% the edge fades out (the Figma draws none there); Shift with an arrow
+  moves three stops, as Page Up/Down; a key pressed once glides 220 ms, a key held down 90 ms (how we read "after a key
+  let go"); with reduced motion the size lands at once and Reset fades in over 120 ms.
 
 **N3 · Cursors: the names, and the films reading them (M)** · 188:1303, 188:1953, 280:1258
 - Three names, each a coloured chip and a field ("First names read best."), as the final final handoff draws them.

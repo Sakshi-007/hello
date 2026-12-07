@@ -3,21 +3,23 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Slider } from '@/components/ui/slider'
 import { ToggleCardBadge, ToggleCardName } from '@/components/ui/toggle'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { Slider as SliderPrimitive } from 'radix-ui'
 import { LIGHT } from '../lab/directions/peel'
 import { fitLogo } from '../lab/kit'
 import { logoOne } from '../lab/directions/split-pull'
 import { FILMS, filmOf } from '../lib/films'
 import { ACCEPTED_TYPES, opticalShift, type PreparedLogo } from '../lib/logo'
-import { LOGO_SIZE_STEP, sizeRange, type Ratio } from '../lib/logo-size'
+import { LOGO_SIZE, LOGO_SIZE_STEP, sizeRange, type Ratio } from '../lib/logo-size'
 import type { Scene } from '../lib/render'
 import { FRAME_NAME_MAX, STICKER_STYLES, STICKER_TEXT, STICKER_TEXT_MAX, stickerStyleOf, type StickerStyle } from '../lib/sticker-style'
 import { drawSticker } from '../stickers/bake'
 import type { Material } from '../stickers/designs'
 import { bakeFor, type Sticker } from '../stickers/scene'
+import { Tip } from './designme'
 import { FilmLoop } from './FilmLoop'
+import { GLIDE_EASE, GLIDE_HELD_MS, GLIDE_MS } from './glide'
 import { MiddleCut } from './MiddleCut'
 import { Alert as AlertIcon, ChevronUp, Download, Reset, Star, Upload } from './icons'
 
@@ -302,6 +304,7 @@ export function Panel({
   onLogoSize,
   onLogoSizeHeld,
   logoSizeHeld,
+  logoSizeGlide,
   logoChanged,
   onLogoReset,
   frameName,
@@ -325,11 +328,14 @@ export function Panel({
   sizeRatio: Ratio
   /** That ratio's size, a share of the film's own (1 = 100%). */
   logoSize: number
-  onLogoSize: (size: number) => void
+  /** A new size, and how long it glides there (ms): quick while held, longer for a key pressed once (N2). */
+  onLogoSize: (size: number, glideMs: number) => void
   /** The Size slider is held (dragged, or an arrow key held down) or let go: the films draw quick frames meanwhile. */
   onLogoSizeHeld: (held: boolean) => void
   /** It's held now: its knob wears the halo. False as soon as it's let go, or when play is pressed mid-drag. */
   logoSizeHeld: boolean
+  /** How long the latest size change glides (ms), so the field's fill lands with the stage's logo. */
+  logoSizeGlide: number
   /** The shown ratio's Size differs from where it starts: Reset sets back only that one. */
   logoChanged: boolean
   onLogoReset: () => void
@@ -356,7 +362,8 @@ export function Panel({
       <div className="min-h-0 flex-1 overflow-y-auto">
         <StyleGroup scene={scene} onFilm={onFilm} />
         <Accordion type="single" collapsible onValueChange={(v) => onEdit(v || null)}>
-          <Group onEdit={onEdit} id="logo" name="Logo" value={logoName ?? undefined} changed={logoChanged} onReset={onLogoReset}>
+          {/* No Reset on the header (N2): Size has its own, beside it. The logo itself has nothing to set back. */}
+          <Group onEdit={onEdit} id="logo" name="Logo" value={logoName ?? undefined}>
             <input
               ref={fileInput}
               type="file"
@@ -398,7 +405,17 @@ export function Panel({
               )}
               {logoError && <p className="text-xs text-destructive">{logoError}</p>}
             </div>
-            <SizeRow ratio={sizeRatio} size={logoSize} onSize={onLogoSize} onHeld={onLogoSizeHeld} held={logoSizeHeld} disabled={!logo} />
+            <SizeRow
+              ratio={sizeRatio}
+              size={logoSize}
+              onSize={onLogoSize}
+              onHeld={onLogoSizeHeld}
+              held={logoSizeHeld}
+              glideMs={logoSizeGlide}
+              changed={logoChanged}
+              onReset={onLogoReset}
+              disabled={!logo}
+            />
           </Group>
           <Group
             onEdit={onEdit}
@@ -455,14 +472,22 @@ export function Panel({
 }
 
 /**
- * Size (188:1100): the label, 12 apart from the slider, which fills the rest of the row. The label says which ratio
- * it changes ("Size · 16:9", her interaction notes), since each ratio keeps its own; the Figma's says "Size", so the
- * slider is a little shorter than its 236. No number, as the Figma has none: a screen reader hears the percentage.
+ * Size as a field (N2, the design polish's handoff 3; every state in 280:1742): one grey field 244 × 36, "Size · 16:9"
+ * on the left, the % on the right, and the size as a fill from the left with an ink edge at its end. Stops 50% to 130%
+ * in 10s, a dot at each inner one (100%'s darker). A press or a drag anywhere on it lands on the nearest stop; arrows
+ * move one, Page Up/Down (and Shift with an arrow) three, Home/End the ends. Reset sits beside it in a 36 square slot
+ * that stays while it's hidden, so the field never moves under the pointer.
+ *
+ * Radix's slider does the work (the pointer, the keys, the stops, what a screen reader hears, on its thumb); the thumb
+ * is the edge's invisible twin, so the fill and the edge can glide (GLIDE_EASE) with the stage's logo: 90 ms while
+ * held, 220 ms for a key pressed once or Reset. The ring of the keyboard's focus goes round the whole field.
  *
  * `onHeld` says when it's held: from the press to the release (Radix holds the pointer, so the release always comes
  * here), or while a key that moves it is down. The editor draws quick frames meanwhile (Env.draft).
  */
 const MOVE_KEYS = /^(Arrow(Left|Right|Up|Down)|Page(Up|Down)|Home|End)$/
+/** Page Up/Down, and Shift with an arrow, move this many stops (Radix's own jump, 10, would cross the whole field). */
+const BIG_MOVE = 3
 
 function SizeRow({
   ratio,
@@ -470,37 +495,115 @@ function SizeRow({
   onSize,
   onHeld,
   held,
+  glideMs,
+  changed,
+  onReset,
   disabled,
 }: {
   ratio: Ratio
   size: number
-  onSize: (size: number) => void
+  onSize: (size: number, glideMs: number) => void
   onHeld: (held: boolean) => void
   held: boolean
+  glideMs: number
+  changed: boolean
+  onReset: () => void
   disabled: boolean
 }) {
   const { min, max } = sizeRange(ratio)
+  const stops = Math.round((max - min) / LOGO_SIZE_STEP)
+  const start = Math.round((LOGO_SIZE[ratio].start - min) / LOGO_SIZE_STEP)
+  const f = (size - min) / (max - min)
+  const thumb = useRef<HTMLSpanElement>(null)
+  // How the next change was made: a pointer and a held key glide quick, a key pressed once takes its time.
+  const quick = useRef(true)
+  const put = (v: number) => {
+    const next = Math.round(Math.min(max, Math.max(min, v)) * 100) / 100
+    if (next !== size) onSize(next, quick.current ? GLIDE_HELD_MS : GLIDE_MS)
+  }
+  const glide = `transform ${glideMs}ms ${GLIDE_EASE}`
   return (
-    <div className="flex h-9 items-center gap-3">
-      <span className="shrink-0 text-xs text-muted-foreground">Size · {ratio}</span>
-      <Slider
+    <div className="flex h-9 items-center gap-2">
+      <SliderPrimitive.Root
         min={min}
         max={max}
         step={LOGO_SIZE_STEP}
         value={[size]}
-        onValueChange={([v]) => onSize(v)}
-        onPointerDown={(e) => e.button === 0 && onHeld(true)}
+        onValueChange={([v]) => put(v)}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return
+          quick.current = true
+          onHeld(true)
+        }}
         onPointerUp={() => onHeld(false)}
         onLostPointerCapture={() => onHeld(false)}
-        onKeyDown={(e) => MOVE_KEYS.test(e.key) && onHeld(true)}
+        onKeyDown={(e) => {
+          if (!MOVE_KEYS.test(e.key)) return
+          quick.current = e.repeat
+          onHeld(true)
+          const big = /^Page/.test(e.key) || (e.shiftKey && /^Arrow/.test(e.key))
+          if (big) {
+            e.preventDefault()
+            put(size + (/Up|Right/.test(e.key) ? 1 : -1) * BIG_MOVE * LOGO_SIZE_STEP)
+          }
+        }}
         onKeyUp={() => onHeld(false)}
         onBlur={() => onHeld(false)}
-        held={held}
         disabled={disabled}
-        aria-label={`Logo size, ${ratio}`}
-        aria-valuetext={`${Math.round(size * 100)}%`}
-        className="min-w-0 flex-1"
-      />
+        data-held={held ? '' : undefined}
+        className="group/size relative h-9 w-61 shrink-0 cursor-ew-resize touch-none overflow-hidden rounded bg-field select-none has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 data-disabled:cursor-default data-disabled:opacity-50"
+      >
+        {/* The fill, as far as the size goes. Its colour changes at once: rest, hover, held. */}
+        <span
+          aria-hidden
+          className="absolute inset-0 origin-left bg-size-fill group-hover/size:bg-size-fill-hover group-data-held/size:bg-size-fill-held group-data-disabled/size:bg-size-fill"
+          style={{ transform: `scaleX(${f})`, transition: glide }}
+        />
+        {Array.from({ length: stops - 1 }, (_, i) => i + 1).map((k) => (
+          <span
+            key={k}
+            aria-hidden
+            className={`absolute bottom-1 h-1 w-0.5 rounded-[1px] ${k === start ? 'bg-size-stop-start' : 'bg-size-stop'}`}
+            style={{ left: `calc(${(k / stops) * 100}% - 1px)` }}
+          />
+        ))}
+        {/* The edge, 2 × 16 ink, centred on the fill's end. At 50% there's no fill, and no edge (280:1742). */}
+        <span aria-hidden className="absolute inset-0" style={{ transform: `translateX(${f * 100}%)`, transition: glide }}>
+          <span
+            className="absolute top-2.5 -left-px h-4 w-0.5 rounded-[1px] bg-foreground transition-opacity duration-150"
+            style={{ opacity: f > 0 ? 1 : 0 }}
+          />
+        </span>
+        <span aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-between px-3">
+          <span className="text-xs text-field-label">Size · {ratio}</span>
+          <span className="text-sm text-foreground tabular-nums">{Math.round(size * 100)}%</span>
+        </span>
+        {/* The part a screen reader and the keyboard land on: invisible, where the edge is. */}
+        <SliderPrimitive.Thumb
+          ref={thumb}
+          aria-label={`Logo size, ${ratio}`}
+          aria-valuetext={`${Math.round(size * 100)}%`}
+          className="block h-4 w-0.5 opacity-0 outline-none"
+        />
+      </SliderPrimitive.Root>
+      <div className="size-9 shrink-0">
+        {changed && (
+          <Tip label="Reset size">
+            <button
+              type="button"
+              aria-label={`Reset size, ${ratio}`}
+              onClick={() => {
+                onReset()
+                // Reset goes away: the field takes the focus.
+                thumb.current?.focus()
+              }}
+              className="grid size-9 animate-[size-reset-in_160ms_cubic-bezier(0.2,0.8,0.2,1)] place-items-center rounded bg-field text-quiet transition-colors outline-none hover:bg-field-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:animate-[size-reset-fade_120ms_ease-out]"
+            >
+              <Reset />
+            </button>
+          </Tip>
+        )}
+      </div>
     </div>
   )
 }
