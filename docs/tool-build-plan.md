@@ -1,0 +1,155 @@
+# The tool's editor: build plan
+
+Written Mon 7 Dec 2026, from the Figma section **"Final final handoff"**
+(188:998). It is a big
+build, so it is cut into small tasks. **One task per session:** build it, show it at a localhost link,
+take her notes, commit, then clear.
+
+## What we're building
+
+The editor: a top bar, the grey stage with the film playing, and a 320 px panel docked on the right. The
+panel has Style, then Logo, Tagline, Stickers and Cursors (one open at a time), and Export pinned at the
+bottom. Every state in the section is a target: the editor (row 1), each group open (row 2) and 13
+states inside the groups (row 3).
+
+**Not in this plan, because they aren't designed yet:** Home (hover to play, quick download), the
+logo-first dialog (a new video starts with its logo), export progress and done, and the Behind the
+scenes page. They come after the editor, once the "tool" session has drawn them.
+
+## Where each part comes from
+
+Her decision (6 Dec): **shadcn is the base, with designme's components on top.** designme's components
+take our colours and corners through its **theme bridge** (`theme-bridge.css` maps shadcn's
+`--background`, `--primary`, `--border`, `--radius`… onto its `--dm-` tokens). Where designme has no
+such part, we use a shadcn component styled to match. The player stays ours.
+
+**The theme's values come from the Figma** ("The system, for building it", node 188:2229), not from
+designme's Studio light. Her notes on T6 replaced Studio's look: 4 px corners, no strokes, SF Pro
+Rounded. Question 1 below asks her to confirm this.
+
+| Part in the Figma | Component | From |
+|---|---|---|
+| Groups that open one at a time, value shown when shut | Accordion (`type="single"`, collapsible) | shadcn |
+| Size switch 16:9 · 1:1 · 9:16 · 4:3 | SegmentedControl | designme (its shadcn registry), through the bridge |
+| "Pause · Space" on hover | Tooltip | designme (registry), through the bridge |
+| Export, Replace, Reset, back | Button (ink, quiet, icon) | shadcn (designme's buttons aren't in its registry) |
+| Logo Size | Slider | shadcn (designme's slider isn't in its registry) |
+| Tagline, sticker text, names | Input, filled, with our counter | shadcn |
+| Style cards, sticker style tiles | ToggleGroup (single), our card and tile inside | shadcn |
+| Extra sticker picker, cursor colours (open in place) | Collapsible + ToggleGroup grid | shadcn |
+| Export sizes | Checkbox | shadcn |
+| "We removed the background…" | Alert, amber | shadcn |
+| Export sheet inside the panel | ours (shadcn's Sheet covers the whole window) | ours |
+| Player pill (pause, time, track) | ours | ours |
+| Icons (chevron, upload, reset, download, star) | designme's icons, as in the Figma | designme `icons.tsx` |
+| Sticker pictures in the picker and tiles | `src/stickers` (peel's renderer) | ours |
+
+- designme is MIT: its copyright notice goes with any of its code we add.
+- Font: `ui-rounded` shows SF Pro Rounded in Safari on Apple devices. Apple's licence doesn't allow
+  shipping it as a web font, so other browsers fall back to another font (question 2).
+- Tailwind v4 (which shadcn needs) has a CSS reset. It must not change the lab, the stickers page or the
+  films. It goes in scoped and gets checked before and after with screenshots.
+
+## The tasks
+
+Each task lists its Figma nodes (read each one with `get_design_context` before building it), what's
+built, and when it's done. Size: S = under an hour, M = a session, L = a long session.
+
+### Phase 0: foundations
+
+**T1 · Tailwind, shadcn and the theme, scoped (M)**
+- Add Tailwind v4 and shadcn (`components.json`, the `@/` alias, `cn`). Write the theme from 188:2229:
+  ink #0a0a0a, muted #737373, quiet #404040, fields #f2f2f2, focused #e6e6e6, line #ebebeb, warning
+  #fdf1dc / #c96a00 / #6b3f00, radius 4, the `ui-rounded` font stack, 4 px spacing steps.
+- Keep the reset away from `/lab`, `/stickers` and the films (scoped under the tool's root).
+- Done when: screenshots of `/lab`, `/stickers` and Home are the same before and after.
+
+**T2 · designme parts and a kit page (S–M)**
+- Add designme's `core`, `theme-bridge`, `segmented-control` and `tooltip` from its shadcn registry, its
+  icons and its MIT notice. Add the shadcn parts from the table.
+- A dev-only `/kit` page shows every part in its states (rest, hover, focus, on, off), set beside the
+  Figma's.
+- Done when: every part on `/kit` matches the Figma's values (corners, fills, type sizes).
+
+### Phase 1: the editor's frame
+
+**T3 · Layout: top bar, stage, panel (M)** · nodes 188:2110 (top bar 188:2111, stage 188:2117, panel
+188:2143)
+- Top bar 56 (back, the video's name). Grey stage with the film playing (today's `Stage` renderer), its
+  soft shadow, and the size switch above it. Panel 320, docked full height, scrolling, with the Export
+  row pinned. Today's editor sidebar goes (it stays in git history).
+- Done when: at 1440 × 900 it lines up with 188:2110 side by side.
+
+**T4 · The player pill (S–M)** · 188:2110
+- Pause/play, "2.2 / 9.0 s", a grey track that fills as the film plays (drag it to scrub), the tooltip
+  "Pause · Space", and the Space key (not while typing in a field). No loop, no zoom (her comment).
+
+**T5 · Groups: open, shut, Reset, cut in the middle (M)** · 188:999 (all shut), 188:2047 (long names)
+- One group open at a time. When a group is shut, its row shows the value at the 160 px column.
+  Reset shows only when a group differs from its default.
+- One helper cuts long values in the middle, measured in the real font ("deutsche-t…o-mono.svg").
+
+**T6 · Style: the two cards (M)** · 188:999, panel 188:2143
+- The grey track holding two cards (138 wide, 138 × 78 thumbnail, 32 px name row), plus Recommended's
+  badge. Each thumbnail loops its film, drawn small by the renderer and cropped 1.6× on the logo and
+  cursors. Picking a card switches the film.
+
+### Phase 2: the groups
+
+**T7 · Logo: file, Replace, Size (M)** · 188:1062
+- The file field (thumb, name), Replace (upload), Size (slider). **Both films need to start reading the
+  size** (no film reads `logoScale` today), in the lab's code, so the lab and the tool stay one renderer.
+
+**T8 · Logo: dragging Size, PNG warning (M)** · 188:1467
+- While Size is dragged, the knob grows a halo and the safe-area grid shows on the canvas.
+- A PNG on a solid box gets its background removed (not built yet: `prepareLogo` only detects it),
+  with the amber warning under the field.
+
+**T9 · Tagline (S)** · 188:1143, 188:1559
+- "What they're building", a live counter that stops input at 28, and the focus state (darker fill, a
+  caret). It already reaches the films (`env.frame`).
+
+**T10 · Stickers: style and text (M)** · 188:1211, 188:1860
+- Sticker style (Digital, Paper, Aluminium, Foil) and sticker text (16 max), reaching Option D and
+  Selection (Option D's "Build on top" is fixed text today).
+- Aluminium and Foil are only on the `stickers` branch so far (30b18f2). Main needs them first, which
+  means a merge, and that's her call (question 4).
+
+**T11 · Stickers: the extra sticker (M–L)** · 188:1632, 188:1757
+- The picker opens in place: the None tile (a crossed square), then the 12 stickers. When one is picked,
+  the row shows the sticker, its name and × to remove it.
+- The films have to draw the extra sticker somewhere: where it goes in each film is a design question
+  (question 5).
+
+**T12 · Cursors: names and colours (M)** · 188:1303, 188:1953
+- Three names (each a coloured square and a field; "First names read best."). The palette opens under
+  the name being changed: seven colours, 36 px squares, a white tick.
+- The films take the typed names and colours instead of the seeded ones (`crew()` in `split.ts`). The
+  lab takes the seven colours too, and Option D and Selection get re-checked.
+
+**T13 · Export (M)** · 188:1378
+- The pinned Export row opens a sheet from the bottom of the panel. The groups fade under white at 72%.
+  The sheet has four sizes (16:9 Website, 1:1 Feed, 9:16 Stories, 4:3 Slides; today's list has seven)
+  and "Export 3 videos", wired to today's `export.ts`.
+- Progress and done aren't designed: today's dialog stands in until they are.
+
+### Phase 3: finish
+
+**T14 · Checks (M)**
+- Keyboard and focus, screen-reader names, reduced motion (better-accessibility).
+- Worst-case data: long names, empty fields, every sticker combination (break-ui).
+- `/lab` and `/stickers` unchanged, `npm run build` passes.
+- Motion that the Figma doesn't show (the accordion opening, the sheet, the palette) is built as two or
+  three options for her to pick, not decided by Claude.
+
+## Questions for her, one at a time, as the tasks reach them
+
+1. **Before T1:** the theme takes the Figma's values (4 px, fills, SF Pro Rounded), and designme's parts
+   wear them through the bridge, not Studio light's round look. Right?
+2. **Before T1:** on Windows and Android, which font stands in for SF Pro Rounded?
+3. **Before T6:** the second card says "Calm", but the film behind it is Selection. Which name?
+4. **Before T7:** the Size slider's smallest and largest (still open in the Figma).
+5. **Before T9:** the group is "Tagline" in some panels and "Frame name" in others. Which one?
+6. **Before T10:** may `stickers` (Aluminium and Foil) be merged into main?
+7. **Before T11:** where does an extra sticker appear in each film? And should the picker hide stickers
+   the film already uses? (Still open in the Figma.)
