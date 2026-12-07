@@ -37,13 +37,13 @@ import { Alert as AlertIcon, ChevronUp, Download, Reset, Star, Upload } from './
  */
 
 /**
- * The two Style cards, in the Figma's order: Recommended (Option D) and Calm (Selection, renamed later). Each rests
- * on the moment her still in the Figma shows: Option D's grid with the welcome on their logo (3.8 s of 9), Selection's
- * frame as the welcome lands (5.8 s of 8).
+ * The two Style cards, in the Figma's order: Recommended (Option D) and Lite (Selection; "Calm" until N15, renamed to
+ * match the Videos page). Each rests on the moment her still in the Figma shows: Option D's grid with the welcome on
+ * their logo (3.8 s of 9), Selection's frame as the welcome lands (5.8 s of 8).
  */
 const STYLES = [
   { film: FILMS[0].id, name: 'Recommended', from: 0.42, badge: true },
-  { film: FILMS[1].id, name: 'Calm', from: 0.73, badge: false },
+  { film: FILMS[1].id, name: 'Lite', from: 0.73, badge: false },
 ]
 
 /**
@@ -980,7 +980,7 @@ export function Panel({
             <Field label="Sticker style">
               <StickerStyles value={stickerStyle} onChange={onStickerStyle} />
             </Field>
-            {/* Only Recommended has the "Build on top" sticker; Calm has no words to change (Claude's call). */}
+            {/* Only Recommended has the "Build on top" sticker; Lite has no words to change (Claude's call). */}
             {filmOf(scene.settings.film).stickerText && (
               <TextField
                 label="Sticker text"
