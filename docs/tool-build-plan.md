@@ -36,8 +36,9 @@ list from where the build stands. One task per session, as before.
   (the frames still say "Tagline"); the second card stays "Calm".
 - **Motion goes in with each task** (the handoff's "Motion, all in one place"), reduced motion with it. No
   haptics: the tool is made for desktop.
-- **The order:** the handoff's changes to groups already built come first, while they're small; then her
-  must-work list (cursors, export, Home and New video); then her polish and the rest.
+- **The order:** the handoff's changes to groups already built come first, while they're small; then the rest
+  of the editor (cursors, export, the Use case zoom, pausing, errors, the extra sticker). Home and New video come
+  last, once the editor is done (her call, Mon 7 Dec, night).
 
 | # | Task | Size | Was |
 |---|---|---|---|
@@ -46,14 +47,16 @@ list from where the build stands. One task per session, as before.
 | N3 | Cursors: the names, and the films reading them | M | T12, first half |
 | N4 | Cursors: the seven tint tiles and the Flood | M | T12, handoff 4, 5 |
 | N5 | Export at one or several ratios | M | T13 |
-| N6 | Home and New video | M–L | T15 |
-| N7 | Use case: zoom in on the frame's name | M | T9b |
-| N8 | A click on an editable thing in the film pauses it | S–M | Notion, T14's list |
-| N9 | The first run, and the error states | M | Notion, T14 |
-| N10 | Videos page: rail A | S | handoff 6 |
-| N11 | The extra sticker | M–L | T11 |
-| N12 | Checks | M | T14 |
-| N13 | If there's time: timeline markers, Undo | S–M | T14's cut-first list |
+| N6 | Use case: zoom in on the frame's name | M | T9b |
+| N7 | A click on an editable thing in the film pauses it | S–M | Notion, T14's list |
+| N8 | The error states | S–M | Notion, T14 |
+| N9 | The extra sticker | M–L | T11 |
+| N10 | Home and New video, and the first run | M–L | T15, Notion |
+| N11 | Checks | M | T14 |
+| N12 | If there's time: timeline markers, Undo | S–M | T14's cut-first list |
+
+Not on this list: handoff 6, the Videos page's rail A (280:1441). It's the Videos page's side panel, which the
+Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it the prompt.
 
 **N1 · Style cards' name bar, and the Logo's file as a tile (M)** · 280:1374, 280:1174, 280:1508
 - Style (handoff 1): no grey track. Cards 140 × 111, 8 apart, filling the 288 row, corners 4, clipped; the film
@@ -67,7 +70,7 @@ list from where the build stands. One task per session, as before.
   are one button, "Replace logo", one tab stop; a click anywhere opens the file picker. Hover anywhere: the tile
   #e8e8e8, Replace and its icon ink, in 150 ms. Focus: a 2 px #a3a3a3 ring, 2 out. The amber note and the error
   line stay under it.
-- No empty tile to design (her answer): a new video asks for its logo first (N6).
+- No empty tile to design (her answer): a new video asks for its logo first (N10).
 - Done when: side by side with 280:1374 and 280:1508 at 1440 × 900.
 
 **N2 · Size as a field, Reset beside it, 10% stops (M)** · 280:1174, 280:1742
@@ -109,41 +112,36 @@ list from where the build stands. One task per session, as before.
 - As T13 below: the sheet from the bottom of the panel, four sizes, "Export 3 videos", each ratio at its own logo
   size. Progress and done aren't drawn: today's dialog stands in.
 
-**N6 · Home and New video (M–L)** · 202:1164 to 238:1164
-- On her must-work list. Home: her videos and a New video card. A new video opens a sheet by itself (her words,
-  7 Dec): a name, then the logo, by upload, **paste** or a sample. Nothing takes a pasted logo today; Home and the
-  dialog are still the original repo's (`Dashboard.tsx`, `NewProjectDialog.tsx`).
-- Ask her first: does inkwell build it, on `main`? (Asked 7 Dec, no answer yet.)
-- Hover play on Home, Rename and Delete are on her cut-first list: in only if there's time.
-
-**N7 · Use case: zoom in on the frame's name while it's edited (M)**
+**N6 · Use case: zoom in on the frame's name while it's edited (M)**
 - As T9b below: typing zooms the preview onto the frame's name with tldraw's own text-editing look (check how
   tldraw.com draws a frame's name while it's renamed); Enter or a click outside fades it and zooms back out. Smooth
   ("motion like butter"). Preview only.
 
-**N8 · A click on an editable thing in the film pauses it (S–M)**
+**N7 · A click on an editable thing in the film pauses it (S–M)**
 - Her Notion: clicking the logo, the frame's name or a sticker on the film pauses it (her note is about the
   editable things, not any click). Ask her when we get here whether it also opens that thing's group.
 
-**N9 · The first run, and the error states (M)**
-- Her checklist: what marketing sees before uploading anything, and a broken or unsupported file. Neither is
-  drawn: build from the panel's existing error line and amber Alert, and show her.
+**N8 · The error states (S–M)**
+- Her checklist: a broken or unsupported file. Not drawn: build from the panel's existing error line and amber
+  Alert, and show her. (The first run goes with Home, N10.)
 
-**N10 · Videos page: rail A (S)** · 280:1441
-- Handoff 6: the tabs an ink switch 288 × 44; cards 288 wide, no track, 16 apart, picture 288 × 162, name bar
-  44 (picked ink, white Medium 14 and the white star badge; not picked #f2f2f2, #737373 Regular 14). Behind the
-  scenes' group headers stay V3's.
-- Her answer: inkwell builds it. But `Rail.tsx` is only on `stickers`, which inkwell may not touch (the git
-  rules). Ask her first: wait until `stickers` is merged into `main`, or hand it to the stickers session.
+**N9 · The extra sticker (M–L)** · 188:1632, 188:1757
+- As T11 below: one place she picks. Waits for the design session's sticker picks (her Notion brief, "Rethinking
+  stickers", question 5: does it join the same picker or stay its own row).
 
-**N11 · The extra sticker (M–L)** · 188:1632, 188:1757
-- As T11 below: one place she picks. Waits for the design session's sticker picks.
+**N10 · Home and New video, and the first run (M–L)** · 202:1164 to 238:1164
+- Her call (Mon 7 Dec, night): inkwell builds them, at the end, once the editor is done.
+- Home: the dashboard, where they open their old videos and start a new one. New video: the sheet that pops up by
+  itself, a name, then the logo, by upload, **paste** or a sample. Nothing takes a pasted logo today; Home and the
+  dialog are still the original repo's (`Dashboard.tsx`, `NewProjectDialog.tsx`).
+- The first run (her checklist): what marketing sees before uploading anything.
+- Hover play on Home, Rename and Delete are on her cut-first list: in only if there's time.
 
-**N12 · Checks (M)**
+**N11 · Checks (M)**
 - As T14 below. The palette's motion is now drawn (the Flood); the accordion opening and the export sheet still
   aren't: two or three options each for her to pick.
 
-**N13 · If there's time: timeline markers, Undo (S–M)**
+**N12 · If there's time: timeline markers, Undo (S–M)**
 - Markers on the player's track that light up when a group is focused; Undo (ask her whether it's needed).
 
 **At the end, remind her:** play wins mid-resize (confirm it); grey for multi-colour logos (T8, still open);
@@ -538,7 +536,7 @@ for interaction notes the tasks had dropped. Four:
 
 Still open from before: grey for multi-colour logos (T8), Undo (ask), play mid-resize (confirm at the end).
 
-**T9b · Use case: zoom in on the frame's name while it's edited (M)** · her Notion, Polish: "Frame name edit" · *now N7*
+**T9b · Use case: zoom in on the frame's name while it's edited (M)** · her Notion, Polish: "Frame name edit" · *now N6*
 - Her words (Notion): "typing the frame name in the panel zooms the preview in on it and shows tldraw's own
   text-editing look (thin blue outline, caret). Letters appear live as they type. On Enter or click outside, the
   decoration fades and the view zooms back out, ready to play. Preview only, never in the export."
@@ -563,12 +561,12 @@ Still open from before: grey for multi-colour logos (T8), Undo (ask), play mid-r
 - Progress and done aren't designed: today's dialog stands in until they are.
 - A hovered Style card doesn't stop while exporting (the stage has `frozen`): safe, but it slows the export.
 
-**T15 · Home and New video (M–L)** · 202:1164 to 238:1164 · *now N6*
+**T15 · Home and New video (M–L)** · 202:1164 to 238:1164 · *now N10*
 - Corrected (7 Dec, evening): the Videos page in `Hello-stickers` is a different page (`/videos`). Home and New
   video (name, then the logo: upload, paste or a sample) aren't built anywhere yet; ask her which session builds
   them (see "Her Notion read again" above).
 
-**T11 · Stickers: the extra sticker (M–L)** · 188:1632, 188:1757 · *now N11*
+**T11 · Stickers: the extra sticker (M–L)** · 188:1632, 188:1757 · *now N9*
 - The picker opens in place: the None tile (a crossed square), then the 12 stickers. When one is picked, the row
   shows the sticker, its name and × to remove it. Zero or one, never more, on the canvas.
 - Her notes: its position, turn and entry time in one config object. One placement, picked by her (her cut list,
@@ -577,7 +575,7 @@ Still open from before: grey for multi-colour logos (T8), Undo (ask), play mid-r
 
 ### Phase 3: finish
 
-**T14 · Checks (M), then her cut-first list if there's time** · *now N12 and N13* (timeline markers that light up on focus, a click on
+**T14 · Checks (M), then her cut-first list if there's time** · *now N11 and N12* (timeline markers that light up on focus, a click on
 the film pauses it, hover play on Home, Rename and Delete, Undo: ask her whether it's needed)
 - Keyboard and focus, screen-reader names, reduced motion (better-accessibility).
 - Worst-case data: long names, empty fields, every sticker combination (break-ui).
