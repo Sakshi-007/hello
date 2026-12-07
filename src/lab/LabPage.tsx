@@ -116,9 +116,6 @@ export function LabPage() {
   const [phase, setPhase] = useState(initial.t ?? 0)
 
   const film = FILMS.find((f) => f.id === filmId) ?? FILMS[0]
-  // Recommended's bend (her polish note: one amount, to tune by eye): the lab's slider, starting at the film's own.
-  const bendTweak = film.direction.tweaks?.find((t) => t.id === 'bend')
-  const [bend, setBend] = useState<number | null>(null)
   const format = FORMATS.find((f) => f.id === formatId) ?? FORMATS[0]
   const logo = logos[logoName] ?? null
   const name = sampleCustomer(logoName) ?? 'Acme'
@@ -208,13 +205,6 @@ export function LabPage() {
               </button>
             ))}
           </div>
-          {bendTweak && (
-            <label>
-              Bend
-              <input type="range" min={bendTweak.min} max={bendTweak.max} step={bendTweak.step} value={bend ?? bendTweak.value} onChange={(e) => setBend(Number(e.target.value))} />
-              <span className="sec">{bend ?? bendTweak.value}</span>
-            </label>
-          )}
           <div className="lab-time">
             <button className="play" onClick={() => setPlaying((x) => !x)} aria-label={playing ? 'Pause' : 'Play'}>
               {playing ? '❚❚' : '▶'}
@@ -233,7 +223,7 @@ export function LabPage() {
           </div>
         </div>
 
-        {fontsReady && <Player dir={film.direction} env={{ ...env, variant: film.variant, tweaks: bendTweak && bend !== null ? { bend } : undefined }} format={format} playing={playing} phase={phase} onPhase={setPhase} />}
+        {fontsReady && <Player dir={film.direction} env={{ ...env, variant: film.variant }} format={format} playing={playing} phase={phase} onPhase={setPhase} />}
       </main>
     </div>
   )

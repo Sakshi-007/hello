@@ -144,9 +144,10 @@ const peelOf = (env: Env): Peel => ({
 const TWEAKS: Tweak[] = [
   { group: 'The drop (on their logo)', id: 'logoUp', label: 'Logo above the middle', min: 0, max: 20, step: 1, value: 6, unit: '%' },
   { group: 'The drop (on their logo)', id: 'overlap', label: 'Sticker over the logo', min: 0, max: 50, step: 1, value: 20, unit: '%' },
-  { group: 'Motion', id: 'bend', label: 'Bend', min: 0, max: 100, step: 1, value: 25, unit: '' },
+  { group: 'Motion', id: 'bend', label: 'Bend', min: 0, max: 100, step: 1, value: 0, unit: '' },
 ]
-/** The bend (her polish note: frames bow slightly while moving and straighten on settle; one amount to tune by eye):
+/** The bend (her polish note: frames bow slightly while moving and straighten on settle; one amount to tune by eye).
+ * Her pick (8 Dec), after tuning it in the lab: 0, no bend; the code stays, for bare frames' tw=bend:N. Above 0,
  * each edge of a moving tile bows against its own motion, as far as it moves in `bend` / 100 of BEND_LAG ms, and never
  * more than BEND_MOST of its length. So a tile sliding over bows back at its leading and trailing edges, a growing one
  * bows in, a shrinking one out, and a spring's overshoot flicks it the other way as it settles. On the grid's tiles
