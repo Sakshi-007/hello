@@ -23,7 +23,7 @@ import { cubicBezier, reducedMotion as reduced } from './glide'
  *   flag). It's one for the whole track and moves only when she commits: opening another group slides it from the
  *   last open mark to the new one, 200 ms on the tool's ease-out. With nothing open before, it fades in where it's
  *   wanted; closing fades it out where it was.
- * Each mark answers over a 16 px column.
+ * Each mark answers over a 19 px column (her call, up from 16; marks sit 22.5 px apart at the closest).
  *
  * The other three looks (O, Q, R) and the switch between them came out with her pick; they're in the history
  * (`fcc3499`).
@@ -46,7 +46,7 @@ const BLUE = '#3182ed'
 const TRACK_H = 40
 const PAD = 8
 /** Each mark answers over this column, whatever it's drawn as. */
-const COLUMN = 16
+const COLUMN = 19
 /** The tag's bottom sits 8 above the pill, so 16 above the track; the line runs up to there. */
 const TAG_GAP = PAD + 8
 /** The flag's line: the track and the gap above it. */
