@@ -538,6 +538,22 @@ first); then N9a on.
 - She said the grid itself "needs a little bit of work" first: ask her what, before building (one question at a time).
 - The grid today: `render.ts` `drawLogoGuides` / `safeGrid` (dashed edge, thirds, ink at low opacity, her round-6
   drawing, Figma `146:1554`); the stage fades it over `GRID_FADE` while Size is held on the logo's slot (Preview).
+- **What the grid needs (her answer, Mon 7 Dec, night):** the grid lines show as soon as Logo opens, plus a SAFE AREA
+  per ratio (1:1, 16:9, 4:3, and 9:16): inside it stays white, outside it a very light red tint. Claude recommends
+  each ratio's safe area from all the logos; she changes it if she doesn't like it. First, though (her order): all the
+  sample logos in the tool, so the safe area can be judged with every one of them.
+- **Step 1, the samples in the Logo group (built, Mon 7 Dec, night).** Three ways on a dev switch (stage bottom-left,
+  `?samples=a|b|c`, localStorage 'hello:samples'; `src/tool/Samples.tsx`), each the Videos page's ink tiles
+  (`videos/logos.ts` inkTile, imported, not changed), all 18:
+  - A · Strip (her idea): one row under the file, scrolling sideways (a mouse wheel too), 104 × 56 tiles on her New
+    video's grey track (206:1254), the picked one white and in the middle on opening.
+  - B · Grid: her New video track at the panel's width, three across, all 18 at once (pushes Size down a lot).
+  - C · Menu (Claude's recommendation): nothing new in the panel; the file's button (Replace, now with a chevron)
+    opens a menu under it: "Upload an SVG or PNG", then "Or try a sample" and the Videos page's logo menu (238:1376).
+    Why: in the editor the logo is the customer's; samples are for trying, so they sit where a logo is chosen (New
+    video, her 205:1234, and Replace), not beside it every time Logo opens.
+  - Picking one is the same as dropping its file in (`loadSampleLogo` → `onLogoFile`); it shows picked at once.
+  - Next: her pick; take out the other two and the switch; then step 2, the safe area.
 
 **N17 · Cursors on the film: bigger, with a dotted ring (S)** · her ask, Mon 7 Dec, late night
 - Why (her words, summarised): every slot already has something on the film that answers its group: the logo is
