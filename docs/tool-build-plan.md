@@ -452,9 +452,12 @@ checks, and each is run with the skills
   the stay: Logo 7.5, Use case 7.9, Cursors 8.3; Stickers stays 2.0. This also moves where opening those groups
   pauses, so check at each new moment that what the group changes is in view and at rest (Use case's name zoom from
   N6 at 7.9; all three cursors at 8.3, before the close at about 8.6).
-- **Open, to ask her when we get here:** Calm (8 s) has the same clash (Stickers and Cursors both 6.75 s) and the
-  drawing gives it no new moments; and what a press on a mark does to the scrub (today a press anywhere on the track
-  scrubs; on a mark's 16 px column, the click should open the group, a drag should still scrub).
+- **Her answers** (Mon 7 Dec, late night, asked before the build):
+  - **Lite's clash** (Stickers and Cursors both at 6.75 s): spread them, Stickers **6.5 s**, Cursors **7.0 s**, 32 px
+    apart on the track. Lite's stills (6.25 to 7.2 s): the welcome has landed by 6.25, everything is at rest until the
+    close starts at about 7.2, so both moments are at rest; check the extra sticker (N9b) is in and still by 6.5.
+  - **A press on a mark:** a click opens its group; a press that moves more than about 3 px becomes the usual scrub,
+    so the whole track still scrubs.
 - `src/tool/Player.tsx` (the pill: 530, the track 514, already the Figma's).
 
 **N13 · If there's time: Undo (S)**
