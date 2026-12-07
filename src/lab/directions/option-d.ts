@@ -143,7 +143,17 @@ const peelOf = (env: Env): Peel => ({
 const TWEAKS: Tweak[] = [
   { group: 'The drop (on their logo)', id: 'logoUp', label: 'Logo above the middle', min: 0, max: 20, step: 1, value: 6, unit: '%' },
   { group: 'The drop (on their logo)', id: 'overlap', label: 'Sticker over the logo', min: 0, max: 50, step: 1, value: 20, unit: '%' },
+  { group: 'Motion', id: 'bend', label: 'Bend', min: 0, max: 100, step: 1, value: 25, unit: '' },
 ]
+/** The bend (her polish note: frames bow slightly while moving and straighten on settle; one amount to tune by eye):
+ * each edge of a moving tile bows against its own motion, as far as it moves in `bend` / 100 of BEND_LAG ms, and never
+ * more than BEND_MOST of its length. So a tile sliding over bows back at its leading and trailing edges, a growing one
+ * bows in, a shrinking one out, and a spring's overshoot flicks it the other way as it settles. On the grid's tiles
+ * as they reflow; the zoom and the close stay straight (tldraw's interface sits on the window's edges). */
+const BEND_LAG = 40
+const BEND_MOST = 0.08
+/** How far back the motion is read, ms. */
+const BEND_DT = 8
 /** The logo and the sticker keep at least this much of the tile clear round them (each side: half of 1 - FIT). */
 const FIT = 0.8
 
@@ -670,9 +680,63 @@ export function tileBox(G: Plan, t: St, P: number, Z: number): Box & { r: number
   return { x: C[0] + t.x * ug * P * Z - w / 2, y: C[1] + t.y * ug * P * Z - h / 2, w, h, r: t.r * ug * P * Z }
 }
 
-export function rr(ctx: Ctx, b: Box, r: number) {
+/** How far each edge's middle is pushed out (in, if negative): top, right, bottom, left (the bend, BEND_LAG). */
+export type Bow = [number, number, number, number]
+
+export function rr(ctx: Ctx, b: Box & { bow?: Bow }, r: number) {
+  if (b.bow) return bent(ctx, b, Math.max(0, r), b.bow)
   ctx.beginPath()
   roundRect(ctx, b.x, b.y, b.w, b.h, Math.max(0, r)) // a spring's overshoot can take it just below 0
+}
+
+/** A rounded box whose edges bow by `bow`, each edge's middle pushed out that far: its outline, walked round, each point
+ * moved by a smooth bend (a parabola across the box, nothing at the corners), so the edges curve as one piece and the
+ * corners stay round. */
+function bent(ctx: Ctx, b: Box, r: number, [t, rt, bt, l]: Bow) {
+  const { x, y, w, h } = b
+  r = Math.min(r, w / 2, h / 2)
+  const cx = x + w / 2
+  const cy = y + h / 2
+  ctx.beginPath()
+  const to = (px: number, py: number) => {
+    const u = (px - cx) / (w / 2)
+    const v = (py - cy) / (h / 2)
+    const fu = 1 - u * u
+    const fv = 1 - v * v
+    ctx.lineTo(px + fv * (rt * Math.max(0, u) + l * Math.min(0, u)), py + fu * (bt * Math.max(0, v) + t * Math.min(0, v)))
+  }
+  const EDGE = 12
+  const ARC = 8
+  // Corner centres, clockwise from the top right, each arc from its start angle a quarter turn on; the edge before it.
+  const corners: [number, number, number][] = [
+    [x + w - r, y + r, -Math.PI / 2],
+    [x + w - r, y + h - r, 0],
+    [x + r, y + h - r, Math.PI / 2],
+    [x + r, y + r, Math.PI],
+  ]
+  let [px, py] = [x + r, y]
+  for (const [ccx, ccy, a0] of corners) {
+    const ex = ccx + r * Math.cos(a0)
+    const ey = ccy + r * Math.sin(a0)
+    for (let i = 0; i <= EDGE; i++) to(px + ((ex - px) * i) / EDGE, py + ((ey - py) * i) / EDGE)
+    for (let i = 1; i <= ARC; i++) {
+      const a = a0 + ((Math.PI / 2) * i) / ARC
+      to(ccx + r * Math.cos(a), ccy + r * Math.sin(a))
+    }
+    px = ccx + r * Math.cos(a0 + Math.PI / 2)
+    py = ccy + r * Math.sin(a0 + Math.PI / 2)
+  }
+  ctx.closePath()
+}
+
+/** How a box's edges bow (Bow) as it went from `was`, BEND_DT ms ago, to `b`: each against its own motion, `lag` ms of
+ * it, at most BEND_MOST of its length. None while it's still. */
+function bowOf(was: Box, b: Box, lag: number): Bow | undefined {
+  if (lag <= 0) return undefined
+  const moved = [was.y - b.y, b.x + b.w - (was.x + was.w), b.y + b.h - (was.y + was.h), was.x - b.x] // each edge, outward
+  const len = [b.w, b.h, b.w, b.h]
+  const bow = moved.map((d, i) => clamp((-d / BEND_DT) * lag, -BEND_MOST * len[i], BEND_MOST * len[i])) as Bow
+  return bow.some((v) => Math.abs(v) > 0.05) ? bow : undefined
 }
 
 /** One tile's face (all but the partner's). */
@@ -808,10 +872,8 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
   ctx.fillStyle = BLACK
   ctx.fillRect(0, 0, W, H)
 
-  // The close's last overshoot, carried into the start of the next loop: the mark lands.
+  // The mark's size; the close's last overshoot is carried into the start of the next loop (tilesAt): the mark lands.
   const T = 106 * ug0
-  const sTail = spring(ms + crossing(RC), RC)
-  const tail = Math.pow(T / W, sTail - 1)
 
   if (ms < CLOSE) {
     const ZOOM = G.ZOOM
@@ -822,10 +884,22 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
     // The camera on the grid: geometric, so the zoom's speed reads even; the canvas tile ends as the screen.
     const Zf = W / (P4 * G.canvasW)
     const Z = Math.pow(Zf, s)
-    const t: Record<Id, St> = {} as Record<Id, St>
-    for (const id of Object.keys(G.ST) as Id[]) t[id] = tileAt(G.ST[id], id, ms)
-    t.mark = { ...t.mark, w: t.mark.w * tail, h: t.mark.h * tail, r: t.mark.r * tail }
-    const box = (id: Id) => tileBox(G, t[id], P, Z)
+    // Every tile at `at` (the mark with the close's last overshoot), before the zoom: now, and a moment ago for the bend.
+    const tilesAt = (at: number) => {
+      const t: Record<Id, St> = {} as Record<Id, St>
+      for (const id of Object.keys(G.ST) as Id[]) t[id] = tileAt(G.ST[id], id, at)
+      const k = Math.pow(T / W, spring(at + crossing(RC), RC) - 1)
+      t.mark = { ...t.mark, w: t.mark.w * k, h: t.mark.h * k, r: t.mark.r * k }
+      return t
+    }
+    const t = tilesAt(ms)
+    const lag = s === 0 ? (tweak(env, TWEAKS, 'bend') / 100) * BEND_LAG : 0
+    const t0 = lag > 0 ? tilesAt(ms - BEND_DT) : null
+    const P0 = pushAt(ms - BEND_DT, ZOOM) * gridAt(G, ms - BEND_DT)
+    const box = (id: Id): Box & { r: number; bow?: Bow } => {
+      const b = tileBox(G, t[id], P, Z)
+      return t0 ? { ...b, bow: bowOf(tileBox(G, t0[id], P0, 1), b, lag) } : b
+    }
 
     // The partner's tile becomes the canvas over the last reflow: it moves and grows in their colour,
     // their whole wordmark on it in white from the moment it comes out of the mark (her note, 6 Dec
