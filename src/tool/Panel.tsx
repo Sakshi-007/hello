@@ -3,19 +3,24 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Slider } from '@/components/ui/slider'
+import { ToggleCardBadge, ToggleCardName } from '@/components/ui/toggle'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { Slider as SliderPrimitive } from 'radix-ui'
 import { LIGHT } from '../lab/directions/peel'
+import { fitLogo } from '../lab/kit'
 import { logoOne } from '../lab/directions/split-pull'
 import { FILMS, filmOf } from '../lib/films'
 import { ACCEPTED_TYPES, opticalShift, type PreparedLogo } from '../lib/logo'
-import { LOGO_SIZE_STEP, sizeRange, type Ratio } from '../lib/logo-size'
+import { LOGO_SIZE, LOGO_SIZE_STEP, sizeRange, type Ratio } from '../lib/logo-size'
 import type { Scene } from '../lib/render'
 import { FRAME_NAME_MAX, STICKER_STYLES, STICKER_TEXT, STICKER_TEXT_MAX, stickerStyleOf, type StickerStyle } from '../lib/sticker-style'
 import { drawSticker } from '../stickers/bake'
 import type { Material } from '../stickers/designs'
 import { bakeFor, type Sticker } from '../stickers/scene'
+import { Tip } from './designme'
 import { FilmLoop } from './FilmLoop'
+import { GLIDE_EASE, GLIDE_HELD_MS, GLIDE_MS } from './glide'
+import { MiddleCut } from './MiddleCut'
 import { Alert as AlertIcon, ChevronUp, Download, Reset, Star, Upload } from './icons'
 
 /**
@@ -38,9 +43,10 @@ const STYLES = [
 ]
 
 /**
- * Style: always open, so a plain header (no chevron) over the two cards on their grey track. Each card shows its film
- * with the video's own logo and names, closer in (FilmLoop), and plays it only while a pointer is on it (her note,
- * 7 Dec: playing all the time was worse). Picking one switches the film.
+ * Style: always open, so a plain header (no chevron) over the two cards, 8 apart, no track (the design polish,
+ * 280:1374). Each card shows its film with the video's own logo and names, closer in (FilmLoop), and plays it only
+ * while a pointer is on it (her note, 7 Dec: playing all the time was worse); under it, its name bar, ink on the
+ * picked one. Picking one switches the film.
  */
 export function StyleGroup({ scene, onFilm }: { scene: Scene; onFilm: (id: string) => void }) {
   const [hovered, setHovered] = useState<string | null>(null)
@@ -69,14 +75,14 @@ export function StyleGroup({ scene, onFilm }: { scene: Scene; onFilm: (id: strin
                 from={s.from}
                 playing={hovered === s.film}
               />
-              <span className="flex h-8 items-center gap-2">
+              <ToggleCardName>
                 {s.name}
                 {s.badge && (
-                  <span className="grid size-4 place-items-center rounded bg-primary text-primary-foreground">
+                  <ToggleCardBadge>
                     <Star />
-                  </span>
+                  </ToggleCardBadge>
                 )}
-              </span>
+              </ToggleCardName>
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
@@ -298,6 +304,7 @@ export function Panel({
   onLogoSize,
   onLogoSizeHeld,
   logoSizeHeld,
+  logoSizeGlide,
   logoChanged,
   onLogoReset,
   frameName,
@@ -321,11 +328,14 @@ export function Panel({
   sizeRatio: Ratio
   /** That ratio's size, a share of the film's own (1 = 100%). */
   logoSize: number
-  onLogoSize: (size: number) => void
+  /** A new size, and how long it glides there (ms): quick while held, longer for a key pressed once (N2). */
+  onLogoSize: (size: number, glideMs: number) => void
   /** The Size slider is held (dragged, or an arrow key held down) or let go: the films draw quick frames meanwhile. */
   onLogoSizeHeld: (held: boolean) => void
   /** It's held now: its knob wears the halo. False as soon as it's let go, or when play is pressed mid-drag. */
   logoSizeHeld: boolean
+  /** How long the latest size change glides (ms), so the field's fill lands with the stage's logo. */
+  logoSizeGlide: number
   /** The shown ratio's Size differs from where it starts: Reset sets back only that one. */
   logoChanged: boolean
   onLogoReset: () => void
@@ -352,7 +362,8 @@ export function Panel({
       <div className="min-h-0 flex-1 overflow-y-auto">
         <StyleGroup scene={scene} onFilm={onFilm} />
         <Accordion type="single" collapsible onValueChange={(v) => onEdit(v || null)}>
-          <Group onEdit={onEdit} id="logo" name="Logo" value={logoName ?? undefined} changed={logoChanged} onReset={onLogoReset}>
+          {/* No Reset on the header (N2): Size has its own, beside it. The logo itself has nothing to set back. */}
+          <Group onEdit={onEdit} id="logo" name="Logo" value={logoName ?? undefined}>
             <input
               ref={fileInput}
               type="file"
@@ -365,18 +376,26 @@ export function Panel({
               }}
             />
             <div className="flex flex-col gap-2">
-              <div className="flex h-9 items-center justify-between">
-                <div className="flex h-9 w-52 items-center gap-2 rounded bg-field pr-3 pl-1">
-                  <span className="grid h-7 w-10 shrink-0 place-items-center rounded-[2px] bg-background">
-                    {logo && <LogoThumb logo={logo} />}
+              {/* The file as a preview tile (the design polish, 280:1174, 280:1508): tile, name and Replace are one
+                  button, one tab stop; a click anywhere on it opens the file picker. Replace stays in view, for touch
+                  and the keyboard. Hover anywhere: the tile and Replace darken; the logo doesn't change. */}
+              <button
+                type="button"
+                aria-label="Replace logo"
+                onClick={() => fileInput.current?.click()}
+                className="group/file flex flex-col gap-2 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              >
+                <span className="relative block h-28 w-full overflow-hidden rounded bg-field transition-colors group-hover/file:bg-field-hover">
+                  {logo && <LogoThumb logo={logo} />}
+                </span>
+                <span className="flex h-6 w-full items-center justify-between gap-3">
+                  <MiddleCut text={logoName ?? 'No logo yet'} className="w-40 text-xs text-muted-foreground" />
+                  <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-quiet transition-colors group-hover/file:text-foreground">
+                    <Upload />
+                    Replace
                   </span>
-                  <span className="truncate">{logoName ?? 'No logo yet'}</span>
-                </div>
-                <Button variant="quiet" onClick={() => fileInput.current?.click()}>
-                  <Upload />
-                  Replace
-                </Button>
-              </div>
+                </span>
+              </button>
               {/* A PNG on a white box had its box taken away (T8): the Figma's amber note (188:1509). */}
               {logo?.backgroundRemoved && !logoError && (
                 <Alert>
@@ -386,7 +405,17 @@ export function Panel({
               )}
               {logoError && <p className="text-xs text-destructive">{logoError}</p>}
             </div>
-            <SizeRow ratio={sizeRatio} size={logoSize} onSize={onLogoSize} onHeld={onLogoSizeHeld} held={logoSizeHeld} disabled={!logo} />
+            <SizeRow
+              ratio={sizeRatio}
+              size={logoSize}
+              onSize={onLogoSize}
+              onHeld={onLogoSizeHeld}
+              held={logoSizeHeld}
+              glideMs={logoSizeGlide}
+              changed={logoChanged}
+              onReset={onLogoReset}
+              disabled={!logo}
+            />
           </Group>
           <Group
             onEdit={onEdit}
@@ -443,14 +472,22 @@ export function Panel({
 }
 
 /**
- * Size (188:1100): the label, 12 apart from the slider, which fills the rest of the row. The label says which ratio
- * it changes ("Size · 16:9", her interaction notes), since each ratio keeps its own; the Figma's says "Size", so the
- * slider is a little shorter than its 236. No number, as the Figma has none: a screen reader hears the percentage.
+ * Size as a field (N2, the design polish's handoff 3; every state in 280:1742): one grey field 244 × 36, "Size · 16:9"
+ * on the left, the % on the right, and the size as a fill from the left with an ink edge at its end. Stops 50% to 130%
+ * in 10s, a dot at each inner one (100%'s darker). A press or a drag anywhere on it lands on the nearest stop; arrows
+ * move one (its tooltip says ↑ ↓), Page Up/Down (and Shift with an arrow) three, Home/End the ends. Reset sits beside
+ * it in a 36 square slot that stays while it's hidden, so the field never moves under the pointer.
+ *
+ * Radix's slider does the work (the pointer, the keys, the stops, what a screen reader hears, on its thumb); the thumb
+ * is the edge's invisible twin, so the fill and the edge can glide (GLIDE_EASE) with the stage's logo: 90 ms while
+ * held, 220 ms for a key pressed once or Reset. The ring of the keyboard's focus goes round the whole field.
  *
  * `onHeld` says when it's held: from the press to the release (Radix holds the pointer, so the release always comes
  * here), or while a key that moves it is down. The editor draws quick frames meanwhile (Env.draft).
  */
 const MOVE_KEYS = /^(Arrow(Left|Right|Up|Down)|Page(Up|Down)|Home|End)$/
+/** Page Up/Down, and Shift with an arrow, move this many stops (Radix's own jump, 10, would cross the whole field). */
+const BIG_MOVE = 3
 
 function SizeRow({
   ratio,
@@ -458,59 +495,151 @@ function SizeRow({
   onSize,
   onHeld,
   held,
+  glideMs,
+  changed,
+  onReset,
   disabled,
 }: {
   ratio: Ratio
   size: number
-  onSize: (size: number) => void
+  onSize: (size: number, glideMs: number) => void
   onHeld: (held: boolean) => void
   held: boolean
+  glideMs: number
+  changed: boolean
+  onReset: () => void
   disabled: boolean
 }) {
   const { min, max } = sizeRange(ratio)
+  const stops = Math.round((max - min) / LOGO_SIZE_STEP)
+  const start = Math.round((LOGO_SIZE[ratio].start - min) / LOGO_SIZE_STEP)
+  const f = (size - min) / (max - min)
+  const thumb = useRef<HTMLSpanElement>(null)
+  // How the next change was made: a pointer and a held key glide quick, a key pressed once takes its time.
+  const quick = useRef(true)
+  const put = (v: number) => {
+    const next = Math.round(Math.min(max, Math.max(min, v)) * 100) / 100
+    if (next !== size) onSize(next, quick.current ? GLIDE_HELD_MS : GLIDE_MS)
+  }
+  const glide = `transform ${glideMs}ms ${GLIDE_EASE}`
   return (
-    <div className="flex h-9 items-center gap-3">
-      <span className="shrink-0 text-xs text-muted-foreground">Size · {ratio}</span>
-      <Slider
+    <div className="flex h-9 items-center gap-2">
+      {/* The keys, shown where they're used (her call, 7 Dec): pointed at, or reached by the keyboard, the field says
+          ↑ ↓ change the size, as Pause says Space. Gone while it's held. Page Up/Down and Shift work too, unsaid. */}
+      <Tip label="Change size" kbd="↑ ↓" off={held}>
+      <SliderPrimitive.Root
         min={min}
         max={max}
         step={LOGO_SIZE_STEP}
         value={[size]}
-        onValueChange={([v]) => onSize(v)}
-        onPointerDown={(e) => e.button === 0 && onHeld(true)}
+        onValueChange={([v]) => put(v)}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return
+          quick.current = true
+          onHeld(true)
+        }}
         onPointerUp={() => onHeld(false)}
         onLostPointerCapture={() => onHeld(false)}
-        onKeyDown={(e) => MOVE_KEYS.test(e.key) && onHeld(true)}
+        onKeyDown={(e) => {
+          if (!MOVE_KEYS.test(e.key)) return
+          quick.current = e.repeat
+          onHeld(true)
+          const big = /^Page/.test(e.key) || (e.shiftKey && /^Arrow/.test(e.key))
+          if (big) {
+            e.preventDefault()
+            put(size + (/Up|Right/.test(e.key) ? 1 : -1) * BIG_MOVE * LOGO_SIZE_STEP)
+          }
+        }}
         onKeyUp={() => onHeld(false)}
         onBlur={() => onHeld(false)}
-        held={held}
         disabled={disabled}
-        aria-label={`Logo size, ${ratio}`}
-        aria-valuetext={`${Math.round(size * 100)}%`}
-        className="min-w-0 flex-1"
-      />
+        data-held={held ? '' : undefined}
+        className="group/size relative h-9 w-61 shrink-0 cursor-ew-resize touch-none overflow-hidden rounded bg-field select-none has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 data-disabled:cursor-default data-disabled:opacity-50"
+      >
+        {/* The fill, as far as the size goes. Its colour changes at once: rest, hover, held. */}
+        <span
+          aria-hidden
+          className="absolute inset-0 origin-left bg-size-fill group-hover/size:bg-size-fill-hover group-data-held/size:bg-size-fill-held group-data-disabled/size:bg-size-fill"
+          style={{ transform: `scaleX(${f})`, transition: glide }}
+        />
+        {Array.from({ length: stops - 1 }, (_, i) => i + 1).map((k) => (
+          <span
+            key={k}
+            aria-hidden
+            className={`absolute bottom-1 h-1 w-0.5 rounded-[1px] ${k === start ? 'bg-size-stop-start' : 'bg-size-stop'}`}
+            style={{ left: `calc(${(k / stops) * 100}% - 1px)` }}
+          />
+        ))}
+        {/* The edge, 2 × 16 ink, centred on the fill's end; at 50% and 130% it stays whole inside the field, against
+            its side (her call, 7 Dec: "a black line stuck to the left edge"; the Figma drew none at 50%). */}
+        <span aria-hidden className="absolute inset-0" style={{ transform: `translateX(${f * 100}%)`, transition: glide }}>
+          <span
+            className="absolute top-2.5 -left-px h-4 w-0.5 rounded-[1px] bg-foreground"
+            style={{ transform: `translateX(${f <= 0 ? 1 : f >= 1 ? -1 : 0}px)`, transition: glide }}
+          />
+        </span>
+        <span aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-between px-3">
+          <span className="text-xs text-field-label">Size · {ratio}</span>
+          <span className="text-sm text-foreground tabular-nums">{Math.round(size * 100)}%</span>
+        </span>
+        {/* The part a screen reader and the keyboard land on: invisible, where the edge is. */}
+        <SliderPrimitive.Thumb
+          ref={thumb}
+          aria-label={`Logo size, ${ratio}`}
+          aria-valuetext={`${Math.round(size * 100)}%`}
+          className="block h-4 w-0.5 opacity-0 outline-none"
+        />
+      </SliderPrimitive.Root>
+      </Tip>
+      <div className="size-9 shrink-0">
+        {changed && (
+          <Tip label="Reset size">
+            <button
+              type="button"
+              aria-label={`Reset size, ${ratio}`}
+              onClick={() => {
+                onReset()
+                // Reset goes away: the field takes the focus.
+                thumb.current?.focus()
+              }}
+              className="grid size-9 animate-[size-reset-in_160ms_cubic-bezier(0.2,0.8,0.2,1)] place-items-center rounded bg-field text-quiet transition-colors outline-none hover:bg-field-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:animate-[size-reset-fade_120ms_ease-out]"
+            >
+              <Reset />
+            </button>
+          </Tip>
+        )}
+      </div>
     </div>
   )
 }
 
-/** The logo, small, in the file chip's white box (40 × 28, the Figma's panel 7), made black as the films draw it
- * (T8, the Figma's "Their logo (made black)"): a white logo shows too, and a removed box is seen to be gone. */
+/** The Logo tile's size (288 × 112, 280:1174) and how big their logo sits in it. */
+const TILE_W = 288
+const TILE_H = 112
+
+/**
+ * The logo in the Logo tile, made black as the films draw it (T8, "Their logo (made black)"): a white logo shows too,
+ * and a removed box is seen to be gone. Centred, sized by area with the films' own rule (fitLogo), so a wide wordmark
+ * and a square mark carry the same weight. Measured on the Figma: Google sits 132 × 43.9 in the tile, which sets the
+ * area. A square mark stops at 64% of the tile's height (72), a very wide one at 80% of its width,
+ * so it never crowds the edges (her answer: how big is ours to measure).
+ */
+const TILE_SCALE = Math.sqrt((132 * 43.9) / 0.9) / TILE_H
+const TILE_MAX_W = 0.8
+const TILE_MAX_H = 0.64
+
 function LogoThumb({ logo }: { logo: PreparedLogo }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const c = ref.current!
     const dpr = Math.min(2, window.devicePixelRatio || 1)
-    const w = 34
-    const h = 20
-    c.width = w * dpr
-    c.height = h * dpr
+    c.width = TILE_W * dpr
+    c.height = TILE_H * dpr
     const ctx = c.getContext('2d')!
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    ctx.clearRect(0, 0, w, h)
-    const k = Math.min(w / logo.width, h / logo.height)
-    const lw = logo.width * k
-    const lh = logo.height * k
-    ctx.drawImage(logoOne(logo, lw * dpr, lh * dpr, '#000000'), (w - lw) / 2, (h - lh) / 2 + opticalShift(logo, lh), lw, lh)
+    ctx.clearRect(0, 0, TILE_W, TILE_H)
+    const { w: lw, h: lh } = fitLogo(logo, TILE_W, TILE_H, TILE_SCALE, TILE_MAX_W, TILE_MAX_H)
+    ctx.drawImage(logoOne(logo, lw * dpr, lh * dpr, '#000000'), (TILE_W - lw) / 2, (TILE_H - lh) / 2 + opticalShift(logo, lh), lw, lh)
   }, [logo])
-  return <canvas ref={ref} className="h-5 w-[34px]" />
+  return <canvas ref={ref} className="absolute inset-0 h-full w-full" />
 }

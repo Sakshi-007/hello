@@ -22,8 +22,8 @@ export const LOGO_SIZE: Record<Ratio, { min: number; max: number; start: number 
   '4:3': { min: 0.5, max: 1.3, start: 1 },
 }
 
-/** The slider's step: 1%. */
-export const LOGO_SIZE_STEP = 0.01
+/** The Size field's step: 10% (the design polish, N2), so 50% to 130% is nine stops, 100% one of them. */
+export const LOGO_SIZE_STEP = 0.1
 
 /**
  * Dev only: `?size=70-130` tries another range in the editor (every ratio), without changing the config. Each
@@ -56,11 +56,13 @@ export function ratioOf(W: number, H: number): Ratio | null {
 /** Sizes as a video keeps them: only the ratios that were changed; a missing one is at its start. */
 export type LogoSizes = Partial<Record<Ratio, number>>
 
-/** A ratio's size, inside its range. */
+/** A ratio's size, inside its range and on one of its stops: a size saved in 1% steps (before N2) lands on the
+ * nearest stop, in the editor and in every export alike. */
 export function sizeOf(sizes: LogoSizes | undefined, ratio: Ratio): number {
   const { min, max } = sizeRange(ratio)
   const v = sizes?.[ratio] ?? LOGO_SIZE[ratio].start
-  return Math.min(max, Math.max(min, v))
+  const stop = min + Math.round((v - min) / LOGO_SIZE_STEP) * LOGO_SIZE_STEP
+  return Math.round(Math.min(max, Math.max(min, stop)) * 100) / 100
 }
 
 /** The size a frame W × H draws the logo at: its ratio's, or the film's own (1) for any other shape (4:5, 1.91:1). */

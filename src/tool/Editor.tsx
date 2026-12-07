@@ -14,6 +14,7 @@ import { sampleCustomer } from '../lib/samples'
 import { LOGO_SIZE, sizeChanged, sizeOf, withSize } from '../lib/logo-size'
 import { slotOf } from '../lib/slots'
 import type { Palette, ProjectRecord, Settings } from '../lib/types'
+import { GLIDE_MS, reducedMotion } from './glide'
 import { ChevronLeft } from './icons'
 import { Panel } from './Panel'
 import { Preview, previewRatio, type PreviewHandle } from './Preview'
@@ -54,6 +55,8 @@ export function Editor() {
     else letGo.current = window.setTimeout(() => setSizing(false), SETTLE_MS)
   }, [])
   useEffect(() => () => clearTimeout(letGo.current), [])
+  // How long the latest Size change glides (N2): the field's fill and the stage's logo both take it.
+  const [glideMs, setGlideMs] = useState(GLIDE_MS)
 
   // ── Editing (T7a) ──
   // Opening a group, or focusing one of its controls, pauses the film on that group's slot (src/lib/slots.ts), so
@@ -189,6 +192,10 @@ export function Editor() {
   const scene: Scene = { settings, logo, name: customer, draft: sizing }
   // Size edits the ratio the stage shows (T7): switching the stage's size switches which one the slider moves.
   const ratio = previewRatio(settings.previewFormat)
+  const setLogoSize = (v: number, ms: number) => {
+    setGlideMs(reducedMotion() ? 0 : ms)
+    update('logoSizes', withSize(settings.logoSizes, ratio, v))
+  }
 
   return (
     <ToolScope>
@@ -212,6 +219,7 @@ export function Editor() {
             handle={preview}
             editing={editing}
             sizing={held}
+            glideMs={glideMs}
             onPlay={() => {
               setEditing(null)
               if (held) holdSize(false)
@@ -225,11 +233,12 @@ export function Editor() {
             onLogoFile={handleFile}
             sizeRatio={ratio}
             logoSize={sizeOf(settings.logoSizes, ratio)}
-            onLogoSize={(v) => update('logoSizes', withSize(settings.logoSizes, ratio, v))}
+            onLogoSize={setLogoSize}
             onLogoSizeHeld={holdSize}
             logoSizeHeld={held}
+            logoSizeGlide={glideMs}
             logoChanged={sizeChanged(settings.logoSizes, ratio)}
-            onLogoReset={() => update('logoSizes', withSize(settings.logoSizes, ratio, LOGO_SIZE[ratio].start))}
+            onLogoReset={() => setLogoSize(LOGO_SIZE[ratio].start, GLIDE_MS)}
             frameName={settings.frameName}
             frameNameShown={tldrawUse(customer) || 'Frame'}
             onFrameName={(v) => update('frameName', v)}

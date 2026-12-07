@@ -6,7 +6,7 @@ import { getFontsVersion } from './middle-cut'
 
 /**
  * A Style card's thumbnail (188:2151, 188:2158, "loop (closer crop, 1.6×)"): the film playing on a loop, drawn small by
- * the films' own renderer, 1.6 times closer than the whole frame so the logo and the cursors read at 138 wide. Her
+ * the films' own renderer, 1.6 times closer than the whole frame so the logo and the cursors read at 140 wide. Her
  * GIFs in the Figma are exactly that: the frame's middle, 1.6×, the film at its own length.
  *
  * It rests on `from` (a phase, 0–1), the moment her still shows, and plays only while `playing` (the pointer is on the
@@ -30,9 +30,9 @@ const easeOut = (t: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3)
 /** How much closer than the whole frame: the Figma's "closer crop, 1.6×". */
 export const CROP = 1.6
 
-/** The card's picture, in CSS pixels (138 × 78, the Figma's). */
-export const THUMB_W = 138
-export const THUMB_H = 78
+/** The card's picture, in CSS pixels (140 × 79, the design polish's 280:1374; was 138 × 78 on the grey track). */
+export const THUMB_W = 140
+export const THUMB_H = 79
 
 /** Where the film is drawn before it's made small: one canvas, as the cards draw one after the other. */
 let big: HTMLCanvasElement | null = null
@@ -45,7 +45,7 @@ let big: HTMLCanvasElement | null = null
  * so the films' sizes and caches are the export's.
  *
  * Always a quick frame (Scene.draft): the card reuses the logo and stickers the preview has baked, drawn to size,
- * and bakes only what nobody has yet. Once the exact ones exist it draws them, so it's the same picture; at 138 wide a
+ * and bakes only what nobody has yet. Once the exact ones exist it draws them, so it's the same picture; at 140 wide a
  * near size never shows. Without this, each step of the Size slider baked the card's own (the slider's jank, 7 Dec).
  *
  * `film` and `crop` as FilmLoop's: the scene's film and the Style cards' 1.6× unless given.
@@ -97,7 +97,7 @@ export function FilmLoop({
   playing: boolean
   /** The film to play: the scene's own unless given (the Videos page's films not chosen aren't in the tool's list). */
   film?: Film
-  /** The picture's size in CSS pixels: the Style card's 138 × 78 unless given. */
+  /** The picture's size in CSS pixels: the Style card's 140 × 79 unless given. */
   width?: number
   height?: number
   /** How much closer than the whole frame: the Style card's 1.6× unless given; 1 is the whole frame. */
@@ -178,5 +178,5 @@ export function FilmLoop({
     return () => cancelAnimationFrame(raf)
   }, [film, from, width, height, crop])
 
-  return <canvas ref={ref} className="block rounded-[3px]" style={{ width, height }} />
+  return <canvas ref={ref} className="block" style={{ width, height }} />
 }

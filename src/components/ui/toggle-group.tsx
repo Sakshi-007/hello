@@ -9,6 +9,7 @@ import { toggleVariants } from "@/components/ui/toggle"
 
 /*
   shadcn's ToggleGroup as the Figma's grey track: #f2f2f2, corners 4, its choices 4 in from the edge and 4 apart.
+  The Style cards have no track (the design polish, 280:1374): they sit 8 apart, filling the panel's 288 row.
   The choices are Toggles (src/components/ui/toggle.tsx); the group passes its size down to them.
 */
 const ToggleGroupContext = React.createContext<
@@ -29,7 +30,8 @@ function ToggleGroup({
       data-slot="toggle-group"
       data-size={size}
       className={cn(
-        "group/toggle-group flex w-fit flex-row items-center gap-1 rounded bg-field p-1",
+        "group/toggle-group flex w-fit flex-row items-center",
+        size === "card" ? "gap-2" : "gap-1 rounded bg-field p-1",
         className
       )}
       {...props}
