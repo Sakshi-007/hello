@@ -29,11 +29,11 @@ import { STICKER_WORDS } from './words'
  * with but did not choose.", and under it the nine materials she dropped, each a name row like "Text stickers" over
  * one row of four stickers picked at random (sheets.ts), on the same grid. Then (same night) held still: no sweep there.
  *
- * Her ask after that (7 Dec): every sticker can be dragged about, "but not outside the grids". Picked up as in the
- * sticker lab's first canvas (79d8cf7): it lifts (its shadow grows) and grows 3.5%, comes to the front, and settles
- * flat where it's let go. It stays whole inside its own group's grid, under the name row and within the sheet's edges.
- * Where it was put is kept while the page is open, across the four materials (the same stickers in another material);
- * Others keeps its own.
+ * Her ask after that (7 Dec): every sticker can be dragged about, "but not outside the grids", each in its own cell
+ * (her words after: "not allowed to go outside of their own grids"). Picked up as in the sticker lab's first canvas
+ * (79d8cf7): it lifts (its shadow grows) and grows 3.5%, comes to the front, and settles flat where it's let go. It
+ * stays whole inside its own cell, held or not, so it never crosses a hairline. Where it was put is kept while the
+ * page is open, across the four materials (the same stickers in another material); Others keeps its own.
  */
 
 const VIEWS: { value: SheetView; label: string }[] = [
@@ -70,9 +70,6 @@ interface Cell {
   /** The middle of its cell, in CSS pixels. */
   x: number
   y: number
-  /** Its group's grid, top and bottom, in CSS pixels: it can be dragged anywhere inside it. */
-  top: number
-  bottom: number
 }
 
 interface Grid {
@@ -106,11 +103,8 @@ function gridOf(sheet: SheetGroup[], sheetW: number): Grid {
     const rows = Math.ceil(stickers.length / COLS)
     groups.push({ id, name, y, rows })
     const top = y + HEAD_H
-    const bottom = top + rows * cellH
-    stickers.forEach((s, i) =>
-      cells.push({ s, key: `${id}:${i}`, x: ((i % COLS) + 0.5) * cellW, y: top + (Math.floor(i / COLS) + 0.5) * cellH, top, bottom }),
-    )
-    y = bottom
+    stickers.forEach((s, i) => cells.push({ s, key: `${id}:${i}`, x: ((i % COLS) + 0.5) * cellW, y: top + (Math.floor(i / COLS) + 0.5) * cellH }))
+    y = top + rows * cellH
   }
   return { groups, cells, cellW, cellH, height: Math.round(y), scale }
 }
@@ -119,14 +113,17 @@ function gridOf(sheet: SheetGroup[], sheetW: number): Grid {
  * it keeps its place when the stage is resized. */
 type Moves = Map<string, [number, number]>
 
-/** Where a sticker sits, in CSS pixels: its cell's middle, moved as it was dragged, and kept whole inside its grid. */
+/**
+ * Where a sticker sits, in CSS pixels: its cell's middle, moved as it was dragged, and kept whole inside its own cell,
+ * at its held size too (3.5% bigger), so it never crosses the hairlines.
+ */
 function placeOf(grid: Grid, sheetW: number, c: Cell, moves: Moves, to?: [number, number]): [number, number] {
   const m = moves.get(c.key)
   const [x, y] = to ?? (m ? [c.x + m[0] * sheetW, c.y + m[1] * sheetW] : [c.x, c.y])
-  const k = (grid.scale * sheetW) / W
-  const hw = Math.min((c.s.w * k) / 2, sheetW / 2)
-  const hh = Math.min((c.s.h * k) / 2, (c.bottom - c.top) / 2)
-  return [Math.min(sheetW - hw, Math.max(hw, x)), Math.min(c.bottom - hh, Math.max(c.top + hh, y))]
+  const k = ((grid.scale * sheetW) / W) * (1 + LIFT_GROW)
+  const roomX = Math.max(0, grid.cellW / 2 - (c.s.w * k) / 2)
+  const roomY = Math.max(0, grid.cellH / 2 - (c.s.h * k) / 2)
+  return [Math.min(c.x + roomX, Math.max(c.x - roomX, x)), Math.min(c.y + roomY, Math.max(c.y - roomY, y))]
 }
 
 /** The stickers back to front: the ones picked up last on top. */
