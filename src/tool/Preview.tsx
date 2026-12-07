@@ -9,7 +9,7 @@ import { frameNameEditing, takeFrameDrawn, type FrameDrawn } from '../lab/tl-sha
 import { takeCursorsDrawn } from '../lab/kit'
 import { cubicBezier, glideEase, reducedMotion } from './glide'
 import { PILL_H, PILL_W, Player } from './Player'
-import { DotPanel, type Mark } from './Marks'
+import type { Mark } from './Marks'
 
 /**
  * The editor's stage ("Final final handoff", 188:2117): the grey that fills the window left of the panel, with the
@@ -536,8 +536,6 @@ export function Preview({
         />
       </div>
 
-      {/* Dev only, while she picks: the hover dot's size and how it grows (Marks.tsx). */}
-      {import.meta.env.DEV && <DotPanel />}
     </div>
   )
 }
