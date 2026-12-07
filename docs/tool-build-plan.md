@@ -193,6 +193,55 @@ built, and when it's done. Size: S = under an hour, M = a session, L = a long se
   - For T13: a hovered card doesn't stop while exporting (the stage has `frozen`); it draws between the export's
     frames, which is safe but slows it.
 
+### Proposal, Mon 7 Dec: building the interactions in with each group (waiting for her yes)
+
+She asked for this before T7: read her Notion ("Editor interaction prompt (latest)" and "Plan, next steps and
+parked ideas", both 7 Dec) and say how the interaction design fits the build. Due Tuesday EOD; her list of
+what must work by Monday night decides the order.
+
+**The idea: build each group with its interaction, not in two passes.** The old plan built the controls now
+and the interactions later, which means going back into every group a second time. Instead, one small task
+first lays the shared track (the slots, and pausing and jumping to them), and then each group task builds its
+control, the film reading it, and its jump, all in one go.
+
+What her interaction notes change in the tasks below:
+
+- **Size is per ratio.** `logoScale` becomes one number per ratio (16:9, 1:1, 9:16, 4:3), each starting from
+  its own default. The ratio switch above the film says which ratio you're editing, and the Size row says it
+  too ("Size · 16:9"). Reset sets back only that ratio. Export uses each ratio's own size. The films must keep
+  the selection box, the frame and the stickers spaced and in the safe area at every size, at every ratio:
+  that is most of T7's work.
+- **Range: 50% to 130% for now** (her answer), per ratio, in one config object. A dev-only `?size=70-130` lets
+  her try other ranges in the editor and fix them; the range then decides where the safe-area grid lines sit.
+- **Slots.** Each film gets a short list of slots: a time, and what can be seen there (logo, frame name,
+  cursors, sticker text around 5 s, extra sticker). Placeholder times she can adjust.
+- **Jump on edit (the simple version from her cut list):** opening a group, or putting focus in one of its
+  controls, pauses the film and jumps to that group's one fixed frame. No "nearest frame" logic.
+- **Play clears everything:** pressing play hides handles, grids and highlights, and plays on from there.
+- **No hover in the editor:** nothing may depend on hover. The Style cards' hover play (T6, her note) only adds
+  a preview: on touch they rest on their stills and a tap still picks. Kept unless she says otherwise.
+- **Home and New video** (name, then the logo: upload, paste or a sample) are on her must-work list, but not in
+  this plan yet. They're drawn in the Figma's section 202:1164 (frames 204:1164…, 205:1164…), and the "tool"
+  session left open which folder and branch builds them. Added as T15 below, unless she gives them elsewhere.
+
+The order, by her must-work list (S = under an hour, M = a session, L = a long session):
+
+1. **T7a · Slots and jumps (S).** The slot data for both films; opening or focusing a group pauses and jumps;
+   play hides handles. Checked with the groups that exist now (Logo, Frame name).
+2. **T7 · Logo: file, Replace, Size per ratio (L).** As above, and both films read the size.
+3. **T8 · PNG background removal and the safe-area grid (M).** Her method: edge flood fill, near-white to
+   clear, the rest to black (grey for colour). Amber note under the file field. The grid shows only while Size
+   is dragged, clamped per ratio. Before it, ask her: what happens if play is pressed mid-resize.
+4. **T9 + T10 · Frame name, sticker style, "Build on top" text (M).** Together: each is a field or tiles plus
+   its jump.
+5. **T12 · Cursors: names and colours (M).**
+6. **T13 · Export at one or several ratios (M).**
+7. **T15 · Home and New video (M–L).** From 202:1164: the cards, New video (name, then logo), opening a video.
+8. **T11 · The extra sticker, in one place she picks (M).** Position, turn and entry time in one config
+   object. Not on her must-work list, so after the rest.
+9. **T14 · Checks**, then her cut-first list if there's time: timeline markers that light up on focus, a
+   click on the film pauses it, hover play on Home, Rename and Delete, Undo (ask her whether it's needed).
+
 ### Phase 2: the groups
 
 **T7 · Logo: file, Replace, Size (M)** · 188:1062
@@ -252,7 +301,8 @@ built, and when it's done. Size: S = under an hour, M = a session, L = a long se
    must hold in every browser (done in T1).
 3. ~~**Before T6:** the second card says "Calm", but the film behind it is Selection. Which name?~~
    **Answered:** "Calm" for now; it gets renamed later.
-4. **Before T7:** the Size slider's smallest and largest (still open in the Figma).
+4. ~~**Before T7:** the Size slider's smallest and largest (still open in the Figma).~~ **Answered:** 50% to 130%
+   for now (maybe 70% to 130%); she'll try it in the editor and fix it. That decides the grid lines.
 5. ~~**Before T9:** the group is "Tagline" in some panels and "Frame name" in others. Which one?~~
    **Answered:** not Tagline. It's the frame's name, so "Frame name", or any word that's easier to
    understand (offer options at T9).
