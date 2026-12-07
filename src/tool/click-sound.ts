@@ -1,16 +1,17 @@
 import { useEffect } from 'react'
 
 /**
- * The editor's click: one short sound each time a control is pressed (her ask, 7 Dec: "on every click inside
- * the editor").
+ * The click: one short sound each time a control is pressed (her ask, 7 Dec: "on every click inside the
+ * editor"). Later the same day she took it off the editor (overkill there) and kept it for /videos only, so no page
+ * mounts useClickSound() on this branch yet; /videos takes it, with the tuner, once the branches meet.
  *
  * The sound: she likes Buzz (bencho.dev/sounds/buzz: warm, about 24 ms at 344 Hz, a clean tone with no noise),
  * but a Bencho sound needs Bencho Pro to use. So the sounds here are from UI SFX (uisfx.com, by Romain Simon;
  * audio CC0, public/sounds/uisfx/LICENSE-AUDIO.txt): the five closest to Buzz, measured (length to -30 dB,
  * strongest frequency, how warm, how noisy) across its 864 one-shots. Zen's "press" is the closest: an almost
  * pure 316 Hz tone, warm, no noise, but twice as long. So the default lifts it 1.5 semitones (to about 344 Hz)
- * and fades it out by 24 ms. She tunes it by ear with the dev-only tuner (ClickTuner, `?tune` on the editor's
- * address); her numbers then become CLICK_DEFAULT.
+ * and fades it out by 24 ms. She tunes it by ear with the dev-only tuner (ClickTuner, parked with it); her
+ * numbers then become CLICK_DEFAULT.
  *
  * What counts as a click: pressing a button, a link, a tab, a card, a tile, a checkbox or the player's track,
  * with the pointer (on press, not release, so it lands with the finger) or the keyboard (Enter or Space on a
@@ -164,7 +165,7 @@ function controlOf(target: EventTarget | null): HTMLElement | null {
   return el
 }
 
-/** Mount once on a page (the editor): every press of a control on that page clicks. */
+/** Mount once on a page (/videos, later): every press of a control on that page clicks. */
 export function useClickSound() {
   useEffect(() => {
     void load(tuning.sound)

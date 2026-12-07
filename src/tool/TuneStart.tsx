@@ -7,6 +7,9 @@ import { showTuner } from './ClickTuner'
 /**
  * Dev only, at /tune: opens the most recent video with the click tuner showing, so she doesn't have to edit the
  * address (her ask, 7 Dec). With no videos yet, it makes one with the Google sample first.
+ *
+ * Parked (7 Dec): the click left the editor (her call: sound there is overkill), so nothing routes here now. Once
+ * /videos is on this branch, point this at it and route /tune again in main.tsx, with ClickTuner mounted there.
  */
 export function TuneStart() {
   const navigate = useNavigate()

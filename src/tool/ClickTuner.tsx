@@ -16,6 +16,7 @@ import {
  * Dev only: a small panel over the stage for tuning the click by ear against Buzz (her ask, 7 Dec: "go as close
  * as you can, then we'll edit the frequency and match it by ear"). Shows when the editor's address has `?tune`.
  * Every change is heard at once and kept between reloads, and the editor's own clicks use it straight away.
+ * Parked (7 Dec): nothing mounts it while the click is off the editor; it moves to /videos with the click.
  * When she's happy, "Copy numbers" gives the values that become CLICK_DEFAULT in click-sound.ts.
  */
 

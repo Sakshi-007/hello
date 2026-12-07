@@ -14,8 +14,6 @@ import { sampleCustomer } from '../lib/samples'
 import { LOGO_SIZE, sizeChanged, sizeOf, withSize } from '../lib/logo-size'
 import { slotOf } from '../lib/slots'
 import type { Palette, ProjectRecord, Settings } from '../lib/types'
-import { useClickSound } from './click-sound'
-import { ClickTuner, tunerShown } from './ClickTuner'
 import { ChevronLeft } from './icons'
 import { Panel } from './Panel'
 import { Preview, previewRatio, type PreviewHandle } from './Preview'
@@ -39,8 +37,6 @@ export function Editor() {
   const [logoName, setLogoName] = useState<string | null>(null)
   const [logoError, setLogoError] = useState<string | null>(null)
   const [, setSaveState] = useState<SaveState>('saved')
-  useClickSound()
-  const [tuner, setTuner] = useState(tunerShown)
 
   // ── Editing (T7a) ──
   // Opening a group, or focusing one of its controls, pauses the film on that group's slot (src/lib/slots.ts), so
@@ -220,7 +216,6 @@ export function Editor() {
           />
         </div>
       </div>
-      {tuner && <ClickTuner onClose={() => setTuner(false)} />}
     </ToolScope>
   )
 }
