@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Slider } from '@/components/ui/slider'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { logoOne } from '../lab/directions/split-pull'
 import { FILMS } from '../lib/films'
 import { ACCEPTED_TYPES, opticalShift, type PreparedLogo } from '../lib/logo'
 import { LOGO_SIZE_STEP, sizeRange, type Ratio } from '../lib/logo-size'
 import type { Scene } from '../lib/render'
 import { FilmLoop } from './FilmLoop'
-import { ChevronUp, Download, Reset, Star, Upload } from './icons'
+import { Alert as AlertIcon, ChevronUp, Download, Reset, Star, Upload } from './icons'
 
 /**
  * The editor's panel ("Final final handoff", 188:2143): 320 wide, docked to the right, full height. Style, then the
@@ -175,6 +177,8 @@ export function Panel({
   sizeRatio,
   logoSize,
   onLogoSize,
+  onLogoSizeHeld,
+  logoSizeHeld,
   logoChanged,
   onLogoReset,
   frameName,
@@ -195,6 +199,10 @@ export function Panel({
   /** That ratio's size, a share of the film's own (1 = 100%). */
   logoSize: number
   onLogoSize: (size: number) => void
+  /** The Size slider is held (dragged, or an arrow key held down) or let go: the films draw quick frames meanwhile. */
+  onLogoSizeHeld: (held: boolean) => void
+  /** It's held now: its knob wears the halo. False as soon as it's let go, or when play is pressed mid-drag. */
+  logoSizeHeld: boolean
   /** The shown ratio's Size differs from where it starts: Reset sets back only that one. */
   logoChanged: boolean
   onLogoReset: () => void
@@ -240,9 +248,16 @@ export function Panel({
                   Replace
                 </Button>
               </div>
+              {/* A PNG on a white box had its box taken away (T8): the Figma's amber note (188:1509). */}
+              {logo?.backgroundRemoved && !logoError && (
+                <Alert>
+                  <AlertIcon />
+                  <AlertDescription>We removed the background. Check the edges look clean.</AlertDescription>
+                </Alert>
+              )}
               {logoError && <p className="text-xs text-destructive">{logoError}</p>}
             </div>
-            <SizeRow ratio={sizeRatio} size={logoSize} onSize={onLogoSize} disabled={!logo} />
+            <SizeRow ratio={sizeRatio} size={logoSize} onSize={onLogoSize} onHeld={onLogoSizeHeld} held={logoSizeHeld} disabled={!logo} />
           </Group>
           <Group
             onEdit={onEdit}
@@ -277,8 +292,27 @@ export function Panel({
  * Size (188:1100): the label, 12 apart from the slider, which fills the rest of the row. The label says which ratio
  * it changes ("Size · 16:9", her interaction notes), since each ratio keeps its own; the Figma's says "Size", so the
  * slider is a little shorter than its 236. No number, as the Figma has none: a screen reader hears the percentage.
+ *
+ * `onHeld` says when it's held: from the press to the release (Radix holds the pointer, so the release always comes
+ * here), or while a key that moves it is down. The editor draws quick frames meanwhile (Env.draft).
  */
-function SizeRow({ ratio, size, onSize, disabled }: { ratio: Ratio; size: number; onSize: (size: number) => void; disabled: boolean }) {
+const MOVE_KEYS = /^(Arrow(Left|Right|Up|Down)|Page(Up|Down)|Home|End)$/
+
+function SizeRow({
+  ratio,
+  size,
+  onSize,
+  onHeld,
+  held,
+  disabled,
+}: {
+  ratio: Ratio
+  size: number
+  onSize: (size: number) => void
+  onHeld: (held: boolean) => void
+  held: boolean
+  disabled: boolean
+}) {
   const { min, max } = sizeRange(ratio)
   return (
     <div className="flex h-9 items-center gap-3">
@@ -289,6 +323,13 @@ function SizeRow({ ratio, size, onSize, disabled }: { ratio: Ratio; size: number
         step={LOGO_SIZE_STEP}
         value={[size]}
         onValueChange={([v]) => onSize(v)}
+        onPointerDown={(e) => e.button === 0 && onHeld(true)}
+        onPointerUp={() => onHeld(false)}
+        onLostPointerCapture={() => onHeld(false)}
+        onKeyDown={(e) => MOVE_KEYS.test(e.key) && onHeld(true)}
+        onKeyUp={() => onHeld(false)}
+        onBlur={() => onHeld(false)}
+        held={held}
         disabled={disabled}
         aria-label={`Logo size, ${ratio}`}
         aria-valuetext={`${Math.round(size * 100)}%`}
@@ -298,7 +339,8 @@ function SizeRow({ ratio, size, onSize, disabled }: { ratio: Ratio; size: number
   )
 }
 
-/** The logo, small, in the file chip's white box (40 × 28, the Figma's panel 7). */
+/** The logo, small, in the file chip's white box (40 × 28, the Figma's panel 7), made black as the films draw it
+ * (T8, the Figma's "Their logo (made black)"): a white logo shows too, and a removed box is seen to be gone. */
 function LogoThumb({ logo }: { logo: PreparedLogo }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
@@ -314,7 +356,7 @@ function LogoThumb({ logo }: { logo: PreparedLogo }) {
     const k = Math.min(w / logo.width, h / logo.height)
     const lw = logo.width * k
     const lh = logo.height * k
-    ctx.drawImage(logo.image, (w - lw) / 2, (h - lh) / 2 + opticalShift(logo, lh), lw, lh)
+    ctx.drawImage(logoOne(logo, lw * dpr, lh * dpr, '#000000'), (w - lw) / 2, (h - lh) / 2 + opticalShift(logo, lh), lw, lh)
   }, [logo])
   return <canvas ref={ref} className="h-5 w-[34px]" />
 }

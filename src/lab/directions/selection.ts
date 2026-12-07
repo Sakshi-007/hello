@@ -244,7 +244,7 @@ function opening(ctx: Ctx, G: Plan, ms: number, env: Env, W: number, H: number) 
     const fit = Math.max(0, Math.min((w - 2 * PAD_X * u * P) / G.lw, (h - 2 * PAD_Y * u * P) / G.lh))
     const lw = G.lw * fit
     const lh = G.lh * fit
-    ctx.drawImage(logoOne(env.logo, G.L.lw, G.L.lh, BLACK), C[0] - lw / 2, C[1] - lh / 2 + opticalShift(env.logo, lh), lw, lh)
+    ctx.drawImage(logoOne(env.logo, G.L.lw, G.L.lh, BLACK, env.draft), C[0] - lw / 2, C[1] - lh / 2 + opticalShift(env.logo, lh), lw, lh)
   }
   ctx.restore()
 
@@ -465,6 +465,6 @@ export const selection: Direction = {
   logoBox: (ctx, W, H, env) => {
     if (!env.logo) return null
     const { L } = plan(ctx, W, H, env)
-    return { box: L.logo, ui: L.uf }
+    return { box: L.logo, ui: L.uf, safe: L.safe }
   },
 }

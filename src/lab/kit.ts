@@ -37,6 +37,12 @@ export interface Env {
    * ratio (lib/logo-size.ts). Films that lay out with making.ts read it there; it never goes past the safe area.
    */
   logoSize?: number
+  /**
+   * A quick frame, while the tool's Size slider is held: films reuse the logo and stickers they've already baked,
+   * drawn to size, instead of baking new ones at every step (a bake takes longer than a frame). Let go and they bake
+   * exactly again. Exports never draft.
+   */
+  draft?: boolean
   /** The lab's sliders for this direction, by tweak id (missing = the tweak's default). */
   tweaks?: Record<string, number>
 }
@@ -83,7 +89,15 @@ export interface Direction {
    * Where their logo is on the screen W x H at its slot (lib/slots.ts), and tldraw's interface scale there: the
    * tool draws the logo's handles on it while its Size is being changed (T7). Films without one show none.
    */
-  logoBox?: (ctx: Ctx, W: number, H: number, env: Env) => { box: Box; ui: number } | null
+  logoBox?: (ctx: Ctx, W: number, H: number, env: Env) => { box: Box; ui: number; safe?: SafeArea } | null
+}
+
+/**
+ * Where a film keeps its frame round the logo, on the screen (T8): the tool shows it, as a grid, while the logo's
+ * Size is held. `notch` is a corner taken out of its top right (tldraw's style panel): right of x, above y.
+ */
+export interface SafeArea extends Box {
+  notch?: { x: number; y: number }
 }
 
 /** How long a variant's loop is, in seconds. */
@@ -239,6 +253,10 @@ export function idOf(o: object | null): number {
 }
 
 const cache = new Map<string, unknown>()
+/** What memo has kept for a key, if it still has it (nothing is built). */
+export function memoGet<T>(key: string): T | undefined {
+  return cache.get(key) as T | undefined
+}
 /** Build something expensive once per key (textures, masks, samplings). */
 export function memo<T>(key: string, build: () => T): T {
   if (cache.has(key)) {

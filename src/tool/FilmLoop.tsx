@@ -44,6 +44,10 @@ let big: HTMLCanvasElement | null = null
  * it grows, which shows at 95 px wide), and stickers' words stop reading. Only moved, never scaled, while it's drawn,
  * so the films' sizes and caches are the export's.
  *
+ * Always a quick frame (Scene.draft): the card reuses the logo and stickers the preview has baked, drawn to size,
+ * and bakes only what nobody has yet. Once the exact ones exist it draws them, so it's the same picture; at 138 wide a
+ * near size never shows. Without this, each step of the Size slider baked the card's own (the slider's jank, 7 Dec).
+ *
  * `film` and `crop` as FilmLoop's: the scene's film and the Style cards' 1.6× unless given.
  */
 export function drawCropped(
@@ -69,7 +73,7 @@ export function drawCropped(
   b.clearRect(0, 0, cw, ch)
   b.save()
   b.translate(-Math.round((f.width - cw) / 2), -Math.round((f.height - ch) / 2))
-  renderFrame(b, f.width, f.height, phase, scene, film)
+  renderFrame(b, f.width, f.height, phase, { ...scene, draft: true }, film)
   b.restore()
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.clearRect(0, 0, pw, ph)

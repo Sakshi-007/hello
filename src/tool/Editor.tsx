@@ -27,6 +27,9 @@ import { ToolScope } from './ToolScope'
 
 type SaveState = 'saved' | 'saving' | 'error'
 
+/** How long after the Size slider is let go the films bake exactly: the knob's ring takes 150 ms to shrink back. */
+const SETTLE_MS = 250
+
 export function Editor() {
   const { id } = useParams<{ id: string }>()
   const [project, setProject] = useState<ProjectRecord | null>(null)
@@ -37,6 +40,20 @@ export function Editor() {
   const [logoName, setLogoName] = useState<string | null>(null)
   const [logoError, setLogoError] = useState<string | null>(null)
   const [, setSaveState] = useState<SaveState>('saved')
+  // The Size slider is held: the films draw quick frames (Scene.draft) and nothing is saved until it's let go. Let go,
+  // they bake exactly once the knob's ring has shrunk back (SETTLE_MS), so that bake's pause lands while nothing moves.
+  // `held` is the hold itself (T8): the knob's halo and the safe-area grid, gone the moment it's let go, or when play
+  // is pressed mid-drag (her pick, 7 Dec: play wins, as everywhere; to confirm with her once all is built).
+  const [sizing, setSizing] = useState(false)
+  const [held, setHeld] = useState(false)
+  const letGo = useRef(0)
+  const holdSize = useCallback((on: boolean) => {
+    clearTimeout(letGo.current)
+    setHeld(on)
+    if (on) setSizing(true)
+    else letGo.current = window.setTimeout(() => setSizing(false), SETTLE_MS)
+  }, [])
+  useEffect(() => () => clearTimeout(letGo.current), [])
 
   // ── Editing (T7a) ──
   // Opening a group, or focusing one of its controls, pauses the film on that group's slot (src/lib/slots.ts), so
@@ -101,7 +118,7 @@ export function Editor() {
   const [logoVersion, setLogoVersion] = useState(0)
   const lastSaved = useRef<string | null>(null)
   useEffect(() => {
-    if (!id || !settings) return
+    if (!id || !settings || sizing) return
     const key = JSON.stringify([settings, name, logoName, logoVersion])
     if (lastSaved.current === null) lastSaved.current = key
     if (lastSaved.current === key) return
@@ -120,7 +137,7 @@ export function Editor() {
     pendingSave.current = save
     const t = setTimeout(save, 600)
     return () => clearTimeout(t)
-  }, [id, settings, name, logo, logoName, logoVersion])
+  }, [id, settings, name, logo, logoName, logoVersion, sizing])
 
   // Flush an unsaved change when leaving the editor.
   const pendingSave = useRef<(() => void) | null>(null)
@@ -169,7 +186,7 @@ export function Editor() {
   if (!project || !settings) return null
 
   const customer = customerOf(name, logoName)
-  const scene: Scene = { settings, logo, name: customer }
+  const scene: Scene = { settings, logo, name: customer, draft: sizing }
   // Size edits the ratio the stage shows (T7): switching the stage's size switches which one the slider moves.
   const ratio = previewRatio(settings.previewFormat)
 
@@ -194,7 +211,11 @@ export function Editor() {
             onDropFile={handleFile}
             handle={preview}
             editing={editing}
-            onPlay={() => setEditing(null)}
+            sizing={held}
+            onPlay={() => {
+              setEditing(null)
+              if (held) holdSize(false)
+            }}
           />
           <Panel
             onFilm={(id) => update('film', id)}
@@ -205,6 +226,8 @@ export function Editor() {
             sizeRatio={ratio}
             logoSize={sizeOf(settings.logoSizes, ratio)}
             onLogoSize={(v) => update('logoSizes', withSize(settings.logoSizes, ratio, v))}
+            onLogoSizeHeld={holdSize}
+            logoSizeHeld={held}
             logoChanged={sizeChanged(settings.logoSizes, ratio)}
             onLogoReset={() => update('logoSizes', withSize(settings.logoSizes, ratio, LOGO_SIZE[ratio].start))}
             frameName={settings.frameName}

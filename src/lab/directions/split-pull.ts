@@ -1,4 +1,4 @@
-import { clamp, ctx2d, cursor, fitLogo, hexToRgb, idOf, lerp, logoTinted, madeWith, makeCanvas, memo, mixHex, pageMenu, roundRect, TL, tldrawMark, toolbar, toolCentre, TOOL, uiScale, type Box, type Ctx, type Env } from '../kit'
+import { clamp, ctx2d, cursor, fitLogo, hexToRgb, idOf, lerp, logoTinted, madeWith, makeCanvas, memo, memoGet, mixHex, pageMenu, roundRect, TL, tldrawMark, toolbar, toolCentre, TOOL, uiScale, type Box, type Ctx, type Env } from '../kit'
 import { aim, at, drift, minJerk, press, type Move, type P } from '../hand'
 import { brandColour } from '../brands'
 import { geoShape, nearestTl } from '../tl-shapes'
@@ -162,15 +162,42 @@ const WELCOME = 'Welcome to tldraw'
  * the logo that are white (a letter knocked out of a badge) become see-through, so a badge
  * stays a badge, reversed. A logo drawn all in white (a version for dark backgrounds, as the
  * Snaptrude and Aries files are) would vanish that way, so there the whole shape is the ink.
+ *
+ * `draft` (env.draft, the Size slider held): the nearest one already made, the callers draw it to size. A bit soft
+ * while it's held when it grows; exact again once it's let go.
  */
-export function logoOne(logo: NonNullable<Env['logo']>, w: number, h: number, color: string): HTMLCanvasElement {
+export function logoOne(logo: NonNullable<Env['logo']>, w: number, h: number, color: string, draft = false): HTMLCanvasElement {
   w = Math.max(1, Math.round(w))
   h = Math.max(1, Math.round(h))
-  return memo(`one:${idOf(logo)}:${w}:${h}:${color}`, () => {
+  const of = `${idOf(logo)}:${color}`
+  const key = (w: number, h: number) => `one:${idOf(logo)}:${w}:${h}:${color}`
+  if (draft) {
+    const near = nearestMade(of, w, key)
+    if (near) return near
+  }
+  return memo(key(w, h), () => {
+    made(of, w, h)
     const c = makeCanvas(w, h)
     const x = ctx2d(c)
     x.imageSmoothingQuality = 'high'
-    x.drawImage(logo.image, 0, 0, w, h)
+    x.drawImage(oneFull(logo, color), 0, 0, w, h)
+    return c
+  })
+}
+
+/**
+ * The logo in one colour at its own size (the rule in logoOne), made once per colour; every size is this, scaled.
+ * Its white is made clear BEFORE it's scaled (T8): scaled first, the soft edge where ink meets a white part turned
+ * grey, and grey counts as ink, so it drew solid and the letters came out a pixel bolder round their white counters
+ * (a PNG on a white box keeps its counters white). A logo with no white part looks the same either way.
+ */
+function oneFull(logo: NonNullable<Env['logo']>, color: string): HTMLCanvasElement {
+  return memo(`oneFull:${idOf(logo)}:${color}`, () => {
+    const w = logo.image.width
+    const h = logo.image.height
+    const c = makeCanvas(w, h)
+    const x = ctx2d(c)
+    x.drawImage(logo.image, 0, 0)
     try {
       const d = x.getImageData(0, 0, w, h)
       const px = d.data
@@ -195,6 +222,23 @@ export function logoOne(logo: NonNullable<Env['logo']>, w: number, h: number, co
       return logoTinted(logo, w, h, color)
     }
   })
+}
+
+/** The sizes logoOne has made, by logo and colour (a logo keeps its shape, so its width is enough to compare). */
+const oneMade = new Map<string, [number, number][]>()
+function made(of: string, w: number, h: number) {
+  const list = oneMade.get(of) ?? []
+  list.push([w, h])
+  if (list.length > 24) list.shift()
+  oneMade.set(of, list)
+}
+/** The made one nearest `w`: the smallest at least as wide (drawn smaller stays crisp), else the widest. */
+function nearestMade(of: string, w: number, key: (w: number, h: number) => string): HTMLCanvasElement | undefined {
+  const list = (oneMade.get(of) ?? []).filter(([mw, mh]) => memoGet(key(mw, mh)))
+  oneMade.set(of, list)
+  const up = list.filter(([mw]) => mw >= w).sort((a, b) => a[0] - b[0])[0]
+  const best = up ?? list.sort((a, b) => b[0] - a[0])[0]
+  return best && memoGet<HTMLCanvasElement>(key(best[0], best[1]))
 }
 
 /** The logo in white for their black world (see logoOne). */

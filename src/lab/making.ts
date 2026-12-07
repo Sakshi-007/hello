@@ -1,4 +1,4 @@
-import { clamp, cursor, lerp, STYLE_PANEL_H, STYLE_PANEL_W, toolCentre, TOOL, uiScale, type Box, type Ctx, type Env } from './kit'
+import { clamp, cursor, lerp, STYLE_PANEL_H, STYLE_PANEL_W, toolCentre, TOOL, uiScale, type Box, type Ctx, type Env, type SafeArea } from './kit'
 import { aim, at, drift, minJerk, press, type AimOptions, type Move, type P } from './hand'
 import { tldrawUse } from './brands'
 import { opticalShift } from '../lib/logo'
@@ -16,7 +16,7 @@ import { becoming, HOLD, logoOne, SETTLE, ST, sticker, stickerSize, theirSelecti
  */
 export type Welcome = { w: number; h: number; tilt: number; draw: (ctx: Ctx, cx: number, cy: number, k: number, lift: number) => void }
 /** Makes a film's welcome for a layout: `z` its canvas zoom, `google` how wide Google's wordmark is there. */
-export type WelcomeArt = (ctx: Ctx, o: { z: number; google: number; u: number }) => Welcome
+export type WelcomeArt = (ctx: Ctx, o: { z: number; google: number; u: number; draft?: boolean }) => Welcome
 export const OLD_WELCOME: WelcomeArt = (ctx) => {
   const s = stickerSize(ctx)
   return { w: s.w, h: s.h, tilt: ST.tilt, draw: sticker }
@@ -110,6 +110,10 @@ export type Layout = {
    * lib/logo.ts opticalOf). Wherever the films centre the logo, they centre this. */
   mid: P
   frame: Box
+  /** Where the frame may be (T8): between the top bar (and the frame's name) and the toolbar's tray, 86% of the
+   * screen's width; on the films that show tldraw's style panel, its corner is cut out (right of `notch.x` and above
+   * `notch.y`). The logo's Size stops growing where its frame would leave it. The editor draws it while Size is held. */
+  safe: SafeArea
   name: string
   /** "Welcome to tldraw" once it's stuck: its centre (x, y), its size w x h upright at the canvas zoom,
    * how far it reaches from its centre once tilted (hx, hy), and its box with the tilt (bw x bh). */
@@ -150,7 +154,7 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
   // The sticker, stuck: upright size at the canvas zoom, and its reach from its centre, tilted. It's sized by
   // Google's wordmark at the film's own size, so the logo's Size never changes it.
   const google = logoSize(GOOGLE, half, maxW, o.long).w
-  const st = (o.welcome ?? OLD_WELCOME)(ctx, { z, google, u })
+  const st = (o.welcome ?? OLD_WELCOME)(ctx, { z, google, u, draft: env.draft })
   const tilt = st.tilt
   const sw = st.w * z
   const sh = st.h * z
@@ -262,7 +266,10 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
   const watch: P = [W / 2 + lw * 0.28, logo.y - 42 * S]
   const dockBottom = H - 8 * ud
 
-  return { W, H, u, m, land, uf, ud, dockBottom, S, z, lw, lh, logo, mid, frame, name, sticker: { x: sx, y: sy, w: sw, h: sh, hx, hy, bh }, rests: { frame: made, sticker: stuck, watch }, tag, welcome: st, google }
+  // Where the frame may be: what frameFor and the Size limits above keep it inside.
+  const safe: SafeArea = { x: W * 0.07, y: topUI + 30 * u, w: W * 0.86, h: floor - topUI - 30 * u, notch: o.panel ? { x: px, y: pBottom } : undefined }
+
+  return { W, H, u, m, land, uf, ud, dockBottom, S, z, lw, lh, logo, mid, frame, safe, name, sticker: { x: sx, y: sy, w: sw, h: sh, hx, hy, bh }, rests: { frame: made, sticker: stuck, watch }, tag, welcome: st, google }
 }
 
 /* ---------------------------------------------------------------- the people and their beats */
@@ -665,7 +672,7 @@ export function drawCanvas(ctx: Ctx, M: Making, ms: number, env: Env, view: View
     if (made && fb) frameShape(ctx, fb.x, fb.y, fb.w, fb.h, uf, L.name)
     // Their logo, wherever it is (it may be on its way in).
     const g = M.logo?.at ? M.logo.at(ms) : L.logo
-    if (env.logo) inFrame(ctx, () => ctx.drawImage(logoOne(env.logo!, L.lw, L.lh, '#000000'), g.x, g.y, g.w, g.h))
+    if (env.logo) inFrame(ctx, () => ctx.drawImage(logoOne(env.logo!, L.lw, L.lh, '#000000', env.draft), g.x, g.y, g.w, g.h))
     const sel = M.logo?.selected
     if (sel && ms >= sel.from && ms < sel.until) theirSelection(ctx, g, S, sel.by.color)
     const st = M.sticker?.beat
