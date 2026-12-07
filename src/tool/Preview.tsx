@@ -10,7 +10,6 @@ import { takeCursorsDrawn } from '../lab/kit'
 import { cubicBezier, glideEase, reducedMotion } from './glide'
 import { PILL_H, PILL_W, Player } from './Player'
 import type { Mark } from './Marks'
-import { SampleSwitch } from './Samples'
 
 /**
  * The editor's stage ("Final final handoff", 188:2117): the grey that fills the window left of the panel, with the
@@ -537,8 +536,6 @@ export function Preview({
         />
       </div>
 
-      {/* Dev only, until she picks: how the sample logos show in the Logo group (Samples.tsx, N18). */}
-      {import.meta.env.DEV && <SampleSwitch />}
     </div>
   )
 }

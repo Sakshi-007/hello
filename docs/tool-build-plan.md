@@ -559,7 +559,11 @@ first); then N9a on.
     'hello:sample-menu'; `SampleMenu` in Samples.tsx):
     - 1 · Two across: 64 tall tiles, three rows and half of a fourth in view (six whole), picked #e6e6e6.
     - 2 · List: one logo a row (44), left-aligned on Upload's text, the picked one ticked; six and a half in view.
-  - Next: her pick of 1 or 2; take out the other and the switch; then step 2, the safe area.
+  - **Her pick: 1, two across** (Mon 7 Dec, night). The list and the dev switch are gone. Step 1 is done.
+- **Step 2, next session (she's clearing):** the safe area per ratio. Measure all 18 samples in both films at each
+  ratio (16:9, 1:1, 9:16, 4:3), recommend each ratio's area, then draw it when Logo opens (not only while Size is
+  held): inside white (clear), outside a very light red tint, with the grid lines. She changes what she doesn't like.
+  Code: `render.ts` `drawLogoGuides` / `safeGrid`, `making.ts` `safe`, Preview `GRID_FADE` / `onSlot`.
 
 **N17 · Cursors on the film: bigger, with a dotted ring (S)** · her ask, Mon 7 Dec, late night
 - Why (her words, summarised): every slot already has something on the film that answers its group: the logo is
