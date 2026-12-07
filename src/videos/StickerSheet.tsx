@@ -355,7 +355,7 @@ export function StickerSheet({ material, onMaterial }: { material: SheetView; on
               onValueChange={onMaterial}
             />
             {material === 'others' && (
-              <p className="min-w-0 text-right text-sm text-muted-foreground animate-in fade-in duration-200 motion-reduce:animate-none">
+              <p className="min-w-0 text-right text-sm text-foreground animate-in fade-in duration-200 motion-reduce:animate-none">
                 {STICKER_WORDS.others.note}
               </p>
             )}

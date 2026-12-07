@@ -272,6 +272,34 @@ Apart, as they'd change her design: the stage line's unreached names (#8c8c8c, 2
 labels on the controls (4.24:1, tldraw's look); film texts and art direction paragraphs past 75 characters a line (her
 widths); 200% zoom on a laptop shows the desktop-only message (her call).
 
+Her picks (8 Dec), built after merging main in (`a0e1f53`, no conflict):
+1. **An accordion for Behind the scenes** (her idea: the groups have headings), in her order: What's next, Not chosen,
+   Made on the way. The editor's own (`components/ui/accordion.tsx`: 48 headers, chevrons, hairlines, one open at a
+   time, shadcn's opening, 8 to the first card); each group's cards their own ToggleGroup, so Tab reaches every header.
+   Opens on the picked card's group, else What's next. Measured at 1440 × 820: all three headers and the Art direction
+   card show on arrival; with Not chosen open (731 tall) Made on the way's header sits under the edge until it's shut.
+   With reduced motion, a group opens at once (videos.css; the editor's accordion has no rule of its own).
+2. **The Others note in ink** (was 3.36:1).
+3. **The images' note at white 60%** (4.71:1).
+4. **An empty state with Reload** (`LoadFailed`, VideosPage.tsx): the desktop message's layout, Claude's words in
+   `LOAD_FAILED` (words.ts), hers to change; the editor's main button reloads the page. Rarer than the review said:
+   Google's logo is inlined in the page's code, so only the fonts or the logo's drawing failing reaches it.
+5. **Not doing: moving stickers by keyboard.** Her call: the sheet is a playground, not part of the submission.
+6. **Not doing: a pause for the sweep.** Small, and reduced motion stops it; another material has no sweep.
+7. **Fixed:** a photo with no note of its own has an empty alt; its pair's caption names it (64 of 84).
+8. **Fixed:** the rail's list has `overscroll-behavior: contain`.
+9. **Not doing: an edge on the photos.** Her call: dark edges melting into the sheet is "a feature, not a bug".
+
+And from the "apart" list:
+- **The stage line's unreached names** go to #5f5f5f, the lightest grey at 4.5:1 on the stage (4.52:1; was #8c8c8c).
+- **Under 75 characters a line on the art direction:** her second and third paragraphs are one (her ask, "so it reads
+  like one paragraph, and then ending with one line"), and the words' column is 500 wide (was 640, about 95 a line):
+  her paragraphs now run 75 or fewer. Her closing line no longer fits one line at that width: it splits in two even
+  halves (`text-wrap: balance`) rather than leave "on their own." alone. The note shares the column.
+- Asked, waiting on her: the controls' grey labels (the unpicked ratios, the word "Logo" and its chevron, the film's
+  length "/ 8.0 s": #737373 on #f2f2f2, 4.24:1; main's own `--field-label` #5c5c5c, 5.97:1, was made for this); the
+  film texts under each film (about 90 a line at the pill's 530); 200% zoom (under 1024 wide as the page sees it).
+
 Claude's, before the merge (V6):
 - **The checks** as listed in V6, plus her hand-in checklist's logo cases on the page's switcher: a colour logo on
   white, very wide and very tall marks, long names (Walter P Moore). Roam isn't in the samples (her call, 6 Dec).

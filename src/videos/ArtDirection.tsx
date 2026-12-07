@@ -5,9 +5,12 @@ import { ART_WORDS } from './words'
  * The art direction sheet on the Videos page (V5; 228:1281, the top, and 216:1314, scrolled): the stage becomes a page
  * that scrolls, holding one dark sheet (#444, corners 4, the paper shadow), as the sticker sheet holds its light one.
  *
- * It opens with her words (228:1331's layout): "What's next", the heading, her four
+ * It opens with her words (228:1331's layout): "What's next", the heading, her three
  * paragraphs (her final copy, 7 Dec, in words.ts; the brand paragraph's look, ink at 90%), a hairline and the images'
- * note. Then the canvases, her pick (7 Dec): the Cosmos set (76:2), in her seven groups, each pair of photos with its
+ * note. The words keep to one column, 500 wide (8 Dec, her yes to the skills review's "under 75 characters a line"; it
+ * was 640, about 95 a line): her paragraphs run 75 or fewer, and the note shares the column's edge. Each paragraph
+ * avoids a short last line (text-wrap: pretty), and her closing line, two lines at this width, splits evenly
+ * (balance) rather than leave "on their own." alone. Then the canvases, her pick (7 Dec): the Cosmos set (76:2), in her seven groups, each pair of photos with its
  * caption and its two credits, each a link to where the photo was found.
  *
  * The sheet is in the page's font, Google Sans Flex, at its Regular and Medium (her correction, 7 Dec: V5 had set it in
@@ -40,20 +43,23 @@ export function ArtDirection() {
           aria-labelledby="art-heading"
           className="rounded-[4px] bg-[#444] p-16 font-normal text-white shadow-[0_1px_2px_rgba(0,0,0,0.06),0_4px_12px_rgba(0,0,0,0.04)]"
         >
-          <div className="flex max-w-[640px] flex-col gap-4">
+          <div className="flex max-w-[500px] flex-col gap-4">
             <p className="text-[14px]/5 font-medium text-white/60">{ART_WORDS.label}</p>
             <h2 id="art-heading" className="text-[32px]/10 font-medium">
               {ART_WORDS.heading}
             </h2>
-            {ART_WORDS.body.map((para) => (
-              <p key={para} className="text-[16px]/[26px] text-white/90">
+            {ART_WORDS.body.map((para, i, all) => (
+              <p
+                key={para}
+                className={`text-[16px]/[26px] text-white/90 ${i === all.length - 1 ? 'text-balance' : 'text-pretty'}`}
+              >
                 {para}
               </p>
             ))}
           </div>
           {/* The one line: 48 above and below, across the sheet's inside (228:1337). */}
           <hr className="my-12 h-px border-0 bg-white/16" />
-          <p className="max-w-[640px] text-[13px]/5 text-white/50">{ART_WORDS.note}</p>
+          <p className="max-w-[500px] text-[13px]/5 text-pretty text-white/60">{ART_WORDS.note}</p>
 
           {CANVASES.map((group) => (
             <section key={group.name} aria-labelledby={idOf(group.name)} className="mt-12">
@@ -86,7 +92,9 @@ function Pair({ pair }: { pair: CanvasPair }) {
           <img
             key={p.file}
             src={`/videos/art-direction/${p.file}`}
-            alt={p.note ?? pair.caption}
+            // A photo with no note of its own says nothing: the pair's caption, right under it, already names it
+            // (it was heard three times, once for each photo and once as the caption).
+            alt={p.note ?? ''}
             width={widthOf(p)}
             height={PHOTO_H}
             loading="lazy"

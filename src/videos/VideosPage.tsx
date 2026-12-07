@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
 import { FILMS } from '../lib/films'
 import { loadFonts } from '../lib/fonts'
 import type { PreparedLogo } from '../lib/logo'
@@ -15,7 +16,7 @@ import { Rail } from './Rail'
 import { Stage } from './Stage'
 import { sheetFor, type SheetView } from './sheets'
 import { StickerSheet } from './StickerSheet'
-import { FILM_WORDS, PAGE_TITLE } from './words'
+import { FILM_WORDS, LOAD_FAILED, PAGE_TITLE } from './words'
 import './videos.css'
 
 /**
@@ -73,7 +74,8 @@ function VideosOnDesktop() {
   const [shown, setShown] = useState<{ logo: PreparedLogo; fileName: string } | null>(null)
   // The sample picked in the logo switcher: it stays when the film or the tab changes.
   const [logoName, setLogoName] = useState(OPENING_LOGO)
-  const [error, setError] = useState<string | null>(null)
+  // Whether the opening logo (or the fonts) couldn't be had: the stage then says so, with a reload (LoadFailed).
+  const [failed, setFailed] = useState(false)
   // The sticker sheet's material: it stays when you go to a film and come back, as the logo does.
   const [material, setMaterial] = useState<SheetView>('digital')
 
@@ -81,7 +83,7 @@ function VideosOnDesktop() {
   // are baked once, so a sticker drawn before its font came stays wrong. A new pick keeps the last logo on screen
   // until it's ready, so the film never goes blank.
   // A pick that fails goes back to the logo on screen, so the switcher never names a logo the film isn't showing, and
-  // picking it again tries again (preparedSample keeps no failure). Only a failure before any logo shows the error.
+  // picking it again tries again (preparedSample keeps no failure). Only a failure before any logo shows LoadFailed.
   const lastShown = useRef<string | null>(null)
   useEffect(() => {
     let cancelled = false
@@ -94,7 +96,10 @@ function VideosOnDesktop() {
       .catch((e: Error) => {
         if (cancelled) return
         if (lastShown.current) setLogoName(lastShown.current)
-        else setError(e.message)
+        else {
+          console.error(e)
+          setFailed(true)
+        }
       })
     return () => {
       cancelled = true
@@ -143,13 +148,30 @@ function VideosOnDesktop() {
         ) : card.id === 'art-direction' ? (
           <ArtDirection />
         ) : (
-          <div className="grid min-w-0 flex-1 place-items-center bg-stage">
-            {error && <p className="text-muted-foreground">{error}</p>}
-          </div>
+          <div className="grid min-w-0 flex-1 place-items-center bg-stage px-6">{failed && <LoadFailed />}</div>
         )}
 
         <Rail tab={tab} onTab={setTab} picked={picked} onPick={setPicked} sceneOf={scenes} />
       </main>
     </ToolScope>
+  )
+}
+
+/**
+ * When the first logo or the fonts can't be had (rare: a dropped connection), the stage says so and offers a reload
+ * (her ask, 8 Dec: an empty state with a reload button), in place of the loader's bare "The Google sample could not
+ * be loaded.". Laid out as her desktop-only message: a title over its text (Semibold 16 on 24, Regular 13 on 20),
+ * centred on the stage's grey, then the editor's main button, 16 under. Read out as it appears.
+ */
+function LoadFailed() {
+  const { title, text, button } = LOAD_FAILED
+  return (
+    <div role="alert" className="max-w-[340px]">
+      <h2 className="text-base leading-6 font-semibold">{title}</h2>
+      <p className="mt-1 leading-5">{text}</p>
+      <Button className="mt-4" onClick={() => location.reload()}>
+        {button}
+      </Button>
+    </div>
   )
 }

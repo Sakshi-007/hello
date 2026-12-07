@@ -13,8 +13,8 @@ import { memo } from 'react'
  *
  * Shared with the handoff's other option (307:2099): five stages, the same for every film; the line spans the pill's
  * 530, the points at 0, 132.5, 265, 397.5 and 530; names Regular 12 on 16 in the page's font, Idea left-aligned to
- * its point, Polish right-aligned, the rest centred; the stages reached and the line ink #0a0a0a, the rest grey
- * #8c8c8c; the tag in ink, white Inter 12, padding 3 / 6, radius 6, "Dropped here", its left edge on the stop. All
+ * its point, Polish right-aligned, the rest centred; the stages reached and the line ink #0a0a0a, the rest grey; the
+ * tag in ink, white Inter 12, padding 3 / 6, radius 6, "Dropped here", its left edge on the stop. All
  * names Regular (a bold stop read as "you are here"). Not interactive: no pointer, hover or focus; screen readers get
  * one sentence in its place.
  *
@@ -27,7 +27,11 @@ const STAGES = ['Idea', 'Sketch', 'Blocking', 'Timing', 'Polish'] as const
 export type StageName = (typeof STAGES)[number]
 
 const INK = '#0a0a0a'
-const GREY = '#8c8c8c'
+/**
+ * The stages not reached: the lightest grey that still reads, 4.52:1 on the stage's #d9d9d9 (her ask, 8 Dec: "still a
+ * little light but matches accessibility"). The handoff's #8c8c8c was 2.38:1, under the 4.5:1 that 12 px type needs.
+ */
+const GREY = '#5f5f5f'
 const TAG_H = 22
 /** The hairline's top, under the tag and its 6 px tick. */
 const LINE_Y = TAG_H + 6
