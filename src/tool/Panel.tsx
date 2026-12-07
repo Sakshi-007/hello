@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ToggleCardBadge, ToggleCardName } from '@/components/ui/toggle'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { CardFace, CardGroup } from '@/components/ui/card-pick'
 import { Slider as SliderPrimitive } from 'radix-ui'
 import { LIGHT } from '../lab/directions/peel'
 import { fitLogo } from '../lab/kit'
@@ -49,8 +50,9 @@ const STYLES = [
 /**
  * Style: always open, so a plain header (no chevron) over the two cards, 8 apart, no track (the design polish,
  * 280:1374). Each card shows its film with the video's own logo and names, closer in (FilmLoop), and plays it only
- * while a pointer is on it (her note, 7 Dec: playing all the time was worse); under it, its name bar, ink on the
- * picked one. Picking one switches the film.
+ * while a pointer is on it (her note, 7 Dec: playing all the time was worse); under it, its name bar. The picked one
+ * sits on the blue sheet and a card under the pointer rises, the Videos rail's look and the same code (card-pick.tsx;
+ * her ask, 7 Dec, late night: until then the picked card's name bar went ink). Picking one switches the film.
  */
 export function StyleGroup({ scene, onFilm }: { scene: Scene; onFilm: (id: string) => void }) {
   const [hovered, setHovered] = useState<string | null>(null)
@@ -58,13 +60,7 @@ export function StyleGroup({ scene, onFilm }: { scene: Scene; onFilm: (id: strin
     <div className="border-b px-4 pb-6">
       <div className="flex h-12 items-center text-sm font-semibold">Style</div>
       <div className="pt-2">
-        <ToggleGroup
-          type="single"
-          size="card"
-          value={scene.settings.film}
-          onValueChange={(v) => v && onFilm(v)}
-          aria-label="Style"
-        >
+        <CardGroup value={scene.settings.film} onValueChange={(v) => v && onFilm(v)} aria-label="Style">
           {STYLES.map((s) => (
             <ToggleGroupItem
               key={s.film}
@@ -74,22 +70,24 @@ export function StyleGroup({ scene, onFilm }: { scene: Scene; onFilm: (id: strin
               onPointerEnter={(e) => e.pointerType !== 'touch' && setHovered(s.film)}
               onPointerLeave={() => setHovered((h) => (h === s.film ? null : h))}
             >
-              <FilmLoop
-                scene={{ ...scene, settings: { ...scene.settings, film: s.film } }}
-                from={s.from}
-                playing={hovered === s.film}
-              />
-              <ToggleCardName>
-                {s.name}
-                {s.badge && (
-                  <ToggleCardBadge>
-                    <Star />
-                  </ToggleCardBadge>
-                )}
-              </ToggleCardName>
+              <CardFace>
+                <FilmLoop
+                  scene={{ ...scene, settings: { ...scene.settings, film: s.film } }}
+                  from={s.from}
+                  playing={hovered === s.film}
+                />
+                <ToggleCardName>
+                  {s.name}
+                  {s.badge && (
+                    <ToggleCardBadge>
+                      <Star />
+                    </ToggleCardBadge>
+                  )}
+                </ToggleCardName>
+              </CardFace>
             </ToggleGroupItem>
           ))}
-        </ToggleGroup>
+        </CardGroup>
       </div>
     </div>
   )

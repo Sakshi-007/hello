@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { cn } from 'cn'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { CardFace, CardGroup } from '@/components/ui/card-pick'
+import { ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { Scene } from '../lib/render'
 import { SegmentedControl } from '../tool/designme'
 import { FilmLoop } from '../tool/FilmLoop'
@@ -17,23 +18,13 @@ const PIC_H = 162
  * is 14 on 20: Regular grey, ink on hover, Medium ink once picked (the Toggle's own). The film's canvas loses its own
  * 3 px corners, so the picture meets the bar square and only the card's corners round.
  *
- * The button itself stays put and unclipped: what rises on hover is its face (`vid-face`, videos.css), clipped to the
- * corners, so the pointer never slips off a card as it lifts and the lift's shadow is never cut.
+ * The picked card's blue sheet and the lift under the pointer (her idea, 7 Dec; her values from the card lab, 7 Dec
+ * night, the lab was 5c20245) are card-pick.tsx's, CardGroup and CardFace, shared with the tool's Style cards, so
+ * the values live there only. The rail's own part: when the pick was on the other tab, the sheet comes in from that
+ * tab's side (on Selected from the right, Behind the scenes' side; on Behind the scenes from the left). Opening a
+ * tab, it's already in place.
  */
-const CARD =
-  'vid-card w-[288px] overflow-visible rounded text-[14px]/5 [&_canvas]:rounded-none data-[state=on]:bg-transparent'
-
-/**
- * The picked card's sheet (her idea, 7 Dec; her values from the card lab, 7 Dec night, the lab was 5c20245): a sheet
- * behind the picked card, 6 past it all round, corners 10 (the card's 4, plus the 6), tldraw's selection blue
- * (#3182ed, the lab's kit `TL.selection`) at 35% over the white. When another card is picked, the sheet slides to it,
- * behind the cards in between, in 450 ms "in and out"; when the pick was on the other tab, it comes in from that tab's
- * side: on Selected from the right (Behind the scenes' side), on Behind the scenes from the left. Opening a tab, it's
- * already in place. The hover's lift (a card rising 4 with tldraw's shadow-2) is in videos.css.
- */
-const SHEET_INSET = 6
-const SHEET_COLOUR = 'color-mix(in srgb, #3182ed 35%, transparent)'
-const SHEET_MOTION = 'transform 450ms cubic-bezier(0.77, 0, 0.175, 1)'
+const CARD = 'w-[288px] text-[14px]/5'
 
 /**
  * The rail (V3, restyled as rail A: 280:1441 in the design session's final handoff, 280:1164): 320 wide, docked on the
@@ -42,7 +33,7 @@ const SHEET_MOTION = 'transform 450ms cubic-bezier(0.77, 0, 0.175, 1)'
  *
  * The cards are the editor's Style cards (Panel.tsx StyleGroup), stacked and bigger, in the picked look main's Style
  * cards get next (handoff 1): no grey track, cards 16 apart, a 288 × 162 picture over a 44 px grey name bar. The
- * picked one sits on a blue sheet (useSheet), and a card under the pointer rises (`vid-face`), both her idea (7 Dec), in place
+ * picked one sits on a blue sheet (CardGroup), and a card under the pointer rises (CardFace), both her idea (7 Dec), in place
  * of the ink bar the picked card had. A film's picture is its loop (FilmLoop), resting on a still
  * and playing only under the pointer (her note on the Style cards, 7 Dec). Selected has one group with no header (24
  * above it); Behind the scenes has three, each under V3's 48 px header, a hairline between them.
@@ -66,7 +57,6 @@ export function Rail({
 }) {
   // Kept here, not on the page, so a pointer moving over the cards never re-renders the stage.
   const [hovered, setHovered] = useState<string | null>(null)
-  const sheet = useSheet(tab, picked)
 
   return (
     <aside className="flex w-80 shrink-0 flex-col bg-background" aria-label="Videos">
@@ -90,26 +80,17 @@ export function Rail({
         aria-labelledby={`vid-rail-${tab}`}
         className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
       >
-        <ToggleGroup
+        <CardGroup
           // The tab's cards as one group, so the arrows move through every card. Its own track is off: rail A's cards
-          // sit on none.
+          // sit on none. A new tab is a new list: the sheet starts in place.
           key={tab}
-          type="single"
-          size="card"
           orientation="vertical"
           value={picked}
           onValueChange={(v) => v && onPick(v)}
           aria-label={TABS[tab]}
-          ref={sheet.group}
-          // isolate: the sheet sits under the cards, but over nothing outside the list.
-          className="relative isolate w-full flex-col items-stretch gap-0 rounded-none bg-transparent p-0"
+          enterFrom={tab === 'selected' ? 'right' : 'left'}
+          className="w-full flex-col items-stretch gap-0 rounded-none bg-transparent p-0"
         >
-          <span
-            ref={sheet.sheet}
-            aria-hidden
-            className="pointer-events-none absolute top-0 left-0 -z-10 opacity-0"
-            style={{ borderRadius: 4 + SHEET_INSET, background: SHEET_COLOUR }}
-          />
           {RAIL[tab].map((group, i) => (
             <div
               key={group.id}
@@ -130,16 +111,16 @@ export function Rail({
                     onPointerEnter={(e) => e.pointerType !== 'touch' && setHovered(card.id)}
                     onPointerLeave={() => setHovered((h) => (h === card.id ? null : h))}
                   >
-                    <span className="vid-face flex flex-col overflow-hidden rounded">
+                    <CardFace>
                       <Picture card={card} sceneOf={sceneOf} playing={hovered === card.id} />
                       <NameBar card={card} />
-                    </span>
+                    </CardFace>
                   </ToggleGroupItem>
                 ))}
               </div>
             </div>
           ))}
-        </ToggleGroup>
+        </CardGroup>
       </div>
     </aside>
   )
@@ -197,71 +178,4 @@ function Picture({
       playing={playing}
     />
   )
-}
-
-/**
- * Puts the sheet behind the picked card, measured from the list, so it scrolls with the cards. A new pick on the same
- * tab slides it there (a CSS transition, so a quick second pick turns it mid-way); a pick from the other tab brings it
- * in from that tab's side; opening a tab, or the list changing size, puts it in place with no motion. No card picked
- * on this tab: no sheet. Reduced motion: it always jumps.
- */
-function useSheet(tab: Tab, picked: string) {
-  const group = useRef<HTMLDivElement>(null)
-  const sheet = useRef<HTMLSpanElement>(null)
-  // What the sheet was last placed for: a new tab means the list just opened, so no motion.
-  const last = useRef<{ tab: Tab; shown: boolean } | null>(null)
-
-  const place = useRef<(moving: boolean) => boolean>(() => false)
-  place.current = (moving: boolean) => {
-    const list = group.current
-    const el = sheet.current
-    if (!list || !el) return false
-    const card = list.querySelector<HTMLElement>(`[data-card="${CSS.escape(picked)}"]`)
-    if (!card) {
-      el.style.opacity = '0'
-      return false
-    }
-    const l = list.getBoundingClientRect()
-    const c = card.getBoundingClientRect()
-    const w = c.width + 2 * SHEET_INSET
-    const x = c.left - l.left - SHEET_INSET
-    const y = c.top - l.top - SHEET_INSET
-    el.style.width = `${w}px`
-    el.style.height = `${c.height + 2 * SHEET_INSET}px`
-    const jump = (dx: number) => {
-      el.style.transition = 'none'
-      el.style.transform = `translate(${dx}px, ${y}px)`
-      void el.offsetWidth // commit it before the motion comes back
-    }
-    // From the other tab: in from its side, past the rail's edge (the panel clips it).
-    if (moving && !last.current?.shown) jump(tab === 'selected' ? l.width : -w)
-    else if (!moving) jump(x)
-    el.style.transition = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : SHEET_MOTION
-    el.style.transform = `translate(${x}px, ${y}px)`
-    el.style.opacity = '1'
-    return true
-  }
-
-  useLayoutEffect(() => {
-    const moving = last.current?.tab === tab
-    last.current = { tab, shown: place.current(moving) }
-  }, [tab, picked])
-
-  // The list's size changing (the fonts arriving) moves the cards: follow them, with no motion. The observer's first
-  // call, on observing, is the size it already has, and mustn't stop a slide just begun.
-  useLayoutEffect(() => {
-    const list = group.current
-    if (!list) return
-    let size = `${list.offsetWidth} ${list.offsetHeight}`
-    const ro = new ResizeObserver(() => {
-      const now = `${list.offsetWidth} ${list.offsetHeight}`
-      if (now === size || !last.current) return
-      size = now
-      last.current.shown = place.current(false)
-    })
-    ro.observe(list)
-    return () => ro.disconnect()
-  }, [tab])
-
-  return { group, sheet }
 }
