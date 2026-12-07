@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { BEHIND_THE_SCENES, FILMS } from '../lib/films'
 import { loadFonts } from '../lib/fonts'
-import { prepareLogo, type PreparedLogo } from '../lib/logo'
-import { loadSampleLogo, SAMPLE_LOGOS, sampleCustomer } from '../lib/samples'
+import type { PreparedLogo } from '../lib/logo'
+import { sampleCustomer } from '../lib/samples'
 import { DEFAULT_SETTINGS } from '../lib/types'
 import { SegmentedControl } from '../tool/designme'
 import { ToolScope } from '../tool/ToolScope'
+import { LogoSwitcher } from './LogoSwitcher'
+import { preparedSample, warmInks } from './logos'
 import { Stage } from './Stage'
 import { FILM_WORDS, TABS } from './words'
 import './videos.css'
@@ -13,8 +15,7 @@ import './videos.css'
 /**
  * The Videos page, at /videos: the link Sakshi sends tldraw ("Videos · the logo switcher", 238:1167). No top bar: the
  * grey stage on the left with the picked film, and the 320 rail docked on the right, as in the editor. Built in the
- * tasks of docs/videos-build-plan.md; this is V1, the frame and the film. The rail's cards come in V3, the logo
- * switcher in V2.
+ * tasks of docs/videos-build-plan.md: V1, the frame and the film; V2, the logo switcher. The rail's cards come in V3.
  *
  * It opens on Selected, with Recommended picked and the Google sample (Sakshi, 7 Dec: no choices in the address).
  */
@@ -37,19 +38,21 @@ export function VideosPage() {
   const [tab, setTab] = useState<Tab>('selected')
   const [filmId] = useState(() => ALL_FILMS.find((f) => f.id === DEV_FILM)?.id ?? FILMS[0].id)
   const [sizeId, setSizeId] = useState('landscape')
-  const [logo, setLogo] = useState<PreparedLogo | null>(null)
-  const [logoName] = useState(OPENING_LOGO)
+  // The logo on screen, with the sample it's from: its name gives the film the customer's colour and use, so the two
+  // change together (a new pick's name never meets the last pick's logo).
+  const [shown, setShown] = useState<{ logo: PreparedLogo; fileName: string } | null>(null)
+  // The sample picked in the logo switcher: it stays when the film or the tab changes.
+  const [logoName, setLogoName] = useState(OPENING_LOGO)
   const [error, setError] = useState<string | null>(null)
 
   // The logo, prepared, and the films' fonts before the first frame: a canvas doesn't wait for a font, and stickers
-  // are baked once, so a sticker drawn before its font came stays wrong.
+  // are baked once, so a sticker drawn before its font came stays wrong. A new pick keeps the last logo on screen
+  // until it's ready, so the film never goes blank.
   useEffect(() => {
-    const sample = SAMPLE_LOGOS.find((s) => s.fileName === logoName)
-    if (!sample) return
     let cancelled = false
-    Promise.all([loadSampleLogo(sample).then(prepareLogo), loadFonts()])
+    Promise.all([preparedSample(logoName), loadFonts()])
       .then(([prepared]) => {
-        if (!cancelled) setLogo(prepared)
+        if (!cancelled) setShown({ logo: prepared, fileName: logoName })
       })
       .catch((e: Error) => {
         if (!cancelled) setError(e.message)
@@ -59,20 +62,25 @@ export function VideosPage() {
     }
   }, [logoName])
 
+  // Once the first film is up, the menu's 18 logos are drawn in the page's quiet moments, ready when it opens.
+  const ready = shown !== null
+  useEffect(() => (ready ? warmInks() : undefined), [ready])
+
   const film = ALL_FILMS.find((f) => f.id === filmId) ?? FILMS[0]
   const words = FILM_WORDS[film.id] ?? { title: film.label, text: '' }
-  const name = sampleCustomer(logoName) ?? 'Google'
+  const name = (shown && sampleCustomer(shown.fileName)) ?? 'Google'
 
   return (
     <ToolScope>
       <main className="flex h-dvh">
-        {logo ? (
+        {shown ? (
           <Stage
             film={film}
-            scene={{ settings: { ...DEFAULT_SETTINGS, film: film.id }, logo, name }}
+            scene={{ settings: { ...DEFAULT_SETTINGS, film: film.id }, logo: shown.logo, name }}
             words={words}
             sizeId={sizeId}
             onSize={setSizeId}
+            logoSwitcher={<LogoSwitcher value={logoName} onChange={setLogoName} />}
           />
         ) : (
           <div className="grid min-w-0 flex-1 place-items-center bg-stage">

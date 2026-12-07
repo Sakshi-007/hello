@@ -43,3 +43,9 @@ export const TABS = {
   selected: 'Selected',
   behind: 'Behind the scenes',
 }
+
+/** The logo switcher (238:1167): the grey word on its button, and the menu's name for screen readers. */
+export const LOGO_WORDS = {
+  button: 'Logo',
+  menu: 'Sample logos',
+}
