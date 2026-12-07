@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { cubicBezier, reducedMotion as reduced } from './glide'
 
 /**
@@ -9,7 +9,10 @@ import { cubicBezier, reducedMotion as reduced } from './glide'
  * of P's tooltip (only the tooltip: P's window stays).
  *
  * - At rest, P's 6 dot.
- * - Under the pointer, P's: the dot grows to 8. And R's flag instead of the tooltip: a 1 px line from the track's
+ * - Under the pointer, the dot grows: her ask, at least double P's 8 (Mon 7 Dec, night). How big, and whether it
+ *   grows up from where the dot sits or all round its centre, are open: a dev panel in the stage's corner has both
+ *   ways and a size slider (kept in this browser); while the pointer is on that panel, the first mark shows its hover
+ *   dot so the size can be judged in place. And R's flag instead of the tooltip: a 1 px line from the track's
  *   foot up to tldraw's collaborator name tag, 16 above the track, its square corner on the line, saying what a click
  *   does ("Edit logo"). It comes "line first" (her pick of four, Mon 7 Dec, night): the line draws up from the
  *   track's foot in 70 ms and the tag is there the moment it reaches the top. No fade, no rise; it goes at once when
@@ -77,12 +80,51 @@ function dot(r: number, cy: number): number[] {
   ]
 }
 
-/** Centred 34 down the track, under the time. */
-const SHAPES = {
-  dot: dot(3, 34),
-  dotBig: dot(4, 34),
+/** At rest, a 6 dot centred 34 down the track, under the time; open (pointer away), P's 8 dot there. */
+const REST = { r: 3, cy: 34 }
+const OPEN = { r: 4, cy: 34 }
+
+// ── The hover dot, open while she picks ──
+/** Up: its foot stays where the rest dot's is (37) and it grows up. Round: its centre stays (34) and it grows all round. */
+export type DotGrow = 'up' | 'round'
+export const DOT_MIN = 8
+export const DOT_MAX = 28
+interface DotTune {
+  grow: DotGrow
+  /** Its diameter, px. */
+  size: number
+  /** The dev panel is under the pointer: the first mark shows its hover dot. */
+  preview: boolean
 }
-type ShapeName = keyof typeof SHAPES
+const DOT_KEY = 'hello:hover-dot'
+let tune: DotTune = (() => {
+  try {
+    const kept = JSON.parse(localStorage.getItem(DOT_KEY) ?? '{}')
+    return {
+      grow: kept.grow === 'round' ? 'round' : 'up',
+      size: Math.min(DOT_MAX, Math.max(DOT_MIN, Number(kept.size) || 16)),
+      preview: false,
+    }
+  } catch {
+    return { grow: 'up', size: 16, preview: false }
+  }
+})()
+const tuneListeners = new Set<() => void>()
+export function setDotTune(change: Partial<DotTune>) {
+  tune = { ...tune, ...change }
+  localStorage.setItem(DOT_KEY, JSON.stringify({ grow: tune.grow, size: tune.size }))
+  tuneListeners.forEach((l) => l())
+}
+export function useDotTune(): DotTune {
+  return useSyncExternalStore(
+    (l) => (tuneListeners.add(l), () => tuneListeners.delete(l)),
+    () => tune,
+  )
+}
+const hoverDot = ({ grow, size }: DotTune) => {
+  const r = size / 2
+  return { r, cy: grow === 'up' ? REST.cy + REST.r - r : REST.cy }
+}
 
 const pathOf = (n: number[]) => {
   const f = (v: number) => Math.round(v * 1000) / 1000
@@ -91,22 +133,25 @@ const pathOf = (n: number[]) => {
   return d + 'Z'
 }
 
-/** A shape that morphs point by point to the next one asked for, from wherever it is. */
-function Shape({ shape }: { shape: ShapeName }) {
+/** The dot, morphing point by point to the next size and place asked for, from wherever it is. */
+function Dot({ r, cy }: { r: number; cy: number }) {
   const ref = useRef<SVGPathElement>(null)
-  const now = useRef(SHAPES[shape])
+  const now = useRef(dot(r, cy))
+  const lastR = useRef(r)
   const raf = useRef(0)
   useLayoutEffect(() => {
     const el = ref.current!
-    const to = SHAPES[shape]
+    const to = dot(r, cy)
     const from = now.current
+    // Growing on the way in, shrinking on the way back.
+    const ms = r < lastR.current ? OUT_MS : IN_MS
+    lastR.current = r
     cancelAnimationFrame(raf.current)
-    if (reduced() || from === to) {
+    if (reduced()) {
       now.current = to
       el.setAttribute('d', pathOf(to))
       return
     }
-    const ms = shape === 'dot' ? OUT_MS : IN_MS
     const t0 = performance.now()
     const step = () => {
       const t = Math.min(1, (performance.now() - t0) / ms)
@@ -117,11 +162,11 @@ function Shape({ shape }: { shape: ShapeName }) {
       else now.current = to
     }
     raf.current = requestAnimationFrame(step)
-  }, [shape])
+  }, [r, cy])
   useEffect(() => () => cancelAnimationFrame(raf.current), [])
-  // React draws only the first shape: after that the loop above owns the path, so a new shape never shows for a
-  // frame before the morph to it starts.
-  const [first] = useState(() => pathOf(SHAPES[shape]))
+  // React draws only the first dot: after that the loop above owns the path, so a new one never shows for a frame
+  // before the morph to it starts.
+  const [first] = useState(() => pathOf(dot(r, cy)))
   return <path ref={ref} d={first} fill={BLUE} />
 }
 
@@ -131,8 +176,10 @@ const LINE_MS = 70
 const SLIDE_MS = 200
 
 /** One mark's drawing, in a box at its moment (0 wide, the track's height). */
-function MarkShape({ mark, open, hover }: { mark: Mark; open: boolean; hover: boolean }) {
+function MarkShape({ mark, open, hover, dotHover }: { mark: Mark; open: boolean; hover: boolean; dotHover: boolean }) {
   const still = reduced()
+  const tuned = useDotTune()
+  const d = dotHover ? hoverDot(tuned) : open ? OPEN : REST
   return (
     <>
       {/* P's open line: 1 px through the track, growing up from its foot (150 ms in, 120 back). */}
@@ -165,7 +212,7 @@ function MarkShape({ mark, open, hover }: { mark: Mark; open: boolean; hover: bo
           }}
         />
       )}
-      <Svg shape={open || hover ? 'dotBig' : 'dot'} />
+      <Svg r={d.r} cy={d.cy} />
       {/* The tag: its square corner on the line's top, there once the line is. */}
       {hover && (
         <div
@@ -206,12 +253,54 @@ function Window({ x }: { x: number | null }) {
   )
 }
 
-function Svg({ shape }: { shape: ShapeName }) {
-  // 10 wide round the moment, the track's height.
+function Svg({ r, cy }: { r: number; cy: number }) {
+  // 10 wide round the moment, the track's height; the bigger dots reach past it.
   return (
     <svg className="absolute top-0 overflow-visible" style={{ left: -5 }} width={10} height={TRACK_H} viewBox={`-5 0 10 ${TRACK_H}`} aria-hidden>
-      <Shape shape={shape} />
+      <Dot r={r} cy={cy} />
     </svg>
+  )
+}
+
+/** Dev only, while she picks: how the hover dot grows, and how big. Not part of the design. */
+export function DotPanel() {
+  const t = useDotTune()
+  return (
+    <div
+      className="absolute bottom-3 left-3 flex items-center gap-1 text-xs text-muted-foreground"
+      aria-label="Hover dot (dev)"
+      onPointerEnter={() => setDotTune({ preview: true })}
+      onPointerLeave={() => setDotTune({ preview: false })}
+    >
+      <span className="mr-1">Hover dot</span>
+      {(
+        [
+          ['up', '1 · Grows up'],
+          ['round', '2 · From its centre'],
+        ] as const
+      ).map(([g, name]) => (
+        <button
+          key={g}
+          type="button"
+          aria-pressed={g === t.grow}
+          className={`h-6 rounded px-2 font-medium ${g === t.grow ? 'bg-foreground text-background' : 'hover:bg-field'}`}
+          onClick={() => setDotTune({ grow: g })}
+        >
+          {name}
+        </button>
+      ))}
+      <input
+        type="range"
+        min={DOT_MIN}
+        max={DOT_MAX}
+        step={1}
+        value={t.size}
+        aria-label="Hover dot size"
+        className="ml-2 w-32"
+        onChange={(e) => setDotTune({ size: Number(e.target.value) })}
+      />
+      <span className="w-10 tabular-nums">{t.size} px</span>
+    </div>
   )
 }
 
@@ -238,6 +327,7 @@ export function Marks({
   onHover: (id: string | null) => void
 }) {
   const xOf = (mark: Mark) => Math.round(((mark.at / seconds) * trackW) * 2) / 2
+  const { preview } = useDotTune()
   // The window is the open mark's only.
   const opened = marks.find((m) => m.id === open)
   return (
@@ -258,7 +348,7 @@ export function Marks({
           >
             {/* Only the column answers the pointer: the shapes and the flag don't. */}
             <div className="pointer-events-none absolute" style={{ left: COLUMN / 2, top: PAD, width: 0, height: TRACK_H }}>
-              <MarkShape mark={mark} open={isOpen} hover={isHover} />
+              <MarkShape mark={mark} open={isOpen} hover={isHover} dotHover={isHover || (preview && mark === marks[0])} />
             </div>
           </div>
         )
