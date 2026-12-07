@@ -78,6 +78,8 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
   a very wide one at 80% of the width; it's centred optically as the films centre it, so Google sits about 4 px lower
   than the Figma's box-centred one; and the groups' bodies now reach the panel's edges while they clip, so the tile's
   focus ring (2 out) isn't cut at the sides. Until N10, a video with no logo shows the empty tile and "No logo yet".
+- **Her note** (Mon 7 Dec, night): it needs a little more work, but she'll design it properly first, as the thumbnails
+  can be customised too, so the whole effect comes off well. Wait for her design; go on to N2.
 
 **N2 · Size as a field, Reset beside it, 10% stops (M)** · 280:1174, 280:1742
 - Handoff 3: one field 244 × 36 (#f2f2f2, corners 4) and a 36 × 36 slot for Reset, 8 apart. "Size · 16:9" left
