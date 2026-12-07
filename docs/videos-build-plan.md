@@ -248,6 +248,30 @@ headless Chrome: a click pauses with the frame unchanged 0.6 s later and plays o
 nothing; Space and the button still toggle; a finger tap toggles, and a swipe up from the film scrolls the stage
 (68 px) with the film still playing.
 
+**The skills review** (7 Dec night, her OK: "okay go on"). Report only; nothing built until she picks. `better-interface`
+(all six domains) and `gestures` ran on `/videos`; `review-animations` is hers to start (`/review-animations`). Judged
+against her Figma frames, this plan and `taste/tldraw/`: whatever would change those is listed apart, not proposed.
+Clear: keyboard (every stop named, focus visible, in four views), headings and landmarks, the faces loaded for every
+weight used, tabular figures on the time, reduced motion on every move, no `transition: all` or stray `will-change`.
+Found, most important first:
+1. High. Behind the scenes' list hints at nothing past its bottom edge at 1920 × 1080, 1728 × 1117, 1280 × 800 and
+   1180 × 820 (an iPad held sideways): the edge lands in a gap between groups, a hairline only, and macOS hides the
+   scrollbar, so the Art direction card (and at the last two, the Sticker sheet) goes unseen. Suggestion: a faint fade
+   at the rail's bottom while more is below.
+2. High. The Others note (`text-muted-foreground`, #737373, on the stage's #d9d9d9) is 3.36:1, under 4.5:1.
+3. High. The art direction's images note (`text-white/50` on #444) is 3.81:1; at 60%, as the credits, 4.71:1.
+4. High. If the opening logo fails to load, the stage shows "The Google sample could not be loaded." and no way on.
+5. High (by the rules). The sticker drag has no keyboard path (WCAG 2.1.1); nothing else depends on it.
+6. Medium. The sweep's 10 s loop has no pause on screen (2.2.2); reduced motion stops it.
+7. Medium. 64 of the 85 photos take their pair's caption as their alt, so it's heard three times.
+8. Low. The rail's list has no `overscroll-behavior: contain`.
+9. Low. The photos on #444 have no faint edge (1 px white at 10%, inset).
+Gestures: the drag is 1:1, re-renders nothing, the lift retargets mid-way, no momentum (right for placing); one option,
+resistance near the cell's edge instead of a hard stop, still inside the cell.
+Apart, as they'd change her design: the stage line's unreached names (#8c8c8c, 2.38:1, 307:2042); main's shared grey
+labels on the controls (4.24:1, tldraw's look); film texts and art direction paragraphs past 75 characters a line (her
+widths); 200% zoom on a laptop shows the desktop-only message (her call).
+
 Claude's, before the merge (V6):
 - **The checks** as listed in V6, plus her hand-in checklist's logo cases on the page's switcher: a colour logo on
   white, very wide and very tall marks, long names (Walter P Moore). Roam isn't in the samples (her call, 6 Dec).
