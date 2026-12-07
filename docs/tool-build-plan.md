@@ -34,7 +34,7 @@ decisions and she wants them done):
 | N15 | "Calm" becomes "Lite" · **built** | S |
 | N12 | Timeline marks on the player: her four options, O, P, Q, R · **built; her pick: P with R's flag** | M |
 | N19 | Style cards: the Videos rail's selection (blue sheet, hover lift), one shared code (her ask) · **built** | S |
-| N20 | Cursors: clicking someone's name zooms a little onto their tag, like Use case (her ask) · **built; Jonas's edge, ask** | S |
+| N20 | Cursors: clicking someone's name zooms a little onto their tag, like Use case (her ask) · **built; she's happy** | S |
 | N17 | Cursors on the film: bigger, a dotted ring round each (her ask) · **built; ring in their own colour (her pick)** | S |
 | N18 | Logo: the size grid shows when Logo opens, not only while Size is held; the grid needs work first (her notes) | S–M |
 | N9a | Stickers: one list of slots and shelves, Recommended's rows in the panel, Pop + Press | M–L |
@@ -526,8 +526,8 @@ checks, and each is run with the skills
   `data-film-row`, `data-open` on the row), and goes out when the palette shuts (a press or focus anywhere else). A
   colour just picked holds the view the frame before the film redraws them; the stage's first click leaves whenever
   the zoom is in.
-- **Ask her:** Recommended's Jonas is drawn near the film's bottom-right corner, so he lands at about 70% across and
-  82% down, not the middle (the view can't leave the picture). Max, Mei and Lite's cursors centre.
+- **Her call:** Recommended's Jonas is drawn near the film's bottom-right corner, so he lands at about 70% across and
+  82% down, not the middle (the view can't leave the picture); she said that's fine, all good as it is.
 
 **Next, in her order (Mon 7 Dec, late night):** N18, the size grid on opening Logo (ask her what the grid needs
 first); then N9a on.
