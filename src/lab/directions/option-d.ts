@@ -22,10 +22,10 @@ import { isPhone } from '../phone'
  *   0.0 s  tldraw's mark, 106 px, on black (Snap open's first frame).
  *   0.4 s  the partner's square comes out from behind it, in their colour with their whole wordmark on
  *          it in white, the two touching corner to corner, the pair centred together.
- *   0.8 s  2 x 2: the two part by an even 24 px gutter, and two sticker tiles pop into the gaps: the
+ *   0.8 s  2 x 2: the two part by an even 24 px gutter, and two sticker tiles slide out of the mark into the gaps: the
  *          Select tool on sticky yellow, "Build on top" on the canvas grey (peel's stickers).
  *   1.6 s  3 x 2 at 200 px: the hand joins, peel's sticker of tldraw's hand tool (you grab the canvas and
- *          move it) on blue (see HAND_BLUES), and the partner's tile stretches to 2 x 1.
+ *          move it) on blue (see HAND_BLUES), sliding out from behind the Select tile, and the partner's tile stretches to 2 x 1.
  *   2.6 s  the partner's tile moves to the middle and becomes the canvas (16:9, 620 px, corners 20),
  *          two tiles each side, their wordmark sliding to where the canvas will show it. One cursor
  *          (Mei) carries "Welcome to tldraw" in across their colour; as she lets go it cuts (one frame,
@@ -42,8 +42,9 @@ import { isPhone } from '../phone'
  *
  * Motion (her rule, 6 Dec: always moving, smooth, "like butter", squares out of squares): every reflow
  * is one spring on every tile together, each tile a beat after the last (a cascade), so tiles hand over
- * rather than queue; new tiles pop in from 70% size with no overshoot, as in the Config film; the
- * partner's square comes OUT of the mark (it starts hidden behind it); the partner's tile morphs into
+ * rather than queue; new tiles slide out from behind tiles already there (her polish note; they used to pop in
+ * from 70% size): the partner's square, the Select and the "Build on top" tiles come OUT of the mark, the hand out of the
+ * Select tile; the partner's tile morphs into
  * the canvas's place (size, corners) and cuts to it (colours). Under it all the grid drifts in by 5% over the first 4.6 s, so
  * the holds between beats never stand still. The zoom is Snap open's snap (spring, response 650 ms,
  * bounce 0.2), geometric so its speed reads even; the canvas inside zooms less than the window, so
@@ -298,21 +299,41 @@ export type St = { x: number; y: number; w: number; h: number; r: number; a: num
 const sq = (x: number, y: number, s: number, a = 1): St => ({ x, y, w: s, h: s, r: (8 / 106) * s, a })
 
 /**
- * Her five frames as states of each tile (16:9; in 9:16 the plan is turned a quarter). Tiles that
- * haven't come in yet wait, see-through and at 70%, where they'll appear; the partner's square waits
- * behind the mark, a little smaller so it never peeks out.
+ * Her five frames as states of each tile (16:9; in 9:16 the plan is turned a quarter). Tiles that haven't come in
+ * yet wait hidden behind one that has, a little smaller so they never peek out, and move with it (HIDDEN) until they
+ * slide out to their place (her polish note: new tiles slide out from behind existing tiles, never pop in or scale
+ * from nothing). The partner's square waits behind the mark; so do the Select and "Build on top" tiles, which come
+ * out of it to the right and below as the two part; the hand waits behind the Select tile and comes out of it to
+ * the right as the grid grows to 3 x 2.
  */
 function states(cl: number, ch: number): Record<Id, St[]> {
   const t4 = (ch - GUT) / 2
   const sx = cl / 2 + GUT + t4 / 2
   const sy = t4 / 2 + GUT / 2
+  // Behind the mark (106) once it has moved off the middle; the hand a size smaller still, so it hides behind the
+  // Select tile too while that one comes out (from 96).
+  const back = (s: number) => [sq(0, 0, s), sq(-53, -53, s)]
   return {
     mark: [sq(0, 0, 106), sq(-53, -53, 106), sq(-65, -65, 106), sq(-224, -112, 200), sq(-sx, -sy, t4)],
     partner: [sq(0, 0, 96), sq(53, 53, 106), sq(65, 65, 106), { x: 112, y: 112, w: 424, h: 200, r: 15, a: 1 }, { x: 0, y: 0, w: cl, h: ch, r: 20, a: 1 }],
-    select: [sq(65, -65, 74, 0), sq(65, -65, 74, 0), sq(65, -65, 106), sq(0, -112, 200), sq(sx, -sy, t4)],
-    build: [sq(-65, 65, 74, 0), sq(-65, 65, 74, 0), sq(-65, 65, 106), sq(-224, 112, 200), sq(sx, sy, t4)],
-    hand: [sq(224, -112, 140, 0), sq(224, -112, 140, 0), sq(224, -112, 140, 0), sq(224, -112, 200), sq(-sx, sy, t4)],
+    select: [...back(96), sq(65, -65, 106), sq(0, -112, 200), sq(sx, -sy, t4)],
+    build: [...back(96), sq(-65, 65, 106), sq(-224, 112, 200), sq(sx, sy, t4)],
+    hand: [...back(86), sq(65, -65, 86), sq(224, -112, 200), sq(-sx, sy, t4)],
   }
+}
+
+/** A tile still waiting moves with the one it's behind (its lag too, so it never peeks out), until the reflow it comes
+ * out on. */
+const HIDDEN: Partial<Record<Id, { behind: Id; out: number }>> = {
+  select: { behind: 'mark', out: 2 },
+  build: { behind: 'mark', out: 2 },
+  hand: { behind: 'select', out: 3 },
+}
+/** How long after the first tile `id` moves on reflow `i` (the cascade). */
+const lagOf = (id: Id, i: number): number => {
+  const h = HIDDEN[id]
+  if (i === 0) return 0
+  return h && i < h.out ? lagOf(h.behind, i) : LAG[id]
 }
 
 const KEYS: (keyof St)[] = ['x', 'y', 'w', 'h', 'r', 'a']
@@ -322,7 +343,7 @@ function tileAt(S: St[], id: Id, ms: number): St {
   const out = { ...S[0] }
   let dip = 1
   for (let i = 0; i < LEGS.length; i++) {
-    const e = spring(ms - LEGS[i] - (i > 0 ? LAG[id] : 0), LEG_RESPONSE[i], LEG_BOUNCE)
+    const e = spring(ms - LEGS[i] - lagOf(id, i), LEG_RESPONSE[i], LEG_BOUNCE)
     if (e === 0) continue
     for (const k of KEYS) out[k] += (S[i + 1][k] - S[i][k]) * e
     // Round the canvas (the last reflow) the tiles that cross over pass BEHIND it, and shrink a little on
