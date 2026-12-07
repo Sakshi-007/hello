@@ -78,8 +78,29 @@ export const STICKER_WORDS = {
     brushed: 'Aluminium',
     foil: 'Foil',
   },
+  /**
+   * The switch's fifth choice (her ask, 7 Dec): the materials she tried and didn't choose, each under its name with
+   * four stickers, and her line beside the switch. Named as the sticker lab named them.
+   */
+  others: {
+    tab: 'Others',
+    note: 'Other materials that I experimented with but did not choose.',
+    materials: {
+      shiny: 'Shiny',
+      holo: 'Holographic',
+      prism: 'Prismatic',
+      ice: 'Cracked ice',
+      glitter: 'Glitter',
+      pixie: 'Pixie dust',
+      chrome: 'Mirror',
+      reflective: 'Reflective',
+      lenticular: 'Lenticular',
+    },
+  },
   /** The sheet, for screen readers. */
   sheet: (material: string) => `Sticker sheet in ${material}: text stickers saying “Build on top”, then image stickers`,
+  /** The materials not chosen, for screen readers. */
+  othersSheet: 'Sticker sheet of the materials not chosen: Shiny, Holographic, Prismatic, Cracked ice, Glitter, Pixie dust, Mirror, Reflective and Lenticular, four stickers each',
 }
 
 /** The logo switcher (238:1167): the grey word on its button, and the menu's name for screen readers. */

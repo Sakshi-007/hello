@@ -12,7 +12,7 @@ import { LogoSwitcher } from './LogoSwitcher'
 import { preparedSample, warmInks } from './logos'
 import { Rail } from './Rail'
 import { Stage } from './Stage'
-import { sheetFor, type SheetMaterial } from './sheets'
+import { sheetFor, type SheetView } from './sheets'
 import { StickerSheet } from './StickerSheet'
 import { FILM_WORDS, SHEET_WORDS } from './words'
 import './videos.css'
@@ -49,7 +49,7 @@ export function VideosPage() {
   const [logoName, setLogoName] = useState(OPENING_LOGO)
   const [error, setError] = useState<string | null>(null)
   // The sticker sheet's material: it stays when you go to a film and come back, as the logo does.
-  const [material, setMaterial] = useState<SheetMaterial>('digital')
+  const [material, setMaterial] = useState<SheetView>('digital')
 
   // The logo, prepared, and the films' fonts before the first frame: a canvas doesn't wait for a font, and stickers
   // are baked once, so a sticker drawn before its font came stays wrong. A new pick keeps the last logo on screen
