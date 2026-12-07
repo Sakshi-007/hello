@@ -137,6 +137,39 @@ P Moore)
 - Then the merge into `main`, with her yes: the trial merge first, the typecheck and the build on the result, then the
   plain merge. Pushing still waits for her yes too.
 
+## What's left (7 Dec, evening: her Notion pages read through)
+
+From "Art Direction Polish" (her tracking page for this side), "Plan, next steps and parked ideas" (her hand-in plan)
+and "tldraw take-home". The videos side is called **Project Hello** (her name; the tab title on `/videos`).
+
+Hers to give:
+- **The Google Drive link** for "here" in the desktop-only message (`DESKTOP_ONLY.href` in words.ts).
+- **Under the fold:** on a laptop-height window the text and the stage line sit below the window's edge (the film sizes
+  from the stage's width only, V1's rule). Claude's suggestion: the film also fits the window's height, so the whole
+  column shows without scrolling, still never moving between films. Asked, not answered.
+
+Claude's, before the merge (V6):
+- **The checks** as listed in V6, plus her hand-in checklist's logo cases on the page's switcher: a colour logo on
+  white, very wide and very tall marks, long names (Walter P Moore). Roam isn't in the samples (her call, 6 Dec).
+- **Her deadline:** due Tuesday 8 Dec, end of day; she aims to be deployed by Tuesday afternoon. So V6 and the merge
+  into main (her yes) land by Tuesday morning.
+
+At deploy (shared with the tool; ask her who does it):
+- **`/videos` must open from a direct link.** The repo has no `vercel.json`; a Vite single-page app on Vercel needs a
+  rewrite of every path to `index.html`, or `/videos` (and `/lab`, `/stickers`) 404 when opened directly. The same
+  file can add an `X-Robots-Tag: noindex` header on `/videos` for crawlers that don't run JS.
+- **The README never links `/videos`** (her hand-in plan). Checked 7 Dec: it doesn't; keep it so at the merge.
+
+Lands here through shared code (no task, a recheck):
+- **The films' polish** (her plan's "Polish, after the tool is built": tiles slide out from behind, "Welcome to
+  tldraw" from fully outside the tile, the reverse-peel sticker drop, Recommended's end blur, the edge bend, 9:16's
+  phone UI) is made in the lab's films, so the page shows it once main is merged in. After it lands: recheck every
+  film on the page at every ratio, and recapture the Sticker sheet card's still if the stickers' look changed.
+- **The tool still says "Calm"** on its Style card (`src/tool/Panel.tsx`, inkwell's); this page says Lite. For
+  inkwell to rename, if she wants them to match.
+
+Parked (hers, 7 Dec): Behind the scenes keeps its three dropped films; more may come later if there's time.
+
 ## Claude's readings, to check with her as they're built
 
 - The ratio switch reads 16:9, 1:1, 9:16, 4:3, the editor's order (the Figma's Videos frames still show 4:3 before
