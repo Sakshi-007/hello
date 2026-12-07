@@ -366,7 +366,15 @@ function NameField({
     onOpen(true)
   }
   return (
-    <div ref={rowRef}>
+    <div
+      ref={rowRef}
+      // Who this row is on the film: the stage zooms a little onto their tag while their name is focused, or anything
+      // in the row is, or their colours are open (her ask, 7 Dec, late night). By their colour, as the film draws
+      // them; the row by the film's own name for them, which never changes.
+      data-film-cursor={hex}
+      data-film-row={who.name}
+      data-open={open || undefined}
+    >
       <div className="relative">
         <Tip label="Change colour" off={open}>
           <button
@@ -402,9 +410,6 @@ function NameField({
           className="pl-9"
           aria-label={colour ? `${colour.label} cursor’s name` : 'Cursor’s name'}
           aria-describedby={hint}
-          // Whose name it is on the film, by their colour: the stage zooms a little onto their tag while it's focused.
-          data-film-text="cursor"
-          data-film-cursor={hex}
           onFocus={() => {
             input.onFocus()
             openHere()

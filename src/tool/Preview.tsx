@@ -278,9 +278,15 @@ export function Preview({
   const nameView = (now: number, pw: number, ph: number): { s: number; o: [number, number]; moving: boolean } => {
     const l = live.current
     const el = document.activeElement
-    const input = el instanceof HTMLInputElement && !l.playing ? el : null
-    const field = input?.dataset.filmText === 'frame-name' ? input : null
-    const who = input?.dataset.filmText === 'cursor' ? input.dataset.filmCursor?.toLowerCase() : undefined
+    const field = el instanceof HTMLInputElement && el.dataset.filmText === 'frame-name' && !l.playing ? el : null
+    // A person in Cursors: focus anywhere in their row (the name, the chip, a colour), or their colours open (a click
+    // on a colour may not focus it). The palette shuts on a press or focus anywhere else, and the zoom goes with it.
+    const row = l.playing
+      ? null
+      : ((el instanceof Element ? el.closest<HTMLElement>('[data-film-cursor]') : null) ??
+        document.querySelector<HTMLElement>('[data-film-cursor][data-open]'))
+    const who = row?.dataset.filmCursor?.toLowerCase()
+    const rowKey = row ? `cursor ${row.dataset.filmRow}` : ''
     let n = l.naming
     if (!n) n = l.naming = { v: 0, from: 0, to: 0, t0: now, ms: 0, view: null, key: '', pan: null, base: null, look: 0, lookAt: now, text: '', hint: false, caret: null }
     // The field's text and selection, kept after it's left so the look can fade out as it was.
@@ -294,8 +300,11 @@ export function Preview({
     // Focusing jumps the film to its slot, so the first frame may still be the one before (the scale is still about
     // 1 there, so the change doesn't show).
     const tag = who ? l.cursorsAt.get(who) : undefined
-    const target = field && n.base ? { key: 'frame', view: viewFor(n.base, pw, ph) } : tag ? { key: `cursor ${who}`, view: cursorView(tag, pw, ph) } : null
-    const want = target ? 1 : 0
+    const target = field && n.base ? { key: 'frame', view: viewFor(n.base, pw, ph) } : tag ? { key: rowKey, view: cursorView(tag, pw, ph) } : null
+    // A colour just picked: the row says the new one at once, the film draws it from the next frame. Hold the view
+    // till then, rather than start back out.
+    const holding = !target && row !== null && n.key === rowKey && n.to === 1
+    const want = target || holding ? 1 : 0
     const v = n.ms > 0 ? n.from + (n.to - n.from) * nameEase(Math.min(1, (now - n.t0) / n.ms)) : n.to
     if (target) {
       // A new target while in: glide from the view on show to it. Otherwise follow it.
@@ -492,7 +501,7 @@ export function Preview({
           // name being edited does in tldraw; the next one plays. Not while an export holds the film.
           onPointerDown={(e) => {
             if (e.button !== 0 || live.current.frozen) return
-            if (!live.current.playing && (document.activeElement as HTMLElement | null)?.dataset.filmText) return
+            if (!live.current.playing && live.current.naming?.to === 1) return
             changePlaying(!live.current.playing)
           }}
         >
