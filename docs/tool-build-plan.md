@@ -126,6 +126,23 @@ built, and when it's done. Size: S = under an hour, M = a session, L = a long se
 **T4 · The player pill (S–M)** · 188:2110
 - Pause/play, "2.2 / 9.0 s", a grey track that fills as the film plays (drag it to scrub), the tooltip
   "Pause · Space", and the Space key (not while typing in a field). No loop, no zoom (her comment).
+- **Done (7 Dec night).** What it is:
+  - `src/tool/Player.tsx`, used by the stage. Press anywhere on the track and drag: the film follows and holds
+    until you let go, then carries on if it was playing. The button's box is as tall as the pill, so designme's
+    Tip lands 8 above the pill, centred on the button, as in 189:998. "Play · Space" when paused.
+  - The track is also a keyboard slider: arrows ±0.1 s (Shift ±1 s), Home, End. Space plays and pauses unless
+    a field or a button has focus (a focused button presses itself, so it never toggles twice).
+  - The digits question settled itself: Google Sans Flex's tabular digits come out the Figma's width within
+    1 px ("2.2 / 9.0 s" 61 wide) and hold "/ 9.0 s" still. Its own digits are 17% narrower and shift by 7 px.
+  - The pill stays 530 in every size (wider than a square or 9:16 film, as in the Figma's 16:9 it's narrower),
+    and narrows only on a stage too small for it.
+  - Found and fixed: on a window narrower than 1440 × 900's shape, 16:9 is held by the width, so the switch and
+    the player jumped when you changed size. The film's box is now the tallest size's height, the film centred
+    in it.
+  - Checked: 1440 × 900 lines up with 188:2117 to the pixel (pill, track, played fill, time, tooltip); scrubbing,
+    holding while playing, Space, keys; 800, 1024 and 1440 wide in all four sizes; Home, lab and stickers
+    unchanged (0 rows).
+  - Known: the Figma's tooltip is 100 wide because its text boxes are fixed at 38; ours hugs the words (87).
 
 **T5 · Groups: open, shut, Reset, cut in the middle (M)** · 188:999 (all shut), 188:2047 (long names)
 - One group open at a time. When a group is shut, its row shows the value at the 160 px column.

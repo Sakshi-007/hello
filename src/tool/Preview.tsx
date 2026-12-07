@@ -3,7 +3,7 @@ import { filmOf, filmSeconds } from '../lib/films'
 import { renderFrame, type Scene } from '../lib/render'
 import { getFormat } from '../lib/types'
 import { SegmentedControl } from './designme'
-import { Pause, Play } from './icons'
+import { PILL_H, PILL_W, Player } from './Player'
 
 /**
  * The editor's stage ("Final final handoff", 188:2117): the grey that fills the window left of the panel, with the
@@ -14,7 +14,11 @@ import { Pause, Play } from './icons'
  * - the film is 880 × 495 at 16:9, 120 in from each side, so it fills the stage less 120 at the sides and leaves
  *   106 above the switch and 107 below the player. On a smaller window both shrink with it.
  * - the switch, 24, the film, 24, the player: one group, centred top to bottom (106 above it, 107 below).
- * - every size keeps the film's box the same height, so the switch and the player never move when you change it.
+ * - the film's box is as tall as the tallest size gets, so the switch and the player never move when you change
+ *   size. At 1440 × 900 every size is 495 tall; on a narrower window 16:9 is held by the width, so it sits in the
+ *   middle of that box with more room above and below.
+ * - the player is 530 wide whatever the size (so it doesn't jump either), and narrows only when the stage is
+ *   narrower than that and the film's margins.
  */
 
 /** The size switch's four, in the Figma's order, and the export size each one previews. */
@@ -27,8 +31,6 @@ const SIZES = [
 
 const SWITCH_H = 32
 const GAP = 24
-const PLAYER_H = 56
-const TRACK_W = 514
 
 /** Dev only: `?t=2.2` opens the film paused at 2.2 s, to set beside the Figma's still (Option D at 2.2 s). */
 const START_AT = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('t')) || null : null
@@ -61,7 +63,7 @@ export function Preview({
   const [dragOver, setDragOver] = useState(false)
 
   // Latest values for the animation loop without restarting it.
-  const live = useRef({ scene, format, seconds, time: START_AT ?? 0, playing: START_AT === null, frozen })
+  const live = useRef({ scene, format, seconds, time: START_AT ?? 0, playing: START_AT === null, frozen, scrubbing: false })
   live.current.scene = scene
   live.current.format = format
   live.current.seconds = seconds
@@ -92,11 +94,14 @@ export function Preview({
   const insetX = Math.min(120, Math.round(box.w * 0.107))
   const insetY = Math.min(106.5, box.h * 0.126)
   const availW = Math.max(0, box.w - insetX * 2)
-  const availH = Math.max(0, box.h - insetY * 2 - SWITCH_H - PLAYER_H - GAP * 2)
-  const fit = Math.min(availW / format.width, availH / format.height)
-  const cssW = Math.round(format.width * fit)
-  const cssH = Math.round(format.height * fit)
-  const groupH = SWITCH_H + GAP + cssH + GAP + PLAYER_H
+  const availH = Math.max(0, box.h - insetY * 2 - SWITCH_H - PILL_H - GAP * 2)
+  const fitOf = (f: { width: number; height: number }) => Math.min(availW / f.width, availH / f.height)
+  const cssW = Math.round(format.width * fitOf(format))
+  const cssH = Math.round(format.height * fitOf(format))
+  const boxH = Math.max(...SIZES.map(({ value }) => Math.round(getFormat(value).height * fitOf(getFormat(value)))))
+  const filmTop = Math.floor((boxH - cssH) / 2)
+  const groupH = SWITCH_H + GAP + boxH + GAP + PILL_H
+  const pillW = Math.min(PILL_W, Math.floor(box.w - insetX * 2))
   const top = Math.max(0, Math.floor((box.h - groupH) / 2))
 
   const draw = () => {
@@ -130,7 +135,7 @@ export function Preview({
         raf = requestAnimationFrame(tick)
         return
       }
-      if (live.current.playing) {
+      if (live.current.playing && !live.current.scrubbing) {
         live.current.time = (live.current.time + dt) % live.current.seconds
       }
       draw()
@@ -147,11 +152,14 @@ export function Preview({
   }, [cssW, cssH])
 
   useEffect(() => {
+    // Space plays and pauses, except where Space means something already: typing in a field, or pressing a
+    // focused button (the pause button presses itself; a group's header opens).
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement
-      if (e.code !== 'Space' || /INPUT|TEXTAREA|SELECT|BUTTON/.test(target.tagName)) return
+      if (e.code !== 'Space' || e.metaKey || e.ctrlKey || e.altKey) return
+      if (/INPUT|TEXTAREA|SELECT|BUTTON/.test(target.tagName) || target.isContentEditable) return
       e.preventDefault()
-      setPlaying((p) => !p)
+      if (!e.repeat) setPlaying((p) => !p)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -179,7 +187,13 @@ export function Preview({
         <div
           className={`relative self-start shadow-[0_2px_4px_rgba(0,0,0,0.06),0_24px_48px_-12px_rgba(0,0,0,0.28)] ${dragOver ? 'outline-2 outline-offset-4 outline-foreground' : ''}`}
           // Centred on a whole pixel, so the film is never drawn half a pixel off (blurred).
-          style={{ width: cssW, height: cssH, marginLeft: Math.floor((box.w - cssW) / 2) }}
+          style={{
+            width: cssW,
+            height: cssH,
+            marginLeft: Math.floor((box.w - cssW) / 2),
+            marginTop: filmTop,
+            marginBottom: boxH - cssH - filmTop,
+          }}
         >
           <canvas ref={canvasRef} className="block" style={{ width: cssW, height: cssH }} />
           {!logo && (
@@ -192,23 +206,21 @@ export function Preview({
           )}
         </div>
 
-        {/* The player (T4 adds dragging the track to scrub, and the tooltip). */}
-        <div className="rounded-full bg-background p-2 shadow-[0_1px_1.5px_rgba(0,0,0,0.06),0_8px_12px_rgba(0,0,0,0.1)]">
-          <div className="relative flex h-10 items-center gap-3 overflow-hidden rounded-full bg-field px-4" style={{ width: TRACK_W }}>
-            <div ref={playedRef} className="absolute inset-y-0 left-0 w-full origin-left bg-played" style={{ transform: 'scaleX(0)' }} />
-            <button
-              type="button"
-              className="relative grid size-4 place-items-center rounded outline-none after:absolute after:-inset-2 focus-visible:ring-2 focus-visible:ring-ring"
-              onClick={() => setPlaying((p) => !p)}
-              aria-label={playing ? 'Pause' : 'Play'}
-            >
-              {playing ? <Pause /> : <Play />}
-            </button>
-            <p className="relative font-medium text-muted-foreground">
-              <span className="text-foreground">{time.toFixed(1)}</span> / {seconds.toFixed(1)} s
-            </p>
-          </div>
-        </div>
+        <Player
+          seconds={seconds}
+          time={time}
+          playing={playing}
+          onPlayingChange={setPlaying}
+          onSeek={(t) => {
+            live.current.time = t
+            setTime(t)
+          }}
+          onScrubbing={(on) => {
+            live.current.scrubbing = on
+          }}
+          playedRef={playedRef}
+          width={pillW}
+        />
       </div>
     </div>
   )
