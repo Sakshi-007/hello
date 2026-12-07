@@ -33,6 +33,7 @@ decisions and she wants them done):
 |---|---|---|
 | N15 | "Calm" becomes "Lite" · **built** | S |
 | N12 | Timeline marks on the player: her four options, O, P, Q, R · **built, all four; she picks** | M |
+| N17 | Cursors on the film: bigger, a dotted ring round each (her ask) · **built; she picks the ring's colour** | S |
 | N9a | Stickers: one list of slots and shelves, Recommended's rows in the panel, Pop + Press | M–L |
 | N9b | Stickers: Calm's extra sticker, its place, Size and Angle | M |
 | N9c | Stickers on the film: badges, the docked shelf, the + spot | M |
@@ -284,6 +285,9 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
     Opening it, from its header or its mark on the track (again too, while it's open), now puts the focus in "What
     they're building", caret at the end: the stage zooms at once and typing renames. `openedAt` in Panel; Enter and
     Escape still hand the focus back to the header.
+  - **Her call** (Mon 7 Dec, late night): no blinking caret on the film. It says "type here", and people would think
+    the film itself is clickable and editable, which it isn't; the field is where you type. The renaming look stays
+    (the box, its blue ring, the letters as typed, a selection highlighted).
 
 **N7 · A click on the film plays and pauses it (S)**
 - Her Notion: clicking the logo, the frame's name or a sticker on the film pauses it. Asked whether it also opens
@@ -486,6 +490,32 @@ checks, and each is run with the skills
   - For the motion check (C3): Q's and R's tags rise in CSS and start about two frames after the dot's morph (the
     compositor's start); the stem and the bar overlap meanwhile, so nothing shows, but drive them from one loop if it
     ever does.
+
+**N17 · Cursors on the film: bigger, with a dotted ring (S)** · her ask, Mon 7 Dec, late night
+- Why (her words, summarised): every slot already has something on the film that answers its group: the logo is
+  selected, Use case zooms, the stickers will have their badge (N9c). Cursors had nothing.
+- What she asked for: when Cursors is opened, the cursors scale up a little, with a dotted line round each, not a
+  circle: the outline of the cursor and its name tag together, as if the whole thing were a PNG with a stroke and a
+  gap between the stroke and the PNG. Dotted, and moving, very subtly.
+- **Built** (Mon 7 Dec, late night): while Cursors is open and the film is paused on its slot (Recommended 8.3 s,
+  Lite 7.0 s), every named cursor grows 25% about its tip, and a ring of dots opens out from its edge to 4.5 px away
+  (tldraw px), round the arrow and the tag as one shape, the dots creeping round at 2.4 px a second. In 380 ms on a
+  long settle, out in 260 ms; play, a scrub away or shutting Cursors takes it back; reduced motion swaps it. Preview
+  only: an export never draws it.
+  - `src/lab/cursor-ring.ts`: the ring is the line at the gap of a distance field (the white arrow's two parts and the
+    tag, joined with a smooth minimum so the arrow's ring meets the tag's in a soft curve), traced on a 0.35 px grid
+    and kept per tag width and gap; the dots spaced so a whole number goes round (no seam as they creep). A name
+    being typed reshapes it live.
+  - `kit.ts` `cursor` draws it (`CursorLift`, `LIFT` holds the sizes); `render.ts` sets it for one frame from
+    `Scene.cursorLift`; the stage sets that only on its own frame. Lite's first person was drawn as Pull it in's
+    "becoming" pointer, tag and all; wholly theirs, it's now drawn by `cursor`, the same pixels, so it gets the ring.
+  - Checked headless at 1440 × 900 (2x): Recommended at 16:9, Lite at 16:9 and 9:16, a long name, the way in in real
+    time (screencast) and the way out on play.
+  - **For her to pick by feel:** the ring's colour. Dev switch "Ring" above "Marks" in the stage's corner, or
+    `?ring=blue|own|ink`: tldraw's selection blue (the default), each person's own colour, or ink. Then the switch
+    comes out.
+  - **Calls for her:** 25% bigger; the gap 4.5 px; the dots' size and spacing (2 and 5.5 px) and their speed; the
+    ring runs over what's near (Max's ring crosses the scribble's selection on Recommended).
 
 **N13 · If there's time: Undo (S)**
 - Ask her whether it's needed.

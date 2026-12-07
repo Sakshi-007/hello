@@ -1,4 +1,4 @@
-import { hash, type Env, type SafeArea } from '../lab/kit'
+import { hash, setCursorLift, type CursorLift, type Env, type SafeArea } from '../lab/kit'
 import { CURSOR_COLOURS } from '../lab/directions/notes'
 import { selectionBox } from '../lab/tl-shapes'
 import { filmOf } from './films'
@@ -25,6 +25,8 @@ export interface Scene {
   liveSize?: number
   /** Only the stickers drawn quick (Env.stickersDraft): the stage's Use case zoom, landed (N6). */
   stickersDraft?: boolean
+  /** The Cursors look (kit.ts CursorLift): the cursors bigger, a dotted ring round each. Only the stage sets it. */
+  cursorLift?: CursorLift
 }
 
 /** The tool's scene as the lab's films read it (the same shape the lab builds from its own controls). */
@@ -61,8 +63,13 @@ export function renderFrame(ctx: CanvasRenderingContext2D, W: number, H: number,
   const film = filmOf(scene.settings.film)
   const p = ((phase % 1) + 1) % 1
   ctx.save()
-  film.direction.draw(ctx, W, H, p, envAt(scene, W, H))
-  ctx.restore()
+  setCursorLift(scene.cursorLift ?? null)
+  try {
+    film.direction.draw(ctx, W, H, p, envAt(scene, W, H))
+  } finally {
+    setCursorLift(null)
+    ctx.restore()
+  }
 }
 
 /** The scene as a frame W × H reads it: the logo at its Size for that ratio (T7), so the preview, the Style cards and

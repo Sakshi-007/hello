@@ -9,6 +9,7 @@ import { frameNameEditing, takeFrameDrawn, type FrameDrawn } from '../lab/tl-sha
 import { cubicBezier, glideEase, reducedMotion } from './glide'
 import { PILL_H, PILL_W, Player } from './Player'
 import { MARKS_LOOKS, type Mark, type MarksLook } from './Marks'
+import { TL } from '../lab/kit'
 
 /**
  * The editor's stage ("Final final handoff", 188:2117): the grey that fills the window left of the panel, with the
@@ -83,8 +84,10 @@ const GRID_FADE = 0.15
 const easeGrid = (g: number) => 1 - (1 - g) * (1 - g)
 /*
  * N6: typing in Use case zooms the film onto the frame's name, and draws tldraw's own renaming look on it (her Notion,
- * Polish, "Frame name edit"): letters appear as they're typed, the caret where the field's is. Enter, Escape or a
- * click outside fades it and zooms back out, still paused. Preview only: the export never draws it.
+ * Polish, "Frame name edit"): letters appear as they're typed, a selection highlighted as in the field. No caret on
+ * the film (her call, 7 Dec, late night): a blinking caret there says "type here", and the film isn't where you type;
+ * the field is. Enter, Escape or a click outside fades it and zooms back out, still paused. Preview only: the export
+ * never draws it.
  *
  * The zoom is the stage's, a loupe on the picture, not tldraw's camera inside the film: the film is drawn bigger and
  * cropped, so its lines and type stay crisp at any zoom. Its scale moves evenly (in log space), about the one point
@@ -103,8 +106,6 @@ const NAME_OUT_MS = 420
 const nameEase = cubicBezier(0.3, 0, 0, 1)
 /** The editing look fades in and out over this, seconds. */
 const NAME_LOOK_FADE = 0.15
-/** Chrome's caret on a Mac: on 500 ms, off 500 ms, and solid again on every change. */
-const CARET_BLINK_MS = 500
 /** Where the name's box sits in the zoomed view: this far in from its left and top (of the view), with the frame below. */
 const NAME_AT = { x: 0.1, y: 0.24 }
 /** The longest name, in ems of Inter at 12px (28 characters, about 0.6 em each), so a full name fits the view. */
@@ -113,6 +114,38 @@ const NAME_MAX_EM = 28 * 0.6 + 1
 /** Paused on the logo's slot while the logo is being edited: where its handles (and the grid) belong. */
 const onSlot = (l: { handlesAt: number | null; playing: boolean; time: number }) =>
   l.handlesAt !== null && !l.playing && Math.abs(l.time - l.handlesAt) < 1e-3
+
+/*
+ * The Cursors look (her note, 7 Dec, late night): every slot has something on the film that answers its group (the
+ * logo's selection, Use case's zoom, the stickers' badge), and Cursors had nothing. So while Cursors is open and the
+ * film is paused on its slot, the cursors grow a little, about their tips, and a dotted ring opens out round each
+ * cursor and its tag together, a gap out, following their shape, the dots creeping round slowly. Play, a scrub away
+ * or shutting the group takes it back. Drawn by the film itself (kit.ts CursorLift), the stage only says how far in.
+ */
+/** In, and back out a little quicker, ms. */
+const LIFT_IN_MS = 380
+const LIFT_OUT_MS = 260
+/** Grows out with a long settle, nothing overshooting. */
+const liftEase = cubicBezier(0.2, 0, 0, 1)
+/** Paused on the cursors' slot while Cursors is being edited. */
+const onCursorSlot = (l: { liftAt: number | null; playing: boolean; time: number }) =>
+  l.liftAt !== null && !l.playing && Math.abs(l.time - l.liftAt) < 1e-3
+
+/**
+ * The ring's colour, for her to pick by feel (dev only, beside the marks' switch): tldraw's selection blue, each
+ * person's own colour, or ink. `?ring=blue|own|ink`, kept in this browser. Blue until she picks.
+ */
+const RINGS = { blue: TL.selection, own: '', ink: '#1d1d1d' } as const
+type RingLook = keyof typeof RINGS
+const RING_LOOKS = Object.keys(RINGS) as RingLook[]
+const RING_KEY = 'hello:ring'
+function firstRing(): RingLook {
+  const asked = new URLSearchParams(location.search).get('ring')
+  const kept = localStorage.getItem(RING_KEY)
+  const look = [asked, kept].find((l): l is RingLook => RING_LOOKS.includes(l as RingLook))
+  if (asked && look === asked) localStorage.setItem(RING_KEY, look)
+  return look ?? 'blue'
+}
 
 export function Preview({
   scene,
@@ -167,16 +200,19 @@ export function Preview({
   const [time, setTime] = useState(START_AT ?? 0)
   const [dragOver, setDragOver] = useState(false)
   const [marksLook, setMarksLook] = useState(firstLook)
+  const [ringLook, setRingLook] = useState(firstRing)
   const marks: Mark[] = MARKED.flatMap(([id, name]) => {
     const slot = slotOf(scene.settings.film, id)
     return slot ? [{ id, at: slot.at, name }] : []
   })
 
   // Latest values for the animation loop without restarting it.
-  const live = useRef({ scene, format, seconds, time: START_AT ?? 0, playing: START_AT === null, frozen, scrubbing: false, handlesAt: null as number | null, sizing, grid: 0, glideMs, naming: null as Naming | null })
+  const live = useRef({ scene, format, seconds, time: START_AT ?? 0, playing: START_AT === null, frozen, scrubbing: false, handlesAt: null as number | null, sizing, grid: 0, glideMs, naming: null as Naming | null, liftAt: null as number | null, lift: 0, ring: RINGS[ringLook] as string })
   live.current.scene = scene
   live.current.glideMs = glideMs
   live.current.handlesAt = editing === 'logo' ? (slotOf(scene.settings.film, 'logo')?.at ?? null) : null
+  live.current.liftAt = editing === 'cursors' ? (slotOf(scene.settings.film, 'cursors')?.at ?? null) : null
+  live.current.ring = RINGS[ringLook]
   live.current.sizing = sizing
   live.current.format = format
   live.current.seconds = seconds
@@ -263,15 +299,10 @@ export function Preview({
     const el = document.activeElement
     const field = el instanceof HTMLInputElement && el.dataset.filmText === 'frame-name' && !l.playing ? el : null
     let n = l.naming
-    if (!n) n = l.naming = { v: 0, from: 0, to: 0, t0: now, ms: 0, view: null, base: null, look: 0, lookAt: now, text: '', hint: false, caret: null, caretKey: '', caretT0: now }
-    // The field's text and caret, kept after it's left so the look can fade out as it was.
+    if (!n) n = l.naming = { v: 0, from: 0, to: 0, t0: now, ms: 0, view: null, base: null, look: 0, lookAt: now, text: '', hint: false, caret: null }
+    // The field's text and selection, kept after it's left so the look can fade out as it was.
     if (field) {
       const caret: [number, number] = [field.selectionStart ?? field.value.length, field.selectionEnd ?? field.value.length]
-      const key = `${field.value}|${caret}`
-      if (key !== n.caretKey) {
-        n.caretKey = key
-        n.caretT0 = now
-      }
       n.hint = field.value === ''
       n.text = n.hint ? (n.base?.name ?? '') : field.value
       n.caret = caret
@@ -321,8 +352,7 @@ export function Preview({
       n.base = { box: [tl.x, tl.y], ui: drawn.ui * Math.hypot(m.a, m.b), name: drawn.name.trim() || 'Frame' }
     } else if (n.v <= 0) n.base = null
     if (!drawn || n.look <= 0) return
-    const on = n.caret !== null && Math.floor((performance.now() - n.caretT0) / CARET_BLINK_MS) % 2 === 0
-    frameNameEditing(ctx, drawn, { text: n.text, hint: n.hint, caret: n.caret, caretOn: on, alpha: nameEase(n.look) })
+    frameNameEditing(ctx, drawn, { text: n.text, hint: n.hint, caret: n.caret, caretOn: false, alpha: nameEase(n.look) })
   }
 
   const draw = (now = performance.now()) => {
@@ -332,7 +362,12 @@ export function Preview({
     // Mid-glide, the logo between two stops: drawn quick (Env.draft), as while the field is held, so no frame waits on
     // a bake; it bakes exactly once it lands.
     const liveSize = sizeNow(now)
-    const scene = liveSize === undefined ? live.current.scene : { ...live.current.scene, liveSize, draft: true }
+    const { lift, ring } = live.current
+    const scene: Scene = {
+      ...live.current.scene,
+      ...(liveSize === undefined ? {} : { liveSize, draft: true }),
+      ...(lift > 0 ? { cursorLift: { v: liftEase(lift), t: now / 1000, color: ring } } : {}),
+    }
     // Drawn at display size, as the lab does (never bigger than the export): the films size
     // everything from the frame's short side, so this is the exported frame, smaller.
     const dpr = Math.min(2, window.devicePixelRatio || 1)
@@ -380,6 +415,14 @@ export function Preview({
       const gridTo = live.current.sizing && onSlot(live.current) ? 1 : 0
       const g = live.current.grid
       live.current.grid = gridTo > g ? Math.min(1, g + dt / GRID_FADE) : Math.max(0, g - dt / GRID_FADE)
+      // The Cursors look: in while Cursors is open on its slot, out otherwise.
+      const liftTo = onCursorSlot(live.current) ? 1 : 0
+      const lv = live.current.lift
+      live.current.lift = reducedMotion()
+        ? liftTo
+        : liftTo > lv
+          ? Math.min(1, lv + (dt * 1000) / LIFT_IN_MS)
+          : Math.max(0, lv - (dt * 1000) / LIFT_OUT_MS)
       draw(now)
       const tenth = Math.floor(live.current.time * 10)
       if (tenth !== lastReported) {
@@ -479,24 +522,43 @@ export function Preview({
         />
       </div>
 
-      {/* Dev only, until she picks (N12): the four looks of the track's marks. Not part of the design. */}
+      {/* Dev only, until she picks: the Cursors ring's colour, and the four looks of the track's marks (N12). Not part of the design. */}
       {import.meta.env.DEV && (
-        <div className="absolute bottom-3 left-3 flex items-center gap-1 text-xs text-muted-foreground" aria-label="Marks (dev)">
-          <span className="mr-1">Marks</span>
-          {MARKS_LOOKS.map((l) => (
-            <button
-              key={l}
-              type="button"
-              aria-pressed={l === marksLook}
-              className={`grid size-6 place-items-center rounded font-medium ${l === marksLook ? 'bg-foreground text-background' : 'hover:bg-field'}`}
-              onClick={() => {
-                localStorage.setItem(MARKS_KEY, l)
-                setMarksLook(l)
-              }}
-            >
-              {l.toUpperCase()}
-            </button>
-          ))}
+        <div className="absolute bottom-3 left-3 flex flex-col gap-1">
+          <div className="flex items-center gap-1 text-xs text-muted-foreground" aria-label="Cursors ring (dev)">
+            <span className="mr-1 w-10">Ring</span>
+            {RING_LOOKS.map((l) => (
+              <button
+                key={l}
+                type="button"
+                aria-pressed={l === ringLook}
+                className={`h-6 rounded px-1.5 font-medium capitalize ${l === ringLook ? 'bg-foreground text-background' : 'hover:bg-field'}`}
+                onClick={() => {
+                  localStorage.setItem(RING_KEY, l)
+                  setRingLook(l)
+                }}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-1 text-xs text-muted-foreground" aria-label="Marks (dev)">
+            <span className="mr-1 w-10">Marks</span>
+            {MARKS_LOOKS.map((l) => (
+              <button
+                key={l}
+                type="button"
+                aria-pressed={l === marksLook}
+                className={`grid size-6 place-items-center rounded font-medium ${l === marksLook ? 'bg-foreground text-background' : 'hover:bg-field'}`}
+                onClick={() => {
+                  localStorage.setItem(MARKS_KEY, l)
+                  setMarksLook(l)
+                }}
+              >
+                {l.toUpperCase()}
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>
@@ -527,7 +589,6 @@ interface Naming {
   lookAt: number
   text: string
   hint: boolean
+  /** The field's selection (start, end): highlighted on the film when it's a range. */
   caret: [number, number] | null
-  caretKey: string
-  caretT0: number
 }

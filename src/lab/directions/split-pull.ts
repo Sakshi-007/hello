@@ -557,7 +557,9 @@ function plan(ctx: Ctx, L: Layout, M: Screen, outro: boolean) {
  * (black, no name), 1 is how everyone else sees a person (their colour, their name).
  */
 export function becoming(ctx: Ctx, x: number, y: number, S: number, color: string, name: string, become: number, press: number) {
-  cursor(ctx, x, y, S, become >= 1 ? color : mixHex('#000000', color, become), undefined, press)
+  // Wholly theirs: a collaborator's cursor, drawn as everyone's is (the same tag, so the tool's Cursors look finds it).
+  if (become >= 1) return cursor(ctx, x, y, S, color, name, press)
+  cursor(ctx, x, y, S, mixHex('#000000', color, become), undefined, press)
   if (become <= 0) return
   ctx.save()
   ctx.translate(x, y)

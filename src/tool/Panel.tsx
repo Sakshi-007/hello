@@ -197,7 +197,7 @@ function TextField({
   onChange: (value: string) => void
   /**
    * The thing in the film it renames, as tldraw renames it (N6): the stage finds the focused field by it
-   * (`data-film-text`), zooms onto that thing and draws tldraw's editing look there, its caret where the field's is.
+   * (`data-film-text`), zooms onto that thing and draws tldraw's editing look there (no caret: you type in the field, not on the film).
    * Enter or Escape is done, as in tldraw: focus goes back to the group's header, and the stage zooms back out.
    */
   film?: 'frame-name'
