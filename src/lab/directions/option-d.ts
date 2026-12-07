@@ -2,10 +2,11 @@ import { clamp, hexToRgb, lerp, madeWith, roundRect, stylePanel, STYLE_PANEL_H, 
 import { aim, at, type Move, type P } from '../hand'
 import { brandColour } from '../brands'
 import { opticalShift } from '../../lib/logo'
-import { arrive, bringSticker, drawCanvas, drawOver, drawPlayer, frameAt, GOOGLE, layout, makeFrame, moveSticker, outside, person, type Beat, type Layout, type Making, type Player, type StickerBeat, type Who, type WelcomeArt, wholly } from '../making'
+import { arrive, bringSticker, drawCanvas, drawOver, drawPlayer, frameAt, GOOGLE, layout, makeFrame, moveSticker, outside, person, type Beat, type Layout, type Making, type Player, type StickerBeat, type Who, wholly } from '../making'
 import { bakeFor, type Sticker } from '../../stickers/scene'
 import { drawSticker, type Baked } from '../../stickers/bake'
-import type { Look } from '../../stickers/designs'
+import type { Material } from '../../stickers/designs'
+import { cutH, cutW, LIGHT, peelWelcome, TILT } from './peel'
 import { OUT } from './notes'
 import { crew } from './split'
 import { HOLD, logoOne, SETTLE, theirSelection } from './split-pull'
@@ -104,22 +105,14 @@ export const handBlueOf = (v: number) => HAND_BLUES[v] ?? HAND_BLUES[0]
 
 /* ---------------------------------------------------------------- peel's stickers */
 
-const LOOK: Look = { face: 'plex', material: 'digital' }
 const SELECT: Sticker = { id: 'd-select', design: 'pointer', rot: 0, seed: 3 }
 const BUILD: Sticker = { id: 'd-build', word: 0, design: 'note', rot: 0, seed: 5 }
 const BUILD_TEXT = 'Build on top'
-const LIGHT = { band: 0, dir: [0.6, 0.8] as [number, number] }
 
-/**
- * "Welcome to tldraw" on the making: peel's arrow sticker in Shantell Sans (her pick, 6 Dec night: "a good
- * time to add these stickers"). Her frames have it about half as wide as Google's
- * wordmark; it's sized by Google's, not by each logo, so a long logo doesn't get a bigger sticker.
- */
-const WELCOME: Sticker = { id: 'd-welcome', word: 1, design: 'arrow', rot: 0, seed: 111 }
-const WELCOME_LOOK: Look = { face: 'shantell', material: 'digital' }
-const WELCOME_TEXT = 'Welcome to tldraw'
-/** Both of peel's stickers on the making are this wide, of Google's wordmark (her frames: 0.52). */
-const STICK_W = 0.52
+/** What the grid's and the making's stickers are made of, and the words on "Build on top": the tool's Sticker style
+ * and text (T10). The welcome (peel.ts) is baked in the same material. */
+type Peel = { material: Material; text: string }
+const peelOf = (env: Env): Peel => ({ material: env.stickers ?? 'digital', text: env.stickerText?.trim() || BUILD_TEXT })
 
 /*
  * The drop (her note, 7 Dec): the logo sat too high while Mei stuck "Welcome to tldraw" on it (the tile
@@ -133,52 +126,17 @@ const TWEAKS: Tweak[] = [
 ]
 /** The logo and the sticker keep at least this much of the tile clear round them (each side: half of 1 - FIT). */
 const FIT = 0.8
-/** Turned clockwise a little, as in her frames; the third sticker the other way, so the two balance. */
-const TILT = 0.12
-
-/** The welcome, `s` times its size on the making (STICK_W of Google's wordmark); baked sharper when bigger. */
-const peelWelcome = (s = 1): WelcomeArt => (_ctx, { z, google, u, draft }) => {
-  const x = welcomeBake(2 * u * Math.max(1, s), draft)
-  const w = (s * STICK_W * google) / z
-  return {
-    w,
-    h: (w * cutH(x)) / cutW(x),
-    tilt: TILT,
-    draw: (ctx, cx, cy, k, lift) => {
-      const scale = (k * w) / cutW(x)
-      drawSticker(ctx, x.b, { x: cx, y: cy, rot: TILT, scale, lift, opacity: 1 }, LIGHT, u * Math.min(1, scale * 2))
-    },
-  }
-}
-
-/**
- * The welcome baked at `k` pixels a unit. In the drop its `s` follows the logo's Size, so each step of the Size slider
- * wanted a new bake, longer than a frame (the slider's jank, 7 Dec). While the slider is held (`draft`) the nearest
- * bake made so far is drawn instead: the smallest at least as sharp, else the sharpest. Let go, and it's baked exactly.
- */
-const welcomeKs: number[] = []
-function welcomeBake(k: number, draft = false): { b: Baked; k: number } {
-  if (draft && welcomeKs.length) k = welcomeKs.filter((m) => m >= k).sort((a, b) => a - b)[0] ?? Math.max(...welcomeKs)
-  if (!welcomeKs.includes(k)) {
-    welcomeKs.push(k)
-    if (welcomeKs.length > 24) welcomeKs.shift()
-  }
-  return { b: bakeFor(WELCOME, WELCOME_TEXT, WELCOME_LOOK, k), k }
-}
 
 /** The third sticker (her right frame): peel's "drawn and selected" scribble, from the sheet's extras. */
 const SCRIBBLE: Sticker = { id: 's3-scribble', design: 'scribble', rot: 0, seed: 203 }
 /** The hand tile's sticker: peel's hand (tldraw's hand tool, cut to its own shape). */
 const HAND: Sticker = { id: 'd-hand', design: 'hand', rot: 0, seed: 7 }
 
-/** A sticker baked once per output size (sharp to ~2x its tile), drawn at any size by scaling. */
-function baked(s: Sticker, u: number): { b: Baked; k: number } {
+/** A sticker baked once per output size (sharp to ~2x its tile) and material, drawn at any size by scaling. */
+function baked(s: Sticker, u: number, p: Peel): { b: Baked; k: number } {
   const k = 2 * u
-  return { b: bakeFor(s, s.word === undefined ? '' : BUILD_TEXT, LOOK, k), k }
+  return { b: bakeFor(s, s.word === undefined ? '' : p.text, { face: 'plex', material: p.material }, k), k }
 }
-/** Its die-cut's width at scale 1 (the bake pads 3 units round the cut). */
-const cutW = (x: { b: Baked; k: number }) => x.b.w - 6 * x.k
-const cutH = (x: { b: Baked; k: number }) => x.b.h - 6 * x.k
 
 function placeSticker(ctx: Ctx, x: { b: Baked; k: number }, cx: number, cy: number, w: number, rot: number, lift: number, u: number, opacity = 1) {
   const scale = w / cutW(x)
@@ -314,9 +272,10 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   // The making, laid out as tldraw.com fills the screen (Snap open's interface: the browser, tldraw.com's bar),
   // with the welcome `s` times its usual size.
   const t = (id: string) => tweak(env, TWEAKS, id)
+  const peel = peelOf(env)
   const over = t('overlap') / 100
   const lift = t('logoUp') / 100
-  const lay = (e: Env, s: number, below?: number) => layout(ctx, W, H, e, { dock: 1, topBar: BROWSER.h + 46, long: 1, welcome: peelWelcome(s), below, panel: true })
+  const lay = (e: Env, s: number, below?: number) => layout(ctx, W, H, e, { dock: 1, topBar: BROWSER.h + 46, long: 1, welcome: peelWelcome(s, peel.material), below, panel: true })
   // Full screen, the frame holds the sticker under the logo, as far over it as in the drop (9:16: the sticker
   // is taller than the frame's usual bottom padding, which pushed it up over long logos, 40% of BlackRock's).
   const fits = (e: Env, gh?: number): Layout => {
@@ -426,7 +385,7 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   // centred in the band between the frame's top and the logo's, and as far in from the frame's left as
   // from its top. Smaller only if that band is too tight for it. He holds it left of its middle, so he
   // lets go inside the frame (it becomes the frame's), and rests just off its lower-left corner.
-  const sx = baked(SCRIBBLE, L.u)
+  const sx = baked(SCRIBBLE, L.u, peel)
   const ar = cutH(sx) / cutW(sx)
   const rot = -TILT
   const reach = (w: number) => ({ x: (w / 2) * Math.cos(rot) + ((w * ar) / 2) * Math.abs(Math.sin(rot)), y: (w / 2) * Math.abs(Math.sin(rot)) + ((w * ar) / 2) * Math.cos(rot) })
@@ -460,10 +419,10 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
         c.rect(f.x, f.y, f.w, f.h)
         c.clip()
       }
-      placeSticker(c, baked(k.what, L.u), k.to[0], k.to[1], k.w * lerp(1, 1.035, lift), k.rot, lift, L.u)
+      placeSticker(c, baked(k.what, L.u, peel), k.to[0], k.to[1], k.w * lerp(1, 1.035, lift), k.rot, lift, L.u)
       c.restore()
       if (ms < k.deselect) {
-        const x = baked(k.what, L.u)
+        const x = baked(k.what, L.u, peel)
         const h = cutH(x) * (k.w / cutW(x))
         theirSelection(c, { x: k.to[0] - k.w / 2, y: k.to[1] - h / 2, w: k.w, h }, L.S, k.by.color, k.rot)
       }
@@ -497,7 +456,7 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const CUT = st.released
   // cG: the tile's zoom on the canvas for Google's shape (c0 there), so a film built on this one
   // (Recommended B) can size its cursors the same on every logo.
-  return { L, u, m, S, C, wide, ST, canvasW, canvasH, F, c0, cG: canvasH / Vg, M, makingAt, carries, who, ZOOM, CUT }
+  return { L, u, m, S, C, wide, ST, canvasW, canvasH, F, c0, cG: canvasH / Vg, M, makingAt, carries, who, ZOOM, CUT, peel }
 }
 
 export type Plan = ReturnType<typeof plan>
@@ -535,15 +494,15 @@ export function face(ctx: Ctx, G: Plan, id: Id, b: Box & { r: number }, a: numbe
   } else if (id === 'select') {
     ctx.fillStyle = YELLOW
     ctx.fill()
-    placeSticker(ctx, baked(SELECT, G.u), cx, cy, 0.52 * b.w, 0, 0, G.u)
+    placeSticker(ctx, baked(SELECT, G.u, G.peel), cx, cy, 0.52 * b.w, 0, 0, G.u)
   } else if (id === 'build') {
     ctx.fillStyle = TL.canvas
     ctx.fill()
-    placeSticker(ctx, baked(BUILD, G.u), cx, cy, 0.62 * b.w, 0, 0, G.u)
+    placeSticker(ctx, baked(BUILD, G.u, G.peel), cx, cy, 0.62 * b.w, 0, 0, G.u)
   } else if (id === 'hand') {
     ctx.fillStyle = handBlue
     ctx.fill()
-    placeSticker(ctx, baked(HAND, G.u), cx, cy, 0.52 * b.w, 0, 0, G.u)
+    placeSticker(ctx, baked(HAND, G.u, G.peel), cx, cy, 0.52 * b.w, 0, 0, G.u)
   }
   ctx.restore()
 }
@@ -577,7 +536,7 @@ export function making(ctx: Ctx, G: Plan, ms: number, env: Env, win: Box, r: num
       ctx.rect(fb.x, fb.y, fb.w, fb.h)
       ctx.clip()
     }
-    placeSticker(ctx, baked(k.what, L.u), h[0] - k.held[0], h[1] - k.held[1], k.w * 1.035, k.rot, 1, L.u)
+    placeSticker(ctx, baked(k.what, L.u, G.peel), h[0] - k.held[0], h[1] - k.held[1], k.w * 1.035, k.rot, 1, L.u)
     ctx.restore()
     const p = G.M.people.find((q) => q.who === k.by)
     if (p) drawPlayer(ctx, { ...p, away: undefined }, ms, L.S)

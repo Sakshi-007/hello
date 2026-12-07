@@ -355,6 +355,35 @@ Each group is built with its interaction: its control, the films reading it, and
 - Sticker style (Digital, Paper, Aluminium, Foil) swaps every sticker in every film and ratio. Sticker text (16 max)
   is only the "Build on top" sticker in Recommended's grid. All other stickers are fixed (no drag, swap or remove).
 - Each jumps to its slot (already wired by T7a).
+- **Done (Mon 7 Dec).** What it is:
+  - Her answer first: **Calm gets peel's arrow**, as Recommended has. Calm's welcome was the older blue badge, drawn by
+    hand, which a Sticker style couldn't change. The arrow and its helpers moved from Option D to
+    `src/lab/directions/peel.ts` (`peelWelcome(s, material)`), and Selection lays out with it. Calm's frames sit
+    exactly where they did at every ratio and Size (Google, BlackRock, Walter P Moore at 50/100/130%); only the
+    sticker on the frame's corner changed. The lab's Selection shows it too.
+  - `src/lib/sticker-style.ts`: the four styles (Digital, Paper, Aluminium = peel's brushed, Foil), "Build on top",
+    and the limits (16, 28). Settings gain `stickerStyle` ('digital') and `stickerText` ('' = "Build on top"); older
+    videos get both on opening (db.ts fills new settings). `envFor` hands the films `env.stickers` (a peel material)
+    and `env.stickerText`.
+  - The films read them in one place each: Option D's `peelOf(env)` (on its plan as `G.peel`) bakes every sticker
+    (Select, Build on top, Hand, the scribble, the welcome) in that material, and "Build on top" with the typed words;
+    Selection's welcome in that material. peel's paper and smudge scans now load with the film fonts (`loadFonts`),
+    so a Paper sticker is never baked before them (the editor, the lab and export all wait for it).
+  - The panel: `TextField` (label row with the live counter, `maxLength` stops typing at the limit, the filled field
+    darkens on focus) for Frame name ("What they're building", 28) and Sticker text (16). The field shows what the film
+    shows, in ink, so it's edited from there; emptied while typing, the film goes back to its own and the field shows
+    it greyed; leaving fills it in again. Typing the film's own back, or only spaces, counts as unchanged, so Reset
+    goes. The Figma's "Tagline" is "Frame name" everywhere.
+  - Sticker style: the four tiles (shadcn ToggleGroup, `tile` size), each picture the films' own Select sticker
+    baked by peel's renderer in that material at 40 px (`StickerTile`), so a tile shows what the films will. The
+    Stickers row shows the style's name when shut; its Reset sets back the style and the text.
+  - Claude's call, hers to undo: Sticker text shows only while Recommended is picked (Calm has no words to change).
+  - Not here: the Extra sticker row (T11).
+  - Seen: long words make the note's words smaller (peel's note shrinks them, then widens, and the grid fits the note
+    to its tile): "Collaborate live" (16) reads at about half the size of "Build on top".
+  - Checked in headless Chrome (job tmp t9/): open, type, 28 stops typing, empty, leave, type its own back, saved;
+    all four styles on Recommended at 2.0 s and on Calm at 6.75 s, the Style cards follow; Sticker text 16; Calm hides
+    the text field; Reset; /lab, /stickers and /kit load with no console errors; typecheck and build pass.
 
 **T12 · Cursors: names and colours (M)** · 188:1303, 188:1953
 - Three names (each a coloured square and a field; "First names read best."). The palette opens under the name

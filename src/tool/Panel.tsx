@@ -1,15 +1,20 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Slider } from '@/components/ui/slider'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { LIGHT } from '../lab/directions/peel'
 import { logoOne } from '../lab/directions/split-pull'
-import { FILMS } from '../lib/films'
+import { FILMS, filmOf } from '../lib/films'
 import { ACCEPTED_TYPES, opticalShift, type PreparedLogo } from '../lib/logo'
 import { LOGO_SIZE_STEP, sizeRange, type Ratio } from '../lib/logo-size'
 import type { Scene } from '../lib/render'
+import { FRAME_NAME_MAX, STICKER_STYLES, STICKER_TEXT, STICKER_TEXT_MAX, stickerStyleOf, type StickerStyle } from '../lib/sticker-style'
+import { drawSticker } from '../stickers/bake'
+import type { Material } from '../stickers/designs'
+import { bakeFor, type Sticker } from '../stickers/scene'
 import { FilmLoop } from './FilmLoop'
 import { Alert as AlertIcon, ChevronUp, Download, Reset, Star, Upload } from './icons'
 
@@ -18,12 +23,9 @@ import { Alert as AlertIcon, ChevronUp, Download, Reset, Star, Upload } from './
  * groups that open one at a time (Logo, Frame name, Stickers, Cursors), scrolling; Export pinned under them.
  *
  * T3 builds its frame, T5 its groups (Group, below), T6 Style's looping cards. What's inside each group comes in its
- * own task (plan, docs/tool-build-plan.md): Logo T7–T8, Frame name T9, Stickers T10–T11, Cursors T12, the Export sheet
- * T13. Until then Logo and Frame name keep what the old sidebar did (replace the logo, type the name).
+ * own task (plan, docs/tool-build-plan.md): Logo T7–T8, Frame name T9, Stickers T10 (T11 adds the extra sticker),
+ * Cursors T12, the Export sheet T13.
  */
-
-/** What the films' stickers are made of. A setting from T10 (Digital, Paper, Aluminium, Foil); Option D's today. */
-const STICKER_STYLE = 'Digital'
 
 /**
  * The two Style cards, in the Figma's order: Recommended (Option D) and Calm (Selection, renamed later). Each rests
@@ -106,6 +108,123 @@ function NotYet({ children }: { children: ReactNode }) {
 }
 
 /**
+ * A label row over its control (188:1177): Regular 12 grey, an optional counter on the right, 8 above the control.
+ * The label names the control (`htmlFor`); the counter is for the eye, and the field says it in words (TextField).
+ */
+function Field({ label, htmlFor, note, children }: { label: string; htmlFor?: string; note?: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex h-4 items-center justify-between text-xs text-muted-foreground">
+        {htmlFor ? <label htmlFor={htmlFor}>{label}</label> : <span>{label}</span>}
+        {note && <span aria-hidden>{note}</span>}
+      </div>
+      {children}
+    </div>
+  )
+}
+
+/**
+ * A short text the film shows (T9 and T10: the frame's name, the sticker's words), with the Figma's live counter
+ * ("21 / 28") that stops input at its limit (188:1143, 188:1559).
+ *
+ * `value` is as typed; empty means the film shows its own (`fallback`), and the field shows that too, in ink, so it can
+ * be edited from there ("imagining experiences" → "imagining better tools", the Figma's typing state). Emptied while
+ * typing, the film goes back to its own and the field shows it greyed as a hint; leaving the field fills it in again.
+ * Typing the film's own back counts as unchanged, so Reset goes.
+ */
+function TextField({
+  label,
+  name,
+  max,
+  value,
+  fallback,
+  onChange,
+}: {
+  label: string
+  /** The group's name, which the field is also called by a screen reader (with the label). */
+  name: string
+  max: number
+  value: string
+  fallback: string
+  onChange: (value: string) => void
+}) {
+  const id = useId()
+  // While focused, the field holds exactly what's typed (it may be empty); otherwise it shows what the film shows.
+  const [draft, setDraft] = useState<string | null>(null)
+  const shown = draft ?? (value || fallback)
+  return (
+    <Field label={label} htmlFor={id} note={`${shown.length} / ${max}`}>
+      <Input
+        id={id}
+        value={shown}
+        placeholder={fallback}
+        maxLength={max}
+        spellCheck={false}
+        autoComplete="off"
+        onFocus={() => setDraft(value || fallback)}
+        onChange={(e) => {
+          const v = e.target.value
+          setDraft(v)
+          // Only spaces, or the film's own typed back, is the film's own.
+          onChange(v.trim() === '' || v.trim() === fallback ? '' : v)
+        }}
+        onBlur={() => setDraft(null)}
+        aria-label={`${name}: ${label}`}
+        aria-description={`${shown.length} of ${max} characters`}
+      />
+    </Field>
+  )
+}
+
+/**
+ * A Sticker style tile's picture (188:1258): the films' own Select sticker (Option D's grid, the same seed), baked by
+ * peel's renderer in that material, 40 px, so the tile shows what the films will. The Figma's stand-ins were renders
+ * of the same sticker.
+ */
+const TILE_STICKER: Sticker = { id: 'tile-select', design: 'pointer', rot: 0, seed: 3 }
+/** Its die-cut across this much of the 40 px tile, as in the stand-ins (180 of 240). */
+const TILE_CUT = 30
+
+function StickerTile({ material }: { material: Material }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const c = ref.current!
+    const dpr = Math.min(2, window.devicePixelRatio || 1)
+    const size = 40
+    c.width = size * dpr
+    c.height = size * dpr
+    const ctx = c.getContext('2d')!
+    // Baked at the size it's drawn: the pointer's cut is 124 units wide (104 and its 10-unit edge each side).
+    const k = (TILE_CUT * dpr) / 124
+    const b = bakeFor(TILE_STICKER, '', { face: 'plex', material }, k)
+    ctx.clearRect(0, 0, c.width, c.height)
+    drawSticker(ctx, b, { x: c.width / 2, y: c.height / 2 - dpr, rot: 0, scale: 1, lift: 0, opacity: 1 }, LIGHT, k)
+  }, [material])
+  return <canvas ref={ref} className="size-10" aria-hidden />
+}
+
+/** Sticker style (188:1256): the four tiles on their grey track; the picked one white, its name in ink. */
+function StickerStyles({ value, onChange }: { value: StickerStyle; onChange: (v: StickerStyle) => void }) {
+  return (
+    <ToggleGroup
+      type="single"
+      size="tile"
+      value={value}
+      onValueChange={(v) => v && onChange(v as StickerStyle)}
+      aria-label="Sticker style"
+      className="w-full"
+    >
+      {STICKER_STYLES.map((s) => (
+        <ToggleGroupItem key={s.id} value={s.id}>
+          <StickerTile material={s.material} />
+          {s.label}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  )
+}
+
+/**
  * One of the groups that open one at a time (188:999 all shut, 188:2047 long values). Shut, its row shows what it's
  * set to, cut in the middle to fit. Open, Reset shows only if something in it differs from its default; pressing it
  * puts everything back and hands focus to the group's row, since Reset itself goes away.
@@ -184,6 +303,10 @@ export function Panel({
   frameName,
   frameNameShown,
   onFrameName,
+  stickerStyle,
+  onStickerStyle,
+  stickerText,
+  onStickerText,
   cursorNames,
   onEdit,
 }: {
@@ -208,9 +331,15 @@ export function Panel({
   onLogoReset: () => void
   /** As typed; empty means the film shows its own (frameNameShown). */
   frameName: string
-  /** What the film shows as the frame's name. */
+  /** What the film shows as the frame's name when none is typed. */
   frameNameShown: string
   onFrameName: (name: string) => void
+  /** What every sticker in both films is made of (T10). */
+  stickerStyle: StickerStyle
+  onStickerStyle: (style: StickerStyle) => void
+  /** Recommended's "Build on top" sticker's words, as typed; empty = its own. */
+  stickerText: string
+  onStickerText: (text: string) => void
   /** The three people whose cursors the film shows (typed in T12; the film's own for now). */
   cursorNames: string[]
   /** A group is being edited (opened, or a control in it focused or reset): the film jumps to its slot. Null when
@@ -263,20 +392,44 @@ export function Panel({
             onEdit={onEdit}
             id="frame-name"
             name="Frame name"
-            value={frameNameShown}
+            value={frameName.trim() || frameNameShown}
             changed={frameName !== ''}
             onReset={() => onFrameName('')}
           >
-            <Input
+            <TextField
+              label="What they’re building"
+              name="Frame name"
+              max={FRAME_NAME_MAX}
               value={frameName}
-              placeholder={frameNameShown}
-              maxLength={40}
-              onChange={(e) => onFrameName(e.target.value)}
-              aria-label="Frame name"
+              fallback={frameNameShown}
+              onChange={onFrameName}
             />
           </Group>
-          <Group onEdit={onEdit} id="stickers" name="Stickers" value={STICKER_STYLE}>
-            <NotYet>Its choices come in T10 and T11.</NotYet>
+          <Group
+            onEdit={onEdit}
+            id="stickers"
+            name="Stickers"
+            value={stickerStyleOf(stickerStyle).label}
+            changed={stickerStyle !== STICKER_STYLES[0].id || stickerText !== ''}
+            onReset={() => {
+              onStickerStyle(STICKER_STYLES[0].id)
+              onStickerText('')
+            }}
+          >
+            <Field label="Sticker style">
+              <StickerStyles value={stickerStyle} onChange={onStickerStyle} />
+            </Field>
+            {/* Only Recommended has the "Build on top" sticker; Calm has no words to change (Claude's call). */}
+            {filmOf(scene.settings.film).stickerText && (
+              <TextField
+                label="Sticker text"
+                name="Stickers"
+                max={STICKER_TEXT_MAX}
+                value={stickerText}
+                fallback={STICKER_TEXT}
+                onChange={onStickerText}
+              />
+            )}
           </Group>
           <Group onEdit={onEdit} id="cursors" name="Cursors" value={cursorNames.join(', ')}>
             <NotYet>Its names and colours come in T12.</NotYet>

@@ -1,4 +1,5 @@
 import type { LogoSizes } from './logo-size'
+import type { StickerStyle } from './sticker-style'
 
 /** A film's usual loop; one can be longer (films.ts filmSeconds). */
 export const LOOP_SECONDS = 8
@@ -13,6 +14,10 @@ export interface Settings {
   frameName: string
   /** The logo's Size, per ratio, as a share of the film's own (logo-size.ts); a ratio not in it is at its start. */
   logoSizes: LogoSizes
+  /** What every sticker in both films is made of (sticker-style.ts). */
+  stickerStyle: StickerStyle
+  /** The words on Recommended's "Build on top" sticker, as typed. Empty = "Build on top". */
+  stickerText: string
   /** Background colours are picked automatically from the logo. */
   bgColor: string
   bgColor2: string
@@ -58,6 +63,8 @@ export const DEFAULT_SETTINGS: Settings = {
   film: 'figma-d', // Recommended (films.ts FILMS[0])
   frameName: '',
   logoSizes: {},
+  stickerStyle: 'digital',
+  stickerText: '',
   bgColor: '#f7f7f5',
   bgColor2: '#e6e6e1',
   accentColor: '#3a3a3c',

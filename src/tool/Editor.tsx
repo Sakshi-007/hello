@@ -231,8 +231,12 @@ export function Editor() {
             logoChanged={sizeChanged(settings.logoSizes, ratio)}
             onLogoReset={() => update('logoSizes', withSize(settings.logoSizes, ratio, LOGO_SIZE[ratio].start))}
             frameName={settings.frameName}
-            frameNameShown={settings.frameName.trim() || tldrawUse(customer) || 'Frame'}
+            frameNameShown={tldrawUse(customer) || 'Frame'}
             onFrameName={(v) => update('frameName', v)}
+            stickerStyle={settings.stickerStyle}
+            onStickerStyle={(v) => update('stickerStyle', v)}
+            stickerText={settings.stickerText}
+            onStickerText={(v) => update('stickerText', v)}
             scene={scene}
             cursorNames={crew(envFor(scene, filmOf(settings.film).variant)).map((p) => p.name)}
             onEdit={edit}

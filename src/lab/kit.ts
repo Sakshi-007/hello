@@ -10,6 +10,7 @@
  */
 import { getStroke } from 'perfect-freehand'
 import type { PreparedLogo } from '../lib/logo'
+import type { Material } from '../stickers/designs'
 import { LOOP_SECONDS } from '../lib/types'
 import { TL_ICONS, TL_ICON_SIZE, TL_WATERMARK, type IconPath, type TlIcon } from './tldraw-ui'
 
@@ -43,6 +44,10 @@ export interface Env {
    * exactly again. Exports never draft.
    */
   draft?: boolean
+  /** What peel's stickers in the film are made of: the tool's Sticker style (T10). Missing = digital, the films' own. */
+  stickers?: Material
+  /** The words on Option D's "Build on top" sticker: the tool's Sticker text (T10). Missing = "Build on top". */
+  stickerText?: string
   /** The lab's sliders for this direction, by tweak id (missing = the tweak's default). */
   tweaks?: Record<string, number>
 }
