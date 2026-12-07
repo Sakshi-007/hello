@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -9,13 +9,18 @@ import { Slider } from '@/components/ui/slider'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { SegmentedControl, Tip } from './designme'
 import { FILMS } from '../lib/films'
+import { loadFonts } from '../lib/fonts'
+import { prepareLogo, type PreparedLogo } from '../lib/logo'
+import { loadSampleLogo, SAMPLE_LOGOS, sampleCustomer } from '../lib/samples'
+import { DEFAULT_SETTINGS } from '../lib/types'
 import { Alert as AlertIcon, ChevronDown, Download, Reset, Upload } from './icons'
 import { ExportRow, StyleGroup as PanelStyleGroup } from './Panel'
 
 /**
  * /kit's parts (T2): three panels from the Figma built from the parts, each beside the Figma's own (exported
  * from "Final final handoff" at 1×), then every part in its states. The panels here are only for checking the
- * parts; the real panel is built from T3 on. The pictures are the Figma's stand-ins (public/kit/stand-ins).
+ * parts; the real panel is built from T3 on. The sticker pictures are the Figma's stand-ins (public/kit/stand-ins);
+ * Style's cards play the films, as the editor's do.
  */
 
 const FIGMA = '/kit/figma/'
@@ -52,10 +57,26 @@ function Field({ label, note, children }: { label: string; note?: string; childr
   )
 }
 
+/** The Figma's panels show the Google sample: the kit's Style cards play it, once it and the films' fonts are in. */
+let kitLogo: Promise<PreparedLogo | null> | null = null
+function useKitLogo() {
+  const [logo, setLogo] = useState<PreparedLogo | null>(null)
+  useEffect(() => {
+    const google = SAMPLE_LOGOS.find((s) => s.fileName === 'google.svg')
+    kitLogo ??= google
+      ? Promise.all([loadSampleLogo(google).then(prepareLogo), loadFonts()]).then(([l]) => l)
+      : Promise.resolve(null)
+    kitLogo.then(setLogo)
+  }, [])
+  return logo
+}
+
 /** Style and the Export row are the editor's own (Panel.tsx); here Style keeps its own pick. */
 function StyleGroup() {
   const [film, setFilm] = useState(FILMS[0].id)
-  return <PanelStyleGroup film={film} onFilm={setFilm} />
+  const logo = useKitLogo()
+  const scene = { settings: { ...DEFAULT_SETTINGS, film }, logo, name: sampleCustomer('google.svg') ?? 'Google' }
+  return <PanelStyleGroup scene={scene} onFilm={setFilm} />
 }
 
 function StickerStyles({ value, onChange }: { value: string; onChange: (v: string) => void }) {

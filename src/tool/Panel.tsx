@@ -5,41 +5,51 @@ import { Input } from '@/components/ui/input'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { FILMS } from '../lib/films'
 import { ACCEPTED_TYPES, opticalShift, type PreparedLogo } from '../lib/logo'
+import type { Scene } from '../lib/render'
+import { FilmLoop } from './FilmLoop'
 import { ChevronUp, Download, Reset, Star, Upload } from './icons'
 
 /**
  * The editor's panel ("Final final handoff", 188:2143): 320 wide, docked to the right, full height. Style, then the
  * groups that open one at a time (Logo, Frame name, Stickers, Cursors), scrolling; Export pinned under them.
  *
- * T3 builds its frame, T5 its groups (Group, below). What's inside each group comes in its own task (plan,
- * docs/tool-build-plan.md): Style's looping thumbnails T6, Logo T7–T8, Frame name T9, Stickers T10–T11, Cursors T12,
- * the Export sheet T13. Until then Logo and Frame name keep what the old sidebar did (replace the logo, type the name).
+ * T3 builds its frame, T5 its groups (Group, below), T6 Style's looping cards. What's inside each group comes in its
+ * own task (plan, docs/tool-build-plan.md): Logo T7–T8, Frame name T9, Stickers T10–T11, Cursors T12, the Export sheet
+ * T13. Until then Logo and Frame name keep what the old sidebar did (replace the logo, type the name).
  */
 
 /** What the films' stickers are made of. A setting from T10 (Digital, Paper, Aluminium, Foil); Option D's today. */
 const STICKER_STYLE = 'Digital'
 
-const STAND_IN = '/kit/stand-ins/'
-
-/** The two Style cards, in the Figma's order: Recommended (Option D) and Calm (Selection, renamed later). */
+/**
+ * The two Style cards, in the Figma's order: Recommended (Option D) and Calm (Selection, renamed later). Each starts
+ * its loop at the moment her still in the Figma shows (and stays there with reduced motion): Option D's grid with
+ * the welcome on their logo (3.8 s of 9), Selection's frame as the welcome lands (5.8 s of 8).
+ */
 const STYLES = [
-  { film: FILMS[0].id, name: 'Recommended', thumb: 'thumb-recommended.png', badge: true },
-  { film: FILMS[1].id, name: 'Calm', thumb: 'thumb-calm.png', badge: false },
+  { film: FILMS[0].id, name: 'Recommended', from: 0.42, badge: true },
+  { film: FILMS[1].id, name: 'Calm', from: 0.73, badge: false },
 ]
 
 /**
- * Style: always open, so a plain header (no chevron) over the two cards on their grey track. Picking one switches
- * the film. The thumbnails are the Figma's still stand-ins until T6 draws each film looping, small.
+ * Style: always open, so a plain header (no chevron) over the two cards on their grey track. Each card loops its
+ * film with the video's own logo and names, closer in (FilmLoop). Picking one switches the film.
  */
-export function StyleGroup({ film, onFilm }: { film: string; onFilm: (id: string) => void }) {
+export function StyleGroup({ scene, onFilm }: { scene: Scene; onFilm: (id: string) => void }) {
   return (
     <div className="border-b px-4 pb-6">
       <div className="flex h-12 items-center text-sm font-semibold">Style</div>
       <div className="pt-2">
-        <ToggleGroup type="single" size="card" value={film} onValueChange={(v) => v && onFilm(v)} aria-label="Style">
+        <ToggleGroup
+          type="single"
+          size="card"
+          value={scene.settings.film}
+          onValueChange={(v) => v && onFilm(v)}
+          aria-label="Style"
+        >
           {STYLES.map((s) => (
             <ToggleGroupItem key={s.film} value={s.film} aria-label={s.name}>
-              <img src={STAND_IN + s.thumb} alt="" className="h-[78px] w-[138px] rounded-[3px] object-cover" />
+              <FilmLoop scene={{ ...scene, settings: { ...scene.settings, film: s.film } }} from={s.from} />
               <span className="flex h-8 items-center gap-2">
                 {s.name}
                 {s.badge && (
@@ -128,7 +138,7 @@ function Group({
 }
 
 export function Panel({
-  film,
+  scene,
   onFilm,
   logo,
   logoName,
@@ -141,7 +151,8 @@ export function Panel({
   onFrameName,
   cursorNames,
 }: {
-  film: string
+  /** What the films draw (its film is the one picked): Style's cards play it in each film. */
+  scene: Scene
   onFilm: (id: string) => void
   logo: PreparedLogo | null
   logoName: string | null
@@ -162,7 +173,7 @@ export function Panel({
   return (
     <aside className="flex w-80 shrink-0 flex-col bg-background" aria-label="Video settings">
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <StyleGroup film={film} onFilm={onFilm} />
+        <StyleGroup scene={scene} onFilm={onFilm} />
         <Accordion type="single" collapsible>
           <Group id="logo" name="Logo" value={logoName ?? undefined} changed={logoChanged} onReset={onLogoReset}>
             <input

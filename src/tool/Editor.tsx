@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { hexToRgb } from '../lib/color'
 import { getLogo, getProject, putLogo, updateProject } from '../lib/db'
 import { renderThumbnail } from '../lib/export'
+import { loadFonts } from '../lib/fonts'
 import { tldrawUse } from '../lab/brands'
 import { crew } from '../lab/directions/split'
 import { filmOf } from '../lib/films'
@@ -46,7 +47,9 @@ export function Editor() {
         setNotFound(true)
         return
       }
-      // Prepare the logo before showing anything, so colours are derived in one pass.
+      // Prepare the logo before showing anything, so colours are derived in one pass. The films' fonts too: a canvas
+      // doesn't wait for a font, and stickers are baked once, so a sticker drawn before its font came stays wrong.
+      const fonts = loadFonts()
       let prepared: PreparedLogo | null = null
       const blob = await getLogo(id)
       if (blob) {
@@ -56,6 +59,7 @@ export function Editor() {
           setLogoError((e as Error).message)
         }
       }
+      await fonts
       if (cancelled) return
       setProject(p)
       setLogo(prepared)
@@ -164,7 +168,6 @@ export function Editor() {
             onDropFile={handleFile}
           />
           <Panel
-            film={settings.film}
             onFilm={(id) => update('film', id)}
             logo={logo}
             logoName={logoName}
@@ -175,6 +178,7 @@ export function Editor() {
             frameName={settings.frameName}
             frameNameShown={settings.frameName.trim() || tldrawUse(customer) || 'Frame'}
             onFrameName={(v) => update('frameName', v)}
+            scene={scene}
             cursorNames={crew(envFor(scene, filmOf(settings.film).variant)).map((p) => p.name)}
           />
         </div>

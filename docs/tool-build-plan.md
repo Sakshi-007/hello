@@ -170,6 +170,24 @@ built, and when it's done. Size: S = under an hour, M = a session, L = a long se
   badge. The second card is called **Calm** for now (its film is Selection; a better name comes later).
   Each thumbnail loops its film, drawn small by the renderer and cropped 1.6× on the logo and cursors.
   Picking a card switches the film.
+- **Done (7 Dec night).** What it is:
+  - `src/tool/FilmLoop.tsx`: each card plays its film with the video's own logo, names and frame name, on a loop at
+    the film's own length (9 s, 8 s). Her GIFs in the Figma are the frame's middle at 1.6×, which this matches
+    (Selection's frame is 47% of the width full size, 75% in hers and ours).
+  - How it's drawn: the film is drawn as it exports (1920 × 1080), the middle 1200 across is kept and scaled down to
+    the card. Drawn at the card's own size the films went soft: a logo is baked once and drawn about 10% bigger as it
+    grows, which shows at 95 px wide, and the stickers' words stopped reading. Cost: about 1–2 ms a card a frame in
+    software; the editor held 60 fps at 1× and 2× pixel density.
+  - Each loop starts at the moment her still in the Figma shows (Recommended 3.8 s, Calm 5.8 s), and with reduced
+    motion it stays there.
+  - Found and fixed: the editor never loaded the films' fonts on opening (only an autosave did), so the stage, and now
+    the cards, could bake a sticker in a fallback font and keep it. It now waits for them, as the lab does.
+  - The Figma's still stand-ins (`public/kit/stand-ins/thumb-*.png`) are gone; `/kit`'s Style cards play the Google
+    sample too.
+  - Checked: at 1440 × 900 the cards sit where 188:2145 has them (20 and 162 in, 60 down, 138 × 78), beside her stills
+    at 2×; picking Calm switches the stage; reduced motion gives stills; no console errors; build passes.
+  - Not decided, for her: the cards keep looping while the stage is paused. For T13: the cards don't stop while
+    exporting (the stage has `frozen`); they draw between the export's frames, which is safe but slows it.
 
 ### Phase 2: the groups
 
