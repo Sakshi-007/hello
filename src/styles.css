@@ -1,7 +1,10 @@
-/* In the "legacy" cascade layer (order set in index.html), so the tool's Tailwind utilities win inside .tool. */
+/* In the "legacy" cascade layer (order set in index.html), so the tool's Tailwind utilities win inside .tool,
+   and scoped to stop at .tool, so none of these class names (".grid", ".card"…) reach the tool's own. */
 @layer legacy {
+@scope (html) to (.tool) {
 
-:root {
+/* :scope is <html> here (inside @scope, :root and html don't match the scope's own root). */
+:scope {
   --bg: #f6f6f4;
   --surface: #ffffff;
   --stage: #ebebe8;
@@ -20,11 +23,13 @@
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 }
 
+:scope,
 * {
   box-sizing: border-box;
 }
 
-html,
+/* :scope = html */
+:scope,
 body,
 #root {
   height: 100%;
@@ -889,5 +894,5 @@ input {
   background: var(--accent);
   transition: width 120ms linear;
 }
-
+}
 }

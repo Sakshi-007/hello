@@ -1,5 +1,8 @@
-/* In the "legacy" cascade layer (order set in index.html), so the tool's Tailwind utilities win inside .tool. */
+/* In the "legacy" cascade layer (order set in index.html), so the tool's Tailwind utilities win inside .tool,
+   and scoped to stop at .tool, so none of these class names (".grid", ".card"…) reach the tool's own. */
 @layer legacy {
+@scope (html) to (.tool) {
+
 
 /* The sticker lab: an internal workbench, quiet like the main lab, so the stickers are the loudest thing. */
 .stk {
@@ -220,5 +223,5 @@
 .stk-bare canvas {
   display: block;
 }
-
+}
 }

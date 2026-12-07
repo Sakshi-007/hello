@@ -1,5 +1,8 @@
-/* In the "legacy" cascade layer (order set in index.html), so the tool's Tailwind utilities win inside .tool. */
+/* In the "legacy" cascade layer (order set in index.html), so the tool's Tailwind utilities win inside .tool,
+   and scoped to stop at .tool, so none of these class names (".grid", ".card"…) reach the tool's own. */
 @layer legacy {
+@scope (html) to (.tool) {
+
 
 /* The lab is an internal workbench: plain, quiet, out of the way of the work. */
 .lab {
@@ -333,5 +336,5 @@
   opacity: 0.4;
   cursor: default;
 }
-
+}
 }

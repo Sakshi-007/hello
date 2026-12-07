@@ -88,6 +88,31 @@ built, and when it's done. Size: S = under an hour, M = a session, L = a long se
 - A dev-only `/kit` page shows every part in its states (rest, hover, focus, on, off), set beside the
   Figma's.
 - Done when: every part on `/kit` matches the Figma's values (corners, fills, type sizes).
+- **Done (7 Dec night).** What it is:
+  - designme (`src/components/designme/`, from its registry at commit 4af23ba, unchanged, with its MIT notice in
+    `LICENSE.md`): `designme.css`, the six `lib/` files the parts import, `theme-bridge.css` and the
+    `SegmentedControl` (the size switch). The tooltip is core's `Tip`; the registry's `tooltip` item is only a
+    toolbar demo, so it isn't copied, nor are the unused `lib/` files (they include third-party flags and logos).
+    Import designme only from `src/tool/designme.ts`, which loads its CSS in order: designme, the bridge, then
+    `src/tool/designme.css` (the Figma's sizes for the switch and the tooltip, and the tool's font).
+  - `<ToolScope>` also sets designme's Studio style on `<body>`; `<html data-theme="light">` keeps designme out of
+    dark mode (otherwise a dark Mac turns every page's `color-scheme` dark).
+  - shadcn's accordion, button, slider, input, toggle, toggle-group, collapsible, checkbox and alert, restyled to
+    the Figma in their own files (no strokes, fills, corners 4, 36 rows, 48 headers). The accordion's header takes
+    the shut `value` and open `actions` (Reset). Radix (`radix-ui`) underneath.
+  - Icons: the Figma's own (`src/tool/icons.tsx`), copied path for path. They're Lucide's shapes, not designme's
+    (designme's chevrons match; its check, upload, warning and reset don't), so the plan's "designme icons" was
+    wrong.
+  - The older pages' CSS is now also wrapped in `@scope (html) to (.tool)`: their `.grid` was reaching Tailwind's
+    `grid` inside the tool. Every class name of theirs now stops at the tool.
+  - 13 px text is on 18 lines, as in the Figma's panels (T1 had 16).
+  - `/kit`: panels 7, 11 and 6 built from the parts beside the Figma's exports (heights within 1 px), then each
+    part in its states. Checked: forced hover and focus, the tooltip, and the old pages' computed styles (0 rows
+    changed on all 7 views, light and dark).
+  - Known: SF Pro Rounded's digits are about 14% wider than Google Sans Flex's (words match within 2%), so the
+    size switch is 173 wide, not 200. Tabular digits would be 9% wider than SF's. For the player's time (T4).
+  - Known: the Figma's caret is 2 px; a browser's is 1 px.
+  - Cost: designme.css is 110 KB (the CSS bundle is 23 KB gzipped); revisit in T14.
 
 ### Phase 1: the editor's frame
 

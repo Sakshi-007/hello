@@ -1,0 +1,79 @@
+/*
+  designme's parts in the tool's look. The theme bridge (loaded just before this) already gives them the tool's
+  colours and corners; this adds what the bridge leaves out, from the Figma ("Final final handoff"): the font, the
+  size switch's measures (node 188:2118) and the tooltip's (189:998).
+
+  designme's own rules reach high (":root [data-style=studio] …"), so these use the bridge's own way to win:
+  ":not(#\#)", which matches every element and counts as an id.
+*/
+
+/* The tool's font everywhere in designme's parts (designme's own is Inter). */
+.tool:not(#\#) {
+  --dm-sans: var(--font-sans);
+}
+
+/*
+  The size switch, 16:9 · 1:1 · 9:16 · 4:3. The grey track (2 in), the picked one white with a soft shadow, every
+  name Medium 13: ink when picked, grey when not. 32 tall. designme's own: its sliding knob, the keys, the hover.
+*/
+.tool .dm-sgc-seg:not(#\#) {
+  padding: 2px;
+  border-radius: var(--radius);
+  background: var(--field);
+  box-shadow: none;
+}
+.tool .dm-sgc-seg:not(#\#) .dm-sgc-k {
+  top: 2px;
+  bottom: 2px;
+  border-radius: calc(var(--radius) - 1px);
+  background: var(--background);
+  box-shadow: 0 1px 1.5px rgb(0 0 0 / 0.1);
+}
+.tool .dm-sgc-seg:not(#\#) button {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: calc(var(--radius) - 1px);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: var(--font-weight-medium);
+  color: var(--muted-foreground);
+}
+.tool .dm-sgc-seg:not(#\#) button:is([aria-selected='true'], [aria-checked='true']) {
+  color: var(--foreground);
+}
+@media (hover: hover) and (pointer: fine) {
+  .tool .dm-sgc-seg:not(#\#) button:hover {
+    color: var(--foreground);
+  }
+}
+
+/*
+  The tooltip ("Pause  Space"): ink, corners 4, 4 above and below, 8 at the sides, 12 px type. The name Medium
+  white, the shortcut 8 after it in Regular grey, with no chip round it. designme's own: the wait, the fade, the
+  place above its button.
+*/
+.tool .dm-tip:not(#\#) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: var(--radius);
+  background: var(--foreground);
+  color: var(--primary-foreground);
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  font-weight: var(--font-weight-medium);
+}
+.tool .dm-tip:not(#\#) .dm-kbd {
+  display: inline;
+  min-width: 0;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--hint);
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: var(--font-weight-normal);
+}

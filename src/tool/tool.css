@@ -41,11 +41,11 @@
   --font-weight-medium: 495;
   --font-weight-semibold: 560;
 
-  /* Type: labels and header actions 12, values, group names and buttons 13. */
+  /* Type: labels and header actions 12 on 16, values, group names and buttons 13 on 18 (the Figma's panels). */
   --text-xs: 12px;
   --text-xs--line-height: 16px;
   --text-sm: 13px;
-  --text-sm--line-height: 16px;
+  --text-sm--line-height: 18px;
 
   /* Spacing is Tailwind's own 4 px step (p-1 = 4, p-2 = 8, p-3 = 12, p-4 = 16, p-6 = 24). */
 }

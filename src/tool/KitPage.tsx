@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
+import { KitParts } from './KitParts'
 import { ToolScope } from './ToolScope'
 
 /**
- * /kit (dev only): the tool's parts, set beside the Figma's values. T1 has the type and the colours;
- * T2 adds the components in their states.
+ * /kit (dev only): the tool's parts, set beside the Figma's values. T1 added the type and the colours;
+ * T2 the parts in their states (KitParts.tsx).
  */
 
 /** The panel's type, from the Figma's notes ("The system, for building it", 188:2229). */
@@ -69,9 +70,12 @@ export function KitPage() {
         <header className="flex flex-col gap-2">
           <h1 className="text-xl font-semibold">Kit</h1>
           <p className="text-sm text-muted-foreground">
-            The tool’s type and colours, from the Figma’s notes (“The system, for building it”). The components join in T2.
+            The tool’s parts, type and colours, beside the Figma’s (“Final final handoff” and its notes, “The system, for
+            building it”).
           </p>
         </header>
+
+        <KitParts />
 
         <section className="flex flex-col gap-4">
           <div className="flex items-baseline justify-between gap-6">
