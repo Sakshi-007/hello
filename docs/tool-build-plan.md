@@ -58,6 +58,23 @@ list from where the build stands. One task per session, as before.
 | N11 | Checks | M | T14 |
 | N12 | Timeline marks on the player: her four options, O, P, Q, R | M | T14's cut-first list; drawn 307:1600 |
 | N13 | If there's time: Undo | S | T14's cut-first list |
+| N14 | More sizes: a "+" beside the ratio switch | M–L | dropped from the list, found in the audit; 228:1164 |
+| N15 | "Calm" becomes "Lite", as on the Videos page | S | found in the audit; her Videos notes |
+| N16 | The films' polish: her list, what's left of it | L | found in the audit; her Notion "Polish" |
+| — | Hand-in: what's left before sending | — | found in the audit; her Notion checklist |
+
+**The audit (Mon 7 Dec, late night).** She found N14 had dropped out (the list was made from the design-polish
+handoff only) and asked for a check that nothing else had. Read again, against this list: the journey (every tool,
+design and inkwell entry since the tool's design began), every comment of hers in the Figma (48, 6–7 Dec), her four
+Notion pages (the plan page changed at 17:41 UTC, three hours after this list was made; the "Art Direction Polish"
+page is new), and this plan's old tasks and questions. What was missing is now N14, N15, N16 and the hand-in, plus
+N9's handoff and N11's checks below. Checked, and not missing:
+- Home's "quick download on hover" (her Figma comment, 6 Dec): her Notion later left sharing out of Home ("no
+  download, no copy link"; "Sharing from the dashboard… left out for now").
+- Her sticker rounds (Figma `314:1164`, `325:1164`, her comments there): all folded into the sticker handoff, N9.
+- The Videos page's comments (rail, tabs, art direction, the BTS stage line, its ratio switch's place): the Videos
+  session's, built or listed on its own page.
+- Grey for multi-colour logos (her Notion's background-removal note): still open, in the reminders at the end.
 
 Not on this list: handoff 6, the Videos page's rail A (280:1441). It's the Videos page's side panel, which the
 Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it the prompt.
@@ -282,9 +299,15 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
     none while the red line shows; Export's reason in grey, not red. **Not done:** a failed save isn't shown anywhere
     (IndexedDB, rare); the top bar would be its place, not drawn.
 
-**N9 · The extra sticker (M–L)** · 188:1632, 188:1757
-- As T11 below: one place she picks. Waits for the design session's sticker picks (her Notion brief, "Rethinking
-  stickers", question 5: does it join the same picker or stay its own row).
+**N9 · Stickers: the shelves, and Calm's extra sticker (L)** · 347:1164
+- **The handoff came** (Mon 7 Dec, late night): Figma section **"Stickers · final handoff (for inkwell)"**, the
+  same notes as text in sakshi-assets `hello/tool-polish-options/final-handoff-stickers.md`. **Build from it only**
+  (the rounds `314:1164` and `325:1164` hold options not picked; Recommended's Angle is parked, don't build it).
+- Recommended: its three grid stickers change, each from a shelf made for its tile, in the panel (a row per slot)
+  or on the film (badges, a docked shelf, the rest dimmed); Pop + Press when one arrives. Calm: one extra sticker
+  from five, always at the frame's top left, with its own Size and Angle; a + spot on the film. Today's Sticker text
+  field goes. Not designed: how the extra sticker enters while Calm plays (a first take, show her).
+- Answers question 7 below. Replaces T11's notes (one place she picks).
 
 **N10 · Home and New video, and the first run (M–L)** · 202:1164 to 238:1164
 - Her call (Mon 7 Dec, night): inkwell builds them, at the end, once the editor is done.
@@ -297,6 +320,9 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
 **N11 · Checks (M)**
 - As T14 below. The palette's motion is now drawn (the Flood); the accordion opening and the export sheet still
   aren't: two or three options each for her to pick.
+- **Her "Before sending" checklist (Notion), added in the audit:** real MP4s at every ratio, the loop seamless,
+  playing on X and LinkedIn; the export (WebCodecs) in Safari and Firefox; every sample logo, with the Roam PNG, a
+  colour logo on white, very wide and very tall marks, long names. Every size N14 adds, too.
 
 **N12 · Timeline marks on the player: her four options (M)** · 307:1600
 - One mark on the player's track per panel group (Logo, Use case, Stickers, Cursors) at that group's slot
@@ -332,6 +358,52 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
 
 **N13 · If there's time: Undo (S)**
 - Ask her whether it's needed.
+
+**N14 · More sizes: a "+" beside the ratio switch (M–L)** · 228:1164, rows 2–3
+- **Dropped from this list by mistake:** the list was made from the design polish's handoff only, and this round
+  was never in a handoff. Her comments: on the editor (`188:2110`) "a disconnected plus button here would be good to
+  add more aspect ratios"; on the first round (`219:1191`) "no custom size", and "You can remove any, you can add
+  any, you can just not remove the last one. When everything is added the plus button gets disabled." Her verdict on
+  round 3: "is good actually", taken as **S3b** (said to her then; she didn't object).
+- The frames: S1 `232:1164` "+" pressed, its menu 4:5, 2:3, 21:9 (no Custom size); S2 `232:1233` 4:5 added and
+  picked, the menu shows what's left; **S3b `232:1335`** a size hovered, every size 60 wide so only its × appears
+  and nothing moves; S4 `232:1371` a default removed goes back into the menu in its usual place; S5 `232:1442` all
+  seven in, "+" greyed, tooltip "All sizes added"; S6 `232:1481` one size left, no ×, tooltip "Keep at least one
+  size". Notes `233:1164` and `233:1165`. Read them with `get_design_context` first.
+- Written, not drawn: removing the size shown picks the one to its left (or the new first); an added size joins
+  Export and a removed one leaves it; the switch keeps the order sizes were added.
+- What it touches: the sizes are per video (Settings), the films must hold at 4:5, 2:3 and 21:9 (layouts, safe
+  area, slots, the zoom of N6), each new ratio needs its Size range (`logo-size.ts` draws any other shape at 100%
+  today), and the Export sheet's list grows (it's a fixed four). Check all three new shapes in both films first.
+
+**N15 · "Calm" becomes "Lite" (S)**
+- The Videos page locked "Lite (was Calm)" on 7 Dec; its notes say the tool's Style card still says Calm and that
+  it's inkwell's to rename "if you want them to match". Her Notion also says Calm "needs a new name". **Ask her
+  first:** rename to Lite? (Question 3 below said Calm for now.)
+
+**N16 · The films' polish (L)** · her Notion, "Polish, after the tool is built"; her schedule puts it on Tuesday
+- Already in: the new tiles slide out from behind the mark, never pop in (Recommended B1 revised, `e690100`); the
+  B1 revision itself; "Welcome to tldraw" brought in from outside the tile (option-d.ts; check it's never
+  half-cropped at any ratio).
+- **Not built yet**, each to check with her as it's done:
+  1. The sticker drop as a reverse peel (arrives curled, the curve falls and flattens as it sticks), the same drop
+     everywhere, in both films.
+  2. Recommended's end (about 8.5 s) takes Calm's tuned blur values exactly.
+  3. Edge bend: frames bow a little while they move and straighten as they settle, as in Calm; one "bend amount"
+     to tune by eye.
+  4. Per ratio: only 9:16 switches to tldraw's phone UI; 16:9 and 1:1 stay; 4:3 checked at the end.
+  5. The canvas's UI in code with a generic canvas name: today the top bar shows her board's name ("Hello · video
+     ideas", "fresh mind", `snap.ts`).
+- After it lands, the Videos page rechecks every film and retakes its Sticker sheet picture (its own notes).
+
+**Hand-in: what's left before sending** (her Notion, "Hand-in" and "Before sending"; not inkwell's alone)
+- A `vercel.json` so /videos, /lab and /stickers open from a direct link (the Videos session asked who adds it:
+  ask her).
+- Deploy to Vercel (the tool's preview; the Videos page unlisted, noindex is in).
+- The public README: short and factual (what it is, the preview link, how to run it), never linking the Videos
+  page.
+- The public push is hers only (CLAUDE.md): all three branches to `origin` in one plain push.
+- The email to Steve and Andreas with both links.
 
 **At the end, remind her:** play wins mid-resize (confirm it); grey for multi-colour logos (T8, still open);
 whether a copy of the journey log goes in the public repo.
@@ -780,15 +852,16 @@ the film pauses it, hover play on Home, Rename and Delete, Undo: ask her whether
    Sans Flex everywhere, its roundness, width and weight set to look like SF Pro Rounded, and the settings
    must hold in every browser (done in T1).
 3. ~~**Before T6:** the second card says "Calm", but the film behind it is Selection. Which name?~~
-   **Answered:** "Calm" for now; it gets renamed later.
+   **Answered:** "Calm" for now; it gets renamed later. (The Videos page now says "Lite": N15.)
 4. ~~**Before T7:** the Size slider's smallest and largest (still open in the Figma).~~ **Answered:** 50% to 130%
    for now (maybe 70% to 130%); she'll try it in the editor and fix it. That decides the grid lines.
 5. ~~**Before T9:** the group is "Tagline" in some panels and "Frame name" in others. Which one?~~
    **Answered:** not Tagline. It's the frame's name, so "Frame name", or any word that's easier to
    understand (offer options at T9).
 6. ~~**Before T10:** may `stickers` (Aluminium and Foil) be merged into main?~~ **Done** (af12feb).
-7. **Before T11:** where does an extra sticker appear in each film? And should the picker hide stickers
-   the film already uses? (Still open in the Figma.)
+7. ~~**Before T11:** where does an extra sticker appear in each film? And should the picker hide stickers
+   the film already uses?~~ **Answered** by the sticker handoff (N9, `347:1164`): Recommended swaps its three grid
+   stickers from shelves; Calm adds one at the frame's top left.
 8. ~~**Before T8:** what happens if play is pressed mid-resize?~~ **Answered (for now):** play wins, as
    everywhere: the size stays where the knob is, the grid and halo go, the film plays on. **Remind her once
    everything is built** to confirm it: she finds "play, the grid stays until you let go" interesting too, but
