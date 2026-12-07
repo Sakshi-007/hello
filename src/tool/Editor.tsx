@@ -24,10 +24,9 @@ import { sampleCustomer } from '../lib/samples'
 import { LOGO_SIZE, sizeChanged, sizeOf, withSize } from '../lib/logo-size'
 import { slotOf } from '../lib/slots'
 import { slotsOf } from '../lib/sticker-slots'
-import { getFormat, type Format, type Palette, type ProjectRecord, type Settings } from '../lib/types'
+import type { Palette, ProjectRecord, Settings } from '../lib/types'
 import { GLIDE_MS, reducedMotion } from './glide'
-import { ExportProgress } from './ExportProgress'
-import { EXPORT_SIZES } from './ExportSheet'
+import { EXPORT_SIZES, ExportDialog } from './ExportDialog'
 import { ChevronLeft } from './icons'
 import { Panel, type LogoNote } from './Panel'
 import { Preview, previewRatio, type PreviewHandle } from './Preview'
@@ -80,8 +79,8 @@ export function Editor() {
   useEffect(() => () => clearTimeout(letGo.current), [])
   // How long the latest Size change glides (N2): the field's fill and the stage's logo both take it.
   const [glideMs, setGlideMs] = useState(GLIDE_MS)
-  // The sizes being made (N5): a stand-in dialog shows their progress (not drawn yet), and the stage stops meanwhile.
-  const [exporting, setExporting] = useState<Format[] | null>(null)
+  // The export dialog is up (N21): the video plays in it, so the stage behind stops meanwhile.
+  const [exportOpen, setExportOpen] = useState(false)
 
   // ── Editing (T7a) ──
   // Opening a group, or focusing one of its controls, pauses the film on that group's slot (src/lib/slots.ts), so
@@ -288,7 +287,7 @@ export function Editor() {
             handle={preview}
             editing={editing}
             glideMs={glideMs}
-            frozen={exporting !== null}
+            frozen={exportOpen}
             onPlay={() => {
               setEditing(null)
               if (held) holdSize(false)
@@ -336,23 +335,19 @@ export function Editor() {
             openGroup={openGroup}
             openedAt={opened.at}
             onOpenGroup={setOpenGroup}
-            exportFormats={settings.formats}
-            onExportFormats={(ids) => update('formats', ids)}
-            onExport={(ids) => setExporting(ids.map(getFormat))}
+            onExport={() => setExportOpen(true)}
             exportBlocked={!canExportVideo() ? 'browser' : !logo ? 'logo' : null}
-            exporting={exporting !== null}
           />
         </div>
       </div>
-      {exporting && (
-        <ExportProgress
-          projectName={name.trim() || customer}
-          // Each ratio at its own Size (the films read it per frame); never the quick frames of a held slider.
-          scene={{ ...scene, draft: false }}
-          formats={exporting}
-          onClose={() => setExporting(null)}
-        />
-      )}
+      <ExportDialog
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        projectName={name.trim() || customer}
+        // Each ratio at its own Size (the films read it per frame); never the quick frames of a held slider.
+        scene={{ ...scene, draft: false }}
+        previewFormat={settings.previewFormat}
+      />
     </ToolScope>
   )
 }

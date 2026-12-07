@@ -36,7 +36,7 @@ import { bakeFor, type Sticker } from '../stickers/scene'
 import { Tip } from './designme'
 import { FilmLoop } from './FilmLoop'
 import { GLIDE_EASE, GLIDE_HELD_MS, GLIDE_MS, reducedMotion } from './glide'
-import { ExportSheet, type ExportBlocked } from './ExportSheet'
+import { ExportButton, type ExportBlocked } from './ExportDialog'
 import { MiddleCut } from './MiddleCut'
 import { SampleMenu } from './Samples'
 import { Alert as AlertIcon, ChevronDown, ChevronUp, Download, Reset, Star, Upload } from './icons'
@@ -107,7 +107,7 @@ export function StyleGroup({ scene, onFilm }: { scene: Scene; onFilm: (id: strin
 }
 
 /** The pinned Export row as /kit draws it, shut: 60 tall, the ink button across it, its chevron saying it opens upward.
- * The editor's is ExportSheet, which opens (N5). */
+ * The editor's is ExportDialog's ExportButton (N21), which has no chevron now and opens the export dialog. */
 export function ExportRow({ onExport }: { onExport?: () => void }) {
   return (
     <div className="border-t">
@@ -1004,11 +1004,8 @@ export function Panel({
   openGroup,
   openedAt,
   onOpenGroup,
-  exportFormats,
-  onExportFormats,
   onExport,
   exportBlocked,
-  exporting,
 }: {
   /** What the films draw (its film is the one picked): Style's cards play it in each film. */
   scene: Scene
@@ -1067,18 +1064,12 @@ export function Panel({
   /** When it was last opened (from the panel or a mark), so opening Use case again focuses its field again. */
   openedAt: number
   onOpenGroup: (group: string) => void
-  /** The sizes ticked in Export (Settings.formats). */
-  exportFormats: string[]
-  onExportFormats: (ids: string[]) => void
-  /** Make these sizes, in the sheet's order. */
-  onExport: (ids: string[]) => void
-  /** What stops an export besides the ticks (no logo, or a browser that can't make videos); null when nothing. */
+  /** Open the export dialog. */
+  onExport: () => void
+  /** What stops an export (no logo, or a browser that can't make videos); null when nothing. */
   exportBlocked: ExportBlocked | null
-  /** The export's dialog is up. */
-  exporting: boolean
 }) {
   const fileInput = useRef<HTMLInputElement>(null)
-  const [exportOpen, setExportOpen] = useState(false)
   // The picked film's stickers that can change (N9a): Recommended's three; Lite's extra sticker comes in N9b.
   const filmId = filmOf(scene.settings.film).id
   const slots = slotsOf(filmId)
@@ -1127,8 +1118,7 @@ export function Panel({
   }, [openedAt])
   return (
     <aside ref={aside} className="relative flex w-80 shrink-0 flex-col bg-background" aria-label="Video settings">
-      {/* Under the open Export sheet the groups are faded back and out of reach. */}
-      <div className="min-h-0 flex-1 overflow-y-auto" inert={exportOpen}>
+      <div className="min-h-0 flex-1 overflow-y-auto">
         <StyleGroup scene={scene} onFilm={onFilm} />
         <Accordion type="single" collapsible value={openGroup} onValueChange={openTo}>
           {/* No Reset on the header (N2): Size has its own, beside it. The logo itself has nothing to set back. A stored
@@ -1282,18 +1272,7 @@ export function Panel({
           </Group>
         </Accordion>
       </div>
-      <ExportSheet
-        open={exportOpen}
-        onOpenChange={setExportOpen}
-        formats={exportFormats}
-        onFormats={onExportFormats}
-        onExport={(ids) => {
-          setExportOpen(false)
-          onExport(ids)
-        }}
-        blocked={exportBlocked}
-        exporting={exporting}
-      />
+      <ExportButton onExport={onExport} blocked={exportBlocked} />
     </aside>
   )
 }

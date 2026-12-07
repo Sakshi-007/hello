@@ -39,7 +39,11 @@ export const ChevronDown = icon(16, 1, ['M4 6L8 10L12 6'])
 export const ChevronUp = icon(16, 1, ['M12 10L8 6L4 10'])
 /** A ticked checkbox: 12, white on ink. */
 export const Check = icon(12, 1.25, ['M10 3L4.5 8.5L2 6'])
-/** Export. 14. */
+/** A size made, in the export dialog (N21, 383:1228): Lucide's check at 14, ink. */
+export const Tick = icon(14, 1.16667, ['M11.6667 3.5L5.25 9.91667L2.33333 7'])
+/** tldraw's close, the export dialog's ×: 16, stroke 1, #404040 (382:1357). */
+export const Close = icon(16, 1, ['M12 4L4 12', 'M4 4L12 12'])
+/** Export, and each size's Download in the export dialog. 14. */
 export const Download = icon(14, 0.875, [
   'M7 8.75V1.75',
   'M12.25 8.75V11.0833C12.25 11.3928 12.1271 11.6895 11.9083 11.9083C11.6895 12.1271 11.3928 12.25 11.0833 12.25H2.91667C2.60725 12.25 2.3105 12.1271 2.09171 11.9083C1.87292 11.6895 1.75 11.3928 1.75 11.0833V8.75',
