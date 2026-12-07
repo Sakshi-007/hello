@@ -79,6 +79,8 @@
   --color-warning: var(--warning);
   --color-warning-icon: var(--warning-icon);
   --color-warning-foreground: var(--warning-foreground);
+  --color-stage: var(--stage);
+  --color-played: var(--played);
 
   /* Corners 4, everywhere (shadcn's steps all land on it); round things use rounded-full. */
   --radius-xs: var(--radius);
@@ -120,6 +122,8 @@
     --warning: #fdf1dc;
     --warning-icon: #c96a00;
     --warning-foreground: #6b3f00;
+    --stage: #d9d9d9; /* the editor's stage, round the film */
+    --played: #e0e0e0; /* the player's track, as far as the film has played */
 
     font-weight: var(--font-weight-normal);
     font-size: var(--text-sm);

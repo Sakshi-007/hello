@@ -8,7 +8,9 @@ import { Input } from '@/components/ui/input'
 import { Slider } from '@/components/ui/slider'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { SegmentedControl, Tip } from './designme'
-import { Alert as AlertIcon, ChevronDown, ChevronUp, Download, Reset, Star, Upload } from './icons'
+import { FILMS } from '../lib/films'
+import { Alert as AlertIcon, ChevronDown, Download, Reset, Upload } from './icons'
+import { ExportRow, StyleGroup as PanelStyleGroup } from './Panel'
 
 /**
  * /kit's parts (T2): three panels from the Figma built from the parts, each beside the Figma's own (exported
@@ -50,49 +52,10 @@ function Field({ label, note, children }: { label: string; note?: string; childr
   )
 }
 
-/** The Style group: always open, so a plain header (no chevron) over the two cards. */
+/** Style and the Export row are the editor's own (Panel.tsx); here Style keeps its own pick. */
 function StyleGroup() {
-  const [style, setStyle] = useState('recommended')
-  return (
-    <div className="border-b px-4 pb-6">
-      <div className="flex h-12 items-center text-sm font-semibold">Style</div>
-      <div className="pt-2">
-        <ToggleGroup type="single" size="card" value={style} onValueChange={(v) => v && setStyle(v)} aria-label="Style">
-          <ToggleGroupItem value="recommended" aria-label="Recommended">
-            <img src={STAND_IN + 'thumb-recommended.png'} alt="" className="h-[78px] w-[138px] rounded-[3px] object-cover" />
-            <span className="flex h-8 items-center gap-2">
-              Recommended
-              <span className="grid size-4 place-items-center rounded bg-primary text-primary-foreground">
-                <Star />
-              </span>
-            </span>
-          </ToggleGroupItem>
-          <ToggleGroupItem value="calm" aria-label="Calm">
-            <img src={STAND_IN + 'thumb-calm.png'} alt="" className="h-[78px] w-[138px] rounded-[3px] object-cover" />
-            <span className="flex h-8 items-center">Calm</span>
-          </ToggleGroupItem>
-        </ToggleGroup>
-      </div>
-    </div>
-  )
-}
-
-/** The pinned Export row: 60 tall, the ink button across it, its chevron saying it opens upward. */
-function ExportRow() {
-  return (
-    <div className="border-t">
-      <div className="flex h-[60px] items-center px-4">
-        <Button className="w-full justify-between">
-          <span className="size-4" />
-          <span className="flex items-center gap-1.5">
-            <Download />
-            Export
-          </span>
-          <ChevronUp />
-        </Button>
-      </div>
-    </div>
-  )
+  const [film, setFilm] = useState(FILMS[0].id)
+  return <PanelStyleGroup film={film} onFilm={setFilm} />
 }
 
 function StickerStyles({ value, onChange }: { value: string; onChange: (v: string) => void }) {

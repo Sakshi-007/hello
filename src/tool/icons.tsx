@@ -68,3 +68,10 @@ export const Star = icon(
   ['M5 1.04167L6.20833 3.5L8.91667 3.875L6.95833 5.79167L7.41667 8.5L5 7.20833L2.58333 8.5L3.04167 5.79167L1.08333 3.875L3.79167 3.5L5 1.04167Z'],
   true,
 )
+
+/** The top bar's back (to Home). 16, ink. */
+export const ChevronLeft = icon(16, 1, ['M10 4L6 8L10 12'])
+/** The player's pause. 16, ink. */
+export const Pause = icon(16, 1, ['M5.33333 3.33333V12.6667M10.6667 3.33333V12.6667'])
+/** The player's play, once paused. Not in the Figma: Lucide's play at 16, stroke 1, like the pause. */
+export const Play = icon(16, 1, ['M4 2L13.3333 8L4 14V2Z'])

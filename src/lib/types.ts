@@ -62,7 +62,7 @@ export const DEFAULT_SETTINGS: Settings = {
   captionText: '',
   captionSize: 'medium',
   formats: ['square', 'vertical', 'landscape'],
-  previewFormat: 'square',
+  previewFormat: 'landscape', // the size switch's first, 16:9, as the Figma's editor opens
 }
 
 export interface ProjectRecord {

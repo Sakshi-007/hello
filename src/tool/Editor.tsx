@@ -1,0 +1,196 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
+import { hexToRgb } from '../lib/color'
+import { getLogo, getProject, putLogo, updateProject } from '../lib/db'
+import { renderThumbnail } from '../lib/export'
+import { tldrawUse } from '../lab/brands'
+import { isAcceptedFile, logoPalettes, NEUTRAL_PALETTES, lowContrastShare, prepareLogo, type PreparedLogo } from '../lib/logo'
+import type { Scene } from '../lib/render'
+import { sampleCustomer } from '../lib/samples'
+import type { Palette, ProjectRecord, Settings } from '../lib/types'
+import { ChevronLeft } from './icons'
+import { Panel } from './Panel'
+import { Preview } from './Preview'
+import { ToolScope } from './ToolScope'
+
+/**
+ * The editor ("Final final handoff", 188:2110): the top bar (back, the video's name), the stage with the film
+ * playing (src/tool/Preview.tsx) and the panel docked on the right (src/tool/Panel.tsx). T3 of the plan
+ * (docs/tool-build-plan.md). The old sidebar it replaces is in git history (before T3).
+ */
+
+type SaveState = 'saved' | 'saving' | 'error'
+
+export function Editor() {
+  const { id } = useParams<{ id: string }>()
+  const [project, setProject] = useState<ProjectRecord | null>(null)
+  const [notFound, setNotFound] = useState(false)
+  const [settings, setSettings] = useState<Settings | null>(null)
+  const [name, setName] = useState('')
+  const [logo, setLogo] = useState<PreparedLogo | null>(null)
+  const [logoName, setLogoName] = useState<string | null>(null)
+  const [logoError, setLogoError] = useState<string | null>(null)
+  const [, setSaveState] = useState<SaveState>('saved')
+
+  // ── Load ──
+  useEffect(() => {
+    if (!id) return
+    let cancelled = false
+    ;(async () => {
+      const p = await getProject(id)
+      if (cancelled) return
+      if (!p) {
+        setNotFound(true)
+        return
+      }
+      // Prepare the logo before showing anything, so colours are derived in one pass.
+      let prepared: PreparedLogo | null = null
+      const blob = await getLogo(id)
+      if (blob) {
+        try {
+          prepared = await prepareLogo(blob)
+        } catch (e) {
+          setLogoError((e as Error).message)
+        }
+      }
+      if (cancelled) return
+      setProject(p)
+      setLogo(prepared)
+      setSettings(prepared ? withLogoColors(p.settings, prepared) : p.settings)
+      setName(p.name)
+      setLogoName(p.logoName)
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [id])
+
+  // ── Autosave ──
+  // Only save after a real change, so opening a video doesn't bump its "edited" time.
+  const [logoVersion, setLogoVersion] = useState(0)
+  const lastSaved = useRef<string | null>(null)
+  useEffect(() => {
+    if (!id || !settings) return
+    const key = JSON.stringify([settings, name, logoName, logoVersion])
+    if (lastSaved.current === null) lastSaved.current = key
+    if (lastSaved.current === key) return
+    lastSaved.current = key
+    setSaveState('saving')
+    const save = async () => {
+      pendingSave.current = null
+      try {
+        const thumbnail = await renderThumbnail({ settings, logo, name: customerOf(name, logoName) })
+        await updateProject(id, { settings, name: name.trim() || 'Untitled', logoName, thumbnail })
+        setSaveState('saved')
+      } catch {
+        setSaveState('error')
+      }
+    }
+    pendingSave.current = save
+    const t = setTimeout(save, 600)
+    return () => clearTimeout(t)
+  }, [id, settings, name, logo, logoName, logoVersion])
+
+  // Flush an unsaved change when leaving the editor.
+  const pendingSave = useRef<(() => void) | null>(null)
+  useEffect(() => () => pendingSave.current?.(), [])
+
+  const update = useCallback(<K extends keyof Settings>(key: K, value: Settings[K]) => {
+    setSettings((s) => (s ? { ...s, [key]: value } : s))
+  }, [])
+
+  const handleFile = useCallback(
+    async (file: File) => {
+      if (!id) return
+      if (!isAcceptedFile(file)) {
+        setLogoError('Please choose an SVG or PNG file.')
+        return
+      }
+      setLogoError(null)
+      try {
+        const prepared = await prepareLogo(file)
+        await putLogo(id, file)
+        setLogo(prepared)
+        setLogoName(file.name)
+        setLogoVersion((v) => v + 1)
+        setSettings((s) => (s ? withLogoColors(s, prepared) : s))
+      } catch (e) {
+        setLogoError((e as Error).message)
+      }
+    },
+    [id],
+  )
+
+  if (notFound) {
+    return (
+      <ToolScope>
+        <div className="grid h-dvh place-items-center">
+          <div className="flex flex-col items-center gap-3">
+            <p>This video doesn’t exist.</p>
+            <Button asChild>
+              <Link to="/">Back to all videos</Link>
+            </Button>
+          </div>
+        </div>
+      </ToolScope>
+    )
+  }
+  if (!project || !settings) return null
+
+  const customer = customerOf(name, logoName)
+  const scene: Scene = { settings, logo, name: customer }
+
+  return (
+    <ToolScope>
+      <div className="flex h-dvh flex-col">
+        <header className="flex h-14 shrink-0 items-center bg-background pr-5 pl-3">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <Button variant="icon" asChild className="size-8 text-foreground">
+              <Link to="/" aria-label="Back to all videos">
+                <ChevronLeft />
+              </Link>
+            </Button>
+            <h1 className="truncate text-[15px] leading-5 font-medium">{name.trim() || 'Untitled'}</h1>
+          </div>
+        </header>
+        <div className="flex min-h-0 flex-1">
+          <Preview
+            scene={scene}
+            previewFormat={settings.previewFormat}
+            onPreviewFormat={(id) => update('previewFormat', id)}
+            onDropFile={handleFile}
+          />
+          <Panel
+            film={settings.film}
+            onFilm={(id) => update('film', id)}
+            logo={logo}
+            logoName={logoName}
+            logoError={logoError}
+            onLogoFile={handleFile}
+            frameName={settings.frameName}
+            frameNameShown={settings.frameName.trim() || tldrawUse(customer) || 'Frame'}
+            onFrameName={(v) => update('frameName', v)}
+          />
+        </div>
+      </div>
+    </ToolScope>
+  )
+}
+
+/**
+ * Background colours always come from the logo. Takes the first logo-derived palette
+ * the logo stays clearly visible on (e.g. a white logo gets a dark background).
+ */
+function withLogoColors(settings: Settings, logo: PreparedLogo): Settings {
+  const candidates = [...logoPalettes(logo), ...NEUTRAL_PALETTES]
+  const readable = (p: Palette) =>
+    Math.max(lowContrastShare(logo, hexToRgb(p.bgColor)), lowContrastShare(logo, hexToRgb(p.bgColor2))) < 0.2
+  const palette = candidates.find(readable) ?? candidates[0]
+  return { ...settings, bgColor: palette.bgColor, bgColor2: palette.bgColor2, accentColor: palette.accentColor }
+}
+
+/** The customer's name for the film: a sample's own name, else the video's name (usually the customer's). */
+function customerOf(videoName: string, logoName: string | null): string {
+  return sampleCustomer(logoName) ?? (videoName.trim() || 'Untitled')
+}
