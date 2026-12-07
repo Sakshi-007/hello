@@ -120,8 +120,8 @@ P Moore)
 
 ## Questions for her, one at a time, as the tasks reach them
 
-1. **Before V1:** should the page's choices go in its address (`/videos?film=snap&logo=replit`), so a link can open on
-   a given film or sheet (for example the sticker sheet, from her email)? Without it, every link opens on Recommended.
+1. ~~**Before V1:** should the page's choices go in its address (`/videos?film=snap&logo=replit`), so a link can open
+   on a given film or sheet?~~ **Answered:** no, not needed; every link opens on Recommended (7 Dec).
 2. **Before V4:** what's on the sticker sheet? The Figma's stand-in is Frame 5's "Digital · Shantell Sans" (every
    sticker, a section per phrase). The sticker code can draw it live, with the light sweeping across as on `/stickers`,
    or as a still. Which phrases and which materials (Digital, Paper, Aluminium, Foil)?
