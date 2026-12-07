@@ -91,6 +91,12 @@ P Moore)
   pick slides the sheet to it behind the cards between (450 ms); a pick from the other tab brings it in from the
   rail's right edge. A card under the pointer rises 4 with tldraw's shadow-2 (200 ms). CSS transitions, no GSAP
   needed. Reduced motion: the sheet jumps, the card takes the shadow without rising.
+  **Her notes on it (7 Dec, night):** the blue too harsh, lighter; the shadow far too harsh, use the sheets' paper
+  shadow; from the other tab, the sheet comes from that tab's side (on Selected from the right, on Behind the scenes
+  from the left). Built as the new start (tldraw's light blue `#4ba1f1`, the paper shadow, "Tab's side"), all in
+  `src/videos/cardLook.ts` (CARD_LOOK), with a floating **card lab** (`CardLab.tsx`, dev server only) to try colour,
+  strength, inset, the slide's time and ease, where it comes from, and the lift's shadow and rise. Her pick from the
+  lab becomes CARD_LOOK; the lab can stay (it never ships) or go, her call.
 
 **V4 · The sticker sheet (M)** · 216:1268 (V3)
 - The stage becomes a page that scrolls: the sheet 880 wide, 40 from the top and 40 past its end, corners 4, the paper

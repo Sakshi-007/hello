@@ -36,3 +36,25 @@
 .tool .vid-tabs.dm-sgc-seg:not(#\#) button[aria-selected='true'] {
   color: var(--primary-foreground);
 }
+
+/*
+  The rail cards' lift (her idea, 7 Dec; Rail.tsx): under the pointer a card's face rises by --vid-rise and takes
+  --vid-shadow, both from the card look (cardLook.ts), in 200 ms on a strong ease-out. Only where there's a pointer
+  that hovers; with reduced motion, the shadow without the rise.
+*/
+.tool .vid-card .vid-face {
+  transition:
+    translate 200ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (hover: hover) {
+  .tool .vid-card:hover .vid-face {
+    translate: 0 var(--vid-rise);
+    box-shadow: var(--vid-shadow);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tool .vid-card:hover .vid-face {
+    translate: none;
+  }
+}

@@ -8,6 +8,7 @@ import { DEFAULT_SETTINGS } from '../lib/types'
 import { useClickSound } from '../tool/click-sound'
 import { ToolScope } from '../tool/ToolScope'
 import { ArtDirection } from './ArtDirection'
+import { CardLab } from './CardLab'
 import { cardOf, RAIL_FILMS, tabOf, type Tab } from './cards'
 import { DesktopOnly, useDesktop } from './DesktopOnly'
 import { LogoSwitcher } from './LogoSwitcher'
@@ -140,6 +141,8 @@ function VideosOnDesktop() {
         )}
 
         <Rail tab={tab} onTab={setTab} picked={picked} onPick={setPicked} sceneOf={scenes} />
+        {/* The card lab: on the dev server only, never on the deployed page. */}
+        {import.meta.env.DEV && <CardLab />}
       </main>
     </ToolScope>
   )
