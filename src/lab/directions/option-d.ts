@@ -52,9 +52,10 @@ import { isPhone } from '../phone'
  *
  * Sizes are her frames' (1920 x 1080) in 1080p pixels. In 9:16 the whole grid is turned a quarter
  * (rows for columns), and the canvas is the screen's shape in every format, so it zooms to fill it.
- * On the phone (9:16) the lab can try the whole grid bigger, the mark included (Env.phoneGrid; her ask, 7 Dec
- * night): every tile, the canvas tile and what's on it (their wordmark, Mei and her sticker) grow together, so
- * the zoom has less far to go.
+ * On the phone (9:16) the whole grid is bigger (her pick, 7 Dec night, from the lab's 1× / 1.5× / 2×): 2×
+ * from the mark to the 3 x 2, then, over the reflow into the five, 1.5×, where 2× would run off the screen's
+ * top and bottom. Every tile, the canvas tile and what's on it (their wordmark, Mei and her sticker) grow
+ * together, so the zoom has less far to go (PHONE_GRID).
  */
 
 /** The loop, by variant. The film was 8 s; her note (7 Dec: "it feels too rushed") asked for a 1 s stay
@@ -85,6 +86,8 @@ const PUSH = 0.05
 /** Each tile moves this long after the one before it (the cascade), in this order. */
 const LAG: Record<Id, number> = { partner: 0, mark: 0, select: 45, build: 90, hand: 135 }
 export const GUT = 24
+/** The grid on the phone (9:16), times its size: from the mark to the 3 x 2, and the five (her pick, 7 Dec night). */
+const PHONE_GRID = { start: 2, five: 1.5 }
 
 export const WHITE = '#ffffff'
 export const BLACK = '#000000'
@@ -287,8 +290,11 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env, phone = false) {
   const ST = states(cl, ch)
   // 9:16: the plan turned a quarter (rows for columns).
   for (const id of Object.keys(ST) as Id[]) if (!wide) ST[id] = ST[id].map((s) => ({ ...s, x: s.y, y: s.x, w: s.h, h: s.w }))
-  // The grid's 1080p pixel: u, or bigger on the phone where the lab asks (Env.phoneGrid).
-  const ug = u * (phone && isPhone(W, H) ? env.phoneGrid ?? 1 : 1)
+  // The grid's 1080p pixel: u, or bigger on the phone (PHONE_GRID): `ug` the five's (the canvas tile, the zoom),
+  // `ug0` the start's, to the 3 x 2 (gridAt eases from one to the other).
+  const onPhone = phone && isPhone(W, H)
+  const ug = u * (onPhone ? PHONE_GRID.five : 1)
+  const ug0 = u * (onPhone ? PHONE_GRID.start : 1)
   const canvasW = (wide ? cl : ch) * ug
   const canvasH = (wide ? ch : cl) * ug
 
@@ -479,7 +485,7 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env, phone = false) {
   const CUT = st.released
   // cG: the tile's zoom on the canvas for Google's shape (c0 there), so a film built on this one
   // (Recommended B) can size its cursors the same on every logo.
-  return { L, u, ug, m, S, C, wide, ST, canvasW, canvasH, F, c0, cG: canvasH / Vg, M, makingAt, carries, who, ZOOM, CUT, peel }
+  return { L, u, ug, ug0, m, S, C, wide, ST, canvasW, canvasH, F, c0, cG: canvasH / Vg, M, makingAt, carries, who, ZOOM, CUT, peel }
 }
 
 export type Plan = ReturnType<typeof plan>
@@ -488,6 +494,12 @@ export type Plan = ReturnType<typeof plan>
 export const pushAt = (ms: number, zoom: number) => 1 + PUSH * clamp(ms / zoom)
 
 /* ---------------------------------------------------------------- drawing */
+
+/** The grid's size at `ms`, against the five's (`ug`): the start's until the last reflow, then the five's, on that
+ * reflow's spring (the partner's, which leads it). 1 off the phone. */
+export function gridAt(G: Plan, ms: number): number {
+  return lerp(G.ug0 / G.ug, 1, spring(ms - LEGS[3], LEG_RESPONSE[3], LEG_BOUNCE))
+}
 
 export function tileBox(G: Plan, t: St, P: number, Z: number): Box & { r: number } {
   const { ug, C } = G
@@ -517,15 +529,15 @@ export function face(ctx: Ctx, G: Plan, id: Id, b: Box & { r: number }, a: numbe
   } else if (id === 'select') {
     ctx.fillStyle = YELLOW
     ctx.fill()
-    placeSticker(ctx, baked(SELECT, G.ug, G.peel), cx, cy, 0.52 * b.w, 0, 0, G.ug)
+    placeSticker(ctx, baked(SELECT, G.ug0, G.peel), cx, cy, 0.52 * b.w, 0, 0, G.ug)
   } else if (id === 'build') {
     ctx.fillStyle = TL.canvas
     ctx.fill()
-    placeSticker(ctx, baked(BUILD, G.ug, G.peel), cx, cy, 0.62 * b.w, 0, 0, G.ug)
+    placeSticker(ctx, baked(BUILD, G.ug0, G.peel), cx, cy, 0.62 * b.w, 0, 0, G.ug)
   } else if (id === 'hand') {
     ctx.fillStyle = handBlue
     ctx.fill()
-    placeSticker(ctx, baked(HAND, G.ug, G.peel), cx, cy, 0.52 * b.w, 0, 0, G.ug)
+    placeSticker(ctx, baked(HAND, G.ug0, G.peel), cx, cy, 0.52 * b.w, 0, 0, G.ug)
   }
   ctx.restore()
 }
@@ -629,20 +641,21 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
   const ms = p * loopOf(env.variant)
   const CLOSE = closeOf(env.variant)
   const G = plan(ctx, W, H, env, true)
-  const { ug, C, L } = G
+  const { ug, ug0, C, L } = G
   const brand = brandColour(env) ?? DARK
   ctx.fillStyle = BLACK
   ctx.fillRect(0, 0, W, H)
 
   // The close's last overshoot, carried into the start of the next loop: the mark lands.
-  const T = 106 * ug
+  const T = 106 * ug0
   const sTail = spring(ms + crossing(RC), RC)
   const tail = Math.pow(T / W, sTail - 1)
 
   if (ms < CLOSE) {
     const ZOOM = G.ZOOM
     const s = spring(ms - ZOOM, OPEN) // the zoom, 0 until 4.6 s
-    const P = pushAt(ms, ZOOM)
+    // The drift, with the grid's size on the phone (gridAt) folded in: everything that scales with the grid takes both.
+    const P = pushAt(ms, ZOOM) * gridAt(G, ms)
     const P4 = pushAt(ZOOM, ZOOM)
     // The camera on the grid: geometric, so the zoom's speed reads even; the canvas tile ends as the screen.
     const Zf = W / (P4 * G.canvasW)
