@@ -19,7 +19,8 @@ import { Close, Download, Pause, Play, Reset, Tick } from './icons'
  * The panel's Export opens one dialog at once. The video plays live in it, at the size the editor shows; under it all
  * four sizes, a radio group ("Size on screen"), each with its own Download. Nothing is made until a Download is
  * pressed, and only that size, one at a time (a second press waits). Made, it downloads at once and its row keeps a
- * tick and the file size; "Download again" saves the same file. × or Esc closes it, a click outside does nothing;
+ * tick and the file size; "Download again" saves the same file. ×, Esc or a click outside closes it (her call, 7 Dec,
+ * late night: a click outside a sheet closes it; the handoff had it do nothing);
  * closed while a size is being made, that size stops.
  *
  * It opens in the middle, as the handoff has it (docked by the panel was tried and dropped, her call, 7 Dec, late
@@ -109,8 +110,6 @@ export function ExportDialog({
         <Dialog.Content
           ref={content}
           aria-describedby={undefined}
-          // A stray click can't close it, nor stop a size being made.
-          onInteractOutside={(e) => e.preventDefault()}
           // The focus starts on the size on screen, where the arrows choose another.
           onOpenAutoFocus={(e) => {
             e.preventDefault()
@@ -193,7 +192,7 @@ function Body({
     void next()
   }
 
-  // Closed (× or Esc) while a size is being made: it stops, and nothing waiting starts. The made ones are downloaded.
+  // Closed (×, Esc or a click outside) while a size is being made: it stops, and nothing waiting starts. The made ones are downloaded.
   useEffect(() => {
     if (open) return
     closed.current = true
