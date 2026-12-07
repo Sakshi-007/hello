@@ -111,6 +111,11 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
   `size-stop…`). Calls of ours, to look at: at 50% the edge fades out (the Figma draws none there); Shift with an arrow
   moves three stops, as Page Up/Down; a key pressed once glides 220 ms, a key held down 90 ms (how we read "after a key
   let go"); with reduced motion the size lands at once and Reset fades in over 120 ms.
+- **Her answers** (Mon 7 Dec, night): at 50% show the black line, stuck to the left edge: the edge now stays whole
+  inside the field at both ends (0 at 50%, 242 at 130%, the same side rule on the right, Claude's), and is centred on
+  the fill's end everywhere else, as the Figma has it. The keys: show the arrow keys clearly, and that's enough. The
+  field's tooltip (pointed at, or reached by Tab; gone while held) says "Change size ↑ ↓", as Pause says Space.
+  Page Up/Down and Shift + arrow still work, unsaid. Reduced motion as built is fine.
 
 **N3 · Cursors: the names, and the films reading them (M)** · 188:1303, 188:1953, 280:1258
 - Three names, each a coloured chip and a field ("First names read best."), as the final final handoff draws them.

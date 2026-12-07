@@ -475,8 +475,8 @@ export function Panel({
  * Size as a field (N2, the design polish's handoff 3; every state in 280:1742): one grey field 244 × 36, "Size · 16:9"
  * on the left, the % on the right, and the size as a fill from the left with an ink edge at its end. Stops 50% to 130%
  * in 10s, a dot at each inner one (100%'s darker). A press or a drag anywhere on it lands on the nearest stop; arrows
- * move one, Page Up/Down (and Shift with an arrow) three, Home/End the ends. Reset sits beside it in a 36 square slot
- * that stays while it's hidden, so the field never moves under the pointer.
+ * move one (its tooltip says ↑ ↓), Page Up/Down (and Shift with an arrow) three, Home/End the ends. Reset sits beside
+ * it in a 36 square slot that stays while it's hidden, so the field never moves under the pointer.
  *
  * Radix's slider does the work (the pointer, the keys, the stops, what a screen reader hears, on its thumb); the thumb
  * is the edge's invisible twin, so the fill and the edge can glide (GLIDE_EASE) with the stage's logo: 90 ms while
@@ -524,6 +524,9 @@ function SizeRow({
   const glide = `transform ${glideMs}ms ${GLIDE_EASE}`
   return (
     <div className="flex h-9 items-center gap-2">
+      {/* The keys, shown where they're used (her call, 7 Dec): pointed at, or reached by the keyboard, the field says
+          ↑ ↓ change the size, as Pause says Space. Gone while it's held. Page Up/Down and Shift work too, unsaid. */}
+      <Tip label="Change size" kbd="↑ ↓" off={held}>
       <SliderPrimitive.Root
         min={min}
         max={max}
@@ -567,11 +570,12 @@ function SizeRow({
             style={{ left: `calc(${(k / stops) * 100}% - 1px)` }}
           />
         ))}
-        {/* The edge, 2 × 16 ink, centred on the fill's end. At 50% there's no fill, and no edge (280:1742). */}
+        {/* The edge, 2 × 16 ink, centred on the fill's end; at 50% and 130% it stays whole inside the field, against
+            its side (her call, 7 Dec: "a black line stuck to the left edge"; the Figma drew none at 50%). */}
         <span aria-hidden className="absolute inset-0" style={{ transform: `translateX(${f * 100}%)`, transition: glide }}>
           <span
-            className="absolute top-2.5 -left-px h-4 w-0.5 rounded-[1px] bg-foreground transition-opacity duration-150"
-            style={{ opacity: f > 0 ? 1 : 0 }}
+            className="absolute top-2.5 -left-px h-4 w-0.5 rounded-[1px] bg-foreground"
+            style={{ transform: `translateX(${f <= 0 ? 1 : f >= 1 ? -1 : 0}px)`, transition: glide }}
           />
         </span>
         <span aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-between px-3">
@@ -586,6 +590,7 @@ function SizeRow({
           className="block h-4 w-0.5 opacity-0 outline-none"
         />
       </SliderPrimitive.Root>
+      </Tip>
       <div className="size-9 shrink-0">
         {changed && (
           <Tip label="Reset size">
