@@ -104,6 +104,30 @@ P Moore)
   sheet), WebP 80: 1.5 MB in all, loaded as you scroll.
 - Done when: it matches 228:1281 and 216:1314 side by side, every credit links to its source, and the photos load as
   you scroll (not all at once).
+- **Her copy and groups (7 Dec, `dd00593`):** the heading is "An art-directed cut" (the "What's next" label over it
+  stays), then her four paragraphs as written (her Notion "Plan, next steps and parked ideas", "Use the copy as
+  written"); no proposal line and nothing about branding ("This is about just the video"); one caption per pair stays.
+  "Claude's six" is gone: kolam and the sticky-note wall dropped, the chalkboard in the sticky notes' place, the book
+  margin to Where thinking happens, the stencils to Walls and stone, the water calligraphy to Made to vanish, the
+  napkin to Home (so the rail card's napkin, `8819596`, stays credited). 42 pairs in seven groups. Open: new group
+  names that point to the use cases (her ask; Claude's suggestions went to her in chat).
+
+**V5b · The BTS stage line (S–M)** · 307:2042 (the design session's handoff to this session: G `307:2048`, L
+`307:2074`, the shared calls `307:2099`)
+- Under each dropped video's player pill on Behind the scenes: its title, the reason it was dropped (her words, the
+  `[Why it was dropped…]` slots in words.ts), then a small line of five stages, the same for every video: Idea,
+  Direction, Building, Refining, Polish. It reads "got this far, then dropped", not "step 3, go to the next". The
+  line spans the pill's 530 (points at 0, 132.5, 265, 397.5, 530), names Regular 12 on 16 (Idea left-aligned, Polish
+  right-aligned, the rest centred), reached stages and the line ink #0a0a0a, the rest grey #8c8c8c; tldraw's name tag
+  in ink, "Dropped here" (white Inter 12, padding 3 / 6, radius 6), its left edge on the stop.
+- Two options, hers to pick: **G**, a 1 px hairline to the stop with a 1 × 6 tick up at each stage reached, the tag on
+  the last tick, names 8 under; or **L**, a 2 px ink line to the stop, a 2 px stop bar from the tag to 5 under the
+  line, then a 1 px grey dotted line (2 on, 4 off) from 7 past the stop to Polish, names 11 under.
+- Not interactive anywhere (no pointer change, hover or focus). For screen readers one sentence instead of the
+  drawing: "Snap open got as far as Building."
+- Each dropped video needs two facts from her: the stage it stopped at, and the reason. The stages go in words.ts with
+  the reasons.
+- Done when: it matches her pick (G or L) side by side at 1440 × 900, for every dropped video, at every ratio.
 
 **V6 · Checks, then the merge (M)** · everything above
 - Keyboard and focus through the whole page, screen-reader names (the tabs, the cards, the menu, the player), reduced
@@ -140,4 +164,8 @@ P Moore)
    and the width it starts at are hers to settle in V6). A phone layout is a question for after the submission.
 5. **Any time before V6:** her words, all in `src/videos/words.ts`: the text under Recommended (Claude's draft from her
    Option D notes is there) and under Calm, why each of the three films wasn't chosen, and her vision for the art
-   direction.
+   direction (**answered 7 Dec:** her four paragraphs, `dd00593`).
+6. **Before V5b:** the stage line, G or L (307:2042); and for each dropped video (Snap open, Pull it in, Recommended
+   B), the stage it stopped at: Idea, Direction, Building, Refining or Polish.
+7. **Any time before V6:** the art direction's group names, if she wants them to point to the use cases (Claude's
+   suggestions went to her in chat, 7 Dec).
