@@ -162,11 +162,19 @@ P Moore)
    under the stage, the same parts stacked, with nothing new drawn. Or leave it desktop-only?~~ **Answered (7 Dec):**
    desktop-only. Under desktop size, a message saying it's an interactive tool built for desktop (her idea; its words
    and the width it starts at are hers to settle in V6). A phone layout is a question for after the submission.
+   **Built 7 Dec:** her words, "This is an interactive tool built for desktop. Please visit it from a desktop. In the
+   meantime you can see some video examples here", "here" to her Google Drive of videos (link to come), under 1024
+   wide (Claude's call); `src/videos/DesktopOnly.tsx`. A responsive version: not doing it (her call: not
+   before the submission).
 5. **Any time before V6:** her words, all in `src/videos/words.ts`: the text under Recommended (Claude's draft from her
    Option D notes is there) and under Calm, why each of the three films wasn't chosen, and her vision for the art
    direction (**answered 7 Dec:** her four paragraphs, `dd00593`; and her copy for the three not chosen, with two new
    names: Snap open is now "A splash of colour", Recommended B "Canvas in canvas", Pull it in keeps its name).
 6. **Before V5b:** the stage line, G or L (307:2042); and for each dropped video (A splash of colour, Pull it in,
-   Canvas in canvas), the stage it stopped at: Idea, Direction, Building, Refining or Polish.
-7. **Any time before V6:** the art direction's group names, if she wants them to point to the use cases (Claude's
-   suggestions went to her in chat, 7 Dec).
+   Canvas in canvas), the stage it stopped at: Idea, Direction, Building, Refining or Polish. **Built both, with a
+   G / L switch (`8dedf25`), her ask to compare; stops are Building for all three until she says.**
+7. ~~**Any time before V6:** the art direction's group names, if she wants them to point to the use cases.~~
+   **Answered (7 Dec, `7e72c0e`):** For leaving your mark, For working things out, For keeping a record, For memory,
+   For the kitchen table, For a story on the move, For marking a place.
+8. **Calm is now Lite** (her name, 7 Dec, `Videos: Calm is now Lite`); its text is still to write. The tool's Style
+   card (inkwell's) still says Calm.

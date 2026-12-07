@@ -142,3 +142,15 @@ export const LOGO_WORDS = {
   button: 'Logo',
   menu: 'Sample logos',
 }
+
+/**
+ * The message under a desktop window (DesktopOnly.tsx), her words (7 Dec): "This is an interactive tool built for
+ * desktop. Please visit it from a desktop. In the meantime you can see some video examples here", "here" leading to a
+ * Google Drive of videos she'll share. Until `href` is set, "here" shows as plain text.
+ */
+export const DESKTOP_ONLY = {
+  title: 'This is an interactive tool built for desktop.',
+  text: 'Please visit it from a desktop. In the meantime you can see some video examples',
+  link: 'here',
+  href: '',
+}

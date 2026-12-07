@@ -9,6 +9,7 @@ import { useClickSound } from '../tool/click-sound'
 import { ToolScope } from '../tool/ToolScope'
 import { ArtDirection } from './ArtDirection'
 import { cardOf, RAIL_FILMS, tabOf, type Tab } from './cards'
+import { DesktopOnly, useDesktop } from './DesktopOnly'
 import { LogoSwitcher } from './LogoSwitcher'
 import { preparedSample, warmInks } from './logos'
 import { Rail } from './Rail'
@@ -38,7 +39,12 @@ const OPENING_LOGO = 'google.svg'
  */
 const DEV_CARD = import.meta.env.DEV ? new URLSearchParams(location.search).get('film') : null
 
+/** The page, or under a desktop window, her message in its place (DesktopOnly.tsx). */
 export function VideosPage() {
+  return useDesktop() ? <VideosOnDesktop /> : <DesktopOnly />
+}
+
+function VideosOnDesktop() {
   useClickSound()
   // The picked card, one across both tabs: it's what the stage shows.
   const [picked, setPicked] = useState(() => (DEV_CARD && cardOf(DEV_CARD) ? DEV_CARD : FILMS[0].id))
