@@ -47,7 +47,8 @@ import { isPhone } from '../phone'
  * from 70% size): the partner's square, the Select and the "Build on top" tiles come OUT of the mark, the hand out of the
  * Select tile; the partner's tile morphs into
  * the canvas's place (size, corners) and cuts to it (colours). Under it all the grid drifts in by 5% over the first 4.6 s, so
- * the holds between beats never stand still. The zoom is Snap open's snap (spring, response 650 ms,
+ * the holds between beats never stand still; the shorter pauses before it creep in more (creepAt), so each one grows
+ * as much as the last does. The zoom is Snap open's snap (spring, response 650 ms,
  * bounce 0.2), geometric so its speed reads even; the canvas inside zooms less than the window, so
  * more of it comes into view as it grows. The close is the same spring backwards (response 700),
  * the canvas whitening into the mark as it lands; its last ~2% of overshoot plays at the start of the
@@ -682,6 +683,30 @@ export type Plan = ReturnType<typeof plan>
 /** The grid's slow drift in, by `ms`. */
 export const pushAt = (ms: number, zoom: number) => 1 + PUSH * clamp(ms / zoom)
 
+/**
+ * The creep in the pauses (her note, 8 Dec: she loves the very slow, very subtle scaling from 3 s until the zoom snaps,
+ * and wants it every time the grid scales: round 1.2 s, to the five, and 1.8 to 2.3 s, rearranging). The drift alone
+ * grows each earlier pause by too little to see (it's a third or less as long as the last one), so on top of it each of
+ * these reflows (to the 2 x 2, to the 3 x 2) carries on growing the grid in a straight line from its start, through its
+ * landing, until the next reflow's spring takes the extra back as it moves: every pause grows by the share the last
+ * one does (the drift's from the last reflow to the zoom), over its own, shorter time. The last pause, the one she
+ * loves, is as it was; so are every reflow's places and sizes once it has landed.
+ */
+const CREEP_REFLOWS = [1, 2]
+export function creepAt(G: Plan, ms: number): number {
+  if (ms >= G.ZOOM) return 1
+  const share = (PUSH * (G.ZOOM - LEGS[3])) / G.ZOOM
+  let k = 1
+  for (const i of CREEP_REFLOWS) {
+    if (ms <= LEGS[i]) continue
+    const span = LEGS[i + 1] - LEGS[i]
+    const extra = share - (PUSH * span) / G.ZOOM
+    const taken = spring(ms - LEGS[i + 1], LEG_RESPONSE[i + 1], LEG_BOUNCE)
+    k *= 1 + (extra / span) * (ms - LEGS[i]) * (1 - taken)
+  }
+  return k
+}
+
 /* ---------------------------------------------------------------- drawing */
 
 /** The grid's size at `ms`, against the five's (`ug`): the start's until the last reflow, then the five's, on that
@@ -895,8 +920,9 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
   if (ms < CLOSE) {
     const ZOOM = G.ZOOM
     const s = spring(ms - ZOOM, OPEN) // the zoom, 0 until 4.6 s
-    // The drift, with the grid's size on the phone (gridAt) folded in: everything that scales with the grid takes both.
-    const P = pushAt(ms, ZOOM) * gridAt(G, ms)
+    // The drift, with the creep in the pauses (creepAt) and the grid's size on the phone (gridAt) folded in: everything
+    // that scales with the grid takes all three.
+    const P = pushAt(ms, ZOOM) * gridAt(G, ms) * creepAt(G, ms)
     const P4 = pushAt(ZOOM, ZOOM)
     // The camera on the grid: geometric, so the zoom's speed reads even; the canvas tile ends as the screen.
     const Zf = W / (P4 * G.canvasW)
@@ -912,7 +938,7 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
     const t = tilesAt(ms)
     const lag = s === 0 ? (tweak(env, TWEAKS, 'bend') / 100) * BEND_LAG : 0
     const t0 = lag > 0 ? tilesAt(ms - BEND_DT) : null
-    const P0 = pushAt(ms - BEND_DT, ZOOM) * gridAt(G, ms - BEND_DT)
+    const P0 = pushAt(ms - BEND_DT, ZOOM) * gridAt(G, ms - BEND_DT) * creepAt(G, ms - BEND_DT)
     const box = (id: Id): Box & { r: number; bow?: Bow } => {
       const b = tileBox(G, t[id], P, Z)
       return t0 ? { ...b, bow: bowOf(tileBox(G, t0[id], P0, 1), b, lag) } : b
