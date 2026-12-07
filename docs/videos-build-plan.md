@@ -298,7 +298,13 @@ And from the "apart" list:
   halves (`text-wrap: balance`) rather than leave "on their own." alone. The note shares the column.
 - Asked, waiting on her: the controls' grey labels (the unpicked ratios, the word "Logo" and its chevron, the film's
   length "/ 8.0 s": #737373 on #f2f2f2, 4.24:1; main's own `--field-label` #5c5c5c, 5.97:1, was made for this); the
-  film texts under each film (about 90 a line at the pill's 530); 200% zoom (under 1024 wide as the page sees it).
+  film texts under each film (about 90 a line at the pill's 530).
+- **200% zoom, answered (8 Dec, her pick of the common practice):** the message is decided by the device, not the
+  window. A computer (any mouse or trackpad, `any-pointer: fine`) always gets the page; under 1024 wide, or zoomed in,
+  the page keeps 1024 and scrolls sideways (its own wrapper's scroll, so nothing scrolls down). Touch-only devices get
+  the page from 1024 wide (an iPad held sideways) and her message under it. Checked in headless Chrome: a laptop at
+  200% (720 × 450) gets the page, 1024 wide, scrolling sideways; 1440 × 820 and 1024 × 640 don't scroll; a phone
+  (390 × 844) and an iPad upright (820 × 1180) get the message; an iPad sideways (1180 × 820) gets the page.
 
 Claude's, before the merge (V6):
 - **The checks** as listed in V6, plus her hand-in checklist's logo cases on the page's switcher: a colour logo on

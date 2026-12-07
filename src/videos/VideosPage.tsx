@@ -9,7 +9,7 @@ import { DEFAULT_SETTINGS } from '../lib/types'
 import { ToolScope } from '../tool/ToolScope'
 import { ArtDirection } from './ArtDirection'
 import { cardOf, RAIL_FILMS, tabOf, type Tab } from './cards'
-import { DesktopOnly, useDesktop } from './DesktopOnly'
+import { DesktopOnly, PAGE_MIN_W, useDesktop } from './DesktopOnly'
 import { LogoSwitcher } from './LogoSwitcher'
 import { preparedSample, warmInks } from './logos'
 import { Rail } from './Rail'
@@ -38,7 +38,7 @@ const OPENING_LOGO = 'google.svg'
  */
 const DEV_CARD = import.meta.env.DEV ? new URLSearchParams(location.search).get('film') : null
 
-/** The page, or under a desktop window, her message in its place (DesktopOnly.tsx). */
+/** The page, or on a phone, her message in its place (DesktopOnly.tsx). */
 export function VideosPage() {
   usePageHead()
   return useDesktop() ? <VideosOnDesktop /> : <DesktopOnly />
@@ -130,29 +130,33 @@ function VideosOnDesktop() {
 
   return (
     <ToolScope>
-      <main className="flex h-dvh">
-        {/* The page's name, for a screen reader's list of headings; on screen it's the tab's title. */}
-        <h1 className="sr-only">{PAGE_TITLE}</h1>
-        {scenes && card.kind === 'film' ? (
-          <Stage
-            film={card.film}
-            scene={scenes(card.film.id)}
-            words={FILM_WORDS[card.film.id] ?? { title: card.name, text: '' }}
-            sizeId={sizeId}
-            onSize={setSizeId}
-            still={card.from}
-            logoSwitcher={<LogoSwitcher value={logoName} onChange={setLogoName} />}
-          />
-        ) : card.id === 'sticker-sheet' ? (
-          <StickerSheet material={material} onMaterial={setMaterial} />
-        ) : card.id === 'art-direction' ? (
-          <ArtDirection />
-        ) : (
-          <div className="grid min-w-0 flex-1 place-items-center bg-stage px-6">{failed && <LoadFailed />}</div>
-        )}
+      {/* A computer's window under 1024 wide, or zoomed in, keeps the page at 1024 and scrolls sideways (DesktopOnly.tsx).
+          The scroll is this wrapper's, so a sideways scrollbar never pushes the page into scrolling down too. */}
+      <div className="h-dvh overflow-x-auto overflow-y-hidden">
+        <main className="flex h-full" style={{ minWidth: PAGE_MIN_W }}>
+          {/* The page's name, for a screen reader's list of headings; on screen it's the tab's title. */}
+          <h1 className="sr-only">{PAGE_TITLE}</h1>
+          {scenes && card.kind === 'film' ? (
+            <Stage
+              film={card.film}
+              scene={scenes(card.film.id)}
+              words={FILM_WORDS[card.film.id] ?? { title: card.name, text: '' }}
+              sizeId={sizeId}
+              onSize={setSizeId}
+              still={card.from}
+              logoSwitcher={<LogoSwitcher value={logoName} onChange={setLogoName} />}
+            />
+          ) : card.id === 'sticker-sheet' ? (
+            <StickerSheet material={material} onMaterial={setMaterial} />
+          ) : card.id === 'art-direction' ? (
+            <ArtDirection />
+          ) : (
+            <div className="grid min-w-0 flex-1 place-items-center bg-stage px-6">{failed && <LoadFailed />}</div>
+          )}
 
-        <Rail tab={tab} onTab={setTab} picked={picked} onPick={setPicked} sceneOf={scenes} />
-      </main>
+          <Rail tab={tab} onTab={setTab} picked={picked} onPick={setPicked} sceneOf={scenes} />
+        </main>
+      </div>
     </ToolScope>
   )
 }
