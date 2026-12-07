@@ -5,16 +5,19 @@ import { Input } from '@/components/ui/input'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { FILMS } from '../lib/films'
 import { ACCEPTED_TYPES, opticalShift, type PreparedLogo } from '../lib/logo'
-import { ChevronUp, Download, Star, Upload } from './icons'
+import { ChevronUp, Download, Reset, Star, Upload } from './icons'
 
 /**
  * The editor's panel ("Final final handoff", 188:2143): 320 wide, docked to the right, full height. Style, then the
  * groups that open one at a time (Logo, Frame name, Stickers, Cursors), scrolling; Export pinned under them.
  *
- * T3 builds its frame. What's inside each group comes in its own task (plan, docs/tool-build-plan.md): Style's
- * looping thumbnails T6, Logo T7–T8, Frame name T9, Stickers T10–T11, Cursors T12, the Export sheet T13. Until
- * then Logo and Frame name keep what the old sidebar did (replace the logo, type the name).
+ * T3 builds its frame, T5 its groups (Group, below). What's inside each group comes in its own task (plan,
+ * docs/tool-build-plan.md): Style's looping thumbnails T6, Logo T7–T8, Frame name T9, Stickers T10–T11, Cursors T12,
+ * the Export sheet T13. Until then Logo and Frame name keep what the old sidebar did (replace the logo, type the name).
  */
+
+/** What the films' stickers are made of. A setting from T10 (Digital, Paper, Aluminium, Foil); Option D's today. */
+const STICKER_STYLE = 'Digital'
 
 const STAND_IN = '/kit/stand-ins/'
 
@@ -75,6 +78,55 @@ function NotYet({ children }: { children: ReactNode }) {
   return <p className="text-xs text-muted-foreground">{children}</p>
 }
 
+/**
+ * One of the groups that open one at a time (188:999 all shut, 188:2047 long values). Shut, its row shows what it's
+ * set to, cut in the middle to fit. Open, Reset shows only if something in it differs from its default; pressing it
+ * puts everything back and hands focus to the group's row, since Reset itself goes away.
+ */
+function Group({
+  id,
+  name,
+  value,
+  changed = false,
+  onReset,
+  children,
+}: {
+  id: string
+  name: string
+  value?: string
+  changed?: boolean
+  onReset?: () => void
+  children: ReactNode
+}) {
+  const row = useRef<HTMLButtonElement>(null)
+  return (
+    <AccordionItem value={id}>
+      <AccordionTrigger
+        ref={row}
+        value={value}
+        actions={
+          changed && onReset ? (
+            <Button
+              variant="quiet"
+              aria-label={`Reset ${name}`}
+              onClick={() => {
+                onReset()
+                row.current?.focus()
+              }}
+            >
+              <Reset />
+              Reset
+            </Button>
+          ) : undefined
+        }
+      >
+        {name}
+      </AccordionTrigger>
+      <AccordionContent>{children}</AccordionContent>
+    </AccordionItem>
+  )
+}
+
 export function Panel({
   film,
   onFilm,
@@ -82,9 +134,12 @@ export function Panel({
   logoName,
   logoError,
   onLogoFile,
+  logoChanged,
+  onLogoReset,
   frameName,
   frameNameShown,
   onFrameName,
+  cursorNames,
 }: {
   film: string
   onFilm: (id: string) => void
@@ -92,11 +147,16 @@ export function Panel({
   logoName: string | null
   logoError: string | null
   onLogoFile: (file: File) => void
+  /** The logo's settings (its Size, from T7) differ from the defaults. */
+  logoChanged: boolean
+  onLogoReset: () => void
   /** As typed; empty means the film shows its own (frameNameShown). */
   frameName: string
   /** What the film shows as the frame's name. */
   frameNameShown: string
   onFrameName: (name: string) => void
+  /** The three people whose cursors the film shows (typed in T12; the film's own for now). */
+  cursorNames: string[]
 }) {
   const fileInput = useRef<HTMLInputElement>(null)
   return (
@@ -104,61 +164,55 @@ export function Panel({
       <div className="min-h-0 flex-1 overflow-y-auto">
         <StyleGroup film={film} onFilm={onFilm} />
         <Accordion type="single" collapsible>
-          <AccordionItem value="logo">
-            <AccordionTrigger value={logoName ?? undefined}>Logo</AccordionTrigger>
-            <AccordionContent>
-              <input
-                ref={fileInput}
-                type="file"
-                accept={ACCEPTED_TYPES}
-                hidden
-                onChange={(e) => {
-                  const file = e.target.files?.[0]
-                  if (file) onLogoFile(file)
-                  e.target.value = ''
-                }}
-              />
-              <div className="flex flex-col gap-2">
-                <div className="flex h-9 items-center justify-between">
-                  <div className="flex h-9 w-52 items-center gap-2 rounded bg-field pr-3 pl-1">
-                    <span className="grid h-7 w-10 shrink-0 place-items-center rounded-[2px] bg-background">
-                      {logo && <LogoThumb logo={logo} />}
-                    </span>
-                    <span className="truncate">{logoName ?? 'No logo yet'}</span>
-                  </div>
-                  <Button variant="quiet" onClick={() => fileInput.current?.click()}>
-                    <Upload />
-                    Replace
-                  </Button>
+          <Group id="logo" name="Logo" value={logoName ?? undefined} changed={logoChanged} onReset={onLogoReset}>
+            <input
+              ref={fileInput}
+              type="file"
+              accept={ACCEPTED_TYPES}
+              hidden
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (file) onLogoFile(file)
+                e.target.value = ''
+              }}
+            />
+            <div className="flex flex-col gap-2">
+              <div className="flex h-9 items-center justify-between">
+                <div className="flex h-9 w-52 items-center gap-2 rounded bg-field pr-3 pl-1">
+                  <span className="grid h-7 w-10 shrink-0 place-items-center rounded-[2px] bg-background">
+                    {logo && <LogoThumb logo={logo} />}
+                  </span>
+                  <span className="truncate">{logoName ?? 'No logo yet'}</span>
                 </div>
-                {logoError && <p className="text-xs text-destructive">{logoError}</p>}
+                <Button variant="quiet" onClick={() => fileInput.current?.click()}>
+                  <Upload />
+                  Replace
+                </Button>
               </div>
-            </AccordionContent>
-          </AccordionItem>
-          <AccordionItem value="frame-name">
-            <AccordionTrigger value={frameNameShown}>Frame name</AccordionTrigger>
-            <AccordionContent>
-              <Input
-                value={frameName}
-                placeholder={frameNameShown}
-                maxLength={40}
-                onChange={(e) => onFrameName(e.target.value)}
-                aria-label="Frame name"
-              />
-            </AccordionContent>
-          </AccordionItem>
-          <AccordionItem value="stickers">
-            <AccordionTrigger>Stickers</AccordionTrigger>
-            <AccordionContent>
-              <NotYet>Its choices come in T10 and T11.</NotYet>
-            </AccordionContent>
-          </AccordionItem>
-          <AccordionItem value="cursors">
-            <AccordionTrigger>Cursors</AccordionTrigger>
-            <AccordionContent>
-              <NotYet>Its names and colours come in T12.</NotYet>
-            </AccordionContent>
-          </AccordionItem>
+              {logoError && <p className="text-xs text-destructive">{logoError}</p>}
+            </div>
+          </Group>
+          <Group
+            id="frame-name"
+            name="Frame name"
+            value={frameNameShown}
+            changed={frameName !== ''}
+            onReset={() => onFrameName('')}
+          >
+            <Input
+              value={frameName}
+              placeholder={frameNameShown}
+              maxLength={40}
+              onChange={(e) => onFrameName(e.target.value)}
+              aria-label="Frame name"
+            />
+          </Group>
+          <Group id="stickers" name="Stickers" value={STICKER_STYLE}>
+            <NotYet>Its choices come in T10 and T11.</NotYet>
+          </Group>
+          <Group id="cursors" name="Cursors" value={cursorNames.join(', ')}>
+            <NotYet>Its names and colours come in T12.</NotYet>
+          </Group>
         </Accordion>
       </div>
       <ExportRow />

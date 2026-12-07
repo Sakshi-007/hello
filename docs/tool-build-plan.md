@@ -148,6 +148,22 @@ built, and when it's done. Size: S = under an hour, M = a session, L = a long se
 - One group open at a time. When a group is shut, its row shows the value at the 160 px column.
   Reset shows only when a group differs from its default.
 - One helper cuts long values in the middle, measured in the real font ("deutsche-t…o-mono.svg").
+- **Done (7 Dec night).** What it is:
+  - `src/tool/middle-cut.ts` (the cut, and a measurer in the element's own font) and `src/tool/MiddleCut.tsx` (one
+    line that fits its box). The accordion's shut value uses it on the 160 column. It keeps as many characters as fit,
+    half from each end (the end gets the odd one, so a file keeps its type), drops a space next to the "…", never
+    splits an emoji or an accented letter, and cuts again once the web font has loaded. Screen readers get the
+    whole value.
+  - `Group` in `Panel.tsx`: each group's shut value, and Reset (12 before the chevron, "Reset Frame name" to a screen
+    reader) only while it's open and differs from its default. Pressing Reset hands focus back to the group's row.
+  - What each group resets today: Frame name (back to the film's own); Logo resets its Size, so it shows from T7.
+    Stickers and Cursors have nothing to reset until T10–T12.
+  - Shut values: the logo's file name; the frame's name; Stickers "Digital" (Option D's, fixed until T10); Cursors the
+    three names the film shows (seeded from the customer's name until T12, e.g. "Max, Mei, Jonas" for Google).
+  - Checked: 188:999 and 188:2047 side by side at 1440 × 900 (values at x 120, 160 wide; Reset ends 12 before the
+    chevron); canvas widths equal the browser's within 0.02 px; one open at a time; build passes.
+  - Different from the Figma: our cuts fill the column, so they keep a few more letters ("deutsche-tel…ogo-mono.svg",
+    158 wide) than the Figma's hand-cut "deutsche-t…o-mono.svg" (134).
 
 **T6 · Style: the two cards (M)** · 188:999, panel 188:2143
 - The grey track holding two cards (138 wide, 138 × 78 thumbnail, 32 px name row), plus Recommended's

@@ -5,10 +5,12 @@ import { hexToRgb } from '../lib/color'
 import { getLogo, getProject, putLogo, updateProject } from '../lib/db'
 import { renderThumbnail } from '../lib/export'
 import { tldrawUse } from '../lab/brands'
+import { crew } from '../lab/directions/split'
+import { filmOf } from '../lib/films'
 import { isAcceptedFile, logoPalettes, NEUTRAL_PALETTES, lowContrastShare, prepareLogo, type PreparedLogo } from '../lib/logo'
-import type { Scene } from '../lib/render'
+import { envFor, type Scene } from '../lib/render'
 import { sampleCustomer } from '../lib/samples'
-import type { Palette, ProjectRecord, Settings } from '../lib/types'
+import { DEFAULT_SETTINGS, type Palette, type ProjectRecord, type Settings } from '../lib/types'
 import { ChevronLeft } from './icons'
 import { Panel } from './Panel'
 import { Preview } from './Preview'
@@ -168,9 +170,12 @@ export function Editor() {
             logoName={logoName}
             logoError={logoError}
             onLogoFile={handleFile}
+            logoChanged={settings.logoScale !== DEFAULT_SETTINGS.logoScale}
+            onLogoReset={() => update('logoScale', DEFAULT_SETTINGS.logoScale)}
             frameName={settings.frameName}
             frameNameShown={settings.frameName.trim() || tldrawUse(customer) || 'Frame'}
             onFrameName={(v) => update('frameName', v)}
+            cursorNames={crew(envFor(scene, filmOf(settings.film).variant)).map((p) => p.name)}
           />
         </div>
       </div>
