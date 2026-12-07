@@ -1,6 +1,6 @@
 /**
  * Every word on the Videos page, in one place, so Sakshi can change any of them here. Where her words aren't written
- * yet, a bracketed placeholder stands in (the Figma's own, "[Why it was dropped, in your words]").
+ * yet, a bracketed placeholder stands in (the Figma's own, e.g. "[What Calm is, in your words]").
  *
  * Keyed by the lab's film id (films.ts), so each film finds its title and the text under it.
  */
@@ -23,18 +23,19 @@ export const FILM_WORDS: Record<string, FilmWords> = {
     title: 'Calm',
     text: '[What Calm is, in your words]',
   },
-  // Behind the scenes · Not chosen.
+  // Behind the scenes · Not chosen. Her final copy and names (7 Dec, Notion "Art Direction Polish", "use as written"):
+  // Snap open is now "A splash of colour", Recommended B "Canvas in canvas"; Pull it in keeps its name.
   snap: {
-    title: 'Snap open',
-    text: '[Why it was dropped, in your words]',
+    title: 'A splash of colour',
+    text: 'The only cut with colour in it, made to see how it would look. Nothing wrong with the idea or the motion, but the others were stronger, and for a brand that barely uses colour, this was the one to let go.',
   },
   pull: {
     title: 'Pull it in',
-    text: '[Why it was dropped, in your words]',
+    text: 'A Mac screen where Google’s logo gets pulled into tldraw, acting out exactly what’s happening: a customer coming into tldraw to build on top of it. I liked that the motion tells the story, but visually it felt too simple, and the selected ones were stronger.',
   },
   'rec-b': {
-    title: 'Recommended B',
-    text: '[Why it was dropped, in your words]',
+    title: 'Canvas in canvas',
+    text: 'A nod to tldraw’s canvas-in-canvas feature: the black screen is one canvas, and you zoom into another one inside it. The movement felt native to the tool, but in 8 seconds it was too much at once. It could work in a 12-second cut with more room to breathe.',
   },
 }
 

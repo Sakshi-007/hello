@@ -164,8 +164,9 @@ P Moore)
    and the width it starts at are hers to settle in V6). A phone layout is a question for after the submission.
 5. **Any time before V6:** her words, all in `src/videos/words.ts`: the text under Recommended (Claude's draft from her
    Option D notes is there) and under Calm, why each of the three films wasn't chosen, and her vision for the art
-   direction (**answered 7 Dec:** her four paragraphs, `dd00593`).
-6. **Before V5b:** the stage line, G or L (307:2042); and for each dropped video (Snap open, Pull it in, Recommended
-   B), the stage it stopped at: Idea, Direction, Building, Refining or Polish.
+   direction (**answered 7 Dec:** her four paragraphs, `dd00593`; and her copy for the three not chosen, with two new
+   names: Snap open is now "A splash of colour", Recommended B "Canvas in canvas", Pull it in keeps its name).
+6. **Before V5b:** the stage line, G or L (307:2042); and for each dropped video (A splash of colour, Pull it in,
+   Canvas in canvas), the stage it stopped at: Idea, Direction, Building, Refining or Polish.
 7. **Any time before V6:** the art direction's group names, if she wants them to point to the use cases (Claude's
    suggestions went to her in chat, 7 Dec).
