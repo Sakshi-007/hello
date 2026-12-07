@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ToggleCardBadge, ToggleCardName } from '@/components/ui/toggle'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { CardFace, CardGroup } from '@/components/ui/card-pick'
 import { Slider as SliderPrimitive } from 'radix-ui'
 import { LIGHT } from '../lab/directions/peel'
 import { fitLogo } from '../lab/kit'
@@ -49,8 +50,9 @@ const STYLES = [
 /**
  * Style: always open, so a plain header (no chevron) over the two cards, 8 apart, no track (the design polish,
  * 280:1374). Each card shows its film with the video's own logo and names, closer in (FilmLoop), and plays it only
- * while a pointer is on it (her note, 7 Dec: playing all the time was worse); under it, its name bar, ink on the
- * picked one. Picking one switches the film.
+ * while a pointer is on it (her note, 7 Dec: playing all the time was worse); under it, its name bar. The picked one
+ * sits on the blue sheet and a card under the pointer rises, the Videos rail's look and the same code (card-pick.tsx;
+ * her ask, 7 Dec, late night: until then the picked card's name bar went ink). Picking one switches the film.
  */
 export function StyleGroup({ scene, onFilm }: { scene: Scene; onFilm: (id: string) => void }) {
   const [hovered, setHovered] = useState<string | null>(null)
@@ -58,13 +60,7 @@ export function StyleGroup({ scene, onFilm }: { scene: Scene; onFilm: (id: strin
     <div className="border-b px-4 pb-6">
       <div className="flex h-12 items-center text-sm font-semibold">Style</div>
       <div className="pt-2">
-        <ToggleGroup
-          type="single"
-          size="card"
-          value={scene.settings.film}
-          onValueChange={(v) => v && onFilm(v)}
-          aria-label="Style"
-        >
+        <CardGroup value={scene.settings.film} onValueChange={(v) => v && onFilm(v)} aria-label="Style">
           {STYLES.map((s) => (
             <ToggleGroupItem
               key={s.film}
@@ -74,22 +70,24 @@ export function StyleGroup({ scene, onFilm }: { scene: Scene; onFilm: (id: strin
               onPointerEnter={(e) => e.pointerType !== 'touch' && setHovered(s.film)}
               onPointerLeave={() => setHovered((h) => (h === s.film ? null : h))}
             >
-              <FilmLoop
-                scene={{ ...scene, settings: { ...scene.settings, film: s.film } }}
-                from={s.from}
-                playing={hovered === s.film}
-              />
-              <ToggleCardName>
-                {s.name}
-                {s.badge && (
-                  <ToggleCardBadge>
-                    <Star />
-                  </ToggleCardBadge>
-                )}
-              </ToggleCardName>
+              <CardFace>
+                <FilmLoop
+                  scene={{ ...scene, settings: { ...scene.settings, film: s.film } }}
+                  from={s.from}
+                  playing={hovered === s.film}
+                />
+                <ToggleCardName>
+                  {s.name}
+                  {s.badge && (
+                    <ToggleCardBadge>
+                      <Star />
+                    </ToggleCardBadge>
+                  )}
+                </ToggleCardName>
+              </CardFace>
             </ToggleGroupItem>
           ))}
-        </ToggleGroup>
+        </CardGroup>
       </div>
     </div>
   )
@@ -154,6 +152,14 @@ function Field({
  * back to its own and the field shows it greyed as a hint; leaving the field fills it in again. Typing the film's own
  * back counts as unchanged, so Reset goes. Returns what the field shows, and the props for its input.
  */
+/** Done typing a name the film shows (Enter, or Escape): focus goes back to the group's header, as in tldraw. */
+function doneTyping(field: HTMLElement) {
+  field
+    .closest<HTMLElement>('[data-slot="accordion-item"]')
+    ?.querySelector<HTMLElement>('[data-slot="accordion-trigger"]')
+    ?.focus()
+}
+
 function useOwnOrTyped(value: string, fallback: string, onChange: (value: string) => void) {
   // While focused, the field holds exactly what's typed (it may be empty); otherwise it shows what the film shows.
   const [draft, setDraft] = useState<string | null>(null)
@@ -215,10 +221,7 @@ function TextField({
             ? (e) => {
                 if ((e.key !== 'Enter' && e.key !== 'Escape') || e.nativeEvent.isComposing) return
                 e.preventDefault()
-                e.currentTarget
-                  .closest<HTMLElement>('[data-slot="accordion-item"]')
-                  ?.querySelector<HTMLElement>('[data-slot="accordion-trigger"]')
-                  ?.focus()
+                doneTyping(e.currentTarget)
               }
             : undefined
         }
@@ -363,7 +366,15 @@ function NameField({
     onOpen(true)
   }
   return (
-    <div ref={rowRef}>
+    <div
+      ref={rowRef}
+      // Who this row is on the film: the stage zooms a little onto their tag while their name is focused, or anything
+      // in the row is, or their colours are open (her ask, 7 Dec, late night). By their colour, as the film draws
+      // them; the row by the film's own name for them, which never changes.
+      data-film-cursor={hex}
+      data-film-row={who.name}
+      data-open={open || undefined}
+    >
       <div className="relative">
         <Tip label="Change colour" off={open}>
           <button
@@ -406,9 +417,14 @@ function NameField({
           // Already focused (shut with the chip or Escape), a click opens it again.
           onPointerDown={openHere}
           onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return
             if (e.key === 'Escape' && open) {
               e.preventDefault()
               onOpen(false)
+            } else if (e.key === 'Enter' || e.key === 'Escape') {
+              // Done, as with Use case's name: back to the group's header, and the stage zooms back out.
+              e.preventDefault()
+              doneTyping(e.currentTarget)
             }
           }}
         />

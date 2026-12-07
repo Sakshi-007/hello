@@ -5,21 +5,25 @@ import { cubicBezier, reducedMotion as reduced } from './glide'
  * N12: the player's timeline marks ("Timeline marks on the editor's player · Sakshi's four picks", 307:1600). One
  * mark on the track per panel group, at that group's slot (src/lib/slots.ts).
  *
- * Her pick (Mon 7 Dec, late night, after trying all four on the live tool): P, with R's flag in place of P's
- * tooltip.
+ * Her pick (Mon 7 Dec, late night, after trying all four on the live tool): the whole of P, with R's flag in place
+ * of P's tooltip (only the tooltip: P's window stays).
  *
  * - At rest, P's 6 dot.
- * - Under the pointer, the dot grows to 8 and R's flag goes up from it: a 2 px pole through the track's full height
- *   to tldraw's collaborator name tag, 16 above the track, its square corner on the pole, saying what a click does
- *   ("Edit logo"). The tag rides the pole's top all the way up, like a flag hoisted. No window, no tooltip.
- * - Open, P's open: the window (17 wide) at 24%, a 1 px line at the moment, the 8 dot at its foot. Coming from the
- *   pointer, the flag comes down: the pole thins to the line and its top drops to the track's, taking the tag down
- *   with it as it fades.
- *
- * The pole and the line are one box: 2 wide and 56 tall (the track's 40 and the 16 above it), growing up from the
- * track's foot, so only its top moves. The tag's offset is tied to the same top, on the same timing, so they never
- * part. 150 ms in and 120 ms back on the tool's ease-out; with reduced motion they swap and only the fades stay.
- * Each mark answers over a 16 px column.
+ * - Under the pointer, the dot grows to 16, double P's 8, and it grows up: its foot stays where the rest dot's is
+ *   (her pick, Mon 7 Dec, night, of two ways and a size slider; the other way grew all round its centre). And R's
+ *   flag instead of the tooltip: a 1 px line from the track's
+ *   foot up to tldraw's collaborator name tag, 16 above the track, its square corner on the line, saying what a click
+ *   does ("Edit logo"). It comes "line first" (her pick of four, Mon 7 Dec, night): the line draws up from the
+ *   track's foot in 70 ms and the tag is there the moment it reaches the top. No fade, no rise; it goes at once when
+ *   the pointer leaves.
+ * - Open, P's open: the 8 dot and a 1 px line through the track's height, growing up from its foot. The flag doesn't
+ *   stay once the pointer leaves (her call: three marks side by side, their flags clashed); while the pointer is
+ *   still on the open mark, it shows as on any hover.
+ * - P's window (17 wide, the track's height, 24%) is the open state's only (her call: hover is just the line and the
+ *   flag). It's one for the whole track and moves only when she commits: opening another group slides it from the
+ *   last open mark to the new one, 200 ms on the tool's ease-out. With nothing open before, it fades in where it's
+ *   wanted; closing fades it out where it was.
+ * Each mark answers over a 19 px column (her call, up from 16; marks sit 22.5 px apart at the closest).
  *
  * The other three looks (O, Q, R) and the switch between them came out with her pick; they're in the history
  * (`fcc3499`).
@@ -36,25 +40,23 @@ export interface Mark {
   name: string
 }
 
-type State = 'rest' | 'hover' | 'open'
-
 /** tldraw's selection blue, the films' own. */
 const BLUE = '#3182ed'
 /** The track's height, and how far the pill reaches past it (its padding). */
 const TRACK_H = 40
 const PAD = 8
 /** Each mark answers over this column, whatever it's drawn as. */
-const COLUMN = 16
-/** The tag's bottom sits 8 above the pill, so 16 above the track; the pole runs up to there. */
+const COLUMN = 19
+/** The tag's bottom sits 8 above the pill, so 16 above the track; the line runs up to there. */
 const TAG_GAP = PAD + 8
-/** The pole at full height: the track and the gap above it. */
+/** The flag's line: the track and the gap above it. */
 const POLE = TRACK_H + TAG_GAP
 /** A press on a mark that moves further than this becomes the usual scrub. */
 export const PRESS_SLOP = 3
 
 const IN_MS = 150
 const OUT_MS = 120
-/** The tool's ease-out (tool.css), for CSS and for the dot's own loop. */
+/** The tool's ease-out (tool.css), for the window's fade and the dot's own loop. */
 const EASE = 'cubic-bezier(0.2, 0, 0, 1)'
 const ease = cubicBezier(0.2, 0, 0, 1)
 
@@ -77,12 +79,12 @@ function dot(r: number, cy: number): number[] {
   ]
 }
 
-/** Centred 34 down the track, under the time. */
-const SHAPES = {
-  dot: dot(3, 34),
-  dotBig: dot(4, 34),
-}
-type ShapeName = keyof typeof SHAPES
+/** At rest, a 6 dot centred 34 down the track, under the time; open (pointer away), P's 8 dot there. */
+const REST = { r: 3, cy: 34 }
+const OPEN = { r: 4, cy: 34 }
+
+/** Under the pointer, a 16 dot standing on the rest dot's foot (37), so it grows up. */
+const HOVER = { r: 8, cy: REST.cy + REST.r - 8 }
 
 const pathOf = (n: number[]) => {
   const f = (v: number) => Math.round(v * 1000) / 1000
@@ -91,22 +93,25 @@ const pathOf = (n: number[]) => {
   return d + 'Z'
 }
 
-/** A shape that morphs point by point to the next one asked for, from wherever it is. */
-function Shape({ shape }: { shape: ShapeName }) {
+/** The dot, morphing point by point to the next size and place asked for, from wherever it is. */
+function Dot({ r, cy }: { r: number; cy: number }) {
   const ref = useRef<SVGPathElement>(null)
-  const now = useRef(SHAPES[shape])
+  const now = useRef(dot(r, cy))
+  const lastR = useRef(r)
   const raf = useRef(0)
   useLayoutEffect(() => {
     const el = ref.current!
-    const to = SHAPES[shape]
+    const to = dot(r, cy)
     const from = now.current
+    // Growing on the way in, shrinking on the way back.
+    const ms = r < lastR.current ? OUT_MS : IN_MS
+    lastR.current = r
     cancelAnimationFrame(raf.current)
-    if (reduced() || from === to) {
+    if (reduced()) {
       now.current = to
       el.setAttribute('d', pathOf(to))
       return
     }
-    const ms = shape === 'dot' ? OUT_MS : IN_MS
     const t0 = performance.now()
     const step = () => {
       const t = Math.min(1, (performance.now() - t0) / ms)
@@ -117,73 +122,101 @@ function Shape({ shape }: { shape: ShapeName }) {
       else now.current = to
     }
     raf.current = requestAnimationFrame(step)
-  }, [shape])
+  }, [r, cy])
   useEffect(() => () => cancelAnimationFrame(raf.current), [])
-  // React draws only the first shape: after that the loop above owns the path, so a new shape never shows for a
-  // frame before the morph to it starts.
-  const [first] = useState(() => pathOf(SHAPES[shape]))
+  // React draws only the first dot: after that the loop above owns the path, so a new one never shows for a frame
+  // before the morph to it starts.
+  const [first] = useState(() => pathOf(dot(r, cy)))
   return <path ref={ref} d={first} fill={BLUE} />
 }
 
-/** Transitions for a part: in over 150 ms, back to rest over 120 ms; reduced motion keeps only the fades. */
-const move = (state: State, props: string) => ({
-  transitionProperty: reduced() ? 'opacity' : props,
-  transitionDuration: `${state === 'rest' ? OUT_MS : IN_MS}ms`,
-  transitionTimingFunction: EASE,
-})
-
-/** The pole's height in each state: the flag's full 56, the open line's 40 (the track's), nothing at rest. */
-const POLE_H: Record<State, number> = { rest: 0, hover: POLE, open: TRACK_H }
+/** The flag's line draws up in this long, and the tag waits for it (tool.css keyframes, played when it mounts). */
+const LINE_MS = 70
+/** The window's slide between marks. */
+const SLIDE_MS = 200
 
 /** One mark's drawing, in a box at its moment (0 wide, the track's height). */
-function MarkShape({ state, mark }: { state: State; mark: Mark }) {
-  const h = POLE_H[state]
-  const ms = move(state, 'transform, opacity')
+function MarkShape({ mark, open, hover }: { mark: Mark; open: boolean; hover: boolean }) {
+  const still = reduced()
+  const d = hover ? HOVER : open ? OPEN : REST
   return (
     <>
-      {/* The window round the moment: 0.3 s of film drawn 17 wide (her drawing), the track's height; open only. */}
+      {/* P's open line: 1 px through the track, growing up from its foot (150 ms in, 120 back). */}
       <div
         className="absolute top-0"
-        style={{ left: -8.5, width: 17, height: TRACK_H, background: BLUE, opacity: state === 'open' ? 0.24 : 0, ...move(state, 'opacity') }}
-      />
-      {/* The pole, and open the line: 2 wide under the pointer, 1 open; standing on the track's foot. */}
-      <div
-        className="absolute"
         style={{
-          left: -1,
-          top: -TAG_GAP,
-          width: 2,
-          height: POLE,
+          left: -0.5,
+          width: 1,
+          height: TRACK_H,
           background: BLUE,
-          transformOrigin: 'center bottom',
-          transform: `scale(${state === 'hover' ? 1 : 0.5}, ${h / POLE})`,
-          ...ms,
+          transformOrigin: 'bottom',
+          transform: `scaleY(${open ? 1 : 0})`,
+          transitionProperty: still ? 'none' : 'transform',
+          transitionDuration: `${open ? IN_MS : OUT_MS}ms`,
+          transitionTimingFunction: EASE,
         }}
       />
-      <Svg shape={state === 'rest' ? 'dot' : 'dotBig'} />
-      {/* The flag: its bottom on the pole's top, wherever that is, so it goes up and comes down with it. */}
-      <div
-        className="absolute rounded-[6px] rounded-bl-none px-[6px] py-[3px] font-['Inter'] text-[12px] leading-4 font-normal whitespace-nowrap text-white"
-        style={{
-          left: -1,
-          bottom: TRACK_H + TAG_GAP,
-          background: BLUE,
-          opacity: state === 'hover' ? 1 : 0,
-          transform: `translateY(${POLE - h}px)`,
-          ...ms,
-        }}
-      >
-        Edit {mark.name.toLowerCase()}
-      </div>
+      {/* The flag's line: 1 px, from the track's foot up to the tag, drawn up as it comes. */}
+      {hover && (
+        <div
+          className="absolute"
+          style={{
+            left: -0.5,
+            top: -TAG_GAP,
+            width: 1,
+            height: POLE,
+            background: BLUE,
+            transformOrigin: 'bottom',
+            animation: still ? undefined : `mark-line-up ${LINE_MS}ms ${EASE}`,
+          }}
+        />
+      )}
+      <Svg r={d.r} cy={d.cy} />
+      {/* The tag: its square corner on the line's top, there once the line is. */}
+      {hover && (
+        <div
+          className="absolute rounded-[6px] rounded-bl-none px-[6px] py-[3px] font-['Inter'] text-[12px] leading-4 font-normal whitespace-nowrap text-white"
+          style={{ left: -0.5, bottom: TRACK_H + TAG_GAP, background: BLUE, animation: still ? undefined : `mark-tag-wait ${LINE_MS}ms` }}
+        >
+          Edit {mark.name.toLowerCase()}
+        </div>
+      )}
     </>
   )
 }
 
-function Svg({ shape }: { shape: ShapeName }) {
-  // 10 wide round the moment, the track's height.
+/**
+ * P's window, one for the track, on the open mark: sliding from the last open one to the next. When it comes back
+ * from nowhere it starts where it's wanted (no slide from where it last was), and fades in.
+ */
+function Window({ x }: { x: number | null }) {
+  // Where it is (the last place it was wanted) and whether this move slides: only from one mark to another.
+  const [seen, setSeen] = useState({ x, at: x ?? 0, slide: false })
+  if (x !== seen.x) setSeen({ x, at: x ?? seen.at, slide: seen.x !== null && x !== null })
+  const fade = `${x === null ? OUT_MS : IN_MS}ms`
+  const slide = seen.slide && !reduced()
+  return (
+    <div
+      className="absolute top-0 left-0"
+      style={{
+        width: 17,
+        height: TRACK_H,
+        background: BLUE,
+        opacity: x === null ? 0 : 0.24,
+        transform: `translateX(${seen.at - 8.5}px)`,
+        transitionProperty: slide ? 'transform, opacity' : 'opacity',
+        transitionDuration: slide ? `${SLIDE_MS}ms, ${fade}` : fade,
+        transitionTimingFunction: EASE,
+      }}
+    />
+  )
+}
+
+function Svg({ r, cy }: { r: number; cy: number }) {
+  // 10 wide round the moment, the track's height; the bigger dots reach past it.
   return (
     <svg className="absolute top-0 overflow-visible" style={{ left: -5 }} width={10} height={TRACK_H} viewBox={`-5 0 10 ${TRACK_H}`} aria-hidden>
-      <Shape shape={shape} />
+      <Dot r={r} cy={cy} />
     </svg>
   )
 }
@@ -210,24 +243,28 @@ export function Marks({
   hover: string | null
   onHover: (id: string | null) => void
 }) {
+  const xOf = (mark: Mark) => Math.round(((mark.at / seconds) * trackW) * 2) / 2
+  // The window is the open mark's only.
+  const opened = marks.find((m) => m.id === open)
   return (
     <div className="pointer-events-none absolute inset-0" aria-hidden>
+      <Window x={opened ? xOf(opened) : null} />
       {marks.map((mark) => {
-        const x = Math.round(((mark.at / seconds) * trackW) * 2) / 2
-        const state: State = mark.id === open ? 'open' : mark.id === hover ? 'hover' : 'rest'
+        const isOpen = mark.id === open
+        const isHover = mark.id === hover
         return (
           // As tall as the pill, like the pause button. The flag under the pointer goes over its neighbours'.
           <div
             key={mark.id}
             data-mark={mark.id}
             className="pointer-events-auto absolute"
-            style={{ left: x - COLUMN / 2, top: -PAD, width: COLUMN, height: TRACK_H + PAD * 2, zIndex: state === 'hover' ? 2 : state === 'open' ? 1 : 0 }}
+            style={{ left: xOf(mark) - COLUMN / 2, top: -PAD, width: COLUMN, height: TRACK_H + PAD * 2, zIndex: isHover ? 2 : isOpen ? 1 : 0 }}
             onPointerEnter={() => onHover(mark.id)}
             onPointerLeave={() => onHover(null)}
           >
             {/* Only the column answers the pointer: the shapes and the flag don't. */}
             <div className="pointer-events-none absolute" style={{ left: COLUMN / 2, top: PAD, width: 0, height: TRACK_H }}>
-              <MarkShape state={state} mark={mark} />
+              <MarkShape mark={mark} open={isOpen} hover={isHover} />
             </div>
           </div>
         )

@@ -953,6 +953,19 @@ export function setCursorLift(l: CursorLift | null) {
 export const LIFT = { scale: 0.25, gap: 4.5, dot: 2, every: 5.5, speed: 2.4 }
 
 /**
+ * Where each named cursor's tag was last drawn: its centre on the canvas (the transform then included), by the
+ * person's colour, lower case. The tool's stage reads it right after drawing a film (`takeCursorsDrawn`), to zoom onto
+ * the name being typed in Cursors (her ask, 7 Dec, late night). Kept by colour, so it never grows past the crew.
+ */
+let cursorsDrawn = new Map<string, [number, number]>()
+/** The named cursors drawn since this was last called. */
+export function takeCursorsDrawn(): Map<string, [number, number]> {
+  const c = cursorsDrawn
+  cursorsDrawn = new Map()
+  return c
+}
+
+/**
  * tldraw's cursor: a white arrow with the person's colour inside and a soft 20%
  * shadow one unit down-right. With a name, the name tag tldraw shows for a
  * collaborator: 12px Inter, 3/6 padding, radius 6, at +13,+16 from the tip.
@@ -986,6 +999,8 @@ export function cursor(ctx: Ctx, x: number, y: number, u: number, color = '#0000
     ctx.fillStyle = '#ffffff'
     ctx.textBaseline = 'middle'
     ctx.fillText(tag.text, 13 + TAG_PAD, 16 + h / 2 + 0.5)
+    const mid = ctx.getTransform().transformPoint({ x: 13 + tag.w / 2 + TAG_PAD, y: 16 + h / 2 })
+    cursorsDrawn.set(color.toLowerCase(), [mid.x, mid.y])
     if (lifted) cursorRingAt(ctx, tag.w + 2 * TAG_PAD, lifted, color)
   }
   ctx.restore()
