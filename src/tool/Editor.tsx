@@ -23,6 +23,7 @@ import { envFor, logoStretch, type Scene } from '../lib/render'
 import { sampleCustomer } from '../lib/samples'
 import { LOGO_SIZE, sizeChanged, sizeOf, withSize } from '../lib/logo-size'
 import { slotOf } from '../lib/slots'
+import { slotsOf } from '../lib/sticker-slots'
 import { getFormat, type Format, type Palette, type ProjectRecord, type Settings } from '../lib/types'
 import { GLIDE_MS, reducedMotion } from './glide'
 import { ExportProgress } from './ExportProgress'
@@ -94,6 +95,15 @@ export function Editor() {
   const openGroup = opened.group
   const setOpenGroup = (group: string) => setOpened({ group, at: performance.now() })
   const filmId = settings ? filmOf(settings.film).id : null
+  // The sticker slot whose row is open in Stickers (N9a): one at a time. Only while Stickers is open and the slot is in
+  // the picked film; shutting the group, or another film, shuts it.
+  const [stickerRow, setStickerRow] = useState<string | null>(null)
+  const openSticker =
+    openGroup === 'stickers' && filmId && slotsOf(filmId).some((s) => s.id === stickerRow) ? stickerRow : null
+  useEffect(() => {
+    if (openGroup !== 'stickers') setStickerRow(null)
+  }, [openGroup])
+  useEffect(() => setStickerRow(null), [filmId])
   const jumpTo = (film: string | null, group: string | null) => {
     const slot = film && group ? slotOf(film, group) : undefined
     if (slot) preview.current?.jump(slot.at)
@@ -311,6 +321,10 @@ export function Editor() {
             onFrameName={(v) => update('frameName', v)}
             stickerStyle={settings.stickerStyle}
             onStickerStyle={(v) => update('stickerStyle', v)}
+            stickerPicks={settings.stickerPicks}
+            onStickerPicks={(v) => update('stickerPicks', v)}
+            openSticker={openSticker}
+            onOpenSticker={setStickerRow}
             scene={scene}
             cursorNames={settings.cursorNames}
             cursorCrew={ownCrew}
