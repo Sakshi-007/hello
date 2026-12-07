@@ -34,6 +34,7 @@ decisions and she wants them done):
 | N15 | "Calm" becomes "Lite" · **built** | S |
 | N12 | Timeline marks on the player: her four options, O, P, Q, R · **built, all four; she picks** | M |
 | N17 | Cursors on the film: bigger, a dotted ring round each (her ask) · **built; ring in their own colour (her pick)** | S |
+| N18 | Logo: the size grid shows when Logo opens, not only while Size is held; the grid needs work first (her notes) | S–M |
 | N9a | Stickers: one list of slots and shelves, Recommended's rows in the panel, Pop + Press | M–L |
 | N9b | Stickers: Calm's extra sticker, its place, Size and Angle | M |
 | N9c | Stickers on the film: badges, the docked shelf, the + spot | M |
@@ -490,6 +491,16 @@ checks, and each is run with the skills
   - For the motion check (C3): Q's and R's tags rise in CSS and start about two frames after the dot's morph (the
     compositor's start); the stem and the bar overlap meanwhile, so nothing shows, but drive them from one loop if it
     ever does.
+
+**Next, in her order (Mon 7 Dec, late night):** first N12, her pick of the marks (she gives her feedback next
+session); second N18, the size grid on opening Logo; then N9a on.
+
+**N18 · Logo: the size grid when Logo opens (S–M)** · her ask, Mon 7 Dec, late night
+- Why: every group's slot answers on the film (N17's note); opening Logo is a good moment to show the safe-area grid,
+  so it's clear the logo's size can be changed. Now (T8) it shows only while the Size slider is held.
+- She said the grid itself "needs a little bit of work" first: ask her what, before building (one question at a time).
+- The grid today: `render.ts` `drawLogoGuides` / `safeGrid` (dashed edge, thirds, ink at low opacity, her round-6
+  drawing, Figma `146:1554`); the stage fades it over `GRID_FADE` while Size is held on the logo's slot (Preview).
 
 **N17 · Cursors on the film: bigger, with a dotted ring (S)** · her ask, Mon 7 Dec, late night
 - Why (her words, summarised): every slot already has something on the film that answers its group: the logo is

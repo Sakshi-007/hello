@@ -1,39 +1,38 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Tip } from './designme'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { cubicBezier, reducedMotion as reduced } from './glide'
 
 /**
  * N12: the player's timeline marks ("Timeline marks on the editor's player · Sakshi's four picks", 307:1600). One
- * mark on the track per panel group, at that group's slot (src/lib/slots.ts): a little bigger under the pointer, and
- * a clear open state while its group is open. Four looks, not narrowed yet, switchable on the live tool for her to
- * pick by feel (`?marks=o`, `p`, `q` or `r`, and the dev switch under the stage):
+ * mark on the track per panel group, at that group's slot (src/lib/slots.ts).
  *
- * - O · Peak, then it stands: a 6 dot; under the pointer it pulls up into a peak 8 × 20; open, a 6 × 40 bar.
- * - P · Dot in a window: a 6 dot; under the pointer 8, its window (17 wide) fading in behind at 16%; open, the
- *   window at 24%, a 1 px line at the moment, the 8 dot at its foot.
- * - Q · Dot with a name tag: a 6 dot; under the pointer 8, and tldraw's name tag rises from it on a 2 px stem, "Edit
- *   logo"; open, the 6 × 40 bar, the tag above it saying "Logo".
- * - R · Name tag, open in a window: 2 × 10 ticks hanging from the track's top; under the pointer the tick runs 2 × 40
- *   with the name tag on it, "Edit logo"; open, a 17 window at 24% round the line, the tag saying "Logo".
+ * Her pick (Mon 7 Dec, late night, after trying all four on the live tool): P, with R's flag in place of P's
+ * tooltip.
  *
- * What all four share (the section's "Calls to check"): tldraw's selection blue; dots centred 34 down the 40 track,
- * under the time; peaks, bars and stems grow up from the base and only their top moves, 150 ms out and 120 ms back
- * (the tool's own ease-out), and with reduced motion they swap with no grow. Each mark answers over a 16 px column.
- * In O and P the words are the tool's own tooltip, 8 above the pill like "Pause · Space"; in Q and R, tldraw's
- * collaborator name tag, 8 above the pill too, its square corner on the stem.
+ * - At rest, P's 6 dot.
+ * - Under the pointer, the dot grows to 8 and R's flag goes up from it: a 2 px pole through the track's full height
+ *   to tldraw's collaborator name tag, 16 above the track, its square corner on the pole, saying what a click does
+ *   ("Edit logo"). The tag rides the pole's top all the way up, like a flag hoisted. No window, no tooltip.
+ * - Open, P's open: the window (17 wide) at 24%, a 1 px line at the moment, the 8 dot at its foot. Coming from the
+ *   pointer, the flag comes down: the pole thins to the line and its top drops to the track's, taking the tag down
+ *   with it as it fades.
+ *
+ * The pole and the line are one box: 2 wide and 56 tall (the track's 40 and the 16 above it), growing up from the
+ * track's foot, so only its top moves. The tag's offset is tied to the same top, on the same timing, so they never
+ * part. 150 ms in and 120 ms back on the tool's ease-out; with reduced motion they swap and only the fades stay.
+ * Each mark answers over a 16 px column.
+ *
+ * The other three looks (O, Q, R) and the switch between them came out with her pick; they're in the history
+ * (`fcc3499`).
  *
  * Coordinates below are the track's (514 × 40, y down from its top), x from the mark's own moment.
  */
-
-export type MarksLook = 'o' | 'p' | 'q' | 'r'
-export const MARKS_LOOKS: MarksLook[] = ['o', 'p', 'q', 'r']
 
 export interface Mark {
   /** The panel group's id (Panel.tsx): logo, frame-name, stickers, cursors. */
   id: string
   /** Its slot, seconds. */
   at: number
-  /** The group's name, "Logo"; the words under the pointer say what a click does, "Edit logo". */
+  /** The group's name, "Logo"; the flag says what a click does, "Edit logo". */
   name: string
 }
 
@@ -46,21 +45,22 @@ const TRACK_H = 40
 const PAD = 8
 /** Each mark answers over this column, whatever it's drawn as. */
 const COLUMN = 16
-/** The tag's bottom sits 8 above the pill, so 16 above the track; the stem runs from there. */
+/** The tag's bottom sits 8 above the pill, so 16 above the track; the pole runs up to there. */
 const TAG_GAP = PAD + 8
+/** The pole at full height: the track and the gap above it. */
+const POLE = TRACK_H + TAG_GAP
 /** A press on a mark that moves further than this becomes the usual scrub. */
 export const PRESS_SLOP = 3
 
 const IN_MS = 150
 const OUT_MS = 120
-/** The tool's ease-out (tool.css), for CSS and for the shapes' own loop. */
+/** The tool's ease-out (tool.css), for CSS and for the dot's own loop. */
 const EASE = 'cubic-bezier(0.2, 0, 0, 1)'
 const ease = cubicBezier(0.2, 0, 0, 1)
 
-// ── The shapes (O's dot, peak and bar; P's and Q's dots) ──
-// Every shape is one path of six curves in the same order (left cap, left side, left foot, right foot, right side,
-// right cap), so any one morphs into any other point by point: the peak is her vector (307:1631), the bar her 6 × 40
-// at radius 3. x is from the mark's moment, y is the track's.
+// ── The dot ──
+// One path of six curves, so the 6 dot morphs point by point into the 8 one from wherever it is (it can turn
+// mid-way). x is from the mark's moment, y is the track's.
 
 const K = 0.5523 // a quarter circle's handle
 
@@ -77,35 +77,10 @@ function dot(r: number, cy: number): number[] {
   ]
 }
 
-function bar(w: number, top: number, bottom: number): number[] {
-  const r = w / 2, k = K * r
-  return [
-    0, top,
-    -k, top, -r, top + r - k, -r, top + r,
-    -r, top + r, -r, bottom - r, -r, bottom - r,
-    -r, bottom - r + k, -k, bottom, 0, bottom,
-    k, bottom, r, bottom - r + k, r, bottom - r,
-    r, bottom - r, r, top + r, r, top + r,
-    r, top + r - k, k, top, 0, top,
-  ]
-}
-
-/** Her peak, 8 × 20, pointed top, square base, standing on the dot's base line (37). */
-const PEAK = [
-  0, 17,
-  -0.48, 24.78, -4, 26.33, -4, 32.56,
-  -4, 32.56, -4, 32.56, -4, 32.56,
-  -4, 35.01, -4.8, 37, 0, 37,
-  4.8, 37, 4, 35.01, 4, 32.56,
-  4, 32.56, 4, 32.56, 4, 32.56,
-  4, 26.33, 0.48, 24.78, 0, 17,
-]
-
+/** Centred 34 down the track, under the time. */
 const SHAPES = {
   dot: dot(3, 34),
   dotBig: dot(4, 34),
-  peak: PEAK,
-  bar: bar(6, 0, TRACK_H),
 }
 type ShapeName = keyof typeof SHAPES
 
@@ -116,7 +91,7 @@ const pathOf = (n: number[]) => {
   return d + 'Z'
 }
 
-/** A shape that morphs point by point to the next one asked for, from wherever it is (so it can turn mid-way). */
+/** A shape that morphs point by point to the next one asked for, from wherever it is. */
 function Shape({ shape }: { shape: ShapeName }) {
   const ref = useRef<SVGPathElement>(null)
   const now = useRef(SHAPES[shape])
@@ -157,122 +132,55 @@ const move = (state: State, props: string) => ({
   transitionTimingFunction: EASE,
 })
 
-/** A window round the moment: 0.3 s of film drawn 17 wide (her drawing), the track's height. */
-function Window({ state, on }: { state: State; on: { hover: number; open: number } }) {
-  const o = state === 'open' ? on.open : state === 'hover' ? on.hover : 0
-  return (
-    <div
-      className="absolute top-0"
-      style={{ left: -8.5, width: 17, height: TRACK_H, background: BLUE, opacity: o, ...move(state, 'opacity') }}
-    />
-  )
-}
+/** The pole's height in each state: the flag's full 56, the open line's 40 (the track's), nothing at rest. */
+const POLE_H: Record<State, number> = { rest: 0, hover: POLE, open: TRACK_H }
 
-/**
- * tldraw's collaborator name tag on its 2 px stem (Q and R). Its bottom sits 16 above the track; the stem runs down
- * from it to `foot` (the mark's top, in the track). At rest both are folded into the foot: the stem grows up from
- * there and the tag rides on its top. Only the stem's free end moves, so opening Q (the dot standing up into the
- * bar) shortens the stem from below while the tag stays put.
- */
-function NameTag({ state, words, foot, lift }: { state: State; words: string; foot: number; lift: number }) {
-  // The stem's longest reach (Q's, down to the 8 dot); it's drawn that long and scaled.
-  const reach = TAG_GAP + 30
-  const len = TAG_GAP + foot
-  const shown = state !== 'rest'
-  // At rest the tag and the stem's top sit down at the foot.
-  const down = shown ? 0 : TAG_GAP + lift
+/** One mark's drawing, in a box at its moment (0 wide, the track's height). */
+function MarkShape({ state, mark }: { state: State; mark: Mark }) {
+  const h = POLE_H[state]
   const ms = move(state, 'transform, opacity')
   return (
     <>
+      {/* The window round the moment: 0.3 s of film drawn 17 wide (her drawing), the track's height; open only. */}
+      <div
+        className="absolute top-0"
+        style={{ left: -8.5, width: 17, height: TRACK_H, background: BLUE, opacity: state === 'open' ? 0.24 : 0, ...move(state, 'opacity') }}
+      />
+      {/* The pole, and open the line: 2 wide under the pointer, 1 open; standing on the track's foot. */}
       <div
         className="absolute"
         style={{
           left: -1,
           top: -TAG_GAP,
           width: 2,
-          height: reach,
+          height: POLE,
           background: BLUE,
-          transformOrigin: 'top',
-          transform: `translateY(${down}px) scaleY(${shown ? len / reach : 0})`,
+          transformOrigin: 'center bottom',
+          transform: `scale(${state === 'hover' ? 1 : 0.5}, ${h / POLE})`,
           ...ms,
         }}
       />
+      <Svg shape={state === 'rest' ? 'dot' : 'dotBig'} />
+      {/* The flag: its bottom on the pole's top, wherever that is, so it goes up and comes down with it. */}
       <div
         className="absolute rounded-[6px] rounded-bl-none px-[6px] py-[3px] font-['Inter'] text-[12px] leading-4 font-normal whitespace-nowrap text-white"
         style={{
           left: -1,
           bottom: TRACK_H + TAG_GAP,
           background: BLUE,
-          opacity: shown ? 1 : 0,
-          transform: `translateY(${down}px)`,
+          opacity: state === 'hover' ? 1 : 0,
+          transform: `translateY(${POLE - h}px)`,
           ...ms,
         }}
       >
-        {words}
+        Edit {mark.name.toLowerCase()}
       </div>
     </>
   )
 }
 
-/** One mark's drawing, in a box at its moment (0 wide, the track's height). */
-function MarkShape({ look, state, mark }: { look: MarksLook; state: State; mark: Mark }) {
-  const words = state === 'open' && (look === 'q' || look === 'r') ? mark.name : `Edit ${mark.name.toLowerCase()}`
-  switch (look) {
-    case 'o':
-      return <Svg shape={state === 'open' ? 'bar' : state === 'hover' ? 'peak' : 'dot'} />
-    case 'p':
-      return (
-        <>
-          <Window state={state} on={{ hover: 0.16, open: 0.24 }} />
-          {/* The moment: 1 px, the track's height, growing up from its foot. */}
-          <div
-            className="absolute top-0"
-            style={{
-              left: -0.5,
-              width: 1,
-              height: TRACK_H,
-              background: BLUE,
-              transformOrigin: 'bottom',
-              transform: `scaleY(${state === 'open' ? 1 : 0})`,
-              ...move(state, 'transform'),
-            }}
-          />
-          <Svg shape={state === 'rest' ? 'dot' : 'dotBig'} />
-        </>
-      )
-    case 'q':
-      return (
-        <>
-          <Svg shape={state === 'open' ? 'bar' : state === 'hover' ? 'dotBig' : 'dot'} />
-          {/* The stem meets the 8 dot's top (30), or the bar's (0). */}
-          <NameTag state={state} words={words} foot={state === 'open' ? 0 : 30} lift={30} />
-        </>
-      )
-    case 'r':
-      return (
-        <>
-          <Window state={state} on={{ hover: 0, open: 0.24 }} />
-          {/* The tick hangs from the track's top: 10 at rest, the track's height under the pointer and open. */}
-          <div
-            className="absolute top-0"
-            style={{
-              left: -1,
-              width: 2,
-              height: TRACK_H,
-              background: BLUE,
-              transformOrigin: 'top',
-              transform: `scaleY(${state === 'rest' ? 10 / TRACK_H : 1})`,
-              ...move(state, 'transform'),
-            }}
-          />
-          <NameTag state={state} words={words} foot={0} lift={0} />
-        </>
-      )
-  }
-}
-
 function Svg({ shape }: { shape: ShapeName }) {
-  // 10 wide round the moment (the peak is 8.8 at its foot), the track's height; nothing outside it.
+  // 10 wide round the moment, the track's height.
   return (
     <svg className="absolute top-0 overflow-visible" style={{ left: -5 }} width={10} height={TRACK_H} viewBox={`-5 0 10 ${TRACK_H}`} aria-hidden>
       <Shape shape={shape} />
@@ -283,19 +191,16 @@ function Svg({ shape }: { shape: ShapeName }) {
 /**
  * The marks, laid over the track (the player's slider holds them; it owns the press, so a click on a mark opens
  * its group and a press that moves becomes the usual scrub). `trackW` places them: x = slot ÷ film length × width,
- * rounded to the half pixel so the 1 px line and the 2 px ticks are crisp.
+ * rounded to the half pixel so the 1 px line stays crisp.
  */
 export function Marks({
-  look,
   marks,
   seconds,
   trackW,
   open,
   hover,
   onHover,
-  quiet,
 }: {
-  look: MarksLook
   marks: Mark[]
   seconds: number
   trackW: number
@@ -304,35 +209,27 @@ export function Marks({
   /** The mark under the pointer, or null. */
   hover: string | null
   onHover: (id: string | null) => void
-  /** Held back (a scrub is on): no tooltip. */
-  quiet: boolean
 }) {
   return (
     <div className="pointer-events-none absolute inset-0" aria-hidden>
       {marks.map((mark) => {
         const x = Math.round(((mark.at / seconds) * trackW) * 2) / 2
         const state: State = mark.id === open ? 'open' : mark.id === hover ? 'hover' : 'rest'
-        // As tall as the pill, like the pause button: designme's tooltip goes 8 above its target, so 8 above the pill.
-        const column = (
+        return (
+          // As tall as the pill, like the pause button. The flag under the pointer goes over its neighbours'.
           <div
+            key={mark.id}
             data-mark={mark.id}
             className="pointer-events-auto absolute"
             style={{ left: x - COLUMN / 2, top: -PAD, width: COLUMN, height: TRACK_H + PAD * 2, zIndex: state === 'hover' ? 2 : state === 'open' ? 1 : 0 }}
             onPointerEnter={() => onHover(mark.id)}
             onPointerLeave={() => onHover(null)}
           >
-            {/* Only the column answers the pointer: the shapes, the tag and its stem don't. */}
+            {/* Only the column answers the pointer: the shapes and the flag don't. */}
             <div className="pointer-events-none absolute" style={{ left: COLUMN / 2, top: PAD, width: 0, height: TRACK_H }}>
-              <MarkShape look={look} state={state} mark={mark} />
+              <MarkShape state={state} mark={mark} />
             </div>
           </div>
-        )
-        return look === 'o' || look === 'p' ? (
-          <Tip key={mark.id} label={`Edit ${mark.name.toLowerCase()}`} off={quiet}>
-            {column}
-          </Tip>
-        ) : (
-          <Fragment key={mark.id}>{column}</Fragment>
         )
       })}
     </div>
