@@ -6,6 +6,8 @@
  * is gone; its kolam is dropped, its chalkboard takes the sticky-note wall's place (dropped too) in Where thinking
  * happens, the book margin joins that group's end, the hand stencils follow Cave walls, the water calligraphy follows
  * the sand drawing, and the napkin follows the paper tablecloth in Home (Claude's pick of the places she named).
+ * The group names point to what each canvas is for (her ask, 7 Dec: a canvas isn't just for drawing): Claude's
+ * suggestions, with her "For memory" and "For the kitchen table" (Made to vanish, Home).
  *
  * Her call (6 Dec): shown as images for representation, credited under each pair; and (7 Dec) committed with the page.
  * Each photo is in public/videos/art-direction/, 320 tall (twice the sheet's 160), WebP at quality 80: 1.5 MB for all
@@ -38,7 +40,7 @@ export const FIGMA_H = 304
 
 export const CANVASES: CanvasGroup[] = [
   {
-    name: 'Hands',
+    name: 'For leaving your mark',
     pairs: [
       {
         caption: 'A cast everyone signs',
@@ -141,7 +143,7 @@ export const CANVASES: CanvasGroup[] = [
     ],
   },
   {
-    name: 'Where thinking happens',
+    name: 'For working things out',
     pairs: [
       {
         caption: 'Einstein’s blackboard',
@@ -272,7 +274,7 @@ export const CANVASES: CanvasGroup[] = [
     ],
   },
   {
-    name: 'Walls and stone',
+    name: 'For keeping a record',
     pairs: [
       {
         caption: 'Cave walls',
@@ -397,7 +399,7 @@ export const CANVASES: CanvasGroup[] = [
     ],
   },
   {
-    name: 'Made to vanish',
+    name: 'For memory',
     pairs: [
       {
         caption: 'Drawing in sand with one finger',
@@ -532,7 +534,7 @@ export const CANVASES: CanvasGroup[] = [
     ],
   },
   {
-    name: 'Home',
+    name: 'For the kitchen table',
     pairs: [
       {
         caption: 'The fridge door',
@@ -625,7 +627,7 @@ export const CANVASES: CanvasGroup[] = [
     ],
   },
   {
-    name: 'Canvases that move',
+    name: 'For a story on the move',
     pairs: [
       {
         caption: 'Pakistan’s trucks',
@@ -706,7 +708,7 @@ export const CANVASES: CanvasGroup[] = [
     ],
   },
   {
-    name: 'Trees, books, the land',
+    name: 'For marking a place',
     pairs: [
       {
         caption: 'Aspen bark (arborglyphs)',
