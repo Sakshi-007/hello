@@ -237,6 +237,17 @@ Her answers (V7, 7 Dec night):
   only): a 50 × 25 px finger drag moves the sticker 43 × 25 (its cell's edge stops the rest), no scroll, no cancel;
   a swipe between stickers scrolls 130 px and leaves them where they are.
 
+**The editor's play and pause, on the page's player** (her ask, 7 Dec night: "main has a few play/pause interactions
+for the video player"). The player is the editor's own (`src/tool/Player.tsx`), so its button already came with it,
+and Space was here since V1. What main added in the stage, not the player, comes here too (main's N7): a left press
+anywhere on the film plays and pauses it, on the press, so a pause stops on the frame pressed, with no pointer change
+over the film; and a pause reaches the drawing loop at once (`changePlaying`), so the button and Space also stop on the
+frame asked, not the next. The marks on the track (N12) are the editor's panel groups and stay there. Ours: a finger
+plays and pauses on the tap, not the press, since a swipe on the film scrolls the stage on a short window. Checked in
+headless Chrome: a click pauses with the frame unchanged 0.6 s later and plays on the next; a right press does
+nothing; Space and the button still toggle; a finger tap toggles, and a swipe up from the film scrolls the stage
+(68 px) with the film still playing.
+
 Claude's, before the merge (V6):
 - **The checks** as listed in V6, plus her hand-in checklist's logo cases on the page's switcher: a colour logo on
   white, very wide and very tall marks, long names (Walter P Moore). Roam isn't in the samples (her call, 6 Dec).

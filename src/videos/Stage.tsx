@@ -98,6 +98,15 @@ export function Stage({
   live.current.seconds = seconds
   live.current.playing = playing
 
+  // Play or pause, at once for the loop too, so a pause stops on the frame it was asked on, not the next one (as the
+  // editor's, Preview.tsx changePlaying).
+  const changePlaying = (on: boolean) => {
+    live.current.playing = on
+    setPlaying(on)
+  }
+  // Whether the press on the film was a finger's: a finger plays and pauses on the tap, not the press (below).
+  const tapped = useRef(false)
+
   // A new film starts from its beginning, or with reduced motion paused on its still (not the first one: it may open
   // at ?t=).
   const firstFilm = useRef(film.id)
@@ -107,7 +116,7 @@ export function Stage({
     const at = openAt()
     live.current.time = at
     setTime(at)
-    if (stillMotion()) setPlaying(false)
+    if (stillMotion()) changePlaying(false)
   }, [film.id])
 
   useLayoutEffect(() => {
@@ -202,7 +211,7 @@ export function Stage({
       if (e.code !== 'Space' || e.metaKey || e.ctrlKey || e.altKey) return
       if (!plays(e.target as HTMLElement)) return
       e.preventDefault()
-      if (!e.repeat) setPlaying((p) => !p)
+      if (!e.repeat) changePlaying(!live.current.playing)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -225,6 +234,20 @@ export function Stage({
             marginTop: GAP + filmTop,
             marginBottom: boxH - cssH - filmTop + GAP,
           }}
+          // A click anywhere on the film plays and pauses it, as the editor's does (main's N7, her call, 7 Dec, late
+          // night; here at her ask, 7 Dec night): a left press, on the press, so a pause stops on the frame pressed,
+          // and no pointer change over the film, as there. A finger plays and pauses on the tap instead: a press is
+          // also how a swipe starts, and a swipe on the film scrolls the stage on a short window.
+          onPointerDown={(e) => {
+            tapped.current = e.pointerType === 'touch'
+            if (e.button !== 0 || tapped.current) return
+            changePlaying(!live.current.playing)
+          }}
+          onClick={() => {
+            if (!tapped.current) return
+            tapped.current = false
+            changePlaying(!live.current.playing)
+          }}
         >
           <canvas
             ref={canvasRef}
@@ -241,7 +264,7 @@ export function Stage({
             seconds={seconds}
             time={time}
             playing={playing}
-            onPlayingChange={setPlaying}
+            onPlayingChange={changePlaying}
             onSeek={(t) => {
               live.current.time = t
               setTime(t)
