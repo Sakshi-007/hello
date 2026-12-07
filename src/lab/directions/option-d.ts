@@ -238,8 +238,10 @@ function slotSized(G: Plan, slot: string, it: ShelfItem, tileW: number) {
   return { x, w: w * Math.min(1, most / w, most / (w / ar)) }
 }
 
-/** The lifted shadow's caster against the sticker's cut: the Figma's sticker box over the cut in it (58 / 40.5, 353:1182). */
-const SHADOW_BOX = 58 / 40.5
+/** The lifted shadow (the handoff §5: 0 10 9, black 28%, on a 960 film), and its caster against the sticker's cut: the
+ * Figma's sticker box over the cut in it (58 / 40.5, 353:1182). Dev: the stage's shadow tuner (`?shadow`,
+ * src/tool/ShadowTuner.tsx) changes these live, to set them by eye. */
+export const POP_SHADOW = { alpha: 0.28, y: 10, blur: 9, box: 58 / 40.5 }
 /** How far off the canvas the caster is drawn, in the canvas's pixels. */
 const FAR = 100000
 
@@ -254,7 +256,7 @@ function slotSticker(ctx: Ctx, G: Plan, slot: string, cx: number, cy: number, ti
     const { x, w } = slotSized(G, slot, it, tileW)
     if (shadow > 0) {
       // The lifted shadow (0 10 9, black 28%, on a 960 film), in the canvas's own pixels. Cast, as in the Figma, by
-      // the sticker's whole box (SHADOW_BOX × its cut), not the cut alone: the sticker is drawn that big far off the
+      // the sticker's whole box (POP_SHADOW.box × its cut), not the cut alone: the sticker is drawn that big far off the
       // canvas, and only its shadow lands here.
       const m = ctx.getTransform()
       const px = 2 * G.u * Math.hypot(m.a, m.b)
@@ -262,11 +264,11 @@ function slotSticker(ctx: Ctx, G: Plan, slot: string, cx: number, cy: number, ti
       const o = far.transformPoint({ x: 0, y: 0 })
       const f = far.transformPoint({ x: FAR, y: 0 })
       ctx.save()
-      ctx.shadowColor = `rgba(0,0,0,${0.28 * shadow})`
+      ctx.shadowColor = `rgba(0,0,0,${POP_SHADOW.alpha * shadow})`
       ctx.shadowOffsetX = FAR
-      ctx.shadowOffsetY = 10 * px * shadow
-      ctx.shadowBlur = 9 * px
-      placeSticker(ctx, x, cx - (f.x - o.x), cy - up - (f.y - o.y), w * k * SHADOW_BOX, 0, 0, G.u, a)
+      ctx.shadowOffsetY = POP_SHADOW.y * px * shadow
+      ctx.shadowBlur = POP_SHADOW.blur * px
+      placeSticker(ctx, x, cx - (f.x - o.x), cy - up - (f.y - o.y), w * k * POP_SHADOW.box, 0, 0, G.u, a)
       ctx.restore()
     }
     placeSticker(ctx, x, cx, cy - up, w * k, 0, 0, G.u, a)

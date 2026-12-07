@@ -11,6 +11,7 @@ import { POP_MS, takeSlotsDrawn, type SlotDrawn } from '../lab/directions/option
 import { pickOf, slotById, slotsOf, type StickerPicks } from '../lib/sticker-slots'
 import { stickerStyleOf } from '../lib/sticker-style'
 import { SPOT_PAD, StickerDock, StickerSpots } from './StickerSpots'
+import { popLab } from './pop-lab'
 import { cubicBezier, glideEase, reducedMotion } from './glide'
 import { PILL_H, PILL_W, Player } from './Player'
 import type { Mark } from './Marks'
@@ -352,6 +353,12 @@ export function Preview({
       if (ms >= POP_MS) delete sw.on[slot]
       else (out ??= {})[slot] = { from: x.from, ms: Math.max(0, ms) }
     }
+    // Dev: the shadow tuner's pop, played through or held still (pop-lab.ts).
+    if (import.meta.env.DEV && popLab.slot) {
+      const ms = popLab.hold ?? (now - popLab.t0) / popLab.slow
+      if (ms < POP_MS) (out ??= {})[popLab.slot] = { from: popLab.from, ms: Math.max(0, ms) }
+      else popLab.slot = null
+    }
     return out
   }
 
@@ -363,7 +370,7 @@ export function Preview({
     const k = cssW / pw
     const onGrid =
       !l.playing && !l.scrubbing && !l.frozen && !zoomed && l.stickersAt !== null && l.time >= l.stickersAt - 1e-3
-    const badges = onGrid && !l.openSticker && Object.keys(swapRef.current.on).length === 0
+    const badges = onGrid && !l.openSticker && Object.keys(swapRef.current.on).length === 0 && !popLab.slot
     for (const [slot, el] of spots.current) {
       const d = onGrid ? drawn.get(slot) : undefined
       if (el.hidden !== !d) el.hidden = !d

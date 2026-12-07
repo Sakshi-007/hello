@@ -30,6 +30,7 @@ import { ExportProgress } from './ExportProgress'
 import { EXPORT_SIZES } from './ExportSheet'
 import { ChevronLeft } from './icons'
 import { Panel, type LogoNote } from './Panel'
+import { ShadowTuner, shadowTunerShown } from './ShadowTuner'
 import { Preview, previewRatio, type PreviewHandle } from './Preview'
 import { ToolScope } from './ToolScope'
 
@@ -106,6 +107,8 @@ export function Editor() {
   useEffect(() => setStickerRow(null), [filmId])
   // N9c: a row opened from a sticker on the film docks its shelf there too (her live page: from the panel, it doesn't).
   const [stickerDocked, setStickerDocked] = useState(false)
+  // Dev: the Pop + Press shadow tuner (`?shadow`), to set the lifted shadow by eye.
+  const [shadowTuner, setShadowTuner] = useState(shadowTunerShown)
   const openStickerRow = (slot: string | null, fromFilm: boolean) => {
     setStickerRow(slot)
     setStickerDocked(fromFilm)
@@ -319,6 +322,13 @@ export function Editor() {
               edit(group)
             }}
           />
+          {shadowTuner && (
+            <ShadowTuner
+              picks={settings.stickerPicks}
+              onShow={() => jumpTo(filmId, 'stickers')}
+              onClose={() => setShadowTuner(false)}
+            />
+          )}
           <Panel
             onFilm={(id) => update('film', id)}
             logo={logo}
