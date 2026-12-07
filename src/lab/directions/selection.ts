@@ -58,8 +58,10 @@ const HANDLE_R = 6
 const PAD_X = 31
 const PAD_Y = 32
 /** On the phone (9:16), the mark and its handles are this many times her size (her note, 7 Dec night: as tiny as
- * it was, it wanted Recommended's 2×). The plate keeps its size, so their logo is as big as before: the handles come
- * back to her size as the mark stretches to it, and go out to 2× again on the close, onto the mark. */
+ * it was, it wanted Recommended's 2×), and so is the plate's padding (her next note: more breathing space inside the
+ * white box; BlackRock nearly touched its sides). Their logo on it is as big as before: the plate grows round it. The
+ * handles come back to her size as the mark stretches to the plate, and go out to 2× again on the close, onto the
+ * mark. */
 const PHONE_MARK = 2
 /** The wordmark on the plate, as a share of the logo on the making (hers: 408 / Google's 534). */
 const K = 408 / 534
@@ -131,10 +133,11 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const OPEN = Math.max(STRETCH + 300, t('open'))
   const OPEN_R = t('openR')
 
-  // The plate: their logo at K of its size on the canvas, her padding round it (Google's size if there's no logo).
+  // The plate: their logo at K of its size on the canvas, her padding round it (Google's size if there's no logo;
+  // the padding 2× on the phone, with the mark).
   const lw = (env.logo ? L.lw : L.google) * K
   const lh = (env.logo ? L.lh : L.google / 3) * K
-  const plate = { w: lw + 2 * PAD_X * u, h: lh + 2 * PAD_Y * u }
+  const plate = { w: lw + 2 * PAD_X * um, h: lh + 2 * PAD_Y * um }
   // The canvas point the plate shows at its centre: their logo's middle, as the eye sees it (her note,
   // 7 Dec: Runway "is not centred"; its box was, but its y hangs below its letters).
   const F: P = L.mid
@@ -250,7 +253,7 @@ function opening(ctx: Ctx, G: Plan, ms: number, env: Env, W: number, H: number) 
   const k = clamp((e - 0.12) / 0.4)
   if (k > 0 && env.logo) {
     ctx.globalAlpha = ease.out(k)
-    const fit = Math.max(0, Math.min((w - 2 * PAD_X * u * P) / G.lw, (h - 2 * PAD_Y * u * P) / G.lh))
+    const fit = Math.max(0, Math.min((w - 2 * PAD_X * um * P) / G.lw, (h - 2 * PAD_Y * um * P) / G.lh))
     const lw = G.lw * fit
     const lh = G.lh * fit
     ctx.drawImage(logoOne(env.logo, G.L.lw, G.L.lh, BLACK, env.draft), C[0] - lw / 2, C[1] - lh / 2 + opticalShift(env.logo, lh), lw, lh)
