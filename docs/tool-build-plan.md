@@ -26,16 +26,17 @@ build notes, `355:1164`, match the text copy), her Figma comments (none since 16
 her Notion pages ("Plan, next steps" unchanged since 17:41 UTC; "Art Direction Polish", edited 19:25 UTC, has
 nothing new for inkwell).
 
-In the order proposed to her (her call):
+In her order (she said yes to it, Mon 7 Dec, late night; then moved N12 up to right after N15, as it needs her
+decisions and she wants them done):
 
 | # | Task | Size |
 |---|---|---|
-| N15 | "Calm" becomes "Lite" (ask her first) | S |
+| N15 | "Calm" becomes "Lite" · **built** | S |
+| N12 | Timeline marks on the player: her four options, O, P, Q, R (moved up: it needs her decisions) | M |
 | N9a | Stickers: one list of slots and shelves, Recommended's rows in the panel, Pop + Press | M–L |
 | N9b | Stickers: Calm's extra sticker, its place, Size and Angle | M |
 | N9c | Stickers on the film: badges, the docked shelf, the + spot | M |
 | N14 | More sizes: a "+" beside the ratio switch | M–L |
-| N12 | Timeline marks on the player: her four options, O, P, Q, R | M |
 | N10 | Home and New video, and the first run | M–L |
 | N13 | If there's time: Undo (ask her first) | S |
 | C1 | Code check | M |
@@ -480,6 +481,9 @@ checks, and each is run with the skills
 - The Videos page locked "Lite (was Calm)" on 7 Dec; its notes say the tool's Style card still says Calm and that
   it's inkwell's to rename "if you want them to match". Her Notion also says Calm "needs a new name". **Ask her
   first:** rename to Lite? (Question 3 below said Calm for now.)
+- **Her answer** (Mon 7 Dec, late night): rename to Lite. **Built:** the second Style card says "Lite" (its name and
+  its accessible name, `STYLES` in `Panel.tsx`); nothing else in the tool showed the word. The film, its id and the
+  lab's names are unchanged. Checked at 1440 × 900: the cards read Recommended and Lite, hover and pick as before.
 
 **N16 · The films' polish (L)** · her Notion, "Polish, after the tool is built"; her schedule puts it on Tuesday
 · *off the build list (her call, Mon 7 Dec, late night): polish is done separately, with the skills*
