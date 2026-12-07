@@ -53,7 +53,7 @@ export interface Palette {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  film: 'snap',
+  film: 'figma-d', // Recommended (films.ts FILMS[0])
   frameName: '',
   logoScale: 0.34,
   bgColor: '#f7f7f5',

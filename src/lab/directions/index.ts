@@ -21,13 +21,20 @@ import { splitArt } from './split-art'
 const BOARD_ORDER: Direction[] = [emboss, dots, cutout, cyanotype, riso, notes, builder, split, splitArt]
 
 /**
- * The films going to tldraw. 6 Dec: Sakshi moved to one shared "making" scene with four films that
- * differ only in their intro and outro: Snap open (she's happy with it), Pull it in (outro), and two
- * of her own from Figma (Option D, task 5; Selection, task 6). Recommended B (7 Dec) is D with its bento
- * made in tldraw, by people. Pull it in keeps the split screen's intro and outro, with the
- * shared making as its middle (task 3b; the split keeps its own variant 4 under Explorations).
+ * The films going to tldraw. 6 Dec: Sakshi moved to one shared "making" scene with films that differ
+ * only in their intro and outro. 7 Dec night she kept two: Recommended (Option D, from her Figma) and
+ * Selection ("remove number 1, number 2, number 4; we are only going with 3 and 5").
  */
-const FINAL: Direction[] = [snap, pull, optionD, recommendedB, selection]
+const FINAL: Direction[] = [optionD, selection]
+
+/**
+ * The films she didn't choose (7 Dec night). Not deleted: they go to the delivery's Behind the
+ * scenes page, each with why it was dropped. Snap open and Pull it in were in the final four from
+ * 6 Dec; Recommended B (7 Dec) is Recommended with its bento made in tldraw, by people. Pull it in
+ * keeps the split screen's intro and outro, with the shared making as its middle (the split keeps
+ * its own variant 4 under Explorations).
+ */
+const BEHIND_THE_SCENES: Direction[] = [snap, pull, recommendedB]
 
 /**
  * Everything else, still playable; nothing is deleted. First the two that were in her final three
@@ -39,6 +46,7 @@ const EXPLORATIONS: Direction[] = [notes, split, ...BOARD_ORDER.filter((d) => d 
 /** The lab's list, under these headings. */
 export const GROUPS: { title: string; directions: Direction[] }[] = [
   { title: 'Final', directions: FINAL },
+  { title: 'Behind the scenes', directions: BEHIND_THE_SCENES },
   { title: 'Explorations', directions: EXPLORATIONS },
 ]
 export const DIRECTIONS: Direction[] = GROUPS.flatMap((g) => g.directions)
