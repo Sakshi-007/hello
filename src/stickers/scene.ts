@@ -8,6 +8,7 @@
  */
 import { bake, drawSticker, hits, type Baked, type Light, type Pose } from './bake'
 import { colours, design, DESIGNS, icon, ICONS, typeOf, type DesignId, type IconId, type Look } from './designs'
+import { atOf, type Side } from './materials'
 
 export const W = 1920
 
@@ -33,7 +34,7 @@ export interface Placed {
 const baked = new Map<string, Baked>()
 
 export function bakeFor(s: Sticker, text: string, look: Look, k: number, rot = s.rot): Baked {
-  const key = [s.design, text, look.face, look.material, k.toFixed(3), rot.toFixed(3), s.seed].join('|')
+  const key = [s.design, text, look.face, look.material, look.light ?? 'left', k.toFixed(3), rot.toFixed(3), s.seed].join('|')
   let b = baked.get(key)
   if (b) {
     baked.delete(key)
@@ -43,7 +44,7 @@ export function bakeFor(s: Sticker, text: string, look: Look, k: number, rot = s
   const c = colours(look)
   const t = typeOf(look.face)
   const art = s.word === undefined ? icon(s.design as IconId, c) : design(s.design as DesignId, text, t, c)
-  b = bake(art, { k, material: look.material, colours: c, rot, seed: s.seed })
+  b = bake(art, { k, material: look.material, colours: c, rot, seed: s.seed, at: atOf(look.light) })
   baked.set(key, b)
   if (baked.size > 200) baked.delete(baked.keys().next().value!)
   return b
@@ -69,6 +70,7 @@ export interface Sheet {
   items: SheetItem[]
   labels: { text: string; x: number; y: number }[]
   height: number
+  side: Side | number
 }
 
 /** Every design for every word, then the extras (tldraw's mark first), in rows. */
@@ -111,12 +113,21 @@ export function layoutSheet(words: string[], look: Look): Sheet {
     flush()
     y += rowH + SHEET_GAP + 30
   })
-  return { items, labels, height: Math.ceil(y + SHEET_M - 30) }
+  return { items, labels, height: Math.ceil(y + SHEET_M - 30), side: look.light ?? 'left' }
 }
 
-export function sheetLight(height: number): Light {
-  return { band: 0.6 * 760 + 0.8 * height * 0.33, dir: [0.6, 0.8] }
+/**
+ * The light over the sheet, at a point of its sweep (-1 left … 1 right): where the
+ * shadows fall, and the shiny stickers' glossy streak, which travels across the
+ * sheet as the light swings round. At the left it is where it always was.
+ */
+export function sheetLight(height: number, at: number | Side = 'left'): Light {
+  const t = atOf(at)
+  return { band: 0.6 * 760 + 0.8 * height * 0.33 + (t + 1) * SWEEP_BAND, dir: [0.6, 0.8], at: t }
 }
+
+/** How far the glossy streak travels over the whole sweep, in sheet pixels. */
+const SWEEP_BAND = 520
 
 /**
  * tldraw's canvas (its light theme's background, #f9fafb), so each sticker is seen
@@ -126,7 +137,12 @@ const SHEET_BG = '#f9fafb'
 /** tldraw's quiet UI text (--tl-color-text-3), for the sheet's own labels. */
 const LABEL = 'hsl(204, 4%, 45%)'
 
-export function drawSheet(ctx: CanvasRenderingContext2D, sheet: Sheet, poseOf: (it: SheetItem) => Pose) {
+/**
+ * Draw the sheet with the light at `at` (its own still if left out). Only the
+ * stickers between `view`'s two heights are lit again; the rest wait until they
+ * come into view.
+ */
+export function drawSheet(ctx: CanvasRenderingContext2D, sheet: Sheet, poseOf: (it: SheetItem) => Pose, at?: number, view?: [number, number]) {
   ctx.fillStyle = SHEET_BG
   ctx.fillRect(0, 0, W, sheet.height)
   ctx.font = `500 22px Inter, sans-serif`
@@ -134,8 +150,51 @@ export function drawSheet(ctx: CanvasRenderingContext2D, sheet: Sheet, poseOf: (
   ctx.fillStyle = LABEL
   ctx.textBaseline = 'top'
   for (const l of sheet.labels) ctx.fillText(l.text, l.x, l.y)
-  const light = sheetLight(sheet.height)
-  for (const it of sheet.items) drawSticker(ctx, it.b, poseOf(it), light, 1)
+  const light = sheetLight(sheet.height, at ?? sheet.side)
+  for (const it of sheet.items) {
+    const hh = it.b.h / 2
+    const inView = !view || (it.y + hh > view[0] && it.y - hh < view[1])
+    drawSticker(ctx, it.b, poseOf(it), light, 1, inView)
+  }
+}
+
+/* ---------------------------------------------------------------- export */
+
+export interface Exported {
+  id: string
+  /** Word 0–2, or 3 for the extras. */
+  group: number
+  label: string
+  /** The cut's centre on the 1x sheet. */
+  x: number
+  y: number
+  /** The PNG's own pixels are k times the sheet's. */
+  k: number
+  png: string
+}
+
+/**
+ * Every sticker on the sheet, each alone on a transparent canvas with its shadow,
+ * drawn k times larger, with where it sits on the 1x sheet. For placing the stickers
+ * one by one somewhere else, such as Figma (6 Dec 2026).
+ */
+export function exportSheet(words: string[], look: Look, k: number, only?: string[]) {
+  const sheet = layoutSheet(words, look)
+  const label = new Map<string, string>([...DESIGNS, ...ICONS].map((d) => [d.id, d.label]))
+  const light = sheetLight(sheet.height, sheet.side)
+  const items = only?.length ? sheet.items.filter((it) => only.includes(it.s.id)) : sheet.items
+  const stickers: Exported[] = items.map((it) => {
+    const text = it.s.word === undefined ? '' : words[it.s.word]
+    const b = bakeFor(it.s, text, look, k, 0)
+    // Room for the widest shadow and how far it falls from the light.
+    const m = b.shadows[2].pad + Math.ceil(8 * k)
+    const c = document.createElement('canvas')
+    c.width = b.w + m * 2
+    c.height = b.h + m * 2
+    drawSticker(c.getContext('2d')!, b, { x: c.width / 2, y: c.height / 2, rot: 0, scale: 1, lift: 0, opacity: 1 }, light, k)
+    return { id: it.s.id, group: it.group, label: label.get(it.s.design) ?? it.s.design, x: it.x, y: it.y, k, png: c.toDataURL('image/png') }
+  })
+  return { width: W, height: sheet.height, labels: sheet.labels, stickers }
 }
 
 /* ---------------------------------------------------------------- hit tests */

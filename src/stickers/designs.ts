@@ -20,13 +20,16 @@
 import { getStroke } from 'perfect-freehand'
 import { TL_ICONS } from '../lab/tldraw-ui'
 import { cursor as tlCursor, rng, type Ctx } from '../lab/kit'
+import { type LightPlay, type Side } from './materials'
 
 export type Face = 'plex' | 'shantell'
-export type Material = 'digital' | 'paper' | 'shiny'
+export type Material = 'digital' | 'paper' | 'shiny' | LightPlay
 
 export interface Look {
   face: Face
   material: Material
+  /** Where the light comes from: a named still, or a point of its sweep, -1 left … 1 right (default: the top left). */
+  light?: Side | number
 }
 
 export interface Colours {

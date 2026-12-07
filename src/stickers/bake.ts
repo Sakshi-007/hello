@@ -9,13 +9,17 @@
  */
 import { type Art, type Colours, type Material } from './designs'
 import { type Ctx } from '../lab/kit'
+import { hash2, isLightPlay, lightFrom, lightPlay, vnoise, type Relight } from './materials'
 import paperUrl from './textures/paper-001.jpg'
 import smudgesUrl from './textures/smudges-003.jpg'
 
 const TAU = Math.PI * 2
 
-/** Light comes from the top left, a little in front: shadows fall down and to the right. */
-export const LIGHT = { x: -0.42, y: -0.91 }
+/**
+ * Light comes from the top left, a little in front: shadows fall down and to the right.
+ * It can also be anywhere along a sweep from there, past the front, to the right
+ * (materials.ts): -1 is the top left, 0 the front, 1 the right.
+ */
 
 export interface Baked {
   /** Canvas size in pixels; the sticker is drawn centred. */
@@ -31,6 +35,12 @@ export interface Baked {
   shadows: { c: HTMLCanvasElement; pad: number }[]
   material: Material
   seed: number
+  /** Where the light was when it was baked (-1 left … 1 right). */
+  at: number
+  /** Light-play stickers: light the body again for another point of the sweep. */
+  relight?: Relight
+  /** Where the light is in the body as it stands. */
+  lit: number
 }
 
 function canvas(w: number, h: number): [HTMLCanvasElement, Ctx] {
@@ -85,28 +95,6 @@ export function loadTextures(): Promise<void> {
 }
 
 const texAt = (t: Tex, x: number, y: number) => t.v[(((y % t.h) + t.h) % t.h) * t.w + (((x % t.w) + t.w) % t.w)]
-
-/* ---------------------------------------------------------------- noise */
-
-function hash2(x: number, y: number, s: number): number {
-  let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0
-  h = Math.imul(h ^ (h >>> 13), 1274126177)
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967295
-}
-
-function vnoise(x: number, y: number, s: number): number {
-  const xi = Math.floor(x)
-  const yi = Math.floor(y)
-  const xf = x - xi
-  const yf = y - yi
-  const u = xf * xf * (3 - 2 * xf)
-  const v = yf * yf * (3 - 2 * yf)
-  const a = hash2(xi, yi, s)
-  const b = hash2(xi + 1, yi, s)
-  const c = hash2(xi, yi + 1, s)
-  const d = hash2(xi + 1, yi + 1, s)
-  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
-}
 
 /* ---------------------------------------------------------------- the die-cut */
 
@@ -235,13 +223,16 @@ function paperFinish(body: Ctx, art: Ctx, w: number, h: number, k: number, seed:
 
 /**
  * A sticker's thickness: a faint dark lip along the edge facing away from the light.
- * `rot` turns the world's light into the sticker's own frame.
+ * `rot` turns the world's light into the sticker's own frame. Paper and shiny bake
+ * it once, for the light at the left (a pixel wide, it doesn't show moving); the
+ * light-play stickers draw their own as the light moves (materials.ts).
  */
 function edgeShade(body: Ctx, cut: HTMLCanvasElement, rot: number, px: number, alpha: number) {
   const cos = Math.cos(-rot)
   const sin = Math.sin(-rot)
-  const lx = LIGHT.x * cos - LIGHT.y * sin
-  const ly = LIGHT.x * sin + LIGHT.y * cos
+  const { x: Lx, y: Ly } = lightFrom(-1)
+  const lx = Lx * cos - Ly * sin
+  const ly = Lx * sin + Ly * cos
   const [rim, r] = canvas(cut.width, cut.height)
   r.drawImage(cut, 0, 0)
   r.globalCompositeOperation = 'destination-out'
@@ -266,6 +257,8 @@ export interface BakeOptions {
   /** Rotation it will be drawn at, so its edge shading faces the world's light. */
   rot: number
   seed: number
+  /** Where the light is along its sweep, -1 left (the default) … 1 right. */
+  at?: number
 }
 
 export function bake(art: Art, o: BakeOptions): Baked {
@@ -281,6 +274,7 @@ export function bake(art: Art, o: BakeOptions): Baked {
   ic.setTransform(1, 0, 0, 1, 0, 0)
 
   const cut = dieCut(ink, art.edge * k)
+  const at = o.at ?? -1
 
   const [body, bc] = canvas(w, h)
   bc.drawImage(cut, 0, 0)
@@ -290,11 +284,15 @@ export function bake(art: Art, o: BakeOptions): Baked {
   bc.globalCompositeOperation = 'source-over'
   bc.drawImage(ink, 0, 0)
 
+  let relight: Relight | undefined
   if (o.material === 'paper') {
     paperFinish(bc, ic, w, h, k, o.seed, o.colours.stock)
     edgeShade(bc, cut, o.rot, Math.max(1, k * 0.9), 0.1)
   } else if (o.material === 'shiny') {
     edgeShade(bc, cut, o.rot, Math.max(1.2, k * 1.1), 0.16)
+  } else if (isLightPlay(o.material)) {
+    relight = lightPlay({ material: o.material, body: bc, ink: ic, cut, w, h, k, pad, artW: art.w, artH: art.h, seed: o.seed, rot: o.rot })
+    relight(at)
   }
 
   const alpha = cut.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, w, h).data.filter((_, i) => i % 4 === 3)
@@ -313,7 +311,7 @@ export function bake(art: Art, o: BakeOptions): Baked {
     return { c: s, pad: sp }
   })
 
-  return { w, h, body, cut, alpha, shadows, material: o.material, seed: o.seed }
+  return { w, h, body, cut, alpha, shadows, material: o.material, seed: o.seed, at, relight, lit: at }
 }
 
 /** Is the point (in the sticker's own pixels, centred) on the sticker? */
@@ -337,9 +335,10 @@ export interface Pose {
 }
 
 /** How the three shadow layers sit, for a material and a lift. */
-function shadowLayers(m: Material, lift: number, unit: number) {
+function shadowLayers(m: Material, lift: number, unit: number, lightAt: number) {
   const L = lift
-  const away = { x: -LIGHT.x, y: -LIGHT.y }
+  const from = lightFrom(lightAt)
+  const away = { x: -from.x, y: -from.y }
   const at = (d: number) => ({ dx: away.x * d * unit, dy: away.y * d * unit })
   // Paper is thin and matte: a tighter, softer shadow. Vinyl stands a touch prouder.
   const base = m === 'paper' ? 0.8 : 1
@@ -429,12 +428,23 @@ function smudgeMask(b: Baked): HTMLCanvasElement | null {
 export interface Light {
   band: number
   dir: [number, number]
+  /** Where the light is along its sweep; each sticker's own if left out. */
+  at?: number
 }
 
-/** Draw a sticker: its shadow on the surface, then the sticker, then (if glossy) its shine. */
-export function drawSticker(ctx: Ctx, b: Baked, p: Pose, light: Light, unit = 1) {
+/**
+ * Draw a sticker: its shadow on the surface, then the sticker, then (if glossy) its
+ * shine. A light-play sticker is lit again first if the light has moved, unless
+ * `relight` is false (it's out of view, and can wait).
+ */
+export function drawSticker(ctx: Ctx, b: Baked, p: Pose, light: Light, unit = 1, relight = true) {
   if (p.opacity <= 0) return
-  for (const l of shadowLayers(b.material, p.lift, unit)) {
+  const at = light.at ?? b.at
+  if (relight && b.relight && b.lit !== at) {
+    b.relight(at)
+    b.lit = at
+  }
+  for (const l of shadowLayers(b.material, p.lift, unit, at)) {
     if (l.a <= 0.002) continue
     const sh = b.shadows[l.i]
     ctx.save()
