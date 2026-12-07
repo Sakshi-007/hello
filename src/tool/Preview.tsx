@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import { filmOf, filmSeconds } from '../lib/films'
 import { renderFrame, type Scene } from '../lib/render'
 import { getFormat } from '../lib/types'
@@ -32,6 +32,12 @@ const SIZES = [
 const SWITCH_H = 32
 const GAP = 24
 
+/** What the editor can ask of the stage. */
+export interface PreviewHandle {
+  /** Pause on this moment (seconds): a group's slot (src/lib/slots.ts), so an edit is seen as it's made. */
+  jump: (seconds: number) => void
+}
+
 /** Dev only: `?t=2.2` opens the film paused at 2.2 s, to set beside the Figma's still (Option D at 2.2 s). */
 const START_AT = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('t')) || null : null
 
@@ -41,6 +47,9 @@ export function Preview({
   onPreviewFormat,
   frozen = false,
   onDropFile,
+  handle,
+  editing = null,
+  onPlay,
 }: {
   scene: Scene
   /** A format id; one the switch doesn't offer (an older video's 4:5) shows as 16:9. */
@@ -49,6 +58,15 @@ export function Preview({
   /** Stop drawing (while exporting: the export draws the same film, and they'd share its scratch canvases). */
   frozen?: boolean
   onDropFile: (file: File) => void
+  /** Lets the editor jump the film to a group's slot. */
+  handle?: Ref<PreviewHandle>
+  /**
+   * The group being edited, whose handles show on the film (from T7: the logo's), or null. It's on the film's box as
+   * `data-editing` until then.
+   */
+  editing?: string | null
+  /** Play was pressed (the button or Space): the editor hides every handle, and the film plays on from where it is. */
+  onPlay?: () => void
 }) {
   const sizeId = SIZES.some((s) => s.value === previewFormat) ? previewFormat : 'landscape'
   const format = getFormat(sizeId)
@@ -69,6 +87,24 @@ export function Preview({
   live.current.seconds = seconds
   live.current.playing = playing
   live.current.frozen = frozen
+  const onPlayRef = useRef(onPlay)
+  onPlayRef.current = onPlay
+
+  const changePlaying = (on: boolean) => {
+    setPlaying(on)
+    if (on) onPlayRef.current?.()
+  }
+
+  // The last tenth the time can show (the film loops to 0 before its own end), as the player clamps it.
+  useImperativeHandle(handle, () => ({
+    jump: (seconds) => {
+      const t = Math.min(Math.max(0, seconds), Math.floor(live.current.seconds * 10 - 1e-6) / 10)
+      live.current.time = t
+      live.current.playing = false
+      setTime(t)
+      setPlaying(false)
+    },
+  }))
 
   // A new film starts from its beginning (not the first one: it may open at ?t=).
   const filmId = scene.settings.film
@@ -159,7 +195,7 @@ export function Preview({
       if (e.code !== 'Space' || e.metaKey || e.ctrlKey || e.altKey) return
       if (/INPUT|TEXTAREA|SELECT|BUTTON/.test(target.tagName) || target.isContentEditable) return
       e.preventDefault()
-      if (!e.repeat) setPlaying((p) => !p)
+      if (!e.repeat) changePlaying(!live.current.playing)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -185,6 +221,7 @@ export function Preview({
         <SegmentedControl as="radio" label="Preview size" options={SIZES} value={sizeId} onValueChange={onPreviewFormat} />
 
         <div
+          data-editing={editing ?? undefined}
           className={`relative self-start shadow-[0_2px_4px_rgba(0,0,0,0.06),0_24px_48px_-12px_rgba(0,0,0,0.28)] ${dragOver ? 'outline-2 outline-offset-4 outline-foreground' : ''}`}
           // Centred on a whole pixel, so the film is never drawn half a pixel off (blurred).
           style={{
@@ -210,7 +247,7 @@ export function Preview({
           seconds={seconds}
           time={time}
           playing={playing}
-          onPlayingChange={setPlaying}
+          onPlayingChange={changePlaying}
           onSeek={(t) => {
             live.current.time = t
             setTime(t)

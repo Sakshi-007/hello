@@ -105,6 +105,10 @@ function NotYet({ children }: { children: ReactNode }) {
  * One of the groups that open one at a time (188:999 all shut, 188:2047 long values). Shut, its row shows what it's
  * set to, cut in the middle to fit. Open, Reset shows only if something in it differs from its default; pressing it
  * puts everything back and hands focus to the group's row, since Reset itself goes away.
+ *
+ * Editing it (T7a): opening it (the Accordion's change), focus coming into one of its controls from outside them, or
+ * Reset, calls `onEdit`, and the film pauses on the group's slot (src/lib/slots.ts). Moving between its own controls
+ * doesn't, so a moment found by scrubbing stays until focus comes back from the film.
  */
 function Group({
   id,
@@ -112,6 +116,7 @@ function Group({
   value,
   changed = false,
   onReset,
+  onEdit,
   children,
 }: {
   id: string
@@ -119,6 +124,7 @@ function Group({
   value?: string
   changed?: boolean
   onReset?: () => void
+  onEdit: (id: string) => void
   children: ReactNode
 }) {
   const row = useRef<HTMLButtonElement>(null)
@@ -134,6 +140,7 @@ function Group({
               aria-label={`Reset ${name}`}
               onClick={() => {
                 onReset()
+                onEdit(id)
                 row.current?.focus()
               }}
             >
@@ -145,7 +152,13 @@ function Group({
       >
         {name}
       </AccordionTrigger>
-      <AccordionContent>{children}</AccordionContent>
+      <AccordionContent
+        onFocus={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onEdit(id)
+        }}
+      >
+        {children}
+      </AccordionContent>
     </AccordionItem>
   )
 }
@@ -163,6 +176,7 @@ export function Panel({
   frameNameShown,
   onFrameName,
   cursorNames,
+  onEdit,
 }: {
   /** What the films draw (its film is the one picked): Style's cards play it in each film. */
   scene: Scene
@@ -181,14 +195,17 @@ export function Panel({
   onFrameName: (name: string) => void
   /** The three people whose cursors the film shows (typed in T12; the film's own for now). */
   cursorNames: string[]
+  /** A group is being edited (opened, or a control in it focused or reset): the film jumps to its slot. Null when
+   * the open group shuts. */
+  onEdit: (group: string | null) => void
 }) {
   const fileInput = useRef<HTMLInputElement>(null)
   return (
     <aside className="flex w-80 shrink-0 flex-col bg-background" aria-label="Video settings">
       <div className="min-h-0 flex-1 overflow-y-auto">
         <StyleGroup scene={scene} onFilm={onFilm} />
-        <Accordion type="single" collapsible>
-          <Group id="logo" name="Logo" value={logoName ?? undefined} changed={logoChanged} onReset={onLogoReset}>
+        <Accordion type="single" collapsible onValueChange={(v) => onEdit(v || null)}>
+          <Group onEdit={onEdit} id="logo" name="Logo" value={logoName ?? undefined} changed={logoChanged} onReset={onLogoReset}>
             <input
               ref={fileInput}
               type="file"
@@ -217,6 +234,7 @@ export function Panel({
             </div>
           </Group>
           <Group
+            onEdit={onEdit}
             id="frame-name"
             name="Frame name"
             value={frameNameShown}
@@ -231,10 +249,10 @@ export function Panel({
               aria-label="Frame name"
             />
           </Group>
-          <Group id="stickers" name="Stickers" value={STICKER_STYLE}>
+          <Group onEdit={onEdit} id="stickers" name="Stickers" value={STICKER_STYLE}>
             <NotYet>Its choices come in T10 and T11.</NotYet>
           </Group>
-          <Group id="cursors" name="Cursors" value={cursorNames.join(', ')}>
+          <Group onEdit={onEdit} id="cursors" name="Cursors" value={cursorNames.join(', ')}>
             <NotYet>Its names and colours come in T12.</NotYet>
           </Group>
         </Accordion>

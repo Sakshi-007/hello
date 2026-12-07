@@ -193,7 +193,7 @@ built, and when it's done. Size: S = under an hour, M = a session, L = a long se
   - For T13: a hovered card doesn't stop while exporting (the stage has `frozen`); it draws between the export's
     frames, which is safe but slows it.
 
-### Proposal, Mon 7 Dec: building the interactions in with each group (waiting for her yes)
+### Proposal, Mon 7 Dec: building the interactions in with each group (approved Mon 7 Dec: "go ahead with the tasks")
 
 She asked for this before T7: read her Notion ("Editor interaction prompt (latest)" and "Plan, next steps and
 parked ideas", both 7 Dec) and say how the interaction design fits the build. Due Tuesday EOD; her list of
@@ -242,50 +242,82 @@ The order, by her must-work list (S = under an hour, M = a session, L = a long s
 9. **T14 · Checks**, then her cut-first list if there's time: timeline markers that light up on focus, a
    click on the film pauses it, hover play on Home, Rename and Delete, Undo (ask her whether it's needed).
 
-### Phase 2: the groups
+### Phase 2: the groups, in the approved order
 
-**T7 · Logo: file, Replace, Size (M)** · 188:1062
-- The file field (thumb, name), Replace (upload), Size (slider). **Both films need to start reading the
-  size** (no film reads `logoScale` today), in the lab's code, so the lab and the tool stay one renderer.
+Each group is built with its interaction: its control, the films reading it, and its jump.
 
-**T8 · Logo: dragging Size, PNG warning (M)** · 188:1467
-- While Size is dragged, the knob grows a halo and the safe-area grid shows on the canvas.
-- A PNG on a solid box gets its background removed (not built yet: `prepareLogo` only detects it),
-  with the amber warning under the field.
+**T7a · Slots and jumps (S)**
+- **Done (Mon 7 Dec).** What it is:
+  - `src/lib/slots.ts`: each film's slots, a time and what's seen there, by group (logo, frame-name, stickers,
+    cursors, extra-sticker). Placeholder times for her to adjust, picked from a contact sheet of each film every
+    quarter second, where what the group changes is on screen and at rest. Recommended: the stickers at 2.0 s (the
+    grid at rest, "Build on top" in it); logo, frame name and cursors at 7.75 s (the stay: the logo is never alone
+    on that canvas, the welcome sticker sits on it until Noor moves it out). Calm: logo 2.5 s (alone on the
+    canvas), frame name 4.5 s (before the sticker comes), stickers and cursors 6.75 s.
+  - Opening a group, focus coming into one of its controls from outside them, or its Reset, pauses the film and
+    jumps to its slot (`Group`'s `onEdit` → the editor → the stage's `jump`). Moving between a group's own controls
+    doesn't, so a moment she scrubs to stays until focus comes back from the film. Passing over a group's row with
+    Tab doesn't either.
+  - Play (the button or Space) hides every handle (`editing` back to null) and plays on from where it is; the group
+    stays open. Shutting the group hides them too and leaves the film paused.
+  - Claude's call, hers to undo: picking the other Style while a group is open lands on the same group's slot in
+    the new film (otherwise a new film starts at 0).
+  - Nothing on the film shows the editing yet: the group being edited is on the film's box as `data-editing`, for
+    T7's logo handles to read.
+  - Checked in headless Chrome (job tmp t7a/check.mjs): every way in and out above, both films, no console errors;
+    typecheck and build pass.
 
-**T9 · Frame name (S)** · 188:1143, 188:1559
-- **Not "Tagline"** (her answer): a tagline would sit somewhere else in the film. This field is the name
-  on the frame in the film, so the group is "Frame name", or a plainer word if one reads better (show her
-  2 or 3 to pick from). "What they're building", a live counter that stops input at 28, and the focus
-  state (darker fill, a caret). It already reaches the films (`env.frame`).
+**T7 · Logo: file, Replace, Size per ratio (L)** · 188:1062
+- The file field (thumb, name), Replace (upload), Size (slider). **Both films start reading the size** (no film
+  reads `logoScale` today), in the lab's code, so the lab and the tool stay one renderer.
+- Size is per ratio: `logoScale` becomes one number per ratio (16:9, 1:1, 9:16, 4:3), each from its own default.
+  The Size row says which ratio it edits ("Size · 16:9"); Reset sets back only that ratio; export uses each ratio's
+  own. Range 50% to 130% (her answer), per ratio, in one config object; a dev-only `?size=70-130` to try others.
+- The films keep the selection box, the frame and the stickers spaced and in the safe area at every size, at every
+  ratio: most of the work.
+- The logo's handles show while `editing === 'logo'` and go on play.
 
-**T10 · Stickers: style and text (M)** · 188:1211, 188:1860
-- Sticker style (Digital, Paper, Aluminium, Foil) and sticker text (16 max), reaching Option D and
-  Selection (Option D's "Build on top" is fixed text today).
-- Aluminium and Foil came to main with the `stickers` merge (af12feb, 7 Dec night). Option D's frames
-  were the same before and after.
+**T8 · PNG background removal and the safe-area grid (M)** · 188:1467
+- **Before it, ask her:** what happens if play is pressed mid-resize.
+- While Size is dragged, the knob grows a halo and the safe-area grid shows on the canvas, clamped per ratio.
+- A PNG on a solid box gets its background removed (`prepareLogo` only detects it today). Her method: edge flood
+  fill, near-white to clear, the rest to black (grey for colour). The amber note under the file field.
 
-**T11 · Stickers: the extra sticker (M–L)** · 188:1632, 188:1757
-- The picker opens in place: the None tile (a crossed square), then the 12 stickers. When one is picked,
-  the row shows the sticker, its name and × to remove it.
-- The films have to draw the extra sticker somewhere: where it goes in each film is a design question
-  (question 5).
+**T9 + T10 · Frame name, sticker style, "Build on top" text (M)** · 188:1143, 188:1559, 188:1211, 188:1860
+- **Frame name, not "Tagline"** (her answer): the name on the frame in the film. Offer her 2 or 3 plainer words to
+  pick from. "What they're building", a live counter that stops input at 28, the focus state (darker fill, a caret).
+  It already reaches the films (`env.frame`).
+- Sticker style (Digital, Paper, Aluminium, Foil) swaps every sticker in every film and ratio. Sticker text (16 max)
+  is only the "Build on top" sticker in Recommended's grid. All other stickers are fixed (no drag, swap or remove).
+- Each jumps to its slot (already wired by T7a).
 
 **T12 · Cursors: names and colours (M)** · 188:1303, 188:1953
-- Three names (each a coloured square and a field; "First names read best."). The palette opens under
-  the name being changed: seven colours, 36 px squares, a white tick.
-- The films take the typed names and colours instead of the seeded ones (`crew()` in `split.ts`). The
-  lab takes the seven colours too, and Option D and Selection get re-checked.
+- Three names (each a coloured square and a field; "First names read best."). The palette opens under the name
+  being changed: seven colours, 36 px squares, a white tick.
+- The films take the typed names and colours instead of the seeded ones (`crew()` in `split.ts`). The lab takes
+  the seven colours too; Recommended and Calm get re-checked.
 
-**T13 · Export (M)** · 188:1378
-- The pinned Export row opens a sheet from the bottom of the panel. The groups fade under white at 72%.
-  The sheet has four sizes (16:9 Website, 1:1 Feed, 9:16 Stories, 4:3 Slides; today's list has seven)
-  and "Export 3 videos", wired to today's `export.ts`.
+**T13 · Export at one or several ratios (M)** · 188:1378
+- The pinned Export row opens a sheet from the bottom of the panel. The groups fade under white at 72%. Four sizes
+  (16:9 Website, 1:1 Feed, 9:16 Stories, 4:3 Slides; today's list has seven) and "Export 3 videos", wired to
+  today's `export.ts`, each ratio at its own logo size.
 - Progress and done aren't designed: today's dialog stands in until they are.
+- A hovered Style card doesn't stop while exporting (the stage has `frozen`): safe, but it slows the export.
+
+**T15 · Home and New video (M–L)** · 202:1164 to 238:1164
+- The Videos page is being built in `Hello-stickers` on `stickers` (its plan: `docs/videos-build-plan.md`
+  there) and merged into main when she says. Here only what joins it to the editor, if anything.
+
+**T11 · Stickers: the extra sticker (M–L)** · 188:1632, 188:1757
+- The picker opens in place: the None tile (a crossed square), then the 12 stickers. When one is picked, the row
+  shows the sticker, its name and × to remove it. Zero or one, never more, on the canvas.
+- Her notes: its position, turn and entry time in one config object, with 3 candidate placements she can switch
+  between to compare; she picks one. Its slot (a placeholder today) moves to where it lands.
 
 ### Phase 3: finish
 
-**T14 · Checks (M)**
+**T14 · Checks (M), then her cut-first list if there's time** (timeline markers that light up on focus, a click on
+the film pauses it, hover play on Home, Rename and Delete, Undo: ask her whether it's needed)
 - Keyboard and focus, screen-reader names, reduced motion (better-accessibility).
 - Worst-case data: long names, empty fields, every sticker combination (break-ui).
 - `/lab` and `/stickers` unchanged, `npm run build` passes.
