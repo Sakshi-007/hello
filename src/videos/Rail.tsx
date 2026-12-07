@@ -8,19 +8,29 @@ import { Star } from '../tool/icons'
 import { RAIL, type Card, type Tab } from './cards'
 import { TABS } from './words'
 
-/** A card's picture: the Figma's 280 × 158. */
-const PIC_W = 280
-const PIC_H = 158
+/** A card's picture: rail A's 288 × 162 (280:1477). */
+const PIC_W = 288
+const PIC_H = 162
 
 /**
- * The rail (V3; rails of 216:1165, 216:1206, 216:1268, 228:1213): 320 wide, docked on the right. The two tabs, a
- * hairline, then the tab's cards, the body scrolling under the tabs.
+ * A card in rail A's look (280:1476, 280:1483), over the Toggle's `card` size: 288 wide, corners 4, clipped, no track.
+ * The name is 14 on 20: not picked, Regular grey (ink on hover, as before); picked, Medium white on the ink bar. The
+ * bar's own colours are on the bar (NameBar). The film's canvas loses its own 3 px corners, so the picture meets the
+ * bar square and only the card's corners round.
+ */
+const CARD =
+  'w-[288px] rounded text-[14px]/5 [&_canvas]:rounded-none data-[state=on]:bg-transparent data-[state=on]:text-primary-foreground data-[state=on]:hover:text-primary-foreground'
+
+/**
+ * The rail (V3, restyled as rail A: 280:1441 in the design session's final handoff, 280:1164): 320 wide, docked on the
+ * right. The two tabs (an ink switch, 76 tall with its 16 around), a hairline, then the tab's cards, the body
+ * scrolling under the tabs.
  *
- * The cards are the editor's Style cards (Panel.tsx StyleGroup), stacked and bigger: shadcn's ToggleGroup items on
- * the grey track, the picked one white with its name Medium ink, a picture over a 32 px name row. A film's picture is
- * its loop (FilmLoop), resting on a still and playing only under the pointer (her note on the Style cards, 7 Dec).
- * Selected has one group with no header (16 above it); Behind the scenes has three, each under a 48 px header, a
- * hairline between them.
+ * The cards are the editor's Style cards (Panel.tsx StyleGroup), stacked and bigger, in the picked look main's Style
+ * cards get next (handoff 1): no grey track, cards 16 apart, a 288 × 162 picture over a 44 px name bar, the picked
+ * one's bar ink with its name white, the others' bar grey. A film's picture is its loop (FilmLoop), resting on a still
+ * and playing only under the pointer (her note on the Style cards, 7 Dec). Selected has one group with no header (24
+ * above it); Behind the scenes has three, each under V3's 48 px header, a hairline between them.
  *
  * Each tab's cards are one ToggleGroup, so the arrow keys move through all of them, group to group, and Tab leaves
  * the list. One card is picked across both tabs (`picked`): on the other tab, none shows as picked.
@@ -44,7 +54,7 @@ export function Rail({
 
   return (
     <aside className="flex w-80 shrink-0 flex-col bg-background" aria-label="Videos">
-      <div className="shrink-0 px-4 py-3">
+      <div className="shrink-0 p-4">
         <SegmentedControl
           id="vid-rail"
           className="vid-tabs"
@@ -65,8 +75,8 @@ export function Rail({
         className="min-h-0 flex-1 overflow-y-auto"
       >
         <ToggleGroup
-          // The tab's cards as one group, so the arrows move through every card. Its own track is off: each group of
-          // cards below sits on a track of its own.
+          // The tab's cards as one group, so the arrows move through every card. Its own track is off: rail A's cards
+          // sit on none.
           key={tab}
           type="single"
           size="card"
@@ -81,29 +91,22 @@ export function Rail({
               key={group.id}
               role={group.header ? 'group' : undefined}
               aria-label={group.header}
-              className={cn('px-4 pb-6', i > 0 && 'border-t', !group.header && 'pt-4')}
+              className={cn('px-4 pb-6', i > 0 && 'border-t', !group.header && 'pt-6')}
             >
               {group.header && <div className="flex h-12 items-center text-sm font-semibold">{group.header}</div>}
-              <div className="flex flex-col gap-1 rounded bg-field p-1">
+              <div className="flex flex-col gap-4">
                 {group.cards.map((card) => (
                   <ToggleGroupItem
                     key={card.id}
                     value={card.id}
                     aria-label={card.name}
-                    className="w-[280px]"
+                    className={CARD}
                     // A hover: a touch has none, so a tap only picks.
                     onPointerEnter={(e) => e.pointerType !== 'touch' && setHovered(card.id)}
                     onPointerLeave={() => setHovered((h) => (h === card.id ? null : h))}
                   >
                     <Picture card={card} sceneOf={sceneOf} playing={hovered === card.id} />
-                    <span className="flex h-8 items-center gap-2">
-                      {card.name}
-                      {card.kind === 'film' && card.badge && (
-                        <span className="grid size-4 place-items-center rounded bg-primary text-primary-foreground">
-                          <Star />
-                        </span>
-                      )}
-                    </span>
+                    <NameBar card={card} />
                   </ToggleGroupItem>
                 ))}
               </div>
@@ -112,6 +115,23 @@ export function Rail({
         </ToggleGroup>
       </div>
     </aside>
+  )
+}
+
+/**
+ * The name under the picture, on a 44 px bar (280:1478, 280:1485): #f2f2f2, or ink once picked. Recommended's star
+ * badge (16 square, corners 4) turns over with it: ink with a white star, then white with an ink star.
+ */
+function NameBar({ card }: { card: Card }) {
+  return (
+    <span className="flex h-11 w-full items-center justify-center gap-1.5 bg-field transition-colors group-data-[state=on]/toggle:bg-primary">
+      {card.name}
+      {card.kind === 'film' && card.badge && (
+        <span className="grid size-4 place-items-center rounded bg-primary text-primary-foreground transition-colors group-data-[state=on]/toggle:bg-primary-foreground group-data-[state=on]/toggle:text-primary">
+          <Star />
+        </span>
+      )}
+    </span>
   )
 }
 
@@ -133,7 +153,7 @@ function Picture({
         height={PIC_H}
         draggable={false}
         decoding="async"
-        className="block rounded-[3px] object-cover"
+        className="block object-cover"
         style={{ width: PIC_W, height: PIC_H }}
       />
     )

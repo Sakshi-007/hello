@@ -29,7 +29,7 @@ export type Card =
       kind: 'sheet'
       id: SheetId
       name: string
-      /** A still of the sheet's top, at twice the card's 280 × 158. */
+      /** A still of the sheet's top, 560 × 316 (made for V3's 280 × 158 cards; rail A shows it at 288 × 162). */
       picture: string
     }
 
