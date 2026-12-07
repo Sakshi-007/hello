@@ -180,6 +180,11 @@ Hers to give:
 - **The lab, the stickers page and the tool:** load clean; the branch's changes to shared code add only optional
   arguments that default to the old behaviour. Typecheck and build pass.
 
+**Merged into main (7 Dec, night, her yes):** main merged into stickers first (`0366a2b`, its one conflict in the
+shared `src/lib/render.ts` resolved there: both the page's `film` argument and main's Cursors lift kept), then
+stickers into main with no conflict (`395a3b7`, a merge commit). Main's tree is stickers' tree; /videos, /, /lab and
+/stickers load clean on main's dev server. Main's push to `private` is the main session's (inkwell's).
+
 Claude's, before the merge (V6):
 - **The checks** as listed in V6, plus her hand-in checklist's logo cases on the page's switcher: a colour logo on
   white, very wide and very tall marks, long names (Walter P Moore). Roam isn't in the samples (her call, 6 Dec).
