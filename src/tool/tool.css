@@ -74,6 +74,7 @@
   --color-quiet: var(--quiet);
   --color-field: var(--field);
   --color-field-focus: var(--field-focus);
+  --color-field-hover: var(--field-hover);
   --color-check-off: var(--check-off);
   --color-hint: var(--hint);
   --color-warning: var(--warning);
@@ -117,6 +118,7 @@
     --quiet: #404040; /* header actions */
     --field: #f2f2f2;
     --field-focus: #e6e6e6; /* a focused field, with a caret */
+    --field-hover: #e8e8e8; /* a grey surface under the pointer: the Logo tile, Size's Reset (280:1164) */
     --check-off: #e5e5e5; /* an unticked checkbox */
     --hint: #a3a3a3; /* the shortcut in a tooltip ("Space") */
     --warning: #fdf1dc;

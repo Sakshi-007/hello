@@ -30,7 +30,7 @@ list from where the build stands. One task per session, as before.
   `get_design_context` before building it.
 - **The interaction design:** her Notion ("Editor interaction prompt (latest)", "Plan, next steps and parked
   ideas"), read twice; every note not yet built is a task below.
-- **Done so far:** T1 to T10 (T3 is `d8ebf8b`, T7a, T9 + T10). The old tasks still open (T9b, T11, T12, T13,
+- **Done so far:** T1 to T10 (T3 is `d8ebf8b`, T7a, T9 + T10), then N1. The old tasks still open (T9b, T11, T12, T13,
   T14, T15) moved into this list; their notes further down stay as the record.
 - **Kept, though 280:1164's frames show otherwise:** the group is "Use case", its field "What they're building"
   (the frames still say "Tagline"); the second card stays "Calm".
@@ -72,6 +72,12 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
   line stay under it.
 - No empty tile to design (her answer): a new video asks for its logo first (N10).
 - Done when: side by side with 280:1374 and 280:1508 at 1440 × 900.
+- **Built** (Mon 7 Dec, night). Checked side by side with 280:1374 and 280:1508 at 1440 × 900: cards 140 × 111, 8
+  apart; tile 288 × 112, the name row 24, 8 under it. Three calls of ours, to look at: the tile's logo is sized by
+  area with the films' own rule (`fitLogo`), set so Google is the Figma's 132 × 44, a square mark stops at 72 tall,
+  a very wide one at 80% of the width; it's centred optically as the films centre it, so Google sits about 4 px lower
+  than the Figma's box-centred one; and the groups' bodies now reach the panel's edges while they clip, so the tile's
+  focus ring (2 out) isn't cut at the sides. Until N10, a video with no logo shows the empty tile and "No logo yet".
 
 **N2 · Size as a field, Reset beside it, 10% stops (M)** · 280:1174, 280:1742
 - Handoff 3: one field 244 × 36 (#f2f2f2, corners 4) and a 36 × 36 slot for Reset, 8 apart. "Size · 16:9" left

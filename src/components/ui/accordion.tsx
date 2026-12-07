@@ -13,6 +13,8 @@ import { MiddleCut } from "@/tool/MiddleCut"
     and any actions (Reset) sit 12 before it.
   - The whole row opens and shuts the group; the actions sit on top of it and stay their own buttons.
   - Open: 8 from the header to the first control, 24 under the last.
+  - The body clips while it opens, so it reaches out to the panel's edges (-mx-4, px-4): a focus ring 2 out (the
+    Logo tile, 280:1164) shows whole instead of being cut at the sides.
   The opening's motion isn't in the Figma: shadcn's own for now, options for her later (plan, T14).
 */
 
@@ -91,7 +93,7 @@ function AccordionContent({
   return (
     <AccordionPrimitive.Content
       data-slot="accordion-content"
-      className="overflow-hidden data-open:animate-accordion-down data-closed:animate-accordion-up"
+      className="-mx-4 overflow-hidden px-4 data-open:animate-accordion-down data-closed:animate-accordion-up"
       {...props}
     >
       <div className={cn("flex flex-col gap-6 pt-2 pb-6", className)}>

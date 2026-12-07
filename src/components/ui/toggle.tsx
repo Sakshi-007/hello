@@ -4,12 +4,13 @@ import { cn } from "cn"
 import { Toggle as TogglePrimitive } from "radix-ui"
 
 /*
-  shadcn's Toggle, as the Figma's choices on a grey track (Style cards, Sticker style, and later the extra
-  stickers and cursor colours): no fill until it's picked, then white with corners 3 (the track's 4, less its
-  padding's worth), its name Medium ink; not picked, the name is Regular grey. No shadow, unlike the size switch.
+  shadcn's Toggle, as the Figma's choices on a grey track (Sticker style, and later the extra stickers): no fill
+  until it's picked, then white with corners 3 (the track's 4, less its padding's worth), its name Medium ink; not
+  picked, the name is Regular grey. No shadow, unlike the size switch.
   Sizes:
   - tile: the Sticker style tiles (188:1906), 76 tall, a 40 px picture over a 12 px name, 4 apart.
-  - card: the Style cards (188:1474), 138 wide, a 138 × 78 picture over a 32 name row.
+  - card: the Style cards, with a look of their own (the design polish, 280:1374): no track, 140 × 111, corners 4,
+    clipped, a 140 × 79 picture over a 32 name bar (ToggleCardName). The bar says which is picked, not the card.
   Hover isn't in the Figma: the name darkens to ink, as on the size switch.
 */
 const toggleVariants = cva(
@@ -19,7 +20,7 @@ const toggleVariants = cva(
       size: {
         default: "h-7 px-3 text-sm",
         tile: "h-[76px] min-w-0 flex-1 flex-col gap-1 px-1 py-2 text-xs",
-        card: "w-[138px] flex-col overflow-hidden text-sm",
+        card: "w-[140px] flex-col items-stretch overflow-hidden rounded text-sm data-[state=on]:bg-transparent",
       },
     },
     defaultVariants: {
@@ -43,4 +44,39 @@ function Toggle({
   )
 }
 
-export { Toggle, toggleVariants }
+/*
+  A card's name bar (280:1374): 32 tall, the name centred. Not picked: #f2f2f2, the name Regular 13 #737373, ink on
+  hover. Picked: ink, the name white, Medium 13 (the card's own weight). Its colours change in 150 ms, like the
+  panel's other hovers.
+*/
+function ToggleCardName({ className, ...props }: React.ComponentProps<"span">) {
+  return (
+    <span
+      data-slot="toggle-card-name"
+      className={cn(
+        "flex h-8 items-center justify-center gap-1.5 bg-field text-muted-foreground transition-colors group-hover/toggle:text-foreground group-data-[state=on]/toggle:bg-primary group-data-[state=on]/toggle:text-primary-foreground",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+/*
+  A card's badge (Recommended's star): 16 square, corners 4, a 10 star. Ink with a white star on the grey bar; on the
+  picked card's ink bar it turns white, the star ink.
+*/
+function ToggleCardBadge({ className, ...props }: React.ComponentProps<"span">) {
+  return (
+    <span
+      data-slot="toggle-card-badge"
+      className={cn(
+        "grid size-4 place-items-center rounded bg-primary text-primary-foreground transition-colors group-data-[state=on]/toggle:bg-primary-foreground group-data-[state=on]/toggle:text-primary",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+export { Toggle, ToggleCardBadge, ToggleCardName, toggleVariants }

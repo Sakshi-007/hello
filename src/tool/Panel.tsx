@@ -4,8 +4,10 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Slider } from '@/components/ui/slider'
+import { ToggleCardBadge, ToggleCardName } from '@/components/ui/toggle'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { LIGHT } from '../lab/directions/peel'
+import { fitLogo } from '../lab/kit'
 import { logoOne } from '../lab/directions/split-pull'
 import { FILMS, filmOf } from '../lib/films'
 import { ACCEPTED_TYPES, opticalShift, type PreparedLogo } from '../lib/logo'
@@ -16,6 +18,7 @@ import { drawSticker } from '../stickers/bake'
 import type { Material } from '../stickers/designs'
 import { bakeFor, type Sticker } from '../stickers/scene'
 import { FilmLoop } from './FilmLoop'
+import { MiddleCut } from './MiddleCut'
 import { Alert as AlertIcon, ChevronUp, Download, Reset, Star, Upload } from './icons'
 
 /**
@@ -38,9 +41,10 @@ const STYLES = [
 ]
 
 /**
- * Style: always open, so a plain header (no chevron) over the two cards on their grey track. Each card shows its film
- * with the video's own logo and names, closer in (FilmLoop), and plays it only while a pointer is on it (her note,
- * 7 Dec: playing all the time was worse). Picking one switches the film.
+ * Style: always open, so a plain header (no chevron) over the two cards, 8 apart, no track (the design polish,
+ * 280:1374). Each card shows its film with the video's own logo and names, closer in (FilmLoop), and plays it only
+ * while a pointer is on it (her note, 7 Dec: playing all the time was worse); under it, its name bar, ink on the
+ * picked one. Picking one switches the film.
  */
 export function StyleGroup({ scene, onFilm }: { scene: Scene; onFilm: (id: string) => void }) {
   const [hovered, setHovered] = useState<string | null>(null)
@@ -69,14 +73,14 @@ export function StyleGroup({ scene, onFilm }: { scene: Scene; onFilm: (id: strin
                 from={s.from}
                 playing={hovered === s.film}
               />
-              <span className="flex h-8 items-center gap-2">
+              <ToggleCardName>
                 {s.name}
                 {s.badge && (
-                  <span className="grid size-4 place-items-center rounded bg-primary text-primary-foreground">
+                  <ToggleCardBadge>
                     <Star />
-                  </span>
+                  </ToggleCardBadge>
                 )}
-              </span>
+              </ToggleCardName>
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
@@ -365,18 +369,26 @@ export function Panel({
               }}
             />
             <div className="flex flex-col gap-2">
-              <div className="flex h-9 items-center justify-between">
-                <div className="flex h-9 w-52 items-center gap-2 rounded bg-field pr-3 pl-1">
-                  <span className="grid h-7 w-10 shrink-0 place-items-center rounded-[2px] bg-background">
-                    {logo && <LogoThumb logo={logo} />}
+              {/* The file as a preview tile (the design polish, 280:1174, 280:1508): tile, name and Replace are one
+                  button, one tab stop; a click anywhere on it opens the file picker. Replace stays in view, for touch
+                  and the keyboard. Hover anywhere: the tile and Replace darken; the logo doesn't change. */}
+              <button
+                type="button"
+                aria-label="Replace logo"
+                onClick={() => fileInput.current?.click()}
+                className="group/file flex flex-col gap-2 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              >
+                <span className="relative block h-28 w-full overflow-hidden rounded bg-field transition-colors group-hover/file:bg-field-hover">
+                  {logo && <LogoThumb logo={logo} />}
+                </span>
+                <span className="flex h-6 w-full items-center justify-between gap-3">
+                  <MiddleCut text={logoName ?? 'No logo yet'} className="w-40 text-xs text-muted-foreground" />
+                  <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-quiet transition-colors group-hover/file:text-foreground">
+                    <Upload />
+                    Replace
                   </span>
-                  <span className="truncate">{logoName ?? 'No logo yet'}</span>
-                </div>
-                <Button variant="quiet" onClick={() => fileInput.current?.click()}>
-                  <Upload />
-                  Replace
-                </Button>
-              </div>
+                </span>
+              </button>
               {/* A PNG on a white box had its box taken away (T8): the Figma's amber note (188:1509). */}
               {logo?.backgroundRemoved && !logoError && (
                 <Alert>
@@ -493,24 +505,33 @@ function SizeRow({
   )
 }
 
-/** The logo, small, in the file chip's white box (40 × 28, the Figma's panel 7), made black as the films draw it
- * (T8, the Figma's "Their logo (made black)"): a white logo shows too, and a removed box is seen to be gone. */
+/** The Logo tile's size (288 × 112, 280:1174) and how big their logo sits in it. */
+const TILE_W = 288
+const TILE_H = 112
+
+/**
+ * The logo in the Logo tile, made black as the films draw it (T8, "Their logo (made black)"): a white logo shows too,
+ * and a removed box is seen to be gone. Centred, sized by area with the films' own rule (fitLogo), so a wide wordmark
+ * and a square mark carry the same weight. Measured on the Figma: Google sits 132 × 43.9 in the tile, which sets the
+ * area. A square mark stops at 64% of the tile's height (72), a very wide one at 80% of its width,
+ * so it never crowds the edges (her answer: how big is ours to measure).
+ */
+const TILE_SCALE = Math.sqrt((132 * 43.9) / 0.9) / TILE_H
+const TILE_MAX_W = 0.8
+const TILE_MAX_H = 0.64
+
 function LogoThumb({ logo }: { logo: PreparedLogo }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const c = ref.current!
     const dpr = Math.min(2, window.devicePixelRatio || 1)
-    const w = 34
-    const h = 20
-    c.width = w * dpr
-    c.height = h * dpr
+    c.width = TILE_W * dpr
+    c.height = TILE_H * dpr
     const ctx = c.getContext('2d')!
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    ctx.clearRect(0, 0, w, h)
-    const k = Math.min(w / logo.width, h / logo.height)
-    const lw = logo.width * k
-    const lh = logo.height * k
-    ctx.drawImage(logoOne(logo, lw * dpr, lh * dpr, '#000000'), (w - lw) / 2, (h - lh) / 2 + opticalShift(logo, lh), lw, lh)
+    ctx.clearRect(0, 0, TILE_W, TILE_H)
+    const { w: lw, h: lh } = fitLogo(logo, TILE_W, TILE_H, TILE_SCALE, TILE_MAX_W, TILE_MAX_H)
+    ctx.drawImage(logoOne(logo, lw * dpr, lh * dpr, '#000000'), (TILE_W - lw) / 2, (TILE_H - lh) / 2 + opticalShift(logo, lh), lw, lh)
   }, [logo])
-  return <canvas ref={ref} className="h-5 w-[34px]" />
+  return <canvas ref={ref} className="absolute inset-0 h-full w-full" />
 }
