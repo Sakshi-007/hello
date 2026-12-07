@@ -58,7 +58,10 @@ export function LogoSwitcher({ value, onChange }: { value: string; onChange: (fi
           type="button"
           className="flex h-8 shrink-0 items-center gap-1.5 rounded bg-muted pr-2 pl-3 text-sm font-medium whitespace-nowrap outline-none hover:bg-field-focus focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-field-focus"
         >
-          <span className="text-muted-foreground">{LOGO_WORDS.button}</span>
+          {/* The grey word in main's grey for a label on a grey field (#5c5c5c, 5.97:1 on the button's #f2f2f2; the
+              lighter grey was 4.24:1): her call, 8 Dec, for every grey word on grey, the tool's too. The chevron keeps
+              the lighter grey, as the tool's chevrons do: an icon needs 3:1. */}
+          <span className="text-field-label">{LOGO_WORDS.button}</span>
           <span>{picked?.name ?? value}</span>
           <ChevronDown className="text-muted-foreground" />
         </button>

@@ -296,9 +296,14 @@ And from the "apart" list:
   like one paragraph, and then ending with one line"), and the words' column is 500 wide (was 640, about 95 a line):
   her paragraphs now run 75 or fewer. Her closing line no longer fits one line at that width: it splits in two even
   halves (`text-wrap: balance`) rather than leave "on their own." alone. The note shares the column.
-- Asked, waiting on her: the controls' grey labels (the unpicked ratios, the word "Logo" and its chevron, the film's
-  length "/ 8.0 s": #737373 on #f2f2f2, 4.24:1; main's own `--field-label` #5c5c5c, 5.97:1, was made for this); the
-  film texts under each film (about 90 a line at the pill's 530).
+- **The film texts under each film stay as they are** (her no, 8 Dec), about 90 a line at the pill's 530.
+- **Grey words on grey fields, everywhere** (her call, 8 Dec: "keep it consistent"): #737373 on #f2f2f2 is 4.24:1;
+  they take main's `--field-label` #5c5c5c (5.97:1), made for this. The page's own part done here: the word "Logo"
+  on the logo button (its chevron keeps the lighter grey, as the tool's chevrons: an icon needs 3:1). The shared
+  parts are the tool's (inkwell's), to be done on main and merged in: the switches' unpicked names (designme.css,
+  so the ratios, the rail's tabs and the sticker sheet's materials), the toggles' grey names and the cards' name bars
+  (toggle.tsx, so the tool's Style cards and this rail's card names), the player's film length (Player.tsx) and the
+  fields' placeholders (input.tsx).
 - **200% zoom, answered (8 Dec, her pick of the common practice):** the message is decided by the device, not the
   window. A computer (any mouse or trackpad, `any-pointer: fine`) always gets the page; under 1024 wide, or zoomed in,
   the page keeps 1024 and scrolls sideways (its own wrapper's scroll, so nothing scrolls down). Touch-only devices get
