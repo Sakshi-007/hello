@@ -38,7 +38,7 @@ import { dockHidden, dockMargin, tlChrome, tlToolbar, tlToolCentre, tlToolHalf }
  *
  * Motion (her rule: always moving, smooth, morphs): the handles grow out of the mark's corners and go
  * back into them; the white turns blue in a quick ease; the square morphs into the plate on one spring
- * (size, corners, handles' corners), the semicolon giving way to the wordmark; under it all a slow
+ * (size, corners, handles' corners), the semicolon giving way to the wordmark with the close's blur swap; under it all a slow
  * push-in from the moment the mark lands to the open, so the holds never stand still. The open is
  * Snap open's spring (650 ms, bounce 0.2), geometric so its speed reads even. The close is Option D's
  * (the window down onto the mark) on her spring (775 ms), with white handles on its corners; inside it their
@@ -186,10 +186,22 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   // before the close has room for both fades, nor after the landing.
   const MARK_IN = clamp(t('markIn') + LAND - (LOOP - STAY6 - HANDLES_GO), CLOSE + THEIRS_LEAD + MARK_FADE, LAND)
   const SWAP_BLUR = t('swapBlur') / 100
-  return { L, u, um, S, uf, C, HIN, BLUE_AT, STRETCH, OPEN, OPEN_R, DOCK_UP, plate, lw, lh, F, M, st, mei, RC, CLOSE, LAND, GO, MARK_IN, SWAP_BLUR, loop }
+  // The opening's swap (her note, 8 Dec: the close's blur at the start too): the semicolon goes and their wordmark
+  // comes as the close's mark does, timed back from the stretch's landing (its first crossing) as the close's is from
+  // its own: the wordmark all there as long before it (her "Mark fully in"), in focus as the plate lands.
+  const STRETCH_LAND = STRETCH + firstCrossing(STRETCH_R, STRETCH_B)
+  const LOGO_IN = STRETCH_LAND - (LAND - MARK_IN)
+  return { L, u, um, S, uf, C, HIN, BLUE_AT, STRETCH, STRETCH_LAND, LOGO_IN, OPEN, OPEN_R, DOCK_UP, plate, lw, lh, F, M, st, mei, RC, CLOSE, LAND, GO, MARK_IN, SWAP_BLUR, loop }
 }
 
 type Plan = ReturnType<typeof plan>
+
+/** When a spring (response ms, bounce) first reaches its target: snap.ts's crossing, at any bounce. */
+function firstCrossing(response: number, bounce: number): number {
+  const zeta = 1 - bounce
+  const wd = ((2 * Math.PI) / response) * Math.sqrt(1 - zeta * zeta)
+  return (Math.PI - Math.atan(Math.sqrt(1 - zeta * zeta) / zeta)) / wd
+}
 
 /** The slow push-in: from the mark's landing (end of the loop before) to the open, wrapping round the seam. */
 function pushAt(G: Plan, ms: number): number {
@@ -247,22 +259,30 @@ function opening(ctx: Ctx, G: Plan, ms: number, env: Env, W: number, H: number) 
   ctx.fillStyle = WHITE
   ctx.fill()
   ctx.clip()
-  // The semicolon gives way to their wordmark as the square stretches.
+  // The semicolon gives way to their wordmark as the square stretches: the close's swap (her note, 8 Dec: its blur
+  // wherever a logo turns into another), the semicolon blurring as it fades, the wordmark coming in a beat later fully
+  // blurred and into focus as the plate lands. A plain cross-fade showed both, readable, on top of each other. The blur
+  // is the close's share of the box's short side.
+  const B = G.SWAP_BLUR * Math.min(w, h)
+  const sw = ending ? { out: 0, goA: 1, come: 0, focus: 0 } : swapAt(ms, G.LOGO_IN, G.STRETCH_LAND)
   const g = clamp(e / 0.4)
-  if (g < 1) {
-    ctx.globalAlpha = 1 - ease.out(g)
+  if (sw.goA > 1e-3) {
+    ctx.globalAlpha = sw.goA
+    ctx.filter = sw.out > 0 ? `blur(${B * sw.out}px)` : 'none'
     ctx.fillStyle = BLACK
     ctx.fill(semicolonPath(C[0], C[1], Math.min(w, h) * 0.61 * (1 - 0.35 * g)))
+    ctx.filter = 'none'
   }
   // The wordmark grows with the plate, her padding round it all the way (a morph, not a wipe: revealed by
   // the plate's edges, it showed cut-off letters for a few frames).
-  const k = clamp((e - 0.12) / 0.4)
-  if (k > 0 && env.logo) {
-    ctx.globalAlpha = ease.out(k)
+  if (sw.come > 0 && env.logo) {
+    ctx.globalAlpha = sw.come
+    ctx.filter = sw.focus < 1 ? `blur(${B * (1 - sw.focus)}px)` : 'none'
     const fit = Math.max(0, Math.min((w - 2 * PAD_X * um * P) / G.lw, (h - 2 * PAD_Y * um * P) / G.lh))
     const lw = G.lw * fit
     const lh = G.lh * fit
     ctx.drawImage(logoOne(env.logo, G.L.lw, G.L.lh, BLACK, env.draft), C[0] - lw / 2, C[1] - lh / 2 + opticalShift(env.logo, lh), lw, lh)
+    ctx.filter = 'none'
   }
   ctx.restore()
 
@@ -416,6 +436,24 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
 }
 
 /**
+ * The swap's curves at `ms`, for what goes and what comes (her tuned close, the same at Lite's opening): what goes
+ * starts THEIRS_LEAD before what comes, blurring as it fades (`out`, 0 to 1: the blur's share of the swap's full blur;
+ * `goA` its opacity, equal-power); what comes fades in (`come`) fully blurred, all there at `markIn`, and comes into
+ * focus (`focus`, 0 to 1) as it lands at `land`.
+ */
+export function swapAt(ms: number, markIn: number, land: number) {
+  const markFrom = markIn - MARK_FADE
+  const theirsFrom = markFrom - THEIRS_LEAD
+  const pOut = clamp((ms - theirsFrom) / THEIRS_FADE)
+  return {
+    out: smoothA(pOut),
+    goA: Math.cos((Math.PI / 2) * pOut),
+    come: Math.sin((Math.PI / 2) * clamp((ms - markFrom) / MARK_FADE)),
+    focus: ease.inOut(clamp((ms - markFrom) / (land - markFrom))),
+  }
+}
+
+/**
  * The swap inside a closing window `wb` (corners `r`) as it lands on tldraw's mark at `land` (her notes, 7 Dec: a blur,
  * so no one can spot it; then: later, heavier, more overlap). Their canvas (`theirs`, drawn on a layer named `layer`)
  * blurs as it fades (the blur growing with the fade), and the mark fades in a beat later, fully blurred, so while the
@@ -426,12 +464,7 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
 export function closeSwap(ctx: Ctx, o: { W: number; H: number; wb: Box; r: number; C: P; ms: number; land: number; markIn: number; blur: number; layer: string; theirs: (x: Ctx) => void }) {
   const { W, H, wb, r, C, ms } = o
   const B = o.blur * Math.min(wb.w, wb.h)
-  const markFrom = o.markIn - MARK_FADE
-  const theirsFrom = markFrom - THEIRS_LEAD
-  const pOut = clamp((ms - theirsFrom) / THEIRS_FADE)
-  const out = smoothA(pOut)
-  const come = Math.sin((Math.PI / 2) * clamp((ms - markFrom) / MARK_FADE))
-  const focus = ease.inOut(clamp((ms - markFrom) / (o.land - markFrom)))
+  const { out, goA, come, focus } = swapAt(ms, o.markIn, o.land)
   ctx.save()
   rr(ctx, wb, r)
   ctx.fillStyle = mix(TL.canvas, WHITE, out)
@@ -445,7 +478,7 @@ export function closeSwap(ctx: Ctx, o: { W: number; H: number; wb: Box; r: numbe
     const y0 = Math.max(0, Math.floor(wb.y - B))
     const x1 = Math.min(W, Math.ceil(wb.x + wb.w + B))
     const y1 = Math.min(H, Math.ceil(wb.y + wb.h + B))
-    ctx.globalAlpha = Math.cos((Math.PI / 2) * pOut)
+    ctx.globalAlpha = goA
     ctx.filter = `blur(${B * out}px)`
     ctx.drawImage(layer, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0)
     ctx.filter = 'none'
