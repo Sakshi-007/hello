@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { filmSeconds, type Film } from '../lib/films'
 import { renderFrame, type Scene } from '../lib/render'
 import { getFormat } from '../lib/types'
-import { listenForSpace } from '../tool/click-sound'
 import { SegmentedControl } from '../tool/designme'
 import { reducedMotion } from '../tool/glide'
 import { getFontsVersion } from '../tool/middle-cut'
@@ -198,7 +197,6 @@ export function Stage({
   useEffect(() => {
     // Space plays and pauses, except where Space means something already: typing in a field, or pressing a focused
     // button (the pause button presses itself; a tab or a card picks itself).
-    // The same rule tells the click sound when Space does something here, so it clicks only then.
     const plays = (target: HTMLElement) => !(/INPUT|TEXTAREA|SELECT|BUTTON/.test(target.tagName) || target.isContentEditable)
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== 'Space' || e.metaKey || e.ctrlKey || e.altKey) return
@@ -207,11 +205,7 @@ export function Stage({
       if (!e.repeat) setPlaying((p) => !p)
     }
     window.addEventListener('keydown', onKey)
-    const unlisten = listenForSpace(plays)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      unlisten()
-    }
+    return () => window.removeEventListener('keydown', onKey)
   }, [])
 
   return (

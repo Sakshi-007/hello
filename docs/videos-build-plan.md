@@ -223,6 +223,19 @@ Hers to decide (V7):
 - Left as they are (would change behaviour): the 18 prepared logos and every baked material are kept for the visit
   (so a pick swaps in at once); the background warm-up's timing (shared logo code).
 
+Her answers (V7, 7 Dec night):
+- **No click sound on the page** (not worth its first-press freeze): `useClickSound` and `listenForSpace` come off the Videos
+  page, so the first-click freeze goes with it. `src/tool/click-sound.ts`, the tuner and `public/sounds/uisfx/` are
+  main's and stay; nothing uses them now. Removing them is inkwell's tidy-up, on her word.
+- **iPads keep the full page**, no desktop-only message. The rail's hover only plays a card's preview and lifts it;
+  a tap picks, so touch loses nothing.
+- **Stickers drag by touch** ("they should be able to"). The drag was pointer events already, but the browser took a
+  finger as a scroll and cancelled it (measured: one `pointercancel`, the sticker moved 17 of 43 px). Now a touch
+  that lands on a sticker isn't a scroll (a plain non-passive `touchstart`), one between stickers still scrolls the
+  sheet, and only the first finger drags. Checked in headless Chrome as an iPad held sideways (1180 × 820, touch
+  only): a 50 × 25 px finger drag moves the sticker 43 × 25 (its cell's edge stops the rest), no scroll, no cancel;
+  a swipe between stickers scrolls 130 px and leaves them where they are.
+
 Claude's, before the merge (V6):
 - **The checks** as listed in V6, plus her hand-in checklist's logo cases on the page's switcher: a colour logo on
   white, very wide and very tall marks, long names (Walter P Moore). Roam isn't in the samples (her call, 6 Dec).

@@ -5,7 +5,6 @@ import type { PreparedLogo } from '../lib/logo'
 import type { Scene } from '../lib/render'
 import { sampleCustomer } from '../lib/samples'
 import { DEFAULT_SETTINGS } from '../lib/types'
-import { useClickSound } from '../tool/click-sound'
 import { ToolScope } from '../tool/ToolScope'
 import { ArtDirection } from './ArtDirection'
 import { cardOf, RAIL_FILMS, tabOf, type Tab } from './cards'
@@ -26,7 +25,7 @@ import './videos.css'
  * V4, the sticker sheet (StickerSheet); V5, the art direction (ArtDirection).
  *
  * It opens on Selected, with Recommended picked and the Google sample (Sakshi, 7 Dec: no choices in the address).
- * Every press of a control clicks (click-sound.ts): her call, 7 Dec, the sound is for this page, not the editor.
+ * No click sound (her call, 7 Dec night: not worth its first-press freeze).
  */
 
 /** The sample every link opens on. */
@@ -65,7 +64,6 @@ function usePageHead() {
 }
 
 function VideosOnDesktop() {
-  useClickSound()
   // The picked card, one across both tabs: it's what the stage shows.
   const [picked, setPicked] = useState(() => (DEV_CARD && cardOf(DEV_CARD) ? DEV_CARD : FILMS[0].id))
   const [tab, setTab] = useState<Tab>(() => tabOf(picked))
