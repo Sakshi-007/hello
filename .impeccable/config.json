@@ -29,6 +29,15 @@
         ],
         "createdAt": "2026-12-06T21:40:46.771Z",
         "reason": "Claude (inkwell): the films draw tldraw's real interface, which is set in Inter; Sakshi's rule is that the UI match real tldraw exactly. Moved unchanged from the lab's loader."
+      },
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "src/components/designme/designme.css"
+        ],
+        "createdAt": "2026-12-07T02:55:14.109Z",
+        "reason": "Claude: vendored designme.dev core CSS, copied unchanged from its registry (MIT); .dm-shim is its loading-text shimmer, not used by the tool"
       }
     ]
   }
