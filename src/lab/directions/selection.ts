@@ -108,6 +108,12 @@ const TWEAKS: Tweak[] = [
 /** The loop, by variant: both 8 s, the brief's length, unless the making runs long (see plan). */
 const LOOP = 8000
 
+/** The swap at her tuned values (the sliders' defaults), for Recommended's close too (her polish note: copy Calm's
+ * blur values exactly): the mark all there this long before the window lands, and the blur's share of the window's
+ * short side. */
+const tuned = (id: string) => TWEAKS.find((w) => w.id === id)!.value
+export const SWAP = { markInBefore: LOOP - STAY6 - HANDLES_GO - tuned('markIn'), blur: tuned('swapBlur') / 100 }
+
 const mix = (a: string, b: string, t: number) => {
   const x = hexToRgb(a)
   const y = hexToRgb(b)
@@ -405,27 +411,36 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
     }
     onCanvas(x, wb, r, c, C, () => drawOver(x, G.M, ms))
   }
-  // The swap (her notes, 7 Dec: a blur, so no one can spot it; then: later, heavier, more overlap). Their
-  // canvas blurs as it fades (the blur growing with the fade), and the mark fades in a beat later, fully
-  // blurred, so while the two overlap both are soft shapes, never a readable double image. The mark is
-  // all there at MARK_IN and comes into focus until it lands. The window's edges and the handles stay
-  // sharp: only what's inside it swaps.
-  const B = G.SWAP_BLUR * Math.min(w, h)
-  const markFrom = G.MARK_IN - MARK_FADE
+  closeSwap(ctx, { W, H, wb, r, C, ms, land: G.LAND, markIn: G.MARK_IN, blur: G.SWAP_BLUR, layer: 'selection-close', theirs })
+  handles(ctx, wb, HANDLE * G.um, HANDLE_R * G.um * clamp(s), WHITE)
+}
+
+/**
+ * The swap inside a closing window `wb` (corners `r`) as it lands on tldraw's mark at `land` (her notes, 7 Dec: a blur,
+ * so no one can spot it; then: later, heavier, more overlap). Their canvas (`theirs`, drawn on a layer named `layer`)
+ * blurs as it fades (the blur growing with the fade), and the mark fades in a beat later, fully blurred, so while the
+ * two overlap both are soft shapes, never a readable double image. The mark is all there at `markIn` and comes into
+ * focus until it lands. The window's edges stay sharp: only what's inside it swaps. Lite's, and Recommended's since her
+ * polish note (copy Calm's blur values exactly).
+ */
+export function closeSwap(ctx: Ctx, o: { W: number; H: number; wb: Box; r: number; C: P; ms: number; land: number; markIn: number; blur: number; layer: string; theirs: (x: Ctx) => void }) {
+  const { W, H, wb, r, C, ms } = o
+  const B = o.blur * Math.min(wb.w, wb.h)
+  const markFrom = o.markIn - MARK_FADE
   const theirsFrom = markFrom - THEIRS_LEAD
   const pOut = clamp((ms - theirsFrom) / THEIRS_FADE)
   const out = smoothA(pOut)
   const come = Math.sin((Math.PI / 2) * clamp((ms - markFrom) / MARK_FADE))
-  const focus = ease.inOut(clamp((ms - markFrom) / (G.LAND - markFrom)))
+  const focus = ease.inOut(clamp((ms - markFrom) / (o.land - markFrom)))
   ctx.save()
   rr(ctx, wb, r)
   ctx.fillStyle = mix(TL.canvas, WHITE, out)
   ctx.fill()
   ctx.clip()
-  if (out <= 0) theirs(ctx)
+  if (out <= 0) o.theirs(ctx)
   else if (out < 1) {
-    const [layer, lx] = scratchCanvas('selection-close', W, H)
-    theirs(lx)
+    const [layer, lx] = scratchCanvas(o.layer, W, H)
+    o.theirs(lx)
     const x0 = Math.max(0, Math.floor(wb.x - B))
     const y0 = Math.max(0, Math.floor(wb.y - B))
     const x1 = Math.min(W, Math.ceil(wb.x + wb.w + B))
@@ -439,11 +454,10 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
     ctx.globalAlpha = come
     ctx.filter = focus < 1 ? `blur(${B * (1 - focus)}px)` : 'none'
     ctx.fillStyle = BLACK
-    ctx.fill(semicolonPath(C[0], C[1], Math.min(w, h) * 0.61))
+    ctx.fill(semicolonPath(C[0], C[1], Math.min(wb.w, wb.h) * 0.61))
     ctx.filter = 'none'
   }
   ctx.restore()
-  handles(ctx, wb, HANDLE * G.um, HANDLE_R * G.um * clamp(s), WHITE)
 }
 
 const smoothA = (x: number) => x * x * (3 - 2 * x)

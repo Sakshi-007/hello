@@ -13,6 +13,7 @@ import { HOLD, logoOne, SETTLE, theirSelection } from './split-pull'
 import { pickOf, slotById, type ShelfItem } from '../../lib/sticker-slots'
 import { BROWSER, crossing, drawer, semicolonPath, spring } from './snap'
 import { dockHidden, dockMargin, tlChrome, tlToolbar } from '../interface'
+import { closeSwap, SWAP } from './selection'
 import { isPhone } from '../phone'
 
 /*
@@ -874,34 +875,23 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
     return
   }
 
-  // The close: the window snaps down onto the mark, geometric, square at the end; the canvas shrinks
-  // with it (covering it) and whitens into the mark as it lands. The interface goes as it starts.
+  // The close: the window snaps down onto the mark, geometric, square at the end; the canvas shrinks with it, and
+  // inside it the canvas swaps for the mark as Lite's does (her polish note: copy Calm's tuned blur values exactly;
+  // selection.ts closeSwap, SWAP): theirs blurs out as the mark blurs in, in focus as it lands with the loop. The
+  // interface goes as it starts.
   const s = spring(ms - CLOSE, RC)
   const w = W * Math.pow(T / W, s)
   const h = H * Math.pow(T / H, s)
   const wb: Box = { x: C[0] - w / 2, y: C[1] - h / 2, w, h }
   const r = (8 / 106) * Math.min(w, h) * clamp(s)
-  ctx.save()
-  rr(ctx, wb, r)
-  ctx.fillStyle = TL.canvas
-  ctx.fill()
-  ctx.restore()
   const c = Math.max(w / W, h / H)
-  making(ctx, G, ms, env, wb, r, c, C, 1)
   const k = L.uf * c
-  chrome(ctx, G, wb, k, wb.y + wb.h - dockMargin(L, c), 1 - clamp((ms - CLOSE) / 120))
-  const white = smoothA(clamp((s - 0.15) / 0.35))
-  if (white > 0) {
-    ctx.save()
-    ctx.globalAlpha = white
-    rr(ctx, wb, r)
-    ctx.fillStyle = WHITE
-    ctx.fill()
-    ctx.fillStyle = BLACK
-    ctx.globalAlpha = white
-    ctx.fill(semicolonPath(C[0], C[1], Math.min(w, h) * 0.61))
-    ctx.restore()
+  const land = loopOf(env.variant)
+  const theirs = (x: Ctx) => {
+    making(x, G, ms, env, wb, r, c, C, 1)
+    chrome(x, G, wb, k, wb.y + wb.h - dockMargin(L, c), 1 - clamp((ms - CLOSE) / 120))
   }
+  closeSwap(ctx, { W, H, wb, r, C, ms, land, markIn: land - SWAP.markInBefore, blur: SWAP.blur, layer: 'option-d-close', theirs })
 }
 
 /** Smoothstep. */
