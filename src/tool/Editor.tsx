@@ -13,6 +13,7 @@ import { envFor, type Scene } from '../lib/render'
 import { sampleCustomer } from '../lib/samples'
 import { DEFAULT_SETTINGS, type Palette, type ProjectRecord, type Settings } from '../lib/types'
 import { useClickSound } from './click-sound'
+import { ClickTuner } from './ClickTuner'
 import { ChevronLeft } from './icons'
 import { Panel } from './Panel'
 import { Preview } from './Preview'
@@ -185,6 +186,7 @@ export function Editor() {
           />
         </div>
       </div>
+      {import.meta.env.DEV && new URLSearchParams(location.search).has('tune') && <ClickTuner />}
     </ToolScope>
   )
 }
