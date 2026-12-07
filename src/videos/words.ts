@@ -5,11 +5,15 @@
  * Keyed by the lab's film id (films.ts), so each film finds its title and the text under it.
  */
 
+import type { StageName } from './StageLine'
+
 export interface FilmWords {
   /** The name on its card and over its text (Semibold 16). */
   title: string
   /** The few lines under the film (Regular 13). */
   text: string
+  /** A dropped film's: the stage it got to before it was dropped, drawn as the stage line under its text (V5b). */
+  stoppedAt?: StageName
 }
 
 export const FILM_WORDS: Record<string, FilmWords> = {
@@ -25,17 +29,22 @@ export const FILM_WORDS: Record<string, FilmWords> = {
   },
   // Behind the scenes · Not chosen. Her final copy and names (7 Dec, Notion "Art Direction Polish", "use as written"):
   // Snap open is now "A splash of colour", Recommended B "Canvas in canvas"; Pull it in keeps its name.
+  // `stoppedAt`: a stand-in, Building for all three (the handoff's example, 307:2042), until she says where each
+  // stopped: Idea, Direction, Building, Refining or Polish.
   snap: {
     title: 'A splash of colour',
     text: 'The only cut with colour in it, made to see how it would look. Nothing wrong with the idea or the motion, but the others were stronger, and for a brand that barely uses colour, this was the one to let go.',
+    stoppedAt: 'Building',
   },
   pull: {
     title: 'Pull it in',
     text: 'A Mac screen where Google’s logo gets pulled into tldraw, acting out exactly what’s happening: a customer coming into tldraw to build on top of it. I liked that the motion tells the story, but visually it felt too simple, and the selected ones were stronger.',
+    stoppedAt: 'Building',
   },
   'rec-b': {
     title: 'Canvas in canvas',
     text: 'A nod to tldraw’s canvas-in-canvas feature: the black screen is one canvas, and you zoom into another one inside it. The movement felt native to the tool, but in 8 seconds it was too much at once. It could work in a 12-second cut with more room to breathe.',
+    stoppedAt: 'Building',
   },
 }
 

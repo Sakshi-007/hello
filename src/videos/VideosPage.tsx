@@ -15,6 +15,7 @@ import { Rail } from './Rail'
 import { Stage } from './Stage'
 import { sheetFor, type SheetView } from './sheets'
 import { StickerSheet } from './StickerSheet'
+import type { StageLineOption } from './StageLine'
 import { FILM_WORDS } from './words'
 import './videos.css'
 
@@ -43,6 +44,8 @@ export function VideosPage() {
   const [picked, setPicked] = useState(() => (DEV_CARD && cardOf(DEV_CARD) ? DEV_CARD : FILMS[0].id))
   const [tab, setTab] = useState<Tab>(() => tabOf(picked))
   const [sizeId, setSizeId] = useState('landscape')
+  // The stage line under each dropped film (V5b): G or L, hers to compare; kept as she moves between films.
+  const [stageLine, setStageLine] = useState<StageLineOption>('G')
   // The logo on screen, with the sample it's from: its name gives the film the customer's colour and use, so the two
   // change together (a new pick's name never meets the last pick's logo).
   const [shown, setShown] = useState<{ logo: PreparedLogo; fileName: string } | null>(null)
@@ -100,6 +103,8 @@ export function VideosPage() {
             words={FILM_WORDS[card.film.id] ?? { title: card.name, text: '' }}
             sizeId={sizeId}
             onSize={setSizeId}
+            stageLine={stageLine}
+            onStageLine={setStageLine}
             logoSwitcher={<LogoSwitcher value={logoName} onChange={setLogoName} />}
           />
         ) : card.id === 'sticker-sheet' ? (
