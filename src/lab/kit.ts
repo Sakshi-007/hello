@@ -48,6 +48,11 @@ export interface Env {
   stickers?: Material
   /** The words on Option D's "Build on top" sticker: the tool's Sticker text (T10). Missing = "Build on top". */
   stickerText?: string
+  /**
+   * The three people's names, as typed in the tool's Cursors (N3), in the crew's order (split.ts crew). A missing or
+   * empty one is the film's own, seeded from the customer's name.
+   */
+  names?: string[]
   /** The lab's sliders for this direction, by tweak id (missing = the tweak's default). */
   tweaks?: Record<string, number>
 }
@@ -941,16 +946,37 @@ export function cursor(ctx: Ctx, x: number, y: number, u: number, color = '#0000
   ctx.restore()
   if (name) {
     ctx.font = `400 12px Inter, sans-serif`
-    const tw = ctx.measureText(name).width
+    const tag = tagText(ctx, name)
     const h = 12 * 1.35 + 6
     ctx.fillStyle = color
-    roundRect(ctx, 13, 16, tw + 12, h, 6)
+    roundRect(ctx, 13, 16, tag.w + 2 * TAG_PAD, h, 6)
     ctx.fill()
     ctx.fillStyle = '#ffffff'
     ctx.textBaseline = 'middle'
-    ctx.fillText(name, 19, 16 + h / 2 + 0.5)
+    ctx.fillText(tag.text, 13 + TAG_PAD, 16 + h / 2 + 0.5)
   }
   ctx.restore()
+}
+
+/** A name tag's side padding, and the widest tldraw lets a tag get (editor.css .tl-nametag: border-box, 120 wide). */
+export const TAG_PAD = 6
+const TAG_MAX = 120
+
+/**
+ * A name as tldraw's tag shows it (the context's font already set): whole if it fits in the tag, else cut with "…",
+ * as the tag's `text-overflow: ellipsis` does (a name typed in the tool can be long, N3). `w` is the text's width.
+ */
+export function tagText(ctx: Ctx, name: string): { text: string; w: number } {
+  const room = TAG_MAX - 2 * TAG_PAD
+  const w = ctx.measureText(name).width
+  if (w <= room) return { text: name, w }
+  const chars = [...name]
+  for (let n = chars.length - 1; n > 0; n--) {
+    const text = chars.slice(0, n).join('').trimEnd() + '…'
+    const tw = ctx.measureText(text).width
+    if (tw <= room) return { text, w: tw }
+  }
+  return { text: '…', w: ctx.measureText('…').width }
 }
 
 /** tldraw's selection: a thin blue box with square handles. */

@@ -30,7 +30,7 @@ list from where the build stands. One task per session, as before.
   `get_design_context` before building it.
 - **The interaction design:** her Notion ("Editor interaction prompt (latest)", "Plan, next steps and parked
   ideas"), read twice; every note not yet built is a task below.
-- **Done so far:** T1 to T10 (T3 is `d8ebf8b`, T7a, T9 + T10), then N1 and N2. The old tasks still open (T9b, T11, T12, T13,
+- **Done so far:** T1 to T10 (T3 is `d8ebf8b`, T7a, T9 + T10), then N1, N2 and N3. The old tasks still open (T9b, T11, T12, T13,
   T14, T15) moved into this list; their notes further down stay as the record.
 - **Kept, though 280:1164's frames show otherwise:** the group is "Use case", its field "What they're building"
   (the frames still say "Tagline"); the second card stays "Calm".
@@ -123,6 +123,21 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
   the seven colours too, and both films are re-checked at every ratio. The shut row shows the names; Reset sets
   them back; opening the group jumps to its slot (T7a).
 - The colours stay the seeded ones until N4 gives the way to change them.
+- **Built** (Mon 7 Dec, night). Checked against 188:1303 at 1440 × 900, 2×: "Names" and "First names read best." 16
+  tall, 8 above the fields; each field 288 × 36, #f2f2f2, the chip 16 square (corners 4) 12 in and 10 down, the name
+  36 in, Regular 13 ink; 8 between fields. Typed, the shut row says them ("Sakshi, Mei, Jonas", cut in the middle);
+  Reset puts back the film's own and focus on the row; opening the group pauses on its slot (7.75 s, 6.75 s). Google's
+  own crew is Max, Mei and Jonas, as the Figma has it.
+  Code: `Settings.cursorNames` (three, empty = the film's own) → `Env.names` → `crew()` in `split.ts`, which also takes
+  its colours from the seven now (`CURSOR_COLOURS` in `notes.ts`, two or three apart round the wheel; the seed is read
+  as before, so every customer keeps their names). In the panel, `CursorNames` and `NameField`; the "film's own or
+  typed" behaviour is shared with Use case and Sticker text (`useOwnOrTyped`). Each field is named by its colour
+  ("Blue cursor's name") and points to the hint.
+  Calls of ours, to look at: the film's name tag stops at tldraw's own 120 px and ends in "…" (`tagText` in `kit.ts`,
+  from tldraw's editor.css `.tl-nametag`); a name takes at most 20 characters, with no counter (the hint covers it).
+  Both films re-checked at 16:9, 1:1, 9:16 and 4:3 with "Sakshi", "Bartholomew Alexande" and "Jo": Calm clean
+  everywhere. Recommended: at 1:1 and 4:3 a full-length tag on the green cursor (resting by the style panel) runs
+  under tldraw's panel, and at 9:16 it reaches the frame's edge. Short names are clear. Her call (asked).
 
 **N4 · Cursors: the seven tint tiles and the Flood (M)** · 280:1258, 280:1602, 280:1636
 - Handoff 4: the palette opens under the name being changed: seven tiles, 36 square, corners 8, 6 apart. Rest:
