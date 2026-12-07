@@ -44,6 +44,19 @@ export const TABS = {
   behind: 'Behind the scenes',
 }
 
+/** The headers of Behind the scenes' three groups (228:1243, 228:1260, 228:1269). Selected's one group has none. */
+export const GROUP_WORDS = {
+  notChosen: 'Not chosen',
+  madeOnTheWay: 'Made on the way',
+  whatsNext: 'What’s next',
+}
+
+/** The two sheets: the name on each card, and what the stage says until the sheet is built (V4, V5). */
+export const SHEET_WORDS = {
+  'sticker-sheet': { title: 'Sticker sheet', soon: '[The sticker sheet comes in V4]' },
+  'art-direction': { title: 'Art direction', soon: '[The art direction comes in V5]' },
+}
+
 /** The logo switcher (238:1167): the grey word on its button, and the menu's name for screen readers. */
 export const LOGO_WORDS = {
   button: 'Logo',

@@ -1,0 +1,121 @@
+import { BEHIND_THE_SCENES, FILMS, filmSeconds, type Film } from '../lib/films'
+import { CROP } from '../tool/FilmLoop'
+import { FILM_WORDS, GROUP_WORDS, SHEET_WORDS, type TABS } from './words'
+
+/**
+ * The rail's cards (V3; rails of 216:1165, 216:1206, 216:1268, 228:1213), tab by tab and group by group, in the
+ * Figma's order. A card is a film (its loop, drawn by the films' own code) or a sheet (a picture of its top).
+ * One card is picked at a time across both tabs, and its id is what the page remembers.
+ */
+
+export type Tab = keyof typeof TABS
+export type SheetId = keyof typeof SHEET_WORDS
+
+export type Card =
+  | {
+      kind: 'film'
+      /** The film's id, as in films.ts and the lab (`/lab?d=<id>`). */
+      id: string
+      name: string
+      film: Film
+      /** The moment the card rests on, 0 to 1 of the film (FilmLoop's `from`). */
+      from: number
+      /** How much closer than the whole frame (FilmLoop's `crop`). */
+      crop: number
+      /** Recommended's star (as on the editor's Style card). */
+      badge?: boolean
+    }
+  | {
+      kind: 'sheet'
+      id: SheetId
+      name: string
+      /** A still of the sheet's top, at twice the card's 280 × 158. */
+      picture: string
+    }
+
+export interface CardGroup {
+  id: string
+  /** The group's header (48 tall); Selected's one group has none. */
+  header?: string
+  cards: Card[]
+}
+
+const filmCard = (film: Film, from: number, crop: number, badge = false): Card => ({
+  kind: 'film',
+  id: film.id,
+  name: FILM_WORDS[film.id]?.title ?? film.label,
+  film,
+  from,
+  crop,
+  badge,
+})
+
+const behind = (id: string) => BEHIND_THE_SCENES.find((f) => f.id === id)!
+
+/** A card resting `seconds` into its film. */
+const restingAt = (film: Film, seconds: number, crop: number) => filmCard(film, seconds / filmSeconds(film), crop)
+
+const sheetCard = (id: SheetId, picture: string): Card => ({ kind: 'sheet', id, name: SHEET_WORDS[id].title, picture })
+
+export const RAIL: Record<Tab, CardGroup[]> = {
+  selected: [
+    {
+      id: 'selected',
+      cards: [
+        // The editor's two Style cards, bigger: the same 1.6× closer crop and the same moments (Panel.tsx STYLES: her
+        // Figma stills, 3.8 s of 9 and 5.8 s of 8). Their names say "loop (closer crop, 1.6×)" in the Figma.
+        filmCard(FILMS[0], 0.42, CROP, true),
+        filmCard(FILMS[1], 0.73, CROP),
+      ],
+    },
+  ],
+  behind: [
+    {
+      id: 'not-chosen',
+      header: GROUP_WORDS.notChosen,
+      // The whole frame, as the Figma's pictures for these three are (whole 1920 × 1080 frames). Each rests on its
+      // main part (Sakshi, 7 Dec):
+      cards: [
+        // the colour: the mark selected on her noisy blue, a hard cut held from 0.61 to 0.99 s, so its middle;
+        restingAt(behind('snap'), 0.8, 1),
+        // the split view: the logo on the dark half, tldraw's empty canvas beside it, held from 7.75 s through the
+        // loop to 0.12 s, so the film's first frame;
+        restingAt(behind('pull'), 0, 1),
+        // her moment, "at 1.4, where alignment lines are forming": the red line from the mark's tile to the cursor's.
+        restingAt(behind('rec-b'), 1.4, 1),
+      ],
+    },
+    {
+      id: 'made-on-the-way',
+      header: GROUP_WORDS.madeOnTheWay,
+      // The Figma's still (228:1264): the top of Frame 5's "Digital · Shantell Sans", the sticker code's own. V4 makes
+      // the sheet itself; its top then becomes this picture.
+      cards: [sheetCard('sticker-sheet', '/videos/cards/sticker-sheet.webp')],
+    },
+    {
+      id: 'whats-next',
+      header: GROUP_WORDS.whatsNext,
+      // The Figma's still (228:1273): "Napkin Sketch.jpg" by Audrey.m.mckee, CC BY-SA 3.0, Wikimedia Commons
+      // (https://commons.wikimedia.org/wiki/File:Napkin_Sketch.jpg), one of the open-licence canvases, cropped to the
+      // card. Credited with the rest on the art direction sheet (V5), whose top then becomes this picture.
+      cards: [sheetCard('art-direction', '/videos/cards/art-direction.webp')],
+    },
+  ],
+}
+
+const ALL: [Tab, Card][] = (Object.keys(RAIL) as Tab[]).flatMap((tab) =>
+  RAIL[tab].flatMap((g) => g.cards.map((c): [Tab, Card] => [tab, c])),
+)
+
+/** The card with this id, or nothing. */
+export function cardOf(id: string): Card | undefined {
+  return ALL.find(([, c]) => c.id === id)?.[1]
+}
+
+/** Which tab a card is in. */
+export function tabOf(id: string): Tab {
+  return ALL.find(([, c]) => c.id === id)?.[0] ?? 'selected'
+}
+
+/** Every film the page plays, in the rail's order. */
+export const RAIL_FILMS: Film[] = ALL.flatMap(([, c]) => (c.kind === 'film' ? [c.film] : []))
