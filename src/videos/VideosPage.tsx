@@ -17,7 +17,7 @@ import { Stage } from './Stage'
 import { sheetFor, type SheetView } from './sheets'
 import { StickerSheet } from './StickerSheet'
 import type { StageLineOption } from './StageLine'
-import { FILM_WORDS } from './words'
+import { FILM_WORDS, PAGE_TITLE } from './words'
 import './videos.css'
 
 /**
@@ -41,7 +41,28 @@ const DEV_CARD = import.meta.env.DEV ? new URLSearchParams(location.search).get(
 
 /** The page, or under a desktop window, her message in its place (DesktopOnly.tsx). */
 export function VideosPage() {
+  usePageHead()
   return useDesktop() ? <VideosOnDesktop /> : <DesktopOnly />
+}
+
+/**
+ * The page's name in the tab, "Project Hello" (her name for the videos side, 7 Dec), and a noindex, so search
+ * engines skip it (her hand-in plan: the page is unlisted, never linked from the README). Both are this page's
+ * only: the tool and the lab keep index.html's title and stay indexable; leaving puts them back.
+ */
+function usePageHead() {
+  useEffect(() => {
+    const before = document.title
+    document.title = PAGE_TITLE
+    const robots = document.createElement('meta')
+    robots.name = 'robots'
+    robots.content = 'noindex, nofollow'
+    document.head.append(robots)
+    return () => {
+      document.title = before
+      robots.remove()
+    }
+  }, [])
 }
 
 function VideosOnDesktop() {

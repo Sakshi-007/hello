@@ -154,3 +154,6 @@ export const DESKTOP_ONLY = {
   link: 'here',
   href: '',
 }
+
+/** The videos side's name, in the browser tab (her name, 7 Dec: "call it project hello"). */
+export const PAGE_TITLE = 'Project Hello'
