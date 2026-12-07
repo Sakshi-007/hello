@@ -21,6 +21,52 @@ export interface PreparedLogo {
   backgroundRemoved: boolean
   /** Where the eye puts its middle, from the top, as a share of its height (0.5 = its box's; see opticalOf). */
   optical: number
+  /** An SVG: drawn at MAX_RASTER, so it's sharp at any size. A PNG is only as sharp as its own pixels (N8). */
+  vector: boolean
+  /** It fills a solid box that isn't white (N8, onBoxOf): the films draw the box too, in the logo's one colour. */
+  onBox: boolean
+}
+
+/* ---------------------------------------------------------------- what can go wrong with a file (N8) */
+
+/**
+ * Why a file can't be the logo: not an SVG or PNG (`type`), can't be decoded (`broken`), nothing visible in it
+ * (`empty`), couldn't be stored (`save`), or the video's own stored copy can't be opened any more (`stored`).
+ */
+export type LogoProblem = 'type' | 'broken' | 'empty' | 'save' | 'stored'
+
+export class LogoFileError extends Error {
+  constructor(readonly problem: LogoProblem) {
+    super(problem)
+  }
+}
+
+/** A file's name, cut in the middle past 32 characters so the end (its type) still shows: “brand-kit-fin…-v3.jpg”. */
+function shortName(name: string, max = 32): string {
+  if (name.length <= max) return name
+  const tail = Math.min(10, name.length - name.lastIndexOf('.') + 4)
+  return `${name.slice(0, max - tail - 1)}…${name.slice(-tail)}`
+}
+
+/**
+ * What the Logo group says when a file can't be used (N8): what happened, then what to do. Plain words, no blame,
+ * the file named so it's clear which one (the design session's "“colab.svg” couldn't be read"). The logo already
+ * in stays in, so nothing else needs saying.
+ */
+export function logoProblemText(problem: LogoProblem, fileName: string): string {
+  const name = `“${shortName(fileName)}”`
+  switch (problem) {
+    case 'type':
+      return `${name} can’t be used. Choose the logo as an SVG or a PNG.`
+    case 'broken':
+      return `${name} couldn’t be opened. It may be damaged; try another copy.`
+    case 'empty':
+      return `${name} is empty. Choose the file with the logo in it.`
+    case 'save':
+      return `${name} couldn’t be saved. Try again.`
+    case 'stored':
+      return 'This video’s logo couldn’t be opened. Choose it again.'
+  }
 }
 
 export const ACCEPTED_TYPES = 'image/svg+xml,image/png,.svg,.png'
@@ -41,7 +87,7 @@ async function normalizeSvg(blob: Blob): Promise<Blob> {
   const text = await blob.text()
   const doc = new DOMParser().parseFromString(text, 'image/svg+xml')
   const svg = doc.documentElement
-  if (!svg || svg.nodeName.toLowerCase() !== 'svg') throw new Error('This SVG could not be read.')
+  if (!svg || svg.nodeName.toLowerCase() !== 'svg') throw new LogoFileError('broken')
 
   let w = parseFloat(svg.getAttribute('width') ?? '')
   let h = parseFloat(svg.getAttribute('height') ?? '')
@@ -75,7 +121,7 @@ function loadImage(blob: Blob): Promise<HTMLImageElement> {
     }
     img.onerror = () => {
       URL.revokeObjectURL(url)
-      reject(new Error('This image could not be loaded.'))
+      reject(new LogoFileError('broken'))
     }
     img.src = url
   })
@@ -93,7 +139,7 @@ export async function prepareLogo(blob: Blob): Promise<PreparedLogo> {
   const img = await loadImage(svg ? await normalizeSvg(blob) : blob)
   const nw = img.naturalWidth || img.width
   const nh = img.naturalHeight || img.height
-  if (!nw || !nh) throw new Error('This image has no size.')
+  if (!nw || !nh) throw new LogoFileError('broken')
 
   const scale = Math.min(1, MAX_RASTER / Math.max(nw, nh))
   const full = makeCanvas(nw * scale, nh * scale)
@@ -123,7 +169,7 @@ export async function prepareLogo(blob: Blob): Promise<PreparedLogo> {
       }
     }
   }
-  if (maxX < 0) throw new Error('This image appears to be empty.')
+  if (maxX < 0) throw new LogoFileError('empty')
 
   const tw = maxX - minX + 1
   const th = maxY - minY + 1
@@ -142,7 +188,37 @@ export async function prepareLogo(blob: Blob): Promise<PreparedLogo> {
     isOpaque: wasOpaque,
     backgroundRemoved,
     optical: opticalOf(trimmed),
+    vector: svg,
+    onBox: onBoxOf(trimmed),
   }
+}
+
+/**
+ * The logo fills a solid box that isn't white (N8): most of its outer edge is opaque and darker than the white the
+ * films make clear (logoOne: from 215 up). A logo cut out round its ink touches its edge only at a few points; a box
+ * (a logo on a coloured square, a screenshot, an app icon) touches all of it. The films draw that box in the logo's
+ * one colour, the logo's own light parts cut out of it: right for a badge, wrong for a logo on a background.
+ */
+function onBoxOf(c: HTMLCanvasElement): boolean {
+  const { width: w, height: h } = c
+  if (w < 3 || h < 3) return false
+  const d = c.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, w, h).data
+  let solid = 0
+  let all = 0
+  const look = (x: number, y: number) => {
+    const i = (y * w + x) * 4
+    all++
+    if (d[i + 3] >= 250 && Math.min(d[i], d[i + 1], d[i + 2]) < 215) solid++
+  }
+  for (let x = 0; x < w; x++) {
+    look(x, 0)
+    look(x, h - 1)
+  }
+  for (let y = 1; y < h - 1; y++) {
+    look(0, y)
+    look(w - 1, y)
+  }
+  return solid >= all * 0.75
 }
 
 function isOpaqueImage(data: Uint8ClampedArray): boolean {

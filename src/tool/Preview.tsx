@@ -153,6 +153,8 @@ export function Preview({
   onPlayRef.current = onPlay
 
   const changePlaying = (on: boolean) => {
+    // At once for the loop too, so a pause stops on the frame it was asked on, not the next one.
+    live.current.playing = on
     setPlaying(on)
     if (on) onPlayRef.current?.()
   }
@@ -401,6 +403,15 @@ export function Preview({
             marginLeft: Math.floor((box.w - cssW) / 2),
             marginTop: filmTop,
             marginBottom: boxH - cssH - filmTop,
+          }}
+          // N7, her call (7 Dec, late night): a click anywhere on the film plays and pauses it, as the button does,
+          // and that's all. On the press, so a pause stops on the frame pressed. While the frame's name is being
+          // typed (Use case's zoom), the first click only leaves the field and zooms back out, as a click outside a
+          // name being edited does in tldraw; the next one plays. Not while an export holds the film.
+          onPointerDown={(e) => {
+            if (e.button !== 0 || live.current.frozen) return
+            if (!live.current.playing && (document.activeElement as HTMLElement | null)?.dataset.filmText) return
+            changePlaying(!live.current.playing)
           }}
         >
           <canvas ref={canvasRef} className="block" style={{ width: cssW, height: cssH }} />

@@ -5,7 +5,7 @@ import { filmOf, type Film } from './films'
 import { sizeForFrame } from './logo-size'
 import type { PreparedLogo } from './logo'
 import { stickerStyleOf } from './sticker-style'
-import type { Settings } from './types'
+import { getFormat, type Settings } from './types'
 
 /** Everything a frame is made from. */
 export interface Scene {
@@ -79,6 +79,28 @@ export function renderFrame(
 function envAt(scene: Scene, W: number, H: number, film: Film = filmOf(scene.settings.film)): Env {
   return { ...envFor(scene, film.variant), logoSize: scene.liveSize ?? sizeForFrame(scene.settings.logoSizes, W, H) }
 }
+
+/**
+ * How many times bigger than its own pixels the films draw a PNG logo, at the largest of these export sizes (N8):
+ * each size at its own Size, where the film has the logo at its slot (the films' logoBox). Over 1 the PNG is
+ * stretched; 0 when there's no logo or the film doesn't say where it is. An SVG is drawn at 2048 across, so it's
+ * never stretched.
+ */
+export function logoStretch(scene: Scene, formatIds: readonly string[]): number {
+  const logo = scene.logo
+  const film = filmOf(scene.settings.film)
+  if (!logo || logo.vector || !film.direction.logoBox) return 0
+  scratch ??= document.createElement('canvas')
+  const ctx = scratch.getContext('2d')!
+  let most = 0
+  for (const id of formatIds) {
+    const { width: W, height: H } = getFormat(id)
+    const at = film.direction.logoBox(ctx, W, H, envAt({ ...scene, liveSize: undefined, draft: false }, W, H))
+    if (at) most = Math.max(most, at.box.w / logo.width, at.box.h / logo.height)
+  }
+  return most
+}
+let scratch: HTMLCanvasElement | undefined
 
 /**
  * What the preview draws over the frame while the logo is being edited (an export never does):
