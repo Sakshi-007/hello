@@ -12,14 +12,14 @@ import { fitLogo } from '../lab/kit'
 import { CURSOR_COLOURS } from '../lab/directions/notes'
 import { logoOne } from '../lab/directions/split-pull'
 import type { Who } from '../lab/making'
-import { FILMS, filmOf } from '../lib/films'
+import { FILMS } from '../lib/films'
 import { ACCEPTED_TYPES, opticalShift, type PreparedLogo } from '../lib/logo'
 import { loadSampleLogo, type SampleLogo } from '../lib/samples'
 import { warmInks } from '../videos/logos'
 import { LOGO_SIZE, LOGO_SIZE_STEP, sizeRange, type Ratio } from '../lib/logo-size'
 import type { Scene } from '../lib/render'
 import { CURSOR_NAME_MAX } from '../lib/types'
-import { FRAME_NAME_MAX, STICKER_STYLES, STICKER_TEXT, STICKER_TEXT_MAX, stickerStyleOf, type StickerStyle } from '../lib/sticker-style'
+import { FRAME_NAME_MAX, STICKER_STYLES, stickerStyleOf, type StickerStyle } from '../lib/sticker-style'
 import { drawSticker } from '../stickers/bake'
 import type { Material } from '../stickers/designs'
 import { bakeFor, type Sticker } from '../stickers/scene'
@@ -809,8 +809,6 @@ export function Panel({
   onFrameName,
   stickerStyle,
   onStickerStyle,
-  stickerText,
-  onStickerText,
   cursorNames,
   cursorCrew,
   onCursorNames,
@@ -861,9 +859,6 @@ export function Panel({
   /** What every sticker in both films is made of (T10). */
   stickerStyle: StickerStyle
   onStickerStyle: (style: StickerStyle) => void
-  /** Recommended's "Build on top" sticker's words, as typed; empty = its own. */
-  stickerText: string
-  onStickerText: (text: string) => void
   /** The three cursors' names as typed (N3), in the crew's order; an empty one is the film's own. */
   cursorNames: string[]
   /** The three people the film shows when nothing is typed: their own names and their colours (split.ts crew). */
@@ -1041,26 +1036,15 @@ export function Panel({
             id="stickers"
             name="Stickers"
             value={stickerStyleOf(stickerStyle).label}
-            changed={stickerStyle !== STICKER_STYLES[0].id || stickerText !== ''}
+            changed={stickerStyle !== STICKER_STYLES[0].id}
             onReset={() => {
               onStickerStyle(STICKER_STYLES[0].id)
-              onStickerText('')
             }}
           >
             <Field label="Sticker style">
               <StickerStyles value={stickerStyle} onChange={onStickerStyle} />
             </Field>
-            {/* Only Recommended has the "Build on top" sticker; Lite has no words to change (Claude's call). */}
-            {filmOf(scene.settings.film).stickerText && (
-              <TextField
-                label="Sticker text"
-                name="Stickers"
-                max={STICKER_TEXT_MAX}
-                value={stickerText}
-                fallback={STICKER_TEXT}
-                onChange={onStickerText}
-              />
-            )}
+            {/* N9a: the Sticker text field went; words come only as ready-made stickers, on the grey tile's shelf. */}
           </Group>
           <Group
             onEdit={onEdit}
@@ -1142,6 +1126,7 @@ function SizeRow({
   const stops = Math.round((max - min) / LOGO_SIZE_STEP)
   const start = Math.round((LOGO_SIZE[ratio].start - min) / LOGO_SIZE_STEP)
   const f = (size - min) / (max - min)
+  const recommended = Math.abs(size - LOGO_SIZE[ratio].start) < 1e-6
   const thumb = useRef<HTMLSpanElement>(null)
   // How the next change was made: a pointer and a held key glide quick, a key pressed once takes its time.
   const quick = useRef(true)
@@ -1207,14 +1192,16 @@ function SizeRow({
           />
         </span>
         <span aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-between px-3">
-          <span className="text-xs text-field-label">Size · {ratio}</span>
+          {/* At 100% the label says what that is: the recommended size (her ask, 7 Dec, night; her pick C, making.ts
+              logoSize). On the left, clear of the edge, which sits at 100% there. */}
+          <span className="text-xs text-field-label">{recommended ? 'Recommended' : 'Size'} · {ratio}</span>
           <span className="text-sm text-foreground tabular-nums">{Math.round(size * 100)}%</span>
         </span>
         {/* The part a screen reader and the keyboard land on: invisible, where the edge is. */}
         <SliderPrimitive.Thumb
           ref={thumb}
           aria-label={`Logo size, ${ratio}`}
-          aria-valuetext={`${Math.round(size * 100)}%`}
+          aria-valuetext={recommended ? `${Math.round(size * 100)}%, recommended` : `${Math.round(size * 100)}%`}
           className="block h-4 w-0.5 opacity-0 outline-none"
         />
       </SliderPrimitive.Root>

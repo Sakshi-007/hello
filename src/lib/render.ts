@@ -41,9 +41,9 @@ export function envFor(scene: Scene, variant: number): Env {
     photo: null,
     // Empty = what the customer is known to use tldraw for (a sample), else tldraw's own "Frame".
     frame: frame || undefined,
-    // Sticker style and text (T10): every sticker of peel's in both films, and Recommended's "Build on top".
+    // Sticker style (T10): every sticker of peel's in both films; and the stickers picked for the slots (N9a).
     stickers: stickerStyleOf(scene.settings.stickerStyle).material,
-    stickerText: scene.settings.stickerText.trim() || undefined,
+    stickerPicks: scene.settings.stickerPicks,
     // Cursors (N3): the names typed; an empty one, the film's own.
     names: scene.settings.cursorNames,
     // and the colours picked (N4), from their ids; an empty one, the film's own.
@@ -117,8 +117,9 @@ let scratch: HTMLCanvasElement | undefined
  *   T8). It's the ratio's box the logo may be in (lib/logo-size.ts SAFE_AREA, making.ts layout), so a logo that
  *   stops growing stops against its line, and the grid shows why. Her ask (7 Dec, night): white inside, a very light
  *   red outside. Inside it's left as the film has it (the frame's white); outside, the whole screen takes tldraw's
- *   red at 6%. Its edge dashed and thirds inside, ink at low opacity, in the film's interface scale (the round-6
- *   drawing, Figma 146:1554).
+ *   red at 6%. Its edge a solid line and thirds inside, ink at low opacity, in the film's interface scale (the round-6
+ *   drawing, Figma 146:1554). Her min and max (7 Dec, night): that box is the max; the min, the least the logo must
+ *   cover, is dashed inside it.
  */
 export function drawLogoGuides(ctx: CanvasRenderingContext2D, W: number, H: number, scene: Scene, o: { handles: boolean; grid: number }) {
   const at = filmOf(scene.settings.film).direction.logoBox?.(ctx, W, H, envAt(scene, W, H))
@@ -174,10 +175,16 @@ function safeGrid(ctx: CanvasRenderingContext2D, W: number, H: number, a: SafeAr
   }
   ctx.stroke()
   ctx.restore()
-  // The edge, dashed.
+  // The edge (the most the logo may take), a solid line; the least it must cover, dashed inside it.
   ctx.strokeStyle = 'rgba(0, 0, 0, 0.4)'
-  ctx.setLineDash([4 * lw, 4 * lw])
   outline()
   ctx.stroke()
+  if (a.least) {
+    const l = a.least
+    ctx.setLineDash([4 * lw, 4 * lw])
+    ctx.beginPath()
+    ctx.rect(px(l.x), px(l.y), Math.round(l.w), Math.round(l.h))
+    ctx.stroke()
+  }
   ctx.restore()
 }

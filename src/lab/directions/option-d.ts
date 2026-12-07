@@ -10,6 +10,7 @@ import { cutH, cutW, LIGHT, peelWelcome, TILT } from './peel'
 import { OUT } from './notes'
 import { crew } from './split'
 import { HOLD, logoOne, SETTLE, theirSelection } from './split-pull'
+import { pickOf, slotById, type ShelfItem } from '../../lib/sticker-slots'
 import { BROWSER, browserBar, crossing, drawer, semicolonPath, spring, topBar, zoomTab } from './snap'
 
 /*
@@ -22,7 +23,7 @@ import { BROWSER, browserBar, crossing, drawer, semicolonPath, spring, topBar, z
  *   0.8 s  2 x 2: the two part by an even 24 px gutter, and two sticker tiles pop into the gaps: the
  *          Select tool on sticky yellow, "Build on top" on the canvas grey (peel's stickers).
  *   1.6 s  3 x 2 at 200 px: the hand joins, peel's sticker of tldraw's hand tool (you grab the canvas and
- *          move it) on blue (see HAND), and the partner's tile stretches to 2 x 1.
+ *          move it) on blue (see HAND_BLUES), and the partner's tile stretches to 2 x 1.
  *   2.6 s  the partner's tile moves to the middle and becomes the canvas (16:9, 620 px, corners 20),
  *          two tiles each side, their wordmark sliding to where the canvas will show it. One cursor
  *          (Mei) carries "Welcome to tldraw" in across their colour; as she lets go it cuts (one frame,
@@ -105,14 +106,23 @@ export const handBlueOf = (v: number) => HAND_BLUES[v] ?? HAND_BLUES[0]
 
 /* ---------------------------------------------------------------- peel's stickers */
 
-const SELECT: Sticker = { id: 'd-select', design: 'pointer', rot: 0, seed: 3 }
-const BUILD: Sticker = { id: 'd-build', word: 0, design: 'note', rot: 0, seed: 5 }
-const BUILD_TEXT = 'Build on top'
+/*
+ * The grid's three stickers (the Select tool on yellow, the hand on blue, "Build on top" on grey) are slots (N9a,
+ * lib/sticker-slots.ts): each shows its pick from its shelf, its start until something's picked.
+ */
 
-/** What the grid's and the making's stickers are made of, and the words on "Build on top": the tool's Sticker style
- * and text (T10). The welcome (peel.ts) is baked in the same material. */
-type Peel = { material: Material; text: string; draft?: boolean }
-const peelOf = (env: Env): Peel => ({ material: env.stickers ?? 'digital', text: env.stickerText?.trim() || BUILD_TEXT, draft: env.draft || env.stickersDraft })
+/** What the grid's and the making's stickers are made of (the tool's Sticker style, T10), and the grid's picks (N9a),
+ * the stickers arriving and the dim round the open one (the stage's, N9a). The welcome (peel.ts) is baked in the same
+ * material. */
+type Peel = { material: Material; draft?: boolean; picks?: Env['stickerPicks']; swaps?: Env['stickerSwaps']; dim?: Env['stickerDim']; reduce?: boolean }
+const peelOf = (env: Env): Peel => ({
+  material: env.stickers ?? 'digital',
+  draft: env.draft || env.stickersDraft,
+  picks: env.stickerPicks,
+  swaps: env.stickerSwaps,
+  dim: env.stickerDim,
+  reduce: env.reduceMotion,
+})
 
 /*
  * The drop (her note, 7 Dec): the logo sat too high while Mei stuck "Welcome to tldraw" on it (the tile
@@ -129,8 +139,6 @@ const FIT = 0.8
 
 /** The third sticker (her right frame): peel's "drawn and selected" scribble, from the sheet's extras. */
 const SCRIBBLE: Sticker = { id: 's3-scribble', design: 'scribble', rot: 0, seed: 203 }
-/** The hand tile's sticker: peel's hand (tldraw's hand tool, cut to its own shape). */
-const HAND: Sticker = { id: 'd-hand', design: 'hand', rot: 0, seed: 7 }
 
 /**
  * A sticker baked once per output size (sharp to ~2x its tile) and material, drawn at any size by scaling. Drawn quick
@@ -138,8 +146,8 @@ const HAND: Sticker = { id: 'd-hand', design: 'hand', rot: 0, seed: 7 }
  * does (peel.ts welcomeBake): a new size each frame would bake each frame, longer than a frame.
  */
 const bakedKs = new Map<string, number[]>()
-function baked(s: Sticker, u: number, p: Peel): { b: Baked; k: number } {
-  const text = s.word === undefined ? '' : p.text
+function baked(s: Sticker, u: number, p: Peel, words = ''): { b: Baked; k: number } {
+  const text = s.word === undefined ? '' : words
   const of = `${s.id}|${text}|${p.material}`
   const ks = bakedKs.get(of) ?? []
   let k = 2 * u
@@ -155,6 +163,123 @@ function baked(s: Sticker, u: number, p: Peel): { b: Baked; k: number } {
 function placeSticker(ctx: Ctx, x: { b: Baked; k: number }, cx: number, cy: number, w: number, rot: number, lift: number, u: number, opacity = 1) {
   const scale = w / cutW(x)
   drawSticker(ctx, x.b, { x: cx, y: cy, rot, scale, lift, opacity }, LIGHT, u * Math.min(1, scale * 2))
+}
+
+/* ---------------------------------------------------------------- the grid's slots (N9a) */
+
+/** Each slot's start, as wide as this share of its tile (as the grid always had them). */
+const SLOT_W: Record<string, number> = { select: 0.52, hand: 0.52, build: 0.62 }
+/** No sticker on a shelf goes past this share of its tile, either way (the handoff's live page: 164 of 204). */
+const SLOT_MOST = 164 / 204
+
+/** The cubic-bezier easings of Pop + Press (the handoff, §5). */
+function bezier(x1: number, y1: number, x2: number, y2: number) {
+  const at = (a: number, b: number, t: number) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3
+  return (x: number) => {
+    if (x <= 0) return 0
+    if (x >= 1) return 1
+    let lo = 0
+    let hi = 1
+    for (let i = 0; i < 24; i++) {
+      const m = (lo + hi) / 2
+      if (at(x1, x2, m) < x) lo = m
+      else hi = m
+    }
+    return at(y1, y2, (lo + hi) / 2)
+  }
+}
+const OUT_GO = bezier(0.4, 0, 1, 1)
+const PRESS = bezier(0.5, 0, 0.9, 0.5)
+const SETTLE_IN = bezier(0.2, 0.8, 0.3, 1)
+
+/**
+ * Pop + Press, how a new sticker arrives (the handoff §5, the mix of M2 and M3; Figma 353:1182), at `ms` since the
+ * pick, scaled about its middle: 0–120 the old one to 0.8× and out; at 120 the new one appears lifted, 1.2×, 6 px up on
+ * a 960 film, a shadow under it (0 10 9, black 28%); 120–160 it fades in; 160–310 it presses to 0.95×, flat; 310–460
+ * it settles to 1×. None picked: the old one only shrinks away, 140 ms. Reduced motion: a 120 ms cross-fade.
+ */
+export const POP_MS = 460
+function popPress(ms: number, hasOld: boolean, hasNew: boolean, reduce: boolean) {
+  if (reduce) {
+    const t = clamp(ms / 120)
+    return { old: { s: 1, a: hasOld ? 1 - t : 0 }, now: { s: 1, a: t, up: 0, shadow: 0 } }
+  }
+  if (!hasNew) {
+    const t = OUT_GO(clamp(ms / 140))
+    return { old: { s: lerp(1, 0.8, t), a: 1 - t }, now: { s: 1, a: 0, up: 0, shadow: 0 } }
+  }
+  const t0 = hasOld ? 120 : 0
+  const g = OUT_GO(clamp(ms / 120))
+  const old = { s: lerp(1, 0.8, g), a: hasOld ? 1 - g : 0 }
+  const m = ms - t0
+  if (m < 0) return { old, now: { s: 1.2, a: 0, up: 1, shadow: 1 } }
+  const a = clamp(m / 40)
+  if (m < 40) return { old, now: { s: 1.2, a, up: 1, shadow: 1 } }
+  if (m < 190) {
+    const p = PRESS((m - 40) / 150)
+    return { old, now: { s: lerp(1.2, 0.95, p), a: 1, up: 1 - p, shadow: 1 - p } }
+  }
+  const p = SETTLE_IN(clamp((m - 190) / 150))
+  return { old, now: { s: lerp(0.95, 1, p), a: 1, up: 0, shadow: 0 } }
+}
+
+/** A shelf item's sticker baked, and how wide it's drawn in a tile `w` wide: the same area as the slot's start (so a
+ * wide one is as heavy as a square one, not as wide), held inside SLOT_MOST of the tile. */
+function slotSized(G: Plan, slot: string, it: ShelfItem, tileW: number) {
+  const s = slotById(slot)!
+  const start = s.shelf.find((x) => x.id === s.start) ?? s.shelf[0]
+  const x0 = baked(start.sticker, G.u, G.peel, start.text)
+  const w0 = SLOT_W[slot] * tileW
+  const area = w0 * w0 * (cutH(x0) / cutW(x0))
+  const x = baked(it.sticker, G.u, G.peel, it.text)
+  const ar = cutW(x) / cutH(x)
+  const w = Math.sqrt(area * ar)
+  const most = SLOT_MOST * tileW
+  return { x, w: w * Math.min(1, most / w, most / (w / ar)) }
+}
+
+/** A slot's sticker in its tile: its pick, or the pick arriving (Pop + Press) over the one it replaces. */
+function slotSticker(ctx: Ctx, G: Plan, slot: string, cx: number, cy: number, tileW: number) {
+  const s = slotById(slot)
+  if (!s) return
+  const pick = pickOf(s, G.peel.picks)
+  const swap = G.peel.swaps?.[slot]
+  const draw = (it: ShelfItem, k: number, a: number, up = 0, shadow = 0) => {
+    if (a <= 0) return
+    const { x, w } = slotSized(G, slot, it, tileW)
+    if (shadow <= 0) return placeSticker(ctx, x, cx, cy - up, w * k, 0, 0, G.u, a)
+    // The lifted shadow (0 10 9, black 28%, on a 960 film), in the canvas's own pixels.
+    const m = ctx.getTransform()
+    const px = 2 * G.u * Math.hypot(m.a, m.b)
+    ctx.save()
+    ctx.shadowColor = `rgba(0,0,0,${0.28 * shadow})`
+    ctx.shadowOffsetY = 10 * px * shadow
+    ctx.shadowBlur = 9 * px
+    placeSticker(ctx, x, cx, cy - up, w * k, 0, 0, G.u, a)
+    ctx.restore()
+  }
+  if (!swap || swap.ms >= POP_MS) {
+    if (pick) draw(pick, 1, 1)
+    return
+  }
+  const old = s.shelf.find((x) => x.id === swap.from) ?? null
+  const f = popPress(swap.ms, !!old, !!pick, !!G.peel.reduce)
+  if (old) draw(old, f.old.s, f.old.a)
+  if (pick) draw(pick, f.now.s, f.now.a, 6 * 2 * G.u * f.now.up, f.now.shadow)
+}
+
+/** The tiles round an open slot, dimmed (N9a: black at 60%, the tile's own corners; 200 ms, the stage's). */
+function dimOthers(ctx: Ctx, G: Plan, boxes: Record<Id, Box & { r: number }>) {
+  const d = G.peel.dim
+  if (!d || d.v <= 0) return
+  ctx.save()
+  ctx.fillStyle = `rgba(0,0,0,${0.6 * d.v})`
+  for (const id of Object.keys(boxes) as Id[]) {
+    if (id === d.slot) continue
+    rr(ctx, boxes[id], boxes[id].r)
+    ctx.fill()
+  }
+  ctx.restore()
 }
 
 /* ---------------------------------------------------------------- the grid */
@@ -289,7 +414,7 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const peel = peelOf(env)
   const over = t('overlap') / 100
   const lift = t('logoUp') / 100
-  const lay = (e: Env, s: number, below?: number) => layout(ctx, W, H, e, { dock: 1, topBar: BROWSER.h + 46, long: 1, welcome: peelWelcome(s, peel.material), below, panel: true })
+  const lay = (e: Env, s: number, below?: number) => layout(ctx, W, H, e, { dock: 1, topBar: BROWSER.h + 46, long: 0.75, ink: true, welcome: peelWelcome(s, peel.material), below, panel: true })
   // Full screen, the frame holds the sticker under the logo, as far over it as in the drop (9:16: the sticker
   // is taller than the frame's usual bottom padding, which pushed it up over long logos, 40% of BlackRock's).
   const fits = (e: Env, gh?: number): Layout => {
@@ -508,15 +633,15 @@ export function face(ctx: Ctx, G: Plan, id: Id, b: Box & { r: number }, a: numbe
   } else if (id === 'select') {
     ctx.fillStyle = YELLOW
     ctx.fill()
-    placeSticker(ctx, baked(SELECT, G.u, G.peel), cx, cy, 0.52 * b.w, 0, 0, G.u)
+    slotSticker(ctx, G, id, cx, cy, b.w)
   } else if (id === 'build') {
     ctx.fillStyle = TL.canvas
     ctx.fill()
-    placeSticker(ctx, baked(BUILD, G.u, G.peel), cx, cy, 0.62 * b.w, 0, 0, G.u)
+    slotSticker(ctx, G, id, cx, cy, b.w)
   } else if (id === 'hand') {
     ctx.fillStyle = handBlue
     ctx.fill()
-    placeSticker(ctx, baked(HAND, G.u, G.peel), cx, cy, 0.52 * b.w, 0, 0, G.u)
+    slotSticker(ctx, G, id, cx, cy, b.w)
   }
   ctx.restore()
 }
@@ -681,6 +806,8 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
       for (const id of others) face(ctx, G, id, box(id), t[id].a, handBlue)
       partner()
     }
+    // A slot open in the tool (N9a): the other tiles dim, the partner's and the mark's too.
+    if (G.peel.dim && s === 0) dimOthers(ctx, G, { mark: box('mark'), partner: pb, select: box('select'), build: box('build'), hand: box('hand') })
 
     // The interface comes in on the window's edges over the zoom's second half; the toolbar comes up as it lands.
     if (s > 0) {

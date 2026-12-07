@@ -2,7 +2,7 @@ import { clamp, cursor, lerp, STYLE_PANEL_H, STYLE_PANEL_W, toolCentre, TOOL, ui
 import { aim, at, drift, minJerk, press, type AimOptions, type Move, type P } from './hand'
 import { tldrawUse } from './brands'
 import { opticalShift } from '../lib/logo'
-import { ratioOf, SAFE_AREA } from '../lib/logo-size'
+import { ratioOf, SAFE_AREA, SAFE_AREA_ON } from '../lib/logo-size'
 import { frameShape, hintOutline, selectionBox } from './tl-shapes'
 import { OUT } from './directions/notes'
 import { becoming, HOLD, logoOne, SETTLE, ST, sticker, stickerSize, theirSelection } from './directions/split-pull'
@@ -41,6 +41,9 @@ export const GOOGLE = 3.03
 /** Every sample logo used to come out this wide (of the half screen): the size she liked, Replit 532 px at 1920. */
 const WIDTH0 = 0.555
 
+/** Google's ink weight (lib/logo.ts inkOf: 0.29 of its box): logos are evened to it. */
+export const GOOGLE_INK = 0.2925
+
 /**
  * Her rule (6 Dec): "the height of every logo can stay fixed unless there is a very tiny logo, in which
  * case you can adjust", and Walter P Moore keeps the size she liked (at Google's height it would look tiny).
@@ -48,16 +51,22 @@ const WIDTH0 = 0.555
  * Measured in the old fit: every sample hit the same width cap, so they were all as wide as each other and
  * a long logo (Playground, 5.2 to 1) came out barely half as tall as a short one (Walter P Moore, 2.9 to 1).
  * Now, by its shape r (width over height), with Google's (3.03) as the line:
- * - Longer than Google: it keeps Google's height and grows wider (`long` = 1, her rule). Below 1 it's Nick
- *   Sherman's proportional sizing, width = base x r^s: 0.5 is "same area", where a long logo gets a bit shorter.
+ * - Longer than Google: width = base x (r / Google)^long. 1 keeps Google's height and grows wider (her rule, 6 Dec);
+ *   0.5 is Nick Sherman's proportional sizing, "same area", where a long logo gets a bit shorter. Her pick C (7 Dec,
+ *   night) is 0.75, in between: long, heavy logos (BlackRock, Runway, Endless) had come out the biggest.
  * - Shorter than Google (stacked, or an icon over words, like Walter P Moore): same area as Google, so it
  *   comes out a little taller rather than tiny, as before.
+ * - `ink` given (her pick C): then evened by its ink weight, as Sanity's Logo Soup does (Dan Paquette's formula,
+ *   sanity.io/engineering/the-logo-soup-problem): x (Google's ink / its ink)^0.25, so a thin, airy logo comes out a
+ *   little bigger and a heavy one a little smaller. Of the 18 samples, Honeycomb grows most (15%), BlackRock shrinks
+ *   most (13%). Kept within 80% to 125%: a logo on a solid box (all ink) would otherwise lose a quarter.
  * - Only when it would push the frame past the screen does it shrink (9:16 is the narrow one), and never taller
  *   than 40% of its half of the screen.
  */
-export function logoSize(r: number, half: { w: number; h: number }, maxW: number, long: number): { w: number; h: number } {
+export function logoSize(r: number, half: { w: number; h: number }, maxW: number, long: number, ink?: number): { w: number; h: number } {
   const w0 = WIDTH0 * half.w
-  const w = r >= GOOGLE ? w0 * Math.pow(r / GOOGLE, long) : w0 * Math.sqrt(r / GOOGLE)
+  let w = r >= GOOGLE ? w0 * Math.pow(r / GOOGLE, long) : w0 * Math.sqrt(r / GOOGLE)
+  if (ink && ink > 0) w *= clamp(Math.pow(GOOGLE_INK / ink, 0.25), 0.8, 1.25)
   const h = w / r
   const k = Math.min(1, maxW / w, (0.4 * half.h) / h)
   return { w: w * k, h: h * k }
@@ -70,8 +79,10 @@ export type LayoutOptions = {
   dock: number
   /** How tall the interface along the top is, in tldraw pixels (Snap open: the browser's bar and tldraw.com's, 35 + 46). */
   topBar: number
-  /** Long logos: 1 keeps Google's height (her rule), 0.5 is the same area. */
+  /** Long logos: 1 keeps Google's height (her rule), 0.5 is the same area; the two films 0.75 (her pick C). */
   long: number
+  /** Even every logo by its ink weight (her pick C, logoSize): the two films. */
+  ink?: boolean
   /** tldraw's interface scale once its window is the screen (default: tldraw's own at this width). Pull it in
    * keeps the bigger one it has in the split, where its window is half the screen. */
   ui?: number
@@ -111,8 +122,9 @@ export type Layout = {
    * lib/logo.ts opticalOf). Wherever the films centre the logo, they centre this. */
   mid: P
   frame: Box
-  /** The logo's safe area (N18): its ratio's share of the screen (lib/logo-size.ts SAFE_AREA), centred across and on
-   * the logo's slot. A bigger Size stops at its edge. The editor draws it as soon as Logo opens. For a shape without
+  /** The logo's safe area (N18): its ratio's max box (lib/logo-size.ts SAFE_AREA), centred across and on the logo's
+   * slot, its min box as `least`. The logo is kept between them, and Size stops at either. The editor draws both as
+   * soon as Logo opens. For a shape without
    * one (4:5, 1.91:1), where the frame may be (T8): between the top bar and the toolbar's tray, 86% of the width, the
    * style panel's corner cut out (right of `notch.x` and above `notch.y`). */
   safe: SafeArea
@@ -178,20 +190,9 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
   const PT = 0.178 * m
 
   // The logo (her note, 6 Dec: "for Playground the logo is becoming smaller, we don't want that";
-  // make the frame wider, not taller). Every logo gets Google's height; a longer one keeps it and
-  // grows wider, and the frame widens with it.
-  // Then its Size (T7, env.logoSize: a share of that). Smaller is always fine. Bigger stops at the logo's safe area
-  // (N18, below), and where the frame would run out of room: as wide as its narrowest sides allow, no taller than 40%
-  // of its half of the screen, and
-  // short enough that the frame (its top padding at its least, its bottom what the sticker needs) still fits
-  // between the top bar and the toolbar. It never comes out smaller than the film's own.
-  const base = env.logo ? logoSize(env.logo.width / env.logo.height, half, maxW, o.long) : { w: 0, h: 0 }
+  // make the frame wider, not taller). Its size by its shape and ink (logoSize, her pick C on the two films).
+  const base = env.logo ? logoSize(env.logo.width / env.logo.height, half, maxW, o.long, o.ink ? env.logo.ink : undefined) : { w: 0, h: 0 }
   const grow = env.logoSize ?? 1
-  let k = grow
-  if (grow > 1 && base.h > 0) {
-    const fits = Math.min(maxW / base.w, (0.4 * half.h) / base.h, (avail - 0.3 * PT - pbMin) / base.h)
-    k = Math.max(1, Math.min(grow, fits))
-  }
 
   // tldraw's style panel, top right, on the films that show it (o.panel): the frame never goes under it. Its
   // top-right corner stays left of the panel (2% clear), or the whole frame sits below it (9:16).
@@ -219,40 +220,62 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
     return { pl, pt, pb, fh, fy }
   }
 
-  // The logo's safe area (N18, lib/logo-size.ts SAFE_AREA): a box centred across the screen and on the logo's slot,
-  // where a Google-shaped logo sits at 100%, as wide and tall as the ratio's shares. The editor shows it as soon as
-  // Logo opens. Other shapes (4:5, 1.91:1) have none: there the frame's room below is the only limit.
-  const share = ratioOf(W, H) ? SAFE_AREA[ratioOf(W, H)!] : null
+  // The logo's safe area (N18, lib/logo-size.ts SAFE_AREA): two boxes centred across the screen and on the logo's
+  // slot (where a Google-shaped logo sits at 100%), each its ratio's share of the screen. The logo stays inside the
+  // big one (tldraw's interface is outside it) and covers the small one, at least as wide and as tall (so it's never
+  // too small to read). The editor shows both as soon as Logo opens. Other shapes (4:5, 1.91:1) have none: there the frame's room
+  // is the only limit.
+  const share = SAFE_AREA_ON && ratioOf(W, H) ? SAFE_AREA[ratioOf(W, H)!] : null // parked: SAFE_AREA_ON
   let area: Box | null = null
+  let least: Box | null = null
   if (share) {
     const g = frameFor(googleBox.w, googleBox.h)
     const cy = g.fy + g.pt + googleBox.h / 2
-    area = { x: W / 2 - (share.w * W) / 2, y: cy - (share.h * H) / 2, w: share.w * W, h: share.h * H }
+    const box = (b: { w: number; h: number }): Box => ({ x: W / 2 - (b.w * W) / 2, y: cy - (b.h * H) / 2, w: b.w * W, h: b.h * H })
+    area = box(share.max)
+    least = box(share.min)
   }
 
-  // A bigger Size also stops where the logo would leave its safe area (as the eye centres it: a tail sits lower), and
-  // where even the least side padding would put the frame under the panel. Only growing stops there: the film's own
-  // size is never made smaller (BlackRock on 1:1 is past its line at 100%, and stays).
-  if (k > 1 && (o.panel || area)) {
-    const ok = (q: number) => {
-      const lw = base.w * q
-      const lh = base.h * q
-      const f = frameFor(lw, lh)
-      if (o.panel && !(W / 2 + lw / 2 + f.pl <= px + 0.5 || f.fy >= pBottom)) return false
-      if (!area) return true
-      const y = f.fy + f.pt + opticalShift(env.logo, lh)
-      return lw <= area.w + 0.5 && y >= area.y - 0.5 && y + lh <= area.y + area.h + 0.5
+  // Its size (T7, env.logoSize: a share of the film's own). Never bigger than the frame's room allows: as wide as its
+  // narrowest sides allow, no taller than 40% of its half of the screen, and short enough that the frame (its top
+  // padding at its least, its bottom what the sticker needs) still fits between the top bar and the toolbar; with the
+  // style panel on the screen, its frame clear of it (even at its least side padding); and inside the safe area's big
+  // box (as the eye centres it: a tail sits lower).
+  const ok = (q: number) => {
+    const lw = base.w * q
+    const lh = base.h * q
+    const f = frameFor(lw, lh)
+    if (o.panel && !(W / 2 + lw / 2 + f.pl <= px + 0.5 || f.fy >= pBottom)) return false
+    if (!area) return true
+    const y = f.fy + f.pt + opticalShift(env.logo, lh)
+    return lw <= area.w + 0.5 && y >= area.y - 0.5 && y + lh <= area.y + area.h + 0.5
+  }
+  // The most it may be: where it meets one of those (by halves, from the frame's room down).
+  const most = (from: number) => {
+    if (ok(from)) return from
+    let lo = 0
+    let hi = from
+    for (let i = 0; i < 24; i++) {
+      const mid = (lo + hi) / 2
+      if (ok(mid)) lo = mid
+      else hi = mid
     }
-    if (!ok(k)) {
-      let lo = 1
-      let hi = k
-      if (ok(1))
-        for (let i = 0; i < 24; i++) {
-          const mid = (lo + hi) / 2
-          if (ok(mid)) lo = mid
-          else hi = mid
-        }
-      k = lo
+    return lo
+  }
+  let k = grow
+  if (base.h > 0) {
+    const room = Math.min(maxW / base.w, (0.4 * half.h) / base.h, (avail - 0.3 * PT - pbMin) / base.h)
+    if (area && least) {
+      // With a safe area (N18, her pick C): the film's own size is kept between the two boxes, so a logo too big for
+      // the big one comes out smaller (BlackRock on 1:1), and one too small for the small one bigger. Size moves it
+      // from there, and stops at either box.
+      const hi = most(Math.max(room, 1))
+      const lo = Math.min(hi, Math.max(least.w / base.w, least.h / base.h))
+      k = clamp(grow * clamp(1, lo, hi), lo, hi)
+    } else if (grow > 1) {
+      // Without one (4:5, 1.91:1), as before: smaller is always fine, bigger stops at the frame's room and the panel,
+      // and never below the film's own.
+      k = Math.max(1, most(Math.max(1, Math.min(grow, room))))
     }
   }
   const lw = base.w * k
@@ -288,7 +311,7 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
   const dockBottom = H - 8 * ud
 
   // The logo's safe area; for a shape without one, where the frame may be (what frameFor keeps it inside).
-  const safe: SafeArea = area ?? { x: W * 0.07, y: topUI + 30 * u, w: W * 0.86, h: floor - topUI - 30 * u, notch: o.panel ? { x: px, y: pBottom } : undefined }
+  const safe: SafeArea = area ? { ...area, least: least ?? undefined } : { x: W * 0.07, y: topUI + 30 * u, w: W * 0.86, h: floor - topUI - 30 * u, notch: o.panel ? { x: px, y: pBottom } : undefined }
 
   return { W, H, u, m, land, uf, ud, dockBottom, S, z, lw, lh, logo, mid, frame, safe, name, sticker: { x: sx, y: sy, w: sw, h: sh, hx, hy, bh }, rests: { frame: made, sticker: stuck, watch }, tag, welcome: st, google }
 }

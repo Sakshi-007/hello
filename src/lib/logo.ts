@@ -21,6 +21,8 @@ export interface PreparedLogo {
   backgroundRemoved: boolean
   /** Where the eye puts its middle, from the top, as a share of its height (0.5 = its box's; see opticalOf). */
   optical: number
+  /** How much of its box its ink covers, 0 to 1 (see inkOf): a thin, airy logo is low, a heavy one high. */
+  ink: number
   /** An SVG: drawn at MAX_RASTER, so it's sharp at any size. A PNG is only as sharp as its own pixels (N8). */
   vector: boolean
   /** It fills a solid box that isn't white (N8, onBoxOf): the films draw the box too, in the logo's one colour. */
@@ -188,6 +190,7 @@ export async function prepareLogo(blob: Blob): Promise<PreparedLogo> {
     isOpaque: wasOpaque,
     backgroundRemoved,
     optical: opticalOf(trimmed),
+    ink: inkOf(trimmed),
     vector: svg,
     onBox: onBoxOf(trimmed),
   }
@@ -357,6 +360,24 @@ function removeBackground(img: ImageData): boolean {
     data[i + 3] = Math.round(data[i + 3] * a)
   }
   return true
+}
+
+/* ---------------------------------------------------------------- ink weight */
+
+/**
+ * How much of its box a logo's ink covers, 0 to 1: its alpha summed over its box, drawn with its long side 400 px
+ * (how the sizing sheet measured all 18 samples, 7 Dec night: Google 0.29, Honeycomb 0.17, BlackRock 0.51). The films
+ * even logos by it (Sakshi's pick C, making.ts logoSize): at one size a heavy logo looks bigger than a thin one.
+ */
+function inkOf(image: HTMLCanvasElement): number {
+  const s = 400 / Math.max(image.width, image.height)
+  const c = makeCanvas(image.width * s, image.height * s)
+  const ctx = c.getContext('2d', { willReadFrequently: true })!
+  ctx.drawImage(image, 0, 0, c.width, c.height)
+  const { data } = ctx.getImageData(0, 0, c.width, c.height)
+  let t = 0
+  for (let i = 3; i < data.length; i += 4) t += data[i]
+  return t / 255 / (c.width * c.height)
 }
 
 /* ---------------------------------------------------------------- optical centring */
