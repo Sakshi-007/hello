@@ -1,0 +1,137 @@
+/*
+  The tool's look: Tailwind v4 + shadcn, themed with the Figma's values ("Final final handoff",
+  notes "The system, for building it", node 188:2229). Sakshi's call, 7 Dec 2026: the Figma's values, not
+  designme's Studio light.
+
+  Everything here is scoped. Every page of the tool wraps itself in <ToolScope>, which puts the class
+  "tool" on <body>, so the reset, the font and shadcn's colour tokens apply there (and in Radix portals,
+  which render into <body>) and never on /lab, /stickers or the films.
+
+  The layer order (legacy, theme, base, components, utilities) is declared first thing in index.html.
+  The older pages' CSS lives in "legacy", so Tailwind's utilities always win inside the tool.
+*/
+
+@import 'tailwindcss/theme.css' layer(theme);
+@import './preflight.css' layer(base);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+
+/* Only the tool's own files are scanned for classes, so the lab's class names never become utilities. */
+@source './';
+@source '../components/ui';
+
+/*
+  The UI font: Google Sans Flex, cut by scripts/make-ui-font.py with its roundness (ROND 100), optical size
+  (18) and width (89) baked in, so it feels like SF Pro Rounded in every browser. Only the weight varies.
+*/
+@font-face {
+  font-family: 'Google Sans Flex';
+  src: url('/fonts/google-sans-flex-ui.woff2') format('woff2');
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: block;
+}
+
+@theme {
+  --font-sans: 'Google Sans Flex', ui-rounded, system-ui, sans-serif;
+
+  /* SF Pro Rounded's Regular, Medium and Semibold, matched by stem thickness (scripts/make-ui-font.py). */
+  --font-weight-normal: 410;
+  --font-weight-medium: 495;
+  --font-weight-semibold: 560;
+
+  /* Type: labels and header actions 12, values, group names and buttons 13. */
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 13px;
+  --text-sm--line-height: 16px;
+
+  /* Spacing is Tailwind's own 4 px step (p-1 = 4, p-2 = 8, p-3 = 12, p-4 = 16, p-6 = 24). */
+}
+
+/* shadcn's tokens, mapped to the Figma's colours; the custom ones are the Figma's own parts. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-quiet: var(--quiet);
+  --color-field: var(--field);
+  --color-field-focus: var(--field-focus);
+  --color-check-off: var(--check-off);
+  --color-hint: var(--hint);
+  --color-warning: var(--warning);
+  --color-warning-icon: var(--warning-icon);
+  --color-warning-foreground: var(--warning-foreground);
+
+  /* Corners 4, everywhere (shadcn's steps all land on it); round things use rounded-full. */
+  --radius-xs: var(--radius);
+  --radius-sm: var(--radius);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius);
+  --radius-xl: var(--radius);
+  --radius-2xl: var(--radius);
+}
+
+@layer base {
+  .tool {
+    --radius: 4px;
+
+    --background: #ffffff; /* the panel */
+    --foreground: #0a0a0a; /* ink */
+    --card: #ffffff;
+    --card-foreground: #0a0a0a;
+    --popover: #ffffff;
+    --popover-foreground: #0a0a0a;
+    --primary: #0a0a0a; /* the main button: white on ink */
+    --primary-foreground: #ffffff;
+    --secondary: #f2f2f2;
+    --secondary-foreground: #0a0a0a;
+    --muted: #f2f2f2; /* fields and tracks */
+    --muted-foreground: #737373; /* labels, shut values */
+    --accent: #f2f2f2;
+    --accent-foreground: #0a0a0a;
+    --destructive: #d63943;
+    --border: #ebebeb; /* the only line: 1 px, between groups */
+    --input: #f2f2f2; /* no strokes: a field's edge is its own fill */
+    --ring: #a3a3a3;
+
+    --quiet: #404040; /* header actions */
+    --field: #f2f2f2;
+    --field-focus: #e6e6e6; /* a focused field, with a caret */
+    --check-off: #e5e5e5; /* an unticked checkbox */
+    --hint: #a3a3a3; /* the shortcut in a tooltip ("Space") */
+    --warning: #fdf1dc;
+    --warning-icon: #c96a00;
+    --warning-foreground: #6b3f00;
+
+    font-weight: var(--font-weight-normal);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    background-color: var(--background);
+    color: var(--foreground);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  :where(.tool) * {
+    border-color: var(--border);
+    outline-color: color-mix(in oklab, var(--ring) 50%, transparent);
+  }
+}

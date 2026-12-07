@@ -5,6 +5,7 @@ import { Dashboard } from './pages/Dashboard'
 import { Editor } from './pages/Editor'
 import { LabPage } from './lab/LabPage'
 import { StickersPage } from './stickers/StickersPage'
+import { KitPage } from './tool/KitPage'
 import './styles.css'
 
 createRoot(document.getElementById('root')!).render(
@@ -15,6 +16,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/p/:id" element={<Editor />} />
         <Route path="/lab" element={<LabPage />} />
         <Route path="/stickers" element={<StickersPage />} />
+        {import.meta.env.DEV && <Route path="/kit" element={<KitPage />} />}
       </Routes>
     </BrowserRouter>
   </StrictMode>,

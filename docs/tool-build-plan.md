@@ -25,7 +25,7 @@ such part, we use a shadcn component styled to match. The player stays ours.
 
 **The theme's values come from the Figma** ("The system, for building it", node 188:2229), not from
 designme's Studio light. Her notes on T6 replaced Studio's look: 4 px corners, no strokes, SF Pro
-Rounded. Question 1 below asks her to confirm this.
+Rounded. She confirmed it (question 1).
 
 | Part in the Figma | Component | From |
 |---|---|---|
@@ -45,8 +45,9 @@ Rounded. Question 1 below asks her to confirm this.
 | Sticker pictures in the picker and tiles | `src/stickers` (peel's renderer) | ours |
 
 - designme is MIT: its copyright notice goes with any of its code we add.
-- Font: `ui-rounded` shows SF Pro Rounded in Safari on Apple devices. Apple's licence doesn't allow
-  shipping it as a web font, so other browsers fall back to another font (question 2).
+- Font: SF Pro Rounded only shows in Safari, and Apple's licence doesn't allow hosting it. So the tool
+  hosts **Google Sans Flex** (OFL), tuned to feel like SF Pro Rounded, the same in every browser (her
+  answer to question 2; her reasoning is in her Notion, "Panel font: decision note").
 - Tailwind v4 (which shadcn needs) has a CSS reset. It must not change the lab, the stickers page or the
   films. It goes in scoped and gets checked before and after with screenshots.
 
@@ -63,6 +64,23 @@ built, and when it's done. Size: S = under an hour, M = a session, L = a long se
   #fdf1dc / #c96a00 / #6b3f00, radius 4, the `ui-rounded` font stack, 4 px spacing steps.
 - Keep the reset away from `/lab`, `/stickers` and the films (scoped under the tool's root).
 - Done when: screenshots of `/lab`, `/stickers` and Home are the same before and after.
+- **Done (7 Dec night).** What it is:
+  - `src/tool/tool.css` is the theme: Tailwind's theme and utilities, its reset (`src/tool/preflight.css`,
+    a copy scoped to `.tool`), shadcn's tokens with the Figma's colours, corners 4, the font. Only
+    `src/tool/` and `src/components/ui/` are scanned for classes.
+  - `<ToolScope>` (`src/tool/ToolScope.tsx`) puts `tool` on `<body>` while a tool page is open, so Radix's
+    portals wear the theme too. The old pages' CSS sits in a `legacy` cascade layer, first in the order set
+    in `index.html`, so Tailwind's utilities win inside the tool and nothing else changes.
+  - shadcn: `components.json` (Radix, the nova preset, the CSS above), the `@/` alias, `cn`
+    (`src/lib/utils.ts`). Radix because tldraw's own UI is built on it. No components yet (T2).
+  - The font: `scripts/make-ui-font.py` cuts Google Sans Flex with roundness 100, optical size 18 and width
+    89 baked in (only the weight varies, 300 to 700), latin + latin-ext, 72 KB, in `public/fonts/` with its
+    OFL. Measured against SF Pro Rounded: stems within 0.6%, text width within 0.3%, x-height the same.
+    Weights: Regular 410, Medium 495, Semibold 560 (`font-normal`, `font-medium`, `font-semibold`).
+    Sizes: `text-xs` 12, `text-sm` 13 (line heights 16 for now; check against the panels in T3).
+  - `/kit` (dev only) shows SF Pro Rounded beside the tool's font, and the colours.
+  - Checked: every element's computed style on Home, the lab (three views), the stickers page and the
+    old editor is the same before and after (canvas pixels move only because the films play).
 
 **T2 · designme parts and a kit page (S–M)**
 - Add designme's `core`, `theme-bridge`, `segmented-control` and `tooltip` from its shadcn registry, its
@@ -147,9 +165,11 @@ built, and when it's done. Size: S = under an hour, M = a session, L = a long se
 
 ## Questions for her, one at a time, as the tasks reach them
 
-1. **Before T1:** the theme takes the Figma's values (4 px, fills, SF Pro Rounded), and designme's parts
-   wear them through the bridge, not Studio light's round look. Right?
-2. **Before T1:** on Windows and Android, which font stands in for SF Pro Rounded?
+1. ~~**Before T1:** the theme takes the Figma's values (4 px, fills, SF Pro Rounded), and designme's parts
+   wear them through the bridge, not Studio light's round look. Right?~~ **Answered:** yes, the Figma's values.
+2. ~~**Before T1:** on Windows and Android, which font stands in for SF Pro Rounded?~~ **Answered:** Google
+   Sans Flex everywhere, its roundness, width and weight set to look like SF Pro Rounded, and the settings
+   must hold in every browser (done in T1).
 3. ~~**Before T6:** the second card says "Calm", but the film behind it is Selection. Which name?~~
    **Answered:** "Calm" for now; it gets renamed later.
 4. **Before T7:** the Size slider's smallest and largest (still open in the Figma).

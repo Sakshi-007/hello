@@ -1,3 +1,6 @@
+/* In the "legacy" cascade layer (order set in index.html), so the tool's Tailwind utilities win inside .tool. */
+@layer legacy {
+
 :root {
   --bg: #f6f6f4;
   --surface: #ffffff;
@@ -885,4 +888,6 @@ input {
   height: 100%;
   background: var(--accent);
   transition: width 120ms linear;
+}
+
 }

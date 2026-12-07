@@ -1,3 +1,6 @@
+/* In the "legacy" cascade layer (order set in index.html), so the tool's Tailwind utilities win inside .tool. */
+@layer legacy {
+
 /* The sticker lab: an internal workbench, quiet like the main lab, so the stickers are the loudest thing. */
 .stk {
   display: grid;
@@ -216,4 +219,6 @@
 }
 .stk-bare canvas {
   display: block;
+}
+
 }
