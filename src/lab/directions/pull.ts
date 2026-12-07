@@ -1,4 +1,5 @@
 import { clamp, lerp, madeWith, pageMenu, roundRect, TL, toolbar, toolCentre, TOOL, type Box, type Ctx, type Direction, type Env } from '../kit'
+import { opticalShift } from '../../lib/logo'
 import { aim, at, minJerk, press, type Move, type P } from '../hand'
 import { arrive, bringSticker, drawCanvas, drawOver, drawPlayer, layout, makeFrame, outside, person, wave, where, type Beat, type Making, type StickerBeat } from '../making'
 import { OUT } from './notes'
@@ -77,7 +78,8 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   // Their logo: the making's size in their window too, or smaller if that window can't take it.
   const th = SL.theirs
   const k0 = Math.min(1, (THEIRS_MAX_W * th.w) / lw, (THEIRS_MAX_H * th.h) / lh)
-  const P0: P = [th.x + th.w / 2, th.y + th.h / 2]
+  // (its box's centre, set so it looks centred in their window: lib/logo.ts opticalShift)
+  const P0: P = [th.x + th.w / 2, th.y + th.h / 2 + opticalShift(env.logo, lh * k0)]
   const P1: P = [L.logo.x + lw / 2, L.logo.y + lh / 2]
   // Where the hand holds it, from its centre (at the making's size): past the middle, towards its lower
   // edge, so the name tag the pointer gains on the way in hangs under the logo, not over its letters.

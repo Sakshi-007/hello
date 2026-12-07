@@ -1,4 +1,5 @@
 import { clamp, ease, hexToRgb, lerp, madeWith, roundRect, scratchCanvas, stylePanel, TL, toolbar, toolCentre, TOOL, tweak, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
+import { opticalShift } from '../../lib/logo'
 import { arrive, bringSticker, drawCanvas, drawOver, layout, makeFrame, outside, person, where, type Making } from '../making'
 import { crew } from './split'
 import { logoOne } from './split-pull'
@@ -125,8 +126,9 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const lw = (env.logo ? L.lw : L.google) * K
   const lh = (env.logo ? L.lh : L.google / 3) * K
   const plate = { w: lw + 2 * PAD_X * u, h: lh + 2 * PAD_Y * u }
-  // The canvas point the plate shows at its centre: their logo's.
-  const F: P = [L.logo.x + L.logo.w / 2, L.logo.y + L.logo.h / 2]
+  // The canvas point the plate shows at its centre: their logo's middle, as the eye sees it (her note,
+  // 7 Dec: Runway "is not centred"; its box was, but its y hangs below its letters).
+  const F: P = L.mid
 
   // The making, as Snap open's (her frame 5): Kofi on the frame's first corner as it opens; he draws the
   // frame round the logo as the toolbar lands, moves off and deselects; Mei comes in from the right to
@@ -242,7 +244,7 @@ function opening(ctx: Ctx, G: Plan, ms: number, env: Env, W: number, H: number) 
     const fit = Math.max(0, Math.min((w - 2 * PAD_X * u * P) / G.lw, (h - 2 * PAD_Y * u * P) / G.lh))
     const lw = G.lw * fit
     const lh = G.lh * fit
-    ctx.drawImage(logoOne(env.logo, G.L.lw, G.L.lh, BLACK), C[0] - lw / 2, C[1] - lh / 2, lw, lh)
+    ctx.drawImage(logoOne(env.logo, G.L.lw, G.L.lh, BLACK), C[0] - lw / 2, C[1] - lh / 2 + opticalShift(env.logo, lh), lw, lh)
   }
   ctx.restore()
 

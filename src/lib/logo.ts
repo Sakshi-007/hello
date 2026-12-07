@@ -17,6 +17,8 @@ export interface PreparedLogo {
   samples: RGB[]
   /** True when the image has no transparent pixels (e.g. a logo on a white box). */
   isOpaque: boolean
+  /** Where the eye puts its middle, from the top, as a share of its height (0.5 = its box's; see opticalOf). */
+  optical: number
 }
 
 export const ACCEPTED_TYPES = 'image/svg+xml,image/png,.svg,.png'
@@ -132,7 +134,93 @@ export async function prepareLogo(blob: Blob): Promise<PreparedLogo> {
     brandColors,
     samples,
     isOpaque: opaque,
+    optical: opticalOf(trimmed),
   }
+}
+
+/* ---------------------------------------------------------------- optical centring */
+
+/** A part that hangs below the letters' baseline counts for this share of its height (Sakshi's pick, 7 Dec). */
+const TAIL_COUNTS = 0.25
+
+/**
+ * Where the eye puts a logo's middle, from the top, as a share of its height: 0.5 is its box's middle.
+ *
+ * Sakshi, 7 Dec: Runway, centred by its box, "is not centred". It was, by its box; it read high because
+ * its y hangs below the line the other letters sit on, and the eye centres the letters, not the box. Her
+ * answer: optical, everywhere a logo is centred. So a part that hangs below the baseline (Runway's y,
+ * Google's g, Replit's p, Tooning's smile) counts for a quarter of its height, as type is centred on its
+ * letters and not its descenders. A part that also reaches above the letters' tops in the same columns
+ * is a mark, not a tail, and counts whole (Playground's circle, Canary's bird, Honeycomb's hexagons);
+ * so does anything that only dips a little (under 10% of the height: overshoot, Luma's mark). A logo
+ * with no tail keeps its box's middle exactly; of tldraw's 18 samples, 4 move (5 to 15% of their height).
+ *
+ * Measured on the logo's ink (alpha over half), at up to 640 px: each column's top and bottom; the
+ * letters' tops and baseline are the rows most columns start and end on.
+ */
+function opticalOf(image: HTMLCanvasElement): number {
+  const s = Math.min(1, 640 / Math.max(image.width, image.height))
+  const W = Math.max(1, Math.round(image.width * s))
+  const H = Math.max(1, Math.round(image.height * s))
+  const c = makeCanvas(W, H)
+  const ctx = c.getContext('2d', { willReadFrequently: true })!
+  ctx.drawImage(image, 0, 0, W, H)
+  const { data } = ctx.getImageData(0, 0, W, H)
+  const top = new Int32Array(W).fill(-1)
+  const bottom = new Int32Array(W).fill(-1)
+  for (let x = 0; x < W; x++) {
+    for (let y = 0; y < H; y++) if (data[(y * W + x) * 4 + 3] > 127) { top[x] = y; break }
+    for (let y = H - 1; y >= 0; y--) if (data[(y * W + x) * 4 + 3] > 127) { bottom[x] = y; break }
+  }
+  // The row the most columns start (or end) on, give or take 1.5% of the height.
+  const mostOn = (rows: Int32Array) => {
+    const count = new Float64Array(H)
+    for (const y of rows) if (y >= 0) count[y]++
+    const r = Math.max(1, Math.round(H * 0.015))
+    let best = -1
+    let at = 0
+    for (let y = 0; y < H; y++) {
+      let n = 0
+      for (let k = Math.max(0, y - r); k <= Math.min(H - 1, y + r); k++) n += count[k]
+      if (n > best) { best = n; at = y }
+    }
+    return at
+  }
+  const T = mostOn(top)
+  const B = mostOn(bottom)
+  const tol = Math.max(1, Math.round(0.05 * H))
+  // The parts that reach below the baseline: runs of columns, a gap under 2% of the width joining them.
+  const runs: { x0: number; x1: number }[] = []
+  const gap = Math.max(1, Math.round(0.02 * W))
+  for (let x = 0; x < W; x++) {
+    if (bottom[x] <= B + tol) continue
+    const last = runs[runs.length - 1]
+    if (last && x - last.x1 <= gap) last.x1 = x
+    else runs.push({ x0: x, x1: x })
+  }
+  const tail = new Uint8Array(W)
+  for (const { x0, x1 } of runs) {
+    let low = 0
+    let mark = false
+    for (let x = x0; x <= x1; x++) {
+      low = Math.max(low, bottom[x])
+      if (top[x] >= 0 && top[x] < T - tol) mark = true
+    }
+    if (!mark && low - B >= 0.1 * H) tail.fill(1, x0, x1 + 1)
+  }
+  if (!tail.includes(1)) return 0.5
+  // Its bottom as the eye sees it: tails count for TAIL_COUNTS of their drop; its top is its ink's.
+  let end = 0
+  for (let x = 0; x < W; x++) if (bottom[x] >= 0) end = Math.max(end, tail[x] ? B + 1 + TAIL_COUNTS * (bottom[x] - B) : bottom[x] + 1)
+  return end / 2 / H
+}
+
+/**
+ * How far down to move a logo `h` tall from where its box would be centred, so that it looks centred
+ * there (0 for a logo with no tail). `logo` can be a stand-in with only a size (no `optical`).
+ */
+export function opticalShift(logo: Pick<PreparedLogo, 'optical'> | null | undefined, h: number): number {
+  return (0.5 - (logo?.optical ?? 0.5)) * h
 }
 
 function analyzeColors(source: HTMLCanvasElement): { averageColor: RGB; brandColors: string[]; samples: RGB[] } {

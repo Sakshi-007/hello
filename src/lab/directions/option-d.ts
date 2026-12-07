@@ -1,6 +1,7 @@
 import { clamp, hexToRgb, lerp, madeWith, roundRect, stylePanel, STYLE_PANEL_H, STYLE_PANEL_W, TL, toolbar, TOOL, tweak, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
 import { aim, at, type Move, type P } from '../hand'
 import { brandColour } from '../brands'
+import { opticalShift } from '../../lib/logo'
 import { arrive, bringSticker, drawCanvas, drawOver, drawPlayer, frameAt, GOOGLE, layout, makeFrame, moveSticker, outside, person, type Beat, type Layout, type Making, type Player, type StickerBeat, type Who, type WelcomeArt, wholly } from '../making'
 import { bakeFor, type Sticker } from '../../stickers/scene'
 import { drawSticker, type Baked } from '../../stickers/bake'
@@ -269,7 +270,7 @@ function dropOf(L: Layout, k: number, inFrame: boolean, gh: number, canvasW: num
   const e = CLEAR * L.m
   const under: P = [lg.x + lg.w / 2, lg.y + lg.h + hy - coverOf(L, k, gh, over)]
   const pre: P = inFrame ? [clamp(under[0], fr.x + hx + e, fr.x + fr.w - hx - e), Math.min(under[1], fr.y + fr.h - hy - e)] : under
-  const lc: P = [lg.x + lg.w / 2, lg.y + lg.h / 2]
+  const lc: P = L.mid
   const left = Math.min(lg.x, pre[0] - hx)
   const top = Math.min(lg.y, pre[1] - hy)
   const right = Math.max(lg.x + lg.w, pre[0] + hx)
@@ -579,7 +580,7 @@ function wordmark(ctx: Ctx, G: Plan, env: Env, b: Box & { r: number }, ms: numbe
   const { L } = G
   const r = L.lw / L.lh
   const fw = Math.min(0.72 * b.w, 0.36 * b.h * r)
-  const fit: Box = { x: b.x + b.w / 2 - fw / 2, y: b.y + b.h / 2 - fw / r / 2, w: fw, h: fw / r }
+  const fit: Box = { x: b.x + b.w / 2 - fw / 2, y: b.y + b.h / 2 - fw / r / 2 + opticalShift(env.logo, fw / r), w: fw, h: fw / r }
   const mw = L.lw * cT
   const mh = L.lh * cT
   const mx = b.x + b.w / 2 + (L.logo.x + L.lw / 2 - G.F[0]) * cT

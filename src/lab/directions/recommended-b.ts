@@ -1,6 +1,7 @@
 import { clamp, hexToRgb, lerp, roundRect, TL, type Box, type Ctx, type Direction, type Env } from '../kit'
 import { aim, at, type Move, type P } from '../hand'
 import { brandColour } from '../brands'
+import { opticalShift } from '../../lib/logo'
 import { drawPlayer, person, type Beat, type Player } from '../making'
 import { crew } from './split'
 import { logoOne } from './split-pull'
@@ -592,7 +593,7 @@ function wordmark(ctx: Ctx, G: PlanB, env: Env, b: Box & { r: number }, e: numbe
   const { L } = G
   const r = L.lw / L.lh
   const fw = Math.min(0.72 * b.w, 0.36 * b.h * r)
-  const fit: Box = { x: b.x + b.w / 2 - fw / 2, y: b.y + b.h / 2 - fw / r / 2, w: fw, h: fw / r }
+  const fit: Box = { x: b.x + b.w / 2 - fw / 2, y: b.y + b.h / 2 - fw / r / 2 + opticalShift(env.logo, fw / r), w: fw, h: fw / r }
   const k = cT * (b.w / (G.canvasW * P))
   const mw = L.lw * k
   const mh = L.lh * k

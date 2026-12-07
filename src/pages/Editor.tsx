@@ -8,7 +8,7 @@ import { getLogo, getProject, putLogo, updateProject } from '../lib/db'
 import { canExportVideo, renderThumbnail } from '../lib/export'
 import { FILMS } from '../lib/films'
 import { tldrawUse } from '../lab/brands'
-import { ACCEPTED_TYPES, isAcceptedFile, logoPalettes, NEUTRAL_PALETTES, lowContrastShare, prepareLogo, type PreparedLogo } from '../lib/logo'
+import { ACCEPTED_TYPES, isAcceptedFile, logoPalettes, NEUTRAL_PALETTES, lowContrastShare, opticalShift, prepareLogo, type PreparedLogo } from '../lib/logo'
 import type { Scene } from '../lib/render'
 import { loadSampleLogo, sampleCustomer, SAMPLE_LOGOS } from '../lib/samples'
 import { FORMATS, getFormat, type Palette, type ProjectRecord, type Settings } from '../lib/types'
@@ -349,7 +349,7 @@ function LogoThumb({ logo }: { logo: PreparedLogo }) {
     const k = Math.min((size * 0.8) / logo.width, (size * 0.8) / logo.height)
     const w = logo.width * k
     const h = logo.height * k
-    ctx.drawImage(logo.image, (size - w) / 2, (size - h) / 2, w, h)
+    ctx.drawImage(logo.image, (size - w) / 2, (size - h) / 2 + opticalShift(logo, h), w, h)
   }, [logo])
   return <canvas ref={ref} />
 }

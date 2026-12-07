@@ -1,6 +1,7 @@
 import { clamp, cursor, lerp, toolCentre, TOOL, uiScale, type Box, type Ctx, type Env } from './kit'
 import { aim, at, drift, minJerk, press, type AimOptions, type Move, type P } from './hand'
 import { tldrawUse } from './brands'
+import { opticalShift } from '../lib/logo'
 import { frameShape, hintOutline, selectionBox } from './tl-shapes'
 import { OUT } from './directions/notes'
 import { becoming, HOLD, logoOne, SETTLE, ST, sticker, stickerSize, theirSelection } from './directions/split-pull'
@@ -102,6 +103,9 @@ export type Layout = {
   lw: number
   lh: number
   logo: Box
+  /** The point the eye takes as the logo's middle (its box's middle, lower for a logo with a tail:
+   * lib/logo.ts opticalOf). Wherever the films centre the logo, they centre this. */
+  mid: P
   frame: Box
   name: string
   /** "Welcome to tldraw" once it's stuck: its centre (x, y), its size w x h upright at the canvas zoom,
@@ -175,7 +179,10 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
   }
   const fh = pt + lh + pb
   const fy = clamp((topUI + floor) / 2 - fh / 2, topUI + 30 * u, floor - fh)
-  const logo: Box = { x: W / 2 - lw / 2, y: fy + pt, w: lw, h: lh }
+  // In the frame's middle as the eye sees it (her answer, 7 Dec: "optical, everywhere a logo is centred"):
+  // a logo with a tail (Runway's y) sits that much lower than its box would.
+  const logo: Box = { x: W / 2 - lw / 2, y: fy + pt + opticalShift(env.logo, lh), w: lw, h: lh }
+  const mid: P = [W / 2, logo.y + lh * (env.logo?.optical ?? 0.5)]
   const frame: Box = { x: logo.x - pl, y: fy, w: lw + 2 * pl, h: fh }
   // The sticker's centre, over the frame's lower-right corner (and never off the screen).
   const sx = Math.min(frame.x + frame.w - over, W - edge - hx)
@@ -199,7 +206,7 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
   const watch: P = [W / 2 + lw * 0.28, logo.y - 42 * S]
   const dockBottom = H - 8 * ud
 
-  return { W, H, u, m, land, uf, ud, dockBottom, S, z, lw, lh, logo, frame, name, sticker: { x: sx, y: sy, w: sw, h: sh, hx, hy, bh }, rests: { frame: made, sticker: stuck, watch }, tag, welcome: st, google }
+  return { W, H, u, m, land, uf, ud, dockBottom, S, z, lw, lh, logo, mid, frame, name, sticker: { x: sx, y: sy, w: sw, h: sh, hx, hy, bh }, rests: { frame: made, sticker: stuck, watch }, tag, welcome: st, google }
 }
 
 /* ---------------------------------------------------------------- the people and their beats */
