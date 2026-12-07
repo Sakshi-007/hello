@@ -935,16 +935,14 @@ const CURSOR_INK = [new Path2D('m19.751 24.4155-1.844.774-3.1-7.374 1.841-.775z'
 
 /**
  * The tool's Cursors look (her note, 7 Dec, late night): while the Cursors group is open on its slot, every named
- * cursor is drawn a little bigger, about its tip, with a dotted ring round it and its tag together, a gap out, the dots
- * creeping slowly round. The stage sets it for its own frame only (render.ts, Scene.cursorLift); an export never does.
+ * cursor is drawn a little bigger, about its tip, with a dotted ring in its own colour (her pick) round it and its tag
+ * together, a gap out, the dots creeping slowly round. The stage sets it for its own frame only (render.ts, Scene.cursorLift); an export never does.
  */
 export interface CursorLift {
   /** How far in, 0 to 1, already eased. */
   v: number
   /** Seconds, for the dots' creep. */
   t: number
-  /** The ring's colour; '' = each person's own. */
-  color: string
 }
 let lift: CursorLift | null = null
 /** Set while one frame is drawn (render.ts), and cleared after. */
@@ -996,13 +994,13 @@ export function cursor(ctx: Ctx, x: number, y: number, u: number, color = '#0000
 /** The ring round a lifted cursor and its tag (CursorLift), in the cursor's units: it opens out from the cursor's own
  * edge to its gap as it comes in (and closes back as it goes), fading with it; the dots spaced so a whole number goes
  * round, so the creep never shows a seam. */
-function cursorRingAt(ctx: Ctx, tagW: number, l: CursorLift, own: string) {
+function cursorRingAt(ctx: Ctx, tagW: number, l: CursorLift, color: string) {
   const ring = cursorRing(tagW, LIFT.gap * l.v)
   const n = Math.max(1, Math.round(ring.length / LIFT.every))
   const every = ring.length / n
   ctx.save()
   ctx.globalAlpha *= Math.min(1, l.v * 1.5)
-  ctx.strokeStyle = l.color || own
+  ctx.strokeStyle = color
   ctx.lineWidth = LIFT.dot
   ctx.lineCap = 'round'
   ctx.setLineDash([0.001, every - 0.001])

@@ -33,7 +33,7 @@ decisions and she wants them done):
 |---|---|---|
 | N15 | "Calm" becomes "Lite" · **built** | S |
 | N12 | Timeline marks on the player: her four options, O, P, Q, R · **built, all four; she picks** | M |
-| N17 | Cursors on the film: bigger, a dotted ring round each (her ask) · **built; she picks the ring's colour** | S |
+| N17 | Cursors on the film: bigger, a dotted ring round each (her ask) · **built; ring in their own colour (her pick)** | S |
 | N9a | Stickers: one list of slots and shelves, Recommended's rows in the panel, Pop + Press | M–L |
 | N9b | Stickers: Calm's extra sticker, its place, Size and Angle | M |
 | N9c | Stickers on the film: badges, the docked shelf, the + spot | M |
@@ -511,9 +511,9 @@ checks, and each is run with the skills
     "becoming" pointer, tag and all; wholly theirs, it's now drawn by `cursor`, the same pixels, so it gets the ring.
   - Checked headless at 1440 × 900 (2x): Recommended at 16:9, Lite at 16:9 and 9:16, a long name, the way in in real
     time (screencast) and the way out on play.
-  - **For her to pick by feel:** the ring's colour. Dev switch "Ring" above "Marks" in the stage's corner, or
-    `?ring=blue|own|ink`: tldraw's selection blue (the default), each person's own colour, or ink. Then the switch
-    comes out.
+  - **Her pick** (Mon 7 Dec, late night): the ring in each person's own colour, over tldraw's selection blue and ink
+    (switchable for a while as "Ring"; the switch is out). She'd seen only two rings in Lite: the build before the
+    "becoming" fix above; all three ring now.
   - **Calls for her:** 25% bigger; the gap 4.5 px; the dots' size and spacing (2 and 5.5 px) and their speed; the
     ring runs over what's near (Max's ring crosses the scribble's selection on Recommended).
 
