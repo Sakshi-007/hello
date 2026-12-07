@@ -17,9 +17,10 @@ import { cubicBezier, reducedMotion as reduced } from './glide'
  * - Open, P's open: the 8 dot and a 1 px line through the track's height, growing up from its foot. The flag doesn't
  *   stay once the pointer leaves (her call: three marks side by side, their flags clashed); while the pointer is
  *   still on the open mark, it shows as on any hover.
- * - P's window (17 wide, the track's height) is one for the whole track (her ask): it sits on the mark under the
- *   pointer (16%), or else on the open one (24%), and slides from mark to mark, 200 ms on the tool's ease-out. It
- *   fades in where it's first needed and fades out where it was last.
+ * - P's window (17 wide, the track's height, 24%) is the open state's only (her call: hover is just the line and the
+ *   flag). It's one for the whole track and moves only when she commits: opening another group slides it from the
+ *   last open mark to the new one, 200 ms on the tool's ease-out. With nothing open before, it fades in where it's
+ *   wanted; closing fades it out where it was.
  * Each mark answers over a 16 px column.
  *
  * The other three looks (O, Q, R) and the switch between them came out with her pick; they're in the history
@@ -179,10 +180,10 @@ function MarkShape({ mark, open, hover }: { mark: Mark; open: boolean; hover: bo
 }
 
 /**
- * P's window, one for the track: on the hovered mark, or else the open one, sliding between them. When it comes
- * back from nowhere it starts where it's wanted (no slide from where it last was), and fades in.
+ * P's window, one for the track, on the open mark: sliding from the last open one to the next. When it comes back
+ * from nowhere it starts where it's wanted (no slide from where it last was), and fades in.
  */
-function Window({ x, strength }: { x: number | null; strength: number }) {
+function Window({ x }: { x: number | null }) {
   // Where it is (the last place it was wanted) and whether this move slides: only from one mark to another.
   const [seen, setSeen] = useState({ x, at: x ?? 0, slide: false })
   if (x !== seen.x) setSeen({ x, at: x ?? seen.at, slide: seen.x !== null && x !== null })
@@ -195,7 +196,7 @@ function Window({ x, strength }: { x: number | null; strength: number }) {
         width: 17,
         height: TRACK_H,
         background: BLUE,
-        opacity: x === null ? 0 : strength,
+        opacity: x === null ? 0 : 0.24,
         transform: `translateX(${seen.at - 8.5}px)`,
         transitionProperty: slide ? 'transform, opacity' : 'opacity',
         transitionDuration: slide ? `${SLIDE_MS}ms, ${fade}` : fade,
@@ -237,11 +238,11 @@ export function Marks({
   onHover: (id: string | null) => void
 }) {
   const xOf = (mark: Mark) => Math.round(((mark.at / seconds) * trackW) * 2) / 2
-  // The window goes to the mark under the pointer, or else the open one.
-  const target = marks.find((m) => m.id === hover) ?? marks.find((m) => m.id === open)
+  // The window is the open mark's only.
+  const opened = marks.find((m) => m.id === open)
   return (
     <div className="pointer-events-none absolute inset-0" aria-hidden>
-      <Window x={target ? xOf(target) : null} strength={target?.id === open ? 0.24 : 0.16} />
+      <Window x={opened ? xOf(opened) : null} />
       {marks.map((mark) => {
         const isOpen = mark.id === open
         const isHover = mark.id === hover
