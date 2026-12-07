@@ -6,7 +6,9 @@ import { slotOf } from '../lib/slots'
 import { getFormat } from '../lib/types'
 import { SegmentedControl } from './designme'
 import { frameNameEditing, takeFrameDrawn, type FrameDrawn } from '../lab/tl-shapes'
-import { takeCursorsDrawn } from '../lab/kit'
+import { takeCursorsDrawn, type Env } from '../lab/kit'
+import { POP_MS } from '../lab/directions/option-d'
+import { pickOf, slotsOf, type StickerPicks } from '../lib/sticker-slots'
 import { cubicBezier, glideEase, reducedMotion } from './glide'
 import { PILL_H, PILL_W, Player } from './Player'
 import type { Mark } from './Marks'
@@ -54,7 +56,7 @@ export interface PreviewHandle {
   jump: (seconds: number) => void
 }
 
-/** The panel's four groups that have a mark on the track (N12), by the names the panel shows. The extra sticker has none. */
+/** The panel's four groups that have a mark on the track (N12), by the names the panel shows. */
 const MARKED: [id: string, name: string][] = [
   ['logo', 'Logo'],
   ['frame-name', 'Use case'],
@@ -124,6 +126,17 @@ const LIFT_IN_MS = 380
 const LIFT_OUT_MS = 260
 /** Grows out with a long settle, nothing overshooting. */
 const liftEase = cubicBezier(0.2, 0, 0, 1)
+/*
+ * A sticker row open in Stickers (N9a, the handoff §3 and §6): paused on the stickers' slot (2.0 s), every other tile
+ * goes under black at 60%, 200 ms with CSS's `ease`, and back out the same way. Another row opened while dimmed, the
+ * light moves across over the same 200 ms. The film draws it (option-d.ts dimOthers); the stage says how far in.
+ */
+const DIM_MS = 200
+const dimEase = cubicBezier(0.25, 0.1, 0.25, 1)
+/** Paused on the stickers' slot with a sticker row open. */
+const onStickerSlot = (l: { dimAt: number | null; playing: boolean; time: number }) =>
+  l.dimAt !== null && !l.playing && Math.abs(l.time - l.dimAt) < 1e-3
+
 /** Paused on the cursors' slot while Cursors is being edited. */
 const onCursorSlot = (l: { liftAt: number | null; playing: boolean; time: number }) =>
   l.liftAt !== null && !l.playing && Math.abs(l.time - l.liftAt) < 1e-3
@@ -141,6 +154,7 @@ export function Preview({
   onPlay,
   openGroup = '',
   onMark,
+  openSticker = null,
 }: {
   scene: Scene
   /** A format id; one the switch doesn't offer (an older video's 4:5) shows as 16:9. */
@@ -165,6 +179,8 @@ export function Preview({
   openGroup?: string
   /** A mark on the track was clicked: open its group, as the panel does (the film jumps to its slot and pauses). */
   onMark?: (id: string) => void
+  /** The sticker slot whose row is open in Stickers, or null (N9a): paused on its moment, the other tiles dim. */
+  openSticker?: string | null
 }) {
   const sizeId = previewSize(previewFormat)
   const format = getFormat(sizeId)
@@ -183,11 +199,13 @@ export function Preview({
   })
 
   // Latest values for the animation loop without restarting it.
-  const live = useRef({ scene, format, seconds, time: START_AT ?? 0, playing: START_AT === null, frozen, scrubbing: false, handlesAt: null as number | null, grid: 0, glideMs, naming: null as Naming | null, cursorsAt: new Map<string, [number, number]>(), liftAt: null as number | null, lift: 0 })
+  const live = useRef({ scene, format, seconds, time: START_AT ?? 0, playing: START_AT === null, frozen, scrubbing: false, handlesAt: null as number | null, grid: 0, glideMs, naming: null as Naming | null, cursorsAt: new Map<string, [number, number]>(), liftAt: null as number | null, lift: 0, dimAt: null as number | null, openSticker })
   live.current.scene = scene
   live.current.glideMs = glideMs
   live.current.handlesAt = editing === 'logo' ? (slotOf(scene.settings.film, 'logo')?.at ?? null) : null
   live.current.liftAt = editing === 'cursors' ? (slotOf(scene.settings.film, 'cursors')?.at ?? null) : null
+  live.current.dimAt = openSticker ? (slotOf(scene.settings.film, 'stickers')?.at ?? null) : null
+  live.current.openSticker = openSticker
   live.current.format = format
   live.current.seconds = seconds
   live.current.playing = playing
@@ -264,6 +282,52 @@ export function Preview({
   }
   const at = (g: { from: number; to: number; t0: number; ms: number }, now: number) =>
     g.ms > 0 ? g.from + (g.to - g.from) * glideEase(Math.min(1, (now - g.t0) / g.ms)) : g.to
+
+  // ── Stickers (N9a): the dim round an open row, and Pop + Press on a new pick ──
+  const dimRef = useRef({ from: 0, to: 0, t0: 0, slot: null as string | null, prev: null as string | null, moved: 0 })
+  const dimNow = (now: number): Env['stickerDim'] => {
+    const l = live.current
+    const d = dimRef.current
+    const at = () => d.from + (d.to - d.from) * dimEase(Math.min(1, (now - d.t0) / DIM_MS))
+    const open = onStickerSlot(l) ? l.openSticker : null
+    const want = open ? 1 : 0
+    if (want !== d.to) Object.assign(d, { from: at(), to: want, t0: now })
+    if (open && open !== d.slot) {
+      // From nothing, the open one is lit at once; from another, the light moves across.
+      d.prev = d.slot && at() > 0 ? d.slot : null
+      d.moved = now
+      d.slot = open
+    }
+    const v = at()
+    if (v <= 0 || !d.slot) return undefined
+    const p = d.prev ? dimEase(Math.min(1, (now - d.moved) / DIM_MS)) : 1
+    if (p >= 1) d.prev = null
+    return d.prev ? { slot: d.slot, v, prev: d.prev, p } : { slot: d.slot, v }
+  }
+
+  // A pick that changes (the panel's shelf, Reset) arrives with Pop + Press: from the sticker it replaces, POP_MS long.
+  // Another film starts clean, nothing arriving.
+  const swapRef = useRef({ film: '', picks: undefined as StickerPicks | undefined, on: {} as Record<string, { from: string | null; t0: number }> })
+  const swapsNow = (now: number): Env['stickerSwaps'] => {
+    const { film: id, stickerPicks } = live.current.scene.settings
+    const film = filmOf(id).id
+    const sw = swapRef.current
+    if (sw.film !== film) Object.assign(sw, { film, picks: stickerPicks, on: {} })
+    else if (sw.picks !== stickerPicks) {
+      for (const s of slotsOf(film)) {
+        const was = pickOf(s, sw.picks)?.id ?? null
+        if ((pickOf(s, stickerPicks)?.id ?? null) !== was) sw.on[s.id] = { from: was, t0: now }
+      }
+      sw.picks = stickerPicks
+    }
+    let out: Env['stickerSwaps']
+    for (const [slot, x] of Object.entries(sw.on)) {
+      const ms = now - x.t0
+      if (ms >= POP_MS) delete sw.on[slot]
+      else (out ??= {})[slot] = { from: x.from, ms: Math.max(0, ms) }
+    }
+    return out
+  }
 
   // ── The Use case zoom (N6), and a cursor's name ──
   // Each frame: is the Use case field focused (on the film's slot, paused)? Then zoom in on where the film drew its
@@ -369,10 +433,14 @@ export function Preview({
     // a bake; it bakes exactly once it lands.
     const liveSize = sizeNow(now)
     const { lift } = live.current
+    const stickerDim = dimNow(now)
+    const stickerSwaps = swapsNow(now)
     const scene: Scene = {
       ...live.current.scene,
       ...(liveSize === undefined ? {} : { liveSize, draft: true }),
       ...(lift > 0 ? { cursorLift: { v: liftEase(lift), t: now / 1000 } } : {}),
+      ...(stickerDim ? { stickerDim } : {}),
+      ...(stickerSwaps ? { stickerSwaps, reduceMotion: reducedMotion() } : {}),
     }
     // Drawn at display size, as the lab does (never bigger than the export): the films size
     // everything from the frame's short side, so this is the exported frame, smaller.

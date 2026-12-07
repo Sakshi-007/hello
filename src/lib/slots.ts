@@ -17,11 +17,11 @@
  * - Lite (Selection, 8 s): the logo alone on tldraw's canvas at 2.5 s; the frame Kofi drew, its name on it,
  *   before the sticker comes, at 4.5 s; the welcome has landed by 6.25 s and everyone is at rest until the close
  *   starts at about 7.2 s: the sticker at 6.5 s, the cursors at 7.0 s.
- * The extra sticker (T11) goes on the canvas: its slot is the stay for now, until she places it. It has no mark.
+ * (The extra sticker, T11 then N9b, was dropped on 7 Dec night: her call, it added a variable to the films' motion.)
  */
 
-/** What a slot shows: the panel's groups by their ids (Panel.tsx), and the extra sticker (T11). */
-export type SlotId = 'logo' | 'frame-name' | 'stickers' | 'cursors' | 'extra-sticker'
+/** What a slot shows: the panel's groups by their ids (Panel.tsx). */
+export type SlotId = 'logo' | 'frame-name' | 'stickers' | 'cursors'
 
 export interface Slot {
   id: SlotId
@@ -38,14 +38,12 @@ export const SLOTS: Record<string, Slot[]> = {
     { id: 'logo', at: 7.5, shows: 'the stay: their logo in its frame' },
     { id: 'frame-name', at: 7.9, shows: 'the stay: the frame and its name' },
     { id: 'cursors', at: 8.3, shows: 'the stay: all three cursors at rest' },
-    { id: 'extra-sticker', at: 7.75, shows: 'the stay (until the extra sticker is placed)' },
   ],
   selection: [
     { id: 'logo', at: 2.5, shows: 'their logo alone on the canvas' },
     { id: 'frame-name', at: 4.5, shows: 'the frame and its name, before the sticker' },
     { id: 'stickers', at: 6.5, shows: 'the welcome sticker, placed' },
     { id: 'cursors', at: 7.0, shows: 'all three cursors at rest' },
-    { id: 'extra-sticker', at: 6.75, shows: 'the stay (until the extra sticker is placed)' },
   ],
 }
 
