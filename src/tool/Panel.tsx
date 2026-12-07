@@ -20,7 +20,7 @@ import { Alert as AlertIcon, ChevronUp, Download, Reset, Star, Upload } from './
 
 /**
  * The editor's panel ("Final final handoff", 188:2143): 320 wide, docked to the right, full height. Style, then the
- * groups that open one at a time (Logo, Frame name, Stickers, Cursors), scrolling; Export pinned under them.
+ * groups that open one at a time (Logo, Use case, Stickers, Cursors), scrolling; Export pinned under them.
  *
  * T3 builds its frame, T5 its groups (Group, below), T6 Style's looping cards. What's inside each group comes in its
  * own task (plan, docs/tool-build-plan.md): Logo T7–T8, Frame name T9, Stickers T10 (T11 adds the extra sticker),
@@ -391,15 +391,15 @@ export function Panel({
           <Group
             onEdit={onEdit}
             id="frame-name"
-            name="What they’re building"
+            name="Use case"
             value={frameName.trim() || frameNameShown}
             changed={frameName !== ''}
             onReset={() => onFrameName('')}
           >
-            {/* Her swap (7 Dec): the group says what it's about, the field says what it is in the film. */}
+            {/* Her names (7 Dec): the group is the use case, the field asks what they're building. */}
             <TextField
-              label="Frame name"
-              name="What they’re building"
+              label="What they’re building"
+              name="Use case"
               max={FRAME_NAME_MAX}
               value={frameName}
               fallback={frameNameShown}
