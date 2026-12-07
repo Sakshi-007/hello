@@ -1,0 +1,134 @@
+# The Videos page: build plan
+
+Written Mon 7 Dec 2026, from the Figma sections **"Videos · the logo switcher"**
+(238:1164), **"Videos, round 3"**
+(228:1164) and **"Videos · her four
+comments"** (216:1164). She approved the
+logo switcher the same day ("this figma looks good"). **One task per session:** build it, show it at a localhost link
+(5175), take her notes, commit, then clear.
+
+## What we're building
+
+The page tldraw opens from her link, at `/videos`. It has no top bar. The grey stage takes the left of the window and
+a 320 px rail is docked on the right, as in the editor.
+
+- **The rail:** a two-tab switch at the top ("Selected", "Behind the scenes"), a hairline, then cards stacked one under
+  another (280 wide, a 280 × 158 picture, a 32 px name row; the picked card is white and Medium). Selected lists the
+  two films the tool makes: Recommended and Calm. Behind the scenes has three groups, each under a 48 px header with a
+  hairline between them: Not chosen (Snap open, Pull it in, Recommended B), Made on the way (Sticker sheet) and What's
+  next (Art direction). The rail's body scrolls under the tabs.
+- **A film picked:** the ratio switch at the film's left edge and the logo switcher at its right edge, on one row.
+  Under them the film (880 × 495 at 1440 × 900), the editor's player pill, then a title and a few lines of text,
+  left-aligned with the film. The logo switcher swaps the film's logo for any of the 18 samples, and the pick stays
+  when you change film or tab.
+- **A sheet picked:** the stage shows a long page that scrolls (880 wide, 40 from the top, corners 4, a faint paper
+  shadow). The sticker sheet is light; the art direction is dark (#444) and opens with her vision, then the credited
+  photos.
+
+**Not in this plan:** the "+" for more sizes and Custom size (those are the editor's, and Custom size is cut), an upload
+on this page (your own logo is the tool's job), and anything not drawn in the Figma.
+
+## How it connects to the rest
+
+- **Built here, merged into main later.** The page is built in Hello-stickers on `stickers`, in its own folder
+  (`src/videos/`), while the inkwell session builds the editor on `main`. When it's done, `stickers` is merged into
+  `main` the way f95b9a4 was (a trial merge in a throwaway copy, a typecheck, then a plain merge, nothing rewritten),
+  with her yes at that time. It has to be in `main` before she submits, since the site deploys from `main`.
+- **Connect, don't copy.** The films are drawn by the lab's own code (`films.ts`, `render.ts`), the same as the tool's.
+  The sticker sheet is drawn by the sticker code (`src/stickers/`). The player, the ratio switch, the tooltip, the theme
+  and the card loops are the editor's own parts (T1–T6), used as they are.
+- **Shared files are touched as little as possible**, so the merge stays clean. These are the only ones, each change
+  small and adding something without changing what the tool does today:
+
+| File | Change | Why |
+|---|---|---|
+| `src/main.tsx` | the `/videos` route (one import, one line) | the page's address |
+| `src/tool/tool.css` | `@source '../videos';` | Tailwind only makes the classes it finds in the folders it's told about |
+| `src/lib/render.ts` | `renderFrame` takes an optional film (default: the scene's, as today) | the films not chosen aren't in the tool's list, so `filmOf` would draw Recommended instead |
+| `src/tool/FilmLoop.tsx` | optional film, width and height (defaults: today's 138 × 78) | the rail's cards are the Style cards' loop, bigger |
+| `src/lib/samples.ts` | "BlackRock" and "GenioLearn" written as `brands.ts` writes them | the names come from the file names ("Blackrock"); this fixes the tool's New video dialog too |
+
+- Any new part the page needs (the logo menu's popover) is written in `src/videos/`, using Radix (already installed),
+  so it can't collide with a file inkwell adds to `src/components/ui/`.
+- **All the page's words go in one file**, `src/videos/words.ts`: the titles, the text under each film and her vision.
+  Where her words aren't written yet, it holds a bracketed placeholder, so she can change any of them in one place.
+
+## The tasks
+
+Each task lists its Figma nodes (read each one with `get_design_context` before building it), what's built, and when
+it's done. Size: S = under an hour, M = a session, L = a long session.
+
+**V1 · The page's frame and the film (M)** · 238:1167 (L1), 228:1213 (a film not chosen), 238:1271 (L5, 9:16)
+- `/videos` inside `<ToolScope>`: the stage and the 320 rail, full height, no top bar. The tabs (designme's
+  SegmentedControl) and the hairline; the rail's body is empty until V3.
+- The stage, top to bottom: the ratio switch (16:9, 1:1, 9:16, 4:3, the editor's order) at the film's left edge; the
+  film; the player pill (`Player`, as it is); the title (Semibold 16 on 24) over its text (Regular 13 on 20), ink,
+  600 wide, left-aligned with the film. At 9:16 the switch keeps to the 16:9 film's edges and the film sits centred.
+- Plays any of the five films with the Google sample, with Space to play and pause.
+- Done when: at 1440 × 900 it lines up with 238:1167 side by side (the switch at y 84, the film at y 140, the pill at
+  y 659), and the five films each play.
+
+**V2 · The logo switcher (M)** · 238:1322 (hover), 238:1349 (open, menu 238:1376), 238:1574 (focus), 238:1220 (Walter
+P Moore)
+- The button ("Logo" grey, the name ink, the chevron), its right edge on the film's right edge; #f2f2f2, #e6e6e6 on
+  hover and while open, the tool's focus ring.
+- The menu 4 below it, right edges lined up: all 18 samples A to Z, 3 across, tiles 104 × 56, each logo in ink fitted
+  in 76 × 24 (so white-only logos like Aries and Snaptrude still show), the picked tile #e6e6e6, hover #f2f2f2. Arrow
+  keys move through the grid, Return picks, Esc shuts it and hands focus back.
+- Picking one redraws the film (and, from V3, the rail's cards) with that logo, and the customer's own colour and use.
+- Done when: L1–L6 match side by side, and the longest name (Walter P Moore) fits.
+
+**V3 · The rail's cards (M)** · rails of 216:1165, 216:1206, 216:1268, 228:1213
+- The cards on the grey track: 280 wide, the film's loop as the picture (the Style cards' 1.6× crop, still at rest,
+  playing only under the pointer), the name row. Selected: Recommended (with its badge), Calm. Behind the scenes: the
+  three groups and their headers.
+- One card picked at a time across both tabs; the keyboard moves through the cards; the picked one shows on the
+  stage.
+- The Sticker sheet's and Art direction's pictures are the top of each sheet (stills until V4 and V5 make them).
+- Done when: both tabs line up with the Figma's rails, and the body scrolls under the tabs.
+
+**V4 · The sticker sheet (M)** · 216:1268 (V3)
+- The stage becomes a page that scrolls: the sheet 880 wide, 40 from the top and 40 past its end, corners 4, the paper
+  shadow (y 1 blur 2 at 6% and y 4 blur 12 at 4%). No switch, player or text under it.
+- The sheet is drawn by the sticker code (question 2 decides what's on it).
+- Done when: it matches 216:1268 side by side and the rail's picture is the sheet's real top.
+
+**V5 · Art direction (M–L)** · 228:1281 (her vision, 228:1331), 216:1314 (scrolled), 49:365 (the photos)
+- The dark sheet (#444, corners 4, the paper shadow), in Inter as in the Figma: "What's next", the heading "Canvases
+  have always been versatile", her proposal line, her brand paragraph, her vision, a hairline, the images' note, then
+  the canvases in their groups (Claude's six, Hands, …), each pair with its credit as a real link (author, licence,
+  source) from `sakshi-assets/hello/canvases-board-credits.md`.
+- The photos are committed with the page (her call, 7 Dec), in `public/videos/art-direction/`, each saved at twice
+  the size it shows and compressed. Their total weight is written here when it's known.
+- Done when: it matches 228:1281 and 216:1314 side by side, every credit links to its source, and the photos load as
+  you scroll (not all at once).
+
+**V6 · Checks, then the merge (M)** · everything above
+- Keyboard and focus through the whole page, screen-reader names (the tabs, the cards, the menu, the player), reduced
+  motion (films still, cards still).
+- Worst cases: every sample logo on every film, a long name, a slow network for the photos, a small window.
+- The lab, the stickers page and the tool unchanged; `npm run build` passes.
+- Then the merge into `main`, with her yes: the trial merge first, the typecheck and the build on the result, then the
+  plain merge. Pushing still waits for her yes too.
+
+## Claude's readings, to check with her as they're built
+
+- The ratio switch reads 16:9, 1:1, 9:16, 4:3, the editor's order (the Figma's Videos frames still show 4:3 before
+  9:16). Taken from her "this is good" on round 3; she didn't object when it was said.
+- The rail's cards play only under the pointer, as the Style cards do (her note on those, 7 Dec), not all the time.
+- The page opens on Selected, with Recommended picked and the Google logo.
+
+## Questions for her, one at a time, as the tasks reach them
+
+1. **Before V1:** should the page's choices go in its address (`/videos?film=snap&logo=replit`), so a link can open on
+   a given film or sheet (for example the sticker sheet, from her email)? Without it, every link opens on Recommended.
+2. **Before V4:** what's on the sticker sheet? The Figma's stand-in is Frame 5's "Digital · Shantell Sans" (every
+   sticker, a section per phrase). The sticker code can draw it live, with the light sweeping across as on `/stickers`,
+   or as a still. Which phrases and which materials (Digital, Paper, Aluminium, Foil)?
+3. **Before V5:** which art direction? The open-licence canvases (49:365, 88 photos, the stand-in), the Cosmos set
+   (76:2, 88 photos, the editorial look), or both, one after the other?
+4. **Before V6:** narrow windows and phones aren't designed. Claude's suggestion: under about 900 px wide, the rail goes
+   under the stage, the same parts stacked, with nothing new drawn. Or leave it desktop-only?
+5. **Any time before V6:** her words, all in `src/videos/words.ts`: the text under Recommended (Claude's draft from her
+   Option D notes is there) and under Calm, why each of the three films wasn't chosen, and her vision for the art
+   direction.
