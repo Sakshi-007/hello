@@ -774,7 +774,8 @@ function ShelfSticker({
  * tile with its 1 px line), the pick's name, a chevron. One row open at a time (`open`, held by the editor, so the
  * stage can dim the rest): its shelf sits under it, three across, 64 tall, the pick ringed in 2 px ink. Pictures sit on
  * their tile's colour (G2), word stickers on the panel's grey as ready-made tiles (W2), with "Pick one · 6 to pick
- * from" over them. Under the pointer a tile wears the docked shelf's ring (ink at 20%, §3). Esc shuts the open row.
+ * from" over them. Under the pointer a tile wears the docked shelf's ring (ink at 20%, build note 3), and a row's
+ * chevron goes ink (no hover is drawn for the rows: the Logo tile's, 280:1508). Esc shuts the open row.
  *
  * A shelf is a radio group (one pick), its row the button that opens it; the row says where the slot is (a screen
  * reader hears "Yellow tile: Pen").
@@ -842,8 +843,9 @@ function StickerSlots({
                       <span className="sr-only">{slot.place}: </span>
                       {pick?.name ?? 'None'}
                     </span>
-                    <ChevronDown className="shrink-0 text-muted-foreground group-data-[state=open]/slot:hidden" />
-                    <ChevronUp className="hidden shrink-0 text-muted-foreground group-data-[state=open]/slot:block" />
+                    {/* Under the pointer the chevron goes ink, as the Logo tile's Replace does (280:1508, 150 ms). */}
+                    <ChevronDown className="shrink-0 text-muted-foreground transition-colors duration-150 group-hover/slot:text-foreground group-data-[state=open]/slot:hidden" />
+                    <ChevronUp className="hidden shrink-0 text-muted-foreground transition-colors duration-150 group-hover/slot:text-foreground group-data-[state=open]/slot:block" />
                   </AccordionPrimitive.Trigger>
                 </div>
               </AccordionPrimitive.Header>
