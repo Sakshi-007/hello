@@ -4,7 +4,7 @@ import { renderFrame, type Scene } from '../lib/render'
 import { getFormat } from '../lib/types'
 import { SegmentedControl } from '../tool/designme'
 import { PILL_H, PILL_W, Player } from '../tool/Player'
-import { StageLine, type StageLineOption } from './StageLine'
+import { StageLine } from './StageLine'
 import type { FilmWords } from './words'
 
 /**
@@ -34,12 +34,6 @@ const SIZES = [
   { value: 'classic', label: '4:3' },
 ]
 
-/** Her two stage lines (307:2042), by the letters they had when drawn. */
-const STAGE_LINE_OPTIONS = [
-  { value: 'G', label: 'G' },
-  { value: 'L', label: 'L' },
-]
-
 const SWITCH_H = 32
 const GAP = 24
 /** From the pill to the title. */
@@ -59,16 +53,11 @@ export function Stage({
   sizeId,
   onSize,
   logoSwitcher,
-  stageLine,
-  onStageLine,
 }: {
   film: Film
   /** The logo, the customer's name and the settings the film reads (its own film is `film`). */
   scene: Scene
   words: FilmWords
-  /** Which of her two stage lines a dropped film shows (V5b), and the switch between them, to compare. */
-  stageLine: StageLineOption
-  onStageLine: (option: StageLineOption) => void
   sizeId: string
   onSize: (id: string) => void
   /** The logo switcher, at the right end of the switch's row (V2). */
@@ -235,24 +224,10 @@ export function Stage({
           />
         </div>
 
-        <div className="relative self-center" style={{ marginTop: TEXT_GAP, width: pillW, minHeight: TEXT_H }}>
+        <div className="self-center" style={{ marginTop: TEXT_GAP, width: pillW, minHeight: TEXT_H }}>
           <h2 className="text-base leading-6 font-semibold">{words.title}</h2>
           <p className="mt-1 leading-5">{words.text}</p>
-          {words.stoppedAt && (
-            <div className="relative">
-              <StageLine title={words.title} stoppedAt={words.stoppedAt} option={stageLine} />
-              {/* Her switch between G and L, to compare them (7 Dec): on the line's row, at the film's right edge. */}
-              <div className="absolute top-2" style={{ right: -(wideW - pillW) / 2 }}>
-                <SegmentedControl
-                  as="radio"
-                  label="Stage line option"
-                  options={STAGE_LINE_OPTIONS}
-                  value={stageLine}
-                  onValueChange={(v) => onStageLine(v as StageLineOption)}
-                />
-              </div>
-            </div>
-          )}
+          {words.stoppedAt && <StageLine title={words.title} stoppedAt={words.stoppedAt} />}
         </div>
       </div>
     </div>
