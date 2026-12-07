@@ -496,17 +496,32 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env, phone = false) {
   const pre1 = usual.pre
   const { hx, hy } = L.sticker
 
-  // Mei brings "Welcome to tldraw" in from outside the tile, on its right, once it has become the canvas,
-  // timed so her click as she steps off it lands just before the zoom's latest start: the click sets it off.
+  // Mei brings "Welcome to tldraw" in from outside the tile once it has become the canvas, timed so her click
+  // as she steps off it lands just before the zoom's latest start: the click sets it off. She holds it by its
+  // right end (where the arrow points, her left frame).
   const who = crew(env)
   const seen = canvasW / (2 * c0) // half the tile's width, on the canvas
-  const meiIn: P = [F[0] + seen + 40 * S, pre[1] + 0.35 * (canvasH / (2 * c0))]
-  // She holds it by its right end (where the arrow points, her left frame), and
-  // steps off to the left, under the logo, level with the sticker, clear of it: that's where she'll start
+  const seenH = canvasH / (2 * c0) // and half its height
+  const meiHeld: P = [0.38 * Ld.sticker.w, 0.25 * Ld.sticker.h]
+  // Where she comes in (her polish note: the sticker enters from fully outside the tile, never half-cropped; from
+  // its bottom right where space is tight): on the way from her drop out past the tile's edge, low on its right
+  // (or, on a tile taller than wide, 9:16, out past its bottom-right corner), the first point where the whole
+  // sticker in her hand, tilted and lifted, is outside the tile. It slides in across the edge.
+  const meiIn = ((held: P): P => {
+    const dropAt: P = [pre[0] + held[0], pre[1] + held[1]]
+    const toward: P = canvasH > canvasW ? [F[0] + seen, F[1] + seenH] : [F[0] + seen, pre[1] + 0.35 * seenH]
+    const d: P = [toward[0] - dropAt[0], toward[1] - dropAt[1]]
+    // The pointer this far past an edge puts the sticker's near side (its centre is the pointer less `held`) a gap past it.
+    const reach: P = [held[0] + Ld.sticker.hx * 1.04 + 6 * S, held[1] + Ld.sticker.hy * 1.04 + 6 * S]
+    const past = (axis: 0 | 1, edge: number) => (d[axis] > 0 ? (edge + reach[axis] - dropAt[axis]) / d[axis] : Infinity)
+    const k = Math.min(past(0, F[0] + seen), past(1, F[1] + seenH))
+    return [dropAt[0] + k * d[0], dropAt[1] + k * d[1]]
+  })(meiHeld)
+  // She steps off to the left, under the logo, level with the sticker, clear of it: that's where she'll start
   // the frame from, once it's full screen.
   const sw = L.sticker.w
   const meiRest: P = [Math.min(lg.x + 0.1 * lg.w, pre[0] - Ld.sticker.hx - L.tag.w - 0.01 * m), pre[1]]
-  const bring = (t: number) => bringSticker(Ld, { from: 'outside', enter: meiIn, t, to: pre, held: [0.38 * Ld.sticker.w, 0.25 * Ld.sticker.h], rest: meiRest })
+  const bring = (t: number) => bringSticker(Ld, { from: 'outside', enter: meiIn, t, to: pre, held: meiHeld, rest: meiRest })
   const dry = bring(0)
   const T_MEI = Math.max(LEGS[3] + 520, ZOOM_BY - 50 - dry.deselect)
   const st = bring(T_MEI)
