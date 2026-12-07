@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Dialog } from 'radix-ui'
 import { Button } from '@/components/ui/button'
+import { Slider } from '@/components/ui/slider'
 import { cn } from 'cn'
 import { downloadBlob, exportVideo, fileNameFor } from '../lib/export'
 import { filmOf, filmSeconds } from '../lib/films'
@@ -77,6 +78,44 @@ export function ExportButton({ onExport, blocked }: { onExport: () => void; bloc
   )
 }
 
+/**
+ * The dialog's size, as one system (her ask, 7 Dec, late night: "the whole thing just a bit bigger", one scale, not a
+ * height and width for every size). The handoff's preview is 528 × 297 (16:9); `scale` multiplies its width, and
+ * `height` is the preview's height over its width (16:9 is 0.5625; more makes the tall sizes taller). Everything else
+ * follows from the preview: the dialog is 16 wider on each side, its header 48 above, the four 40 rows 8 below it and
+ * 8 under them. The type and the rows' height stay the tool's own. Never bigger than the window, less 24 all round.
+ *
+ * Tuned live in the lab (ExportLab, dev only); her pick becomes LAYOUT_DEFAULT.
+ */
+export type ExportLayout = { scale: number; height: number }
+export const LAYOUT_DEFAULT: ExportLayout = { scale: 1.2, height: 9 / 16 }
+const BASE_W = 528
+const CHROME_H = 48 + 8 + EXPORT_SIZES.length * 40 + 8
+const EDGE = 24
+const LAYOUT_KEY = 'hello.exportLayout'
+
+function sizesOf(layout: ExportLayout) {
+  // Shrunk to fit the window, keeping its shape.
+  const fits = Math.min(
+    (window.innerWidth - 2 * EDGE - 32) / BASE_W,
+    (window.innerHeight - 2 * EDGE - CHROME_H) / (BASE_W * layout.height),
+  )
+  const scale = Math.max(0.5, Math.min(layout.scale, fits))
+  const boxW = Math.round(BASE_W * scale)
+  const boxH = Math.round(boxW * layout.height)
+  return { scale, boxW, boxH, w: boxW + 32, h: boxH + CHROME_H }
+}
+
+function storedLayout(): ExportLayout {
+  if (!import.meta.env.DEV) return LAYOUT_DEFAULT
+  try {
+    const l = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null')
+    return typeof l?.scale === 'number' && typeof l?.height === 'number' ? l : LAYOUT_DEFAULT
+  } catch {
+    return LAYOUT_DEFAULT
+  }
+}
+
 type Job =
   | { status: 'waiting' }
   | { status: 'making'; progress: number }
@@ -99,6 +138,8 @@ export function ExportDialog({
   previewFormat: string
 }) {
   const content = useRef<HTMLDivElement>(null)
+  const [layout, setLayout] = useState(storedLayout)
+  const size = sizesOf(layout)
   // What had the focus when it opened (the panel's Export): it gets it back when the dialog closes. Radix gives it
   // back only to a Dialog.Trigger, and the button isn't one (it lives in the panel, the dialog in the editor).
   const back = useRef<HTMLElement | null>(null)
@@ -120,9 +161,29 @@ export function ExportDialog({
             e.preventDefault()
             back.current?.focus()
           }}
-          className="export-dialog fixed top-1/2 left-1/2 z-50 flex h-[521px] w-[560px] -translate-x-1/2 -translate-y-1/2 flex-col rounded-[9px] bg-background shadow-[0_8px_32px_rgba(0,0,0,0.16)] outline-none"
+          // Centred by its margins, not a transform: the lab inside it is fixed to the window, not to the dialog, so its
+          // sliders stay put while the dialog grows under them.
+          className="export-dialog fixed inset-0 z-50 m-auto flex flex-col rounded-[9px] bg-background shadow-[0_8px_32px_rgba(0,0,0,0.16)] outline-none"
+          style={{ width: size.w, height: size.h }}
         >
-          <Body open={open} projectName={projectName} scene={scene} previewFormat={previewFormat} />
+          <Body
+            open={open}
+            projectName={projectName}
+            scene={scene}
+            previewFormat={previewFormat}
+            boxW={size.boxW}
+            boxH={size.boxH}
+          />
+          {import.meta.env.DEV && (
+            <ExportLab
+              layout={layout}
+              shown={size}
+              onLayout={(l) => {
+                setLayout(l)
+                localStorage.setItem(LAYOUT_KEY, JSON.stringify(l))
+              }}
+            />
+          )}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -135,11 +196,16 @@ function Body({
   projectName,
   scene,
   previewFormat,
+  boxW,
+  boxH,
 }: {
   open: boolean
   projectName: string
   scene: Scene
   previewFormat: string
+  /** The preview's size (ExportLayout). */
+  boxW: number
+  boxH: number
 }) {
   const [onScreen, setOnScreen] = useState(() => previewSize(previewFormat))
   const [jobs, setJobs] = useState<Record<string, Job>>({})
@@ -232,7 +298,7 @@ function Body({
         </Dialog.Close>
       </div>
 
-      <LivePreview scene={made} formatId={onScreen} making={making} />
+      <LivePreview scene={made} formatId={onScreen} making={making} boxW={boxW} boxH={boxH} />
 
       <div className="relative mx-2 mt-2">
         <div role="radiogroup" aria-label="Size on screen" className="flex flex-col">
@@ -387,9 +453,6 @@ function Ring({ progress }: { progress: number }) {
   )
 }
 
-/** The preview (382:1357): 528 × 297, the stage's grey, each size inside it at its true shape. */
-const BOX_W = 528
-const BOX_H = 297
 /** The pill's slider (P3, 383:1165): 160 × 4. */
 const SLIDER_W = 160
 /**
@@ -408,7 +471,21 @@ const STUTTER_FRAMES = 3
  * While a size is made it draws quick frames (Scene.draft: the bakes it has, drawn to size), so it never bakes at
  * its own size between the export's frames.
  */
-function LivePreview({ scene, formatId, making }: { scene: Scene; formatId: string; making: boolean }) {
+function LivePreview({
+  scene,
+  formatId,
+  making,
+  boxW,
+  boxH,
+}: {
+  scene: Scene
+  formatId: string
+  making: boolean
+  /** The preview (382:1357; 528 × 297 in the handoff, ExportLayout's now): the stage's grey, each size inside it at its
+   * true shape. */
+  boxW: number
+  boxH: number
+}) {
   const seconds = filmSeconds(filmOf(scene.settings.film))
   // The last tenth: a film never reaches its own end (it loops to 0).
   const last = Math.floor(seconds * 10 - 1e-6) / 10
@@ -420,11 +497,11 @@ function LivePreview({ scene, formatId, making }: { scene: Scene; formatId: stri
   const [held, setHeld] = useState(false)
   const [shown, setShown] = useState(0)
   const clock = useRef({ time: 0, stalled: false, anyway: false })
-  const now = useRef({ playing, held, making, formatId })
-  now.current = { playing, held, making, formatId }
+  const now = useRef({ playing, held, making, formatId, boxW, boxH })
+  now.current = { playing, held, making, formatId, boxW, boxH }
 
   const f = getFormat(formatId)
-  const fit = Math.min(BOX_W / f.width, BOX_H / f.height)
+  const fit = Math.min(boxW / f.width, boxH / f.height)
   const cssW = Math.round(f.width * fit)
   const cssH = Math.round(f.height * fit)
 
@@ -456,7 +533,7 @@ function LivePreview({ scene, formatId, making }: { scene: Scene; formatId: stri
       if (p.playing && !p.held && !c.stalled) c.time = (c.time + Math.min(gap, 0.1)) % seconds
 
       const format = getFormat(p.formatId)
-      const k = Math.min(BOX_W / format.width, BOX_H / format.height)
+      const k = Math.min(p.boxW / format.width, p.boxH / format.height)
       const dpr = Math.min(2, window.devicePixelRatio || 1)
       const pw = Math.min(format.width, Math.round(format.width * k * dpr))
       const ph = Math.round((pw * format.height) / format.width)
@@ -500,7 +577,7 @@ function LivePreview({ scene, formatId, making }: { scene: Scene; formatId: stri
   const moving = playing && !stalled
 
   return (
-    <div className="relative mx-4 grid h-[297px] shrink-0 place-items-center overflow-hidden rounded bg-[#d9d9d9]">
+    <div className="relative mx-4 grid shrink-0 place-items-center overflow-hidden rounded bg-[#d9d9d9]" style={{ height: boxH }}>
       <canvas ref={canvas} className="block" style={{ width: cssW, height: cssH }} />
 
       <div className="absolute bottom-3 left-1/2 flex h-8 -translate-x-1/2 items-center rounded-full bg-background pr-3 pl-1 shadow-[0_8px_24px_rgba(0,0,0,0.1),0_1px_3px_rgba(0,0,0,0.06)]">
@@ -568,6 +645,90 @@ function LivePreview({ scene, formatId, making }: { scene: Scene; formatId: stri
         </div>
         <span className="ml-3 text-xs font-medium whitespace-nowrap text-muted-foreground">{FPS} fps</span>
       </div>
+    </div>
+  )
+}
+
+/**
+ * Dev only: the dialog's size, tuned live (her ask, 7 Dec, late night). A small panel at the window's top left, over
+ * the blur, while the dialog is open: Scale (the whole dialog) and Height (the preview's, for the tall sizes). The
+ * rows in the dialog still switch the size on screen, so each can be seen at the size being tried. Kept between
+ * reloads; "Copy numbers" gives what becomes LAYOUT_DEFAULT. It sits inside the dialog's content, so using it neither
+ * closes the dialog nor loses the focus trap.
+ */
+function ExportLab({
+  layout,
+  shown,
+  onLayout,
+}: {
+  layout: ExportLayout
+  shown: ReturnType<typeof sizesOf>
+  onLayout: (l: ExportLayout) => void
+}) {
+  const [copied, setCopied] = useState(false)
+  const change = (l: ExportLayout) => {
+    onLayout(l)
+    setCopied(false)
+  }
+  const ratioOf = (h: number) => (Math.abs(h - 9 / 16) < 0.002 ? '16:9' : Math.abs(h - 3 / 4) < 0.002 ? '4:3' : `${(h * 100).toFixed(0)}%`)
+  const clamped = shown.scale < layout.scale - 0.001
+  const fits = EXPORT_SIZES.map((s) => {
+    const f = getFormat(s.id)
+    const k = Math.min(shown.boxW / f.width, shown.boxH / f.height)
+    return `${f.ratio} ${Math.round(f.width * k)} × ${Math.round(f.height * k)}`
+  })
+  const numbers = `scale ${layout.scale.toFixed(2)}×, height ${ratioOf(layout.height)} (${layout.height.toFixed(4)}): dialog ${shown.w} × ${shown.h}, preview ${shown.boxW} × ${shown.boxH}`
+  return (
+    <div className="fixed top-4 left-4 flex w-72 flex-col gap-3 rounded bg-background p-4 text-sm shadow-[0_4px_24px_rgba(0,0,0,0.12)]">
+      <p className="font-medium">Export dialog · lab</p>
+      <LabRow label="Scale" value={`${layout.scale.toFixed(2)}×${clamped ? ` (fits: ${shown.scale.toFixed(2)}×)` : ''}`}>
+        <Slider
+          aria-label="Scale"
+          min={1}
+          max={1.6}
+          step={0.01}
+          value={[layout.scale]}
+          onValueChange={([v]) => change({ ...layout, scale: v })}
+        />
+      </LabRow>
+      <LabRow label="Height" value={`${ratioOf(layout.height)} · ${shown.boxH} px`}>
+        <Slider
+          aria-label="Height"
+          min={9 / 16}
+          max={3 / 4}
+          step={0.0125}
+          value={[layout.height]}
+          onValueChange={([v]) => change({ ...layout, height: Math.abs(v - 9 / 16) < 0.006 ? 9 / 16 : v })}
+        />
+      </LabRow>
+      <div className="flex gap-2">
+        <Button variant="quiet" onClick={() => change(LAYOUT_DEFAULT)}>
+          Reset
+        </Button>
+        <Button
+          variant="quiet"
+          onClick={() => void navigator.clipboard.writeText(numbers).then(() => setCopied(true))}
+        >
+          {copied ? 'Copied' : 'Copy numbers'}
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground tabular-nums">
+        Dialog {shown.w} × {shown.h} · preview {shown.boxW} × {shown.boxH}
+        <br />
+        {fits.join(' · ')}
+      </p>
+    </div>
+  )
+}
+
+function LabRow({ label, value, children }: { label: string; value: string; children: ReactNode }) {
+  return (
+    <div>
+      <div className="flex justify-between">
+        <span>{label}</span>
+        <span className="text-muted-foreground tabular-nums">{value}</span>
+      </div>
+      {children}
     </div>
   )
 }
