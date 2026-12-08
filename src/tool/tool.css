@@ -100,6 +100,7 @@
   --color-size-fill-low: var(--size-fill-low);
   --color-size-fill-low-hover: var(--size-fill-low-hover);
   --color-size-fill-low-held: var(--size-fill-low-held);
+  --color-size-edge-low: var(--size-edge-low);
   --color-size-stop: var(--size-stop);
   --color-size-stop-start: var(--size-stop-start);
 
@@ -150,11 +151,12 @@
     --size-fill: #e3e3e3; /* the Size field's fill, as far as the size goes */
     --size-fill-hover: #dddddd;
     --size-fill-held: #d6d6d6;
-    /* Under 80% (lib/logo-size.ts SIZE_LOW), a subtle red (her ask: as quiet as the grey, never jarring): each the
-       same lightness as its grey, only a touch warmer; the label keeps 4.5:1 on all three. */
-    --size-fill-low: #efdddd;
-    --size-fill-low-hover: #ebd7d7;
-    --size-fill-low-held: #e6d0d0;
+    /* Under 80% (lib/logo-size.ts SIZE_LOW): a light red, clean rather than greyed (her ask: light but not dull; the
+       greyed #efdddd read dull), and the field's edge bright red. The label keeps 4.5:1 on all three fills. */
+    --size-fill-low: #ffdcdc;
+    --size-fill-low-hover: #ffd3d3;
+    --size-fill-low-held: #ffcaca;
+    --size-edge-low: #f03e3e;
     --size-stop: #c4c4c4; /* the Size field's dots, one at each 10% */
     --size-stop-start: #8f8f8f; /* the dot at 100%, where Size starts */
 

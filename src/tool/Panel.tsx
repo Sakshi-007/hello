@@ -1339,8 +1339,9 @@ export function Panel({
 const MOVE_KEYS = /^(Arrow(Left|Right|Up|Down)|Page(Up|Down)|Home|End)$/
 /** Page Up/Down, and Shift with an arrow, move this many stops (Radix's own jump, 10, would cross the whole field). */
 const BIG_MOVE = 3
-/** The Size field's red fading in or out as the size crosses SIZE_LOW (her ask: a smooth change). */
-const LOW_FADE_MS = 240
+/** The Size field's red coming in or going as the size crosses SIZE_LOW (her ask: a smooth change; 240 ms read as
+ * instant to her), the fill and the edge together. */
+const LOW_FADE = '450ms cubic-bezier(0.4, 0, 0.2, 1)'
 
 function SizeRow({
   ratio,
@@ -1417,12 +1418,12 @@ function SizeRow({
           className="absolute inset-0 origin-left bg-size-fill group-hover/size:bg-size-fill-hover group-data-held/size:bg-size-fill-held group-data-disabled/size:bg-size-fill"
           style={{ transform: `scaleX(${f})`, transition: glide }}
         />
-        {/* Under 80% (SIZE_LOW), a subtle red over it (her ask, 8 Dec, late night: not recommended, still allowed; "not
-            jarring"): it fades in and out as the size crosses the line, its own rest, hover and held at once. */}
+        {/* Under 80% (SIZE_LOW), a light red over it (her ask, 8 Dec, late night: not recommended, still allowed; light,
+            "not dull"): it fades in and out as the size crosses the line, its own rest, hover and held at once. */}
         <span
           aria-hidden
           className="absolute inset-0 origin-left bg-size-fill-low group-hover/size:bg-size-fill-low-hover group-data-held/size:bg-size-fill-low-held group-data-disabled/size:bg-size-fill-low"
-          style={{ transform: `scaleX(${f})`, opacity: low ? 1 : 0, transition: `${glide}, opacity ${LOW_FADE_MS}ms ease-out` }}
+          style={{ transform: `scaleX(${f})`, opacity: low ? 1 : 0, transition: `${glide}, opacity ${LOW_FADE}` }}
         />
         {Array.from({ length: stops - 1 }, (_, i) => i + 1).map((k) => (
           <span
@@ -1435,9 +1436,10 @@ function SizeRow({
         {/* The edge, 2 × 16 ink, centred on the fill's end; at 50% and 130% it stays whole inside the field, against
             its side (her call, 7 Dec: "a black line stuck to the left edge"; the Figma drew none at 50%). */}
         <span aria-hidden className="absolute inset-0" style={{ transform: `translateX(${f * 100}%)`, transition: glide }}>
+          {/* Under 80%, bright red, with the fill (her ask). */}
           <span
-            className="absolute top-2.5 -left-px h-4 w-0.5 rounded-[1px] bg-foreground"
-            style={{ transform: `translateX(${f <= 0 ? 1 : f >= 1 ? -1 : 0}px)`, transition: glide }}
+            className={`absolute top-2.5 -left-px h-4 w-0.5 rounded-[1px] ${low ? 'bg-size-edge-low' : 'bg-foreground'}`}
+            style={{ transform: `translateX(${f <= 0 ? 1 : f >= 1 ? -1 : 0}px)`, transition: `${glide}, background-color ${LOW_FADE}` }}
           />
         </span>
         <span aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-between px-3">
