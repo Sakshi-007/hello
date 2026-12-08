@@ -162,7 +162,7 @@ its exports.
 **D30. What marketing can change, and what's locked** (6 to 7 Dec)
 The panel, in order: Style, Logo, Use case, Stickers, Cursors, then Export. Groups are shut by default, one open at a
 time; a shut group shows its value, and Reset only appears once something has changed. Locked: the type, the motion
-and its timing, the layout, and the "Welcome to tldraw" sticker, the one sticker that's funky and looks nice.
+and its timing, the layout, and the "Welcome to tldraw" sticker, the one playful sticker in the set.
 
 **D31. Flat, light, edge to edge** (6 to 7 Dec)
 After rounds I didn't like (dark, floating, cards inside cards, a rounded component kit), the panel docks edge to

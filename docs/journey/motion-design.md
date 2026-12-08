@@ -13,7 +13,7 @@ Before drawing anything I looked at who the post is for (D1). tldraw's users sit
 founders and PMs who push for it, and the engineers who build with it and care how things feel. So every post has two
 viewers, and the motion has to convince the second one.
 
-Then two mood boards, one from Pinterest and one from Cosmos, 56 images each, in the same seven rows: quiet, loud,
+Then two mood boards, 56 images each, in the same seven rows: quiet, loud,
 flexible systems, canvas as structure, ink and hand-drawn type, retro photo collage, paper and print. Two poles: one
 loud and full of character, one quiet, where the customer's brand is the star.
 
@@ -71,7 +71,7 @@ Alongside, a second session (the `ideas` branch) took my own ideas one at a time
 
 - **Guides.** The logo forms out of construction lines, measured per logo the way a type designer draws them
   (baseline, x-height, cap height, ascender, descender), then a pinch zooms out to "Welcome to tldraw". The loop never
-  deletes the logo; a hand throws the canvas instead ("we don't want customers to be deleted"). Four rounds in, the
+  deletes the logo; a hand throws the canvas instead (a customer's logo is never seen deleted). Four rounds in, the
   lesson was that tldraw has no rulers, so a film about tldraw shouldn't show any (D7). Dropped: nowhere close.
 - **A canvas full of their work.** Cards of the customer's work on a canvas, dragged past. The first round was
   too busy and looked made up. The fix was generic skeleton UI on a clean grid: we can't use Google's interface, and the moment we
@@ -109,7 +109,7 @@ window, the dock rising, a rectangle drawn round the logo, a second snap.
 - The selection's lines must sit exactly on the window's edge while it moves. Checked every 10 ms through both
   snaps in all three formats: about 1,700 checks, none off.
 - The hatched rectangle became a real tldraw frame, named for what the customer builds (D14).
-- The welcome sticker moved from inside the frame ("floating, not intentional") to over its corner. tldraw cuts off
+- The welcome sticker moved from inside the frame, where it looked left there by accident, to over its corner. tldraw cuts off
   anything inside a frame at its edge, so it's dropped just outside, which is what tldraw allows.
 - Long logos came out small. That started the logo sizing (D22).
 
@@ -120,13 +120,13 @@ became the film, and only the opening and ending change between options (D15). I
 small steps; after each, 720 frames were drawn again and matched the ones before, byte for byte.
 
 My motion rule came with it (D16): always moving, easing like butter, things morphing into one another; quick snaps,
-never jarring. The reference was Figma's Config branding. The Config speaker film was read frame by frame for its
+never jarring. A reference film was read frame by frame for its
 eases: tiles pop in at two thirds of their size and grow into place, snaps land softly in about 0.3 s, and the one
 near-still moment is 0.55 s.
 
 Pull it in was rebuilt on the shared making, then given a smoothness pass. Everyone had finished about 1.5 s before
 the throw, so the sticker took the spare time and the wave moved to greet it. The longest hold went from 1.5 s to
-0.52 s, about the Config film's.
+0.52 s, about the reference film's.
 
 ## 8. Recommended (6 to 7 Dec)
 
