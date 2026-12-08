@@ -3,7 +3,7 @@
 Tue 8 Dec. Every motion in the tool against its numbers in `docs/tool-build-plan.md`, frame rate while things move,
 and reduced motion everywhere. Run with `improve-animations` (Emil Kowalski's rules) and
 `fixing-motion-performance`. Her decisions win; what a skill suggests that her docs don't cover is an option for her.
-One bug was fixed during the check (below); everything else here waits for her.
+One bug was fixed during the check (below); her calls on the rest, and those fixes, are under it.
 
 ## How it was checked
 
@@ -24,6 +24,20 @@ One bug was fixed during the check (below); everything else here waits for her.
 | # | What | Fix |
 | --- | --- | --- |
 | 0 | **HIGH.** A playing film ran at 0.61 to 0.65 of its speed through a size switch (and a zoom) and skipped a draw: the stage's frame loop restarted on every frame of the glide (its effect depended on the film's shown size) and each restart dropped the time since the last frame. Found in C1, left for C3. | `fe8df12`: the loop starts once and calls the latest `draw` through a ref. Measured after: 1.000 through a switch, a zoom in and out, no draw skipped. |
+
+## Her calls, and the fixes (8 Dec)
+
+She said fix 1, 2, 3, 5 and 6. 4 is parked: she's reworking the size switch's transition in another session; once
+that lands, the catch at a switch's or a zoom's start is measured again (`fps`, production build), and tried again
+with her if it's still there. Each fix checked on the production build in headless Chrome.
+
+| # | Fix | Checked |
+| --- | --- | --- |
+| 1 | `motion-reduce:animate-none!` on the groups' content (`Panel.tsx`, `accordion.tsx`): the `!` because tw-animate's `data-open:` rule comes later in the CSS with the same weight, and won without it. | Reduced motion: no `accordion-down` while Logo opens. |
+| 2 | designme.css: under reduced motion `.dm-tip` has no rise and no blur, so it only fades. | Reduced: transform and filter `none`, opacity still eases; the same on `/videos`. |
+| 3 | The chip's hover scale is `motion-safe:` only. | Reduced: scale `none` under the pointer; without, 1.125 as before. |
+| 5 | The stage rests: paused with nothing moving, the frame loop keeps its clock but skips the draw. It draws again on a render (a setting, the time, the stage's size), on focus or a caret moving in the panel, a person's colours opening, a font arriving, and keeps drawing while anything moves (a glide, the Size glide, the Cursors look, the grid fading, the dim, a sticker's Pop, the name zoom). It rests after 3 still frames, as some of what a frame draws waits on the frame before. Back from a rest, the renaming look fades from then, not from the last frame drawn. | Paused: 0 draws a second, main thread 1 % (was 60 and 5.5 %); playing 60 as before. Woke and rested again for: Logo opening, Cursors (draws on while it's open: its dots creep), a cursor's name zoom, a Size key glide, a size switch, a zoom, a step on the time track, a sticker's dim and its Pop. |
+| 6 | The sheets go out on the tool's ease-out, cubic-bezier(0.2, 0, 0, 1). | Export's exit runs on it. |
 
 ## The numbers
 
