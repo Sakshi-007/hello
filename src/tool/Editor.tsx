@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { hexToRgb } from '../lib/color'
 import { getLogo, getProject, putLogo, updateProject } from '../lib/db'
-import { canExportVideo, renderThumbnail } from '../lib/export'
+import { canExportVideo } from '../lib/export'
 import { loadFonts } from '../lib/fonts'
 import { tldrawUse } from '../lab/brands'
 import { crew } from '../lab/directions/split'
@@ -24,7 +24,7 @@ import {
 } from '../lib/logo'
 import { envFor, logoStretch, type Scene } from '../lib/render'
 import { customerOf } from '../lib/samples'
-import { focusHeading } from '../lib/utils'
+import { useFocusHeadingOnce } from '../lib/utils'
 import { LOGO_SIZE, sizeChanged, sizeOf, withSize } from '../lib/logo-size'
 import { slotOf } from '../lib/slots'
 import { slotsOf } from '../lib/sticker-slots'
@@ -82,9 +82,7 @@ export function Editor() {
   // Opened (from Home's card, New video, or the address), the focus starts on the video's name, so a screen reader
   // says where it is; it was left on the page, which says nothing (C4). Not if something has it already.
   const loaded = project !== null
-  useEffect(() => {
-    if (loaded && (!document.activeElement || document.activeElement === document.body)) focusHeading()
-  }, [loaded])
+  useFocusHeadingOnce(loaded)
   // The tab says which video this is, "Replit · project hello" (C4, her call C; WCAG 2.4.2), and goes back to
   // index.html's "project hello" on the way out. Nothing until the video has loaded, so an untitled one isn't flashed.
   const title = loaded ? `${name.trim() || 'Untitled'} · project hello` : null
@@ -197,8 +195,7 @@ export function Editor() {
     const save = async () => {
       pendingSave.current = null
       try {
-        const thumbnail = await renderThumbnail({ settings, logo, name: customerOf(name, logoName) })
-        await updateProject(id, { settings, name: name.trim() || 'Untitled', logoName, thumbnail })
+        await updateProject(id, { settings, name: name.trim() || 'Untitled', logoName })
         setSaveState('saved')
       } catch {
         setSaveState('error')

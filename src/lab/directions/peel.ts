@@ -1,4 +1,4 @@
-import type { Ctx } from '../kit'
+import { nearestK, type Ctx } from '../kit'
 import type { WelcomeArt } from '../making'
 import { bakeFor, bakeLater, type Sticker } from '../../stickers/scene'
 import { drawSticker, type Baked } from '../../stickers/bake'
@@ -53,7 +53,7 @@ export const peelWelcome = (s = 1, material: Material = 'digital'): WelcomeArt =
  */
 const welcomeKs: number[] = []
 function welcomeBake(k: number, material: Material, draft = false, later = false): { b: Baked; k: number } {
-  const nearest = () => welcomeKs.filter((m) => m >= k).sort((a, b) => a - b)[0] ?? Math.max(...welcomeKs)
+  const nearest = () => nearestK(welcomeKs, k)
   if (draft && welcomeKs.length) k = nearest()
   else if (later && welcomeKs.length && !welcomeKs.includes(k)) {
     // The stage, still (C3 finding 4): a new size bakes in the background (with the grid's stickers, shown all at

@@ -26,6 +26,27 @@ import { Pause, Play } from './icons'
  */
 
 /** The Figma's pill: 530 wide, the track 514 inside it. */
+/** A film's last tenth: 8.95 shows as "9.0" otherwise, and a film never reaches its own end (it loops to 0). The
+ * editor's player and the export dialog's both stop here. */
+export const lastTenth = (seconds: number) => Math.floor(seconds * 10 - 1e-6) / 10
+
+/** Where a time slider's key moves it, to the tenth, before clamping: the arrows by a tenth (Shift: a second), Page
+ * Up and Down by a second, Home and End to the ends. undefined = not a key the slider uses. Both players use it. */
+export function sliderKeyTime(key: string, shift: boolean, time: number, last: number): number | undefined {
+  const step = shift ? 1 : 0.1
+  const to = {
+    ArrowLeft: time - step,
+    ArrowDown: time - step,
+    ArrowRight: time + step,
+    ArrowUp: time + step,
+    PageDown: time - 1,
+    PageUp: time + 1,
+    Home: 0,
+    End: last,
+  }[key]
+  return to === undefined ? undefined : Math.round(to * 10) / 10
+}
+
 export const PILL_W = 530
 export const PILL_H = 56
 
@@ -66,8 +87,7 @@ export function Player({
   const pressed = useRef<{ id: string; x: number } | null>(null)
   // The mark under the pointer: none while scrubbing (a scrub clears it, and nothing sets it while held).
   const [hover, setHover] = useState<string | null>(null)
-  // The last tenth: 8.95 shows as "9.0" otherwise, and a film never reaches its own end (it loops to 0).
-  const last = Math.floor(seconds * 10 - 1e-6) / 10
+  const last = lastTenth(seconds)
   const clamp = (t: number) => Math.min(last, Math.max(0, t))
 
   const seekTo = (el: HTMLElement, clientX: number) => {
@@ -138,20 +158,10 @@ export function Player({
         onPointerCancel={release}
         onLostPointerCapture={release}
         onKeyDown={(e) => {
-          const step = e.shiftKey ? 1 : 0.1
-          const to = {
-            ArrowLeft: time - step,
-            ArrowDown: time - step,
-            ArrowRight: time + step,
-            ArrowUp: time + step,
-            PageDown: time - 1,
-            PageUp: time + 1,
-            Home: 0,
-            End: last,
-          }[e.key]
+          const to = sliderKeyTime(e.key, e.shiftKey, time, last)
           if (to === undefined) return
           e.preventDefault()
-          onSeek(clamp(Math.round(to * 10) / 10))
+          onSeek(clamp(to))
         }}
       >
         <div className="absolute inset-0 overflow-hidden rounded-full">

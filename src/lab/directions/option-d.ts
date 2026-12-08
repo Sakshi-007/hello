@@ -1,4 +1,4 @@
-import { clamp, hexToRgb, lerp, roundRect, STYLE_PANEL_H, STYLE_PANEL_W, TL, tweak, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
+import { clamp, hexToRgb, lerp, nearestK, roundRect, STYLE_PANEL_H, STYLE_PANEL_W, TL, tweak, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
 import { aim, at, type Move, type P } from '../hand'
 import { brandColour } from '../brands'
 import { opticalShift } from '../../lib/logo'
@@ -169,8 +169,6 @@ const SCRIBBLE: Sticker = { id: 's3-scribble', design: 'scribble', rot: 0, seed:
  * does (peel.ts welcomeBake): a new size each frame would bake each frame, longer than a frame.
  */
 const bakedKs = new Map<string, number[]>()
-/** The nearest bake made: the smallest at least as sharp as `k`, else the sharpest. */
-const nearestK = (ks: number[], k: number) => ks.filter((m) => m >= k).sort((a, b) => a - b)[0] ?? Math.max(...ks)
 function baked(s: Sticker, u: number, p: Peel, words = ''): { b: Baked; k: number } {
   const text = s.word === undefined ? '' : words
   const of = `${s.id}|${text}|${p.material}`

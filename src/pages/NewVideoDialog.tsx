@@ -14,14 +14,14 @@ import {
   type PreparedLogo,
 } from '../lib/logo'
 import { logoStretch } from '../lib/render'
-import { loadSampleLogo, SAMPLE_LOGOS, sampleCustomer, type SampleLogo } from '../lib/samples'
+import { gridMove, loadSampleLogo, SAMPLE_LOGOS, sampleCustomer, type SampleLogo } from '../lib/samples'
 import { sizesOf } from '../lib/sizes'
 import { DEFAULT_SETTINGS } from '../lib/types'
 import { preparedSample, warmInks } from '../videos/logos'
 import { SampleInk } from '../videos/SampleInk'
 import { Tip } from '../tool/designme'
 import { MiddleCut } from '../tool/MiddleCut'
-import { LOGO_NOTES, logoNoteOf } from '../tool/Panel'
+import { LOGO_NOTES, logoNoteOf, TILE_SCALE } from '../tool/Panel'
 import { Alert as AlertIcon, Upload, UploadLarge } from '../tool/icons'
 import { InkLogo, Sheet, SheetFooter, Spinner, type InkFit } from './home-parts'
 
@@ -72,7 +72,7 @@ const WIDTH = 480
 const TILE_W = WIDTH - 32
 const TILE_H = 112
 /** The logo in the tile, sized as the editor's tile sizes it (Panel.tsx, LogoThumb: the same 112 height). */
-const TILE_FIT: InkFit = { scale: Math.sqrt((132 * 43.9) / 0.9) / TILE_H, maxW: 0.6, maxH: 0.64 }
+const TILE_FIT: InkFit = { scale: TILE_SCALE, maxW: 0.6, maxH: 0.64 }
 /** An empty input after Create video was pressed: a 1 px red edge inside it, the panel's red (no stroke otherwise). */
 const RED = 'shadow-[inset_0_0_0_1px_var(--destructive)]'
 type Logo = { file: File; prepared: PreparedLogo; sample: SampleLogo | null }
@@ -395,15 +395,7 @@ function Samples({ picked, onPick }: { picked: string | null; onPick: (s: Sample
   const [active, setActive] = useState(() => Math.max(0, SAMPLES.findIndex((s) => s.fileName === picked)))
 
   const move = (e: KeyboardEvent, i: number) => {
-    const last = SAMPLES.length - 1
-    const to =
-      e.key === 'ArrowRight' ? Math.min(last, i + 1)
-      : e.key === 'ArrowLeft' ? Math.max(0, i - 1)
-      : e.key === 'ArrowDown' ? (i + COLUMNS <= last ? i + COLUMNS : i)
-      : e.key === 'ArrowUp' ? (i - COLUMNS >= 0 ? i - COLUMNS : i)
-      : e.key === 'Home' ? 0
-      : e.key === 'End' ? last
-      : null
+    const to = gridMove(e.key, i, SAMPLES.length - 1, COLUMNS)
     if (to === null) return
     e.preventDefault()
     setActive(to)

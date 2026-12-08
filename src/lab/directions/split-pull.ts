@@ -1,6 +1,7 @@
 import { clamp, ctx2d, cursor, fitLogo, hexToRgb, idOf, lerp, logoTinted, madeWith, makeCanvas, memo, memoGet, mixHex, pageMenu, roundRect, TAG_PAD, tagText, TL, tldrawMark, toolbar, toolCentre, TOOL, uiScale, type Box, type Ctx, type Env } from '../kit'
 import { aim, at, drift, minJerk, press, type Move, type P } from '../hand'
 import { brandColour } from '../brands'
+import { ONE_ALL_WHITE, oneWhite } from '../../lib/logo'
 import { geoShape, nearestTl } from '../tl-shapes'
 import { MOVE, OUT } from './notes'
 import { crew, type Layout } from './split'
@@ -201,14 +202,14 @@ function oneFull(logo: NonNullable<Env['logo']>, color: string): HTMLCanvasEleme
     try {
       const d = x.getImageData(0, 0, w, h)
       const px = d.data
-      const white = (i: number) => clamp((Math.min(px[i], px[i + 1], px[i + 2]) - 215) / 30)
+      const white = (i: number) => oneWhite(px, i)
       let ink = 0
       let lightInk = 0
       for (let i = 0; i < px.length; i += 4) {
         ink += px[i + 3]
         lightInk += px[i + 3] * white(i)
       }
-      const allWhite = lightInk > ink * 0.9
+      const allWhite = lightInk > ink * ONE_ALL_WHITE
       const [r, g, b] = hexToRgb(color)
       for (let i = 0; i < px.length; i += 4) {
         if (!allWhite) px[i + 3] = Math.round(px[i + 3] * (1 - white(i)))

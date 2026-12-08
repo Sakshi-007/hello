@@ -91,25 +91,6 @@ export async function exportVideo(
   return new Blob([muxer.target.buffer], { type: 'video/mp4' })
 }
 
-/** Where the dashboard's thumbnail is taken: the lab's "end state" (its E key), when the logo is in. */
-const THUMBNAIL_PHASE = 0.72
-
-export async function renderThumbnail(scene: Scene): Promise<Blob | null> {
-  // 16:9 like the landscape export. The films size everything from the short side, so this small
-  // frame is the 1920×1080 one, smaller.
-  const width = 640
-  const height = 360
-  const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
-  const ctx = canvas.getContext('2d')!
-  await loadFonts()
-  renderFrame(ctx, width, height, THUMBNAIL_PHASE, scene)
-  ctx.clearRect(0, 0, width, height)
-  renderFrame(ctx, width, height, THUMBNAIL_PHASE, scene)
-  return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.85))
-}
-
 export function fileNameFor(projectName: string, format: Format): string {
   const slug =
     projectName

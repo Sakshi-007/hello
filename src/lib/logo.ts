@@ -101,11 +101,15 @@ export function isAcceptedFile(file: File): boolean {
   return /\.(svg|png)$/i.test(file.name) || file.type === 'image/svg+xml' || file.type === 'image/png'
 }
 
+/** The file's start reads like an SVG, whatever its name or type says. */
+async function looksLikeSvg(blob: Blob): Promise<boolean> {
+  return /<svg|<\?xml/i.test(await blob.slice(0, 512).text())
+}
+
 async function isSvg(blob: Blob): Promise<boolean> {
   if (blob.type === 'image/svg+xml') return true
   if (blob.type === 'image/png') return false
-  const head = await blob.slice(0, 512).text()
-  return /<svg|<\?xml/i.test(head)
+  return looksLikeSvg(blob)
 }
 
 /** Ensure the SVG has explicit width/height so it rasterises at a useful size. */
@@ -162,9 +166,9 @@ function makeCanvas(w: number, h: number): HTMLCanvasElement {
 
 export async function prepareLogo(blob: Blob): Promise<PreparedLogo> {
   const svg = await isSvg(blob)
-  // A .png that won't open but starts like an SVG was saved with the wrong name (C5): isSvg's own check.
+  // A .png that won't open but starts like an SVG was saved with the wrong name (C5).
   const img = await loadImage(svg ? await normalizeSvg(blob) : blob).catch(async (e) => {
-    if (!svg && /<svg|<\?xml/i.test(await blob.slice(0, 512).text())) throw new LogoFileError('svgAsPng')
+    if (!svg && (await looksLikeSvg(blob))) throw new LogoFileError('svgAsPng')
     throw e
   })
   const nw = img.naturalWidth || img.width
@@ -227,15 +231,15 @@ export async function prepareLogo(blob: Blob): Promise<PreparedLogo> {
   }
 }
 
-/** logoOne's white (src/lab/directions/split-pull.ts, oneFull): from this light up a pixel starts to turn clear... */
+/** logoOne's white (split-pull.ts's oneFull reads it from here): from this light up a pixel starts to turn clear... */
 const ONE_WHITE_FROM = 215
 /** ...and over this much more it's wholly clear. */
 const ONE_WHITE_OVER = 30
 /** A logo whose ink is at least this share white is a white logo: the films draw its whole shape as ink. */
-const ONE_ALL_WHITE = 0.9
+export const ONE_ALL_WHITE = 0.9
 
 /** How much of a pixel logoOne turns clear: 0 for ink, 1 for white. */
-function oneWhite(d: Uint8ClampedArray, i: number): number {
+export function oneWhite(d: Uint8ClampedArray, i: number): number {
   return Math.min(1, Math.max(0, (Math.min(d[i], d[i + 1], d[i + 2]) - ONE_WHITE_FROM) / ONE_WHITE_OVER))
 }
 

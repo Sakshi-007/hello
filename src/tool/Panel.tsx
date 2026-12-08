@@ -868,42 +868,40 @@ function StickerSlots({
                 </div>
               </AccordionPrimitive.Header>
               {/* Out to the panel's edges and 10 under the tiles, so a focus ring 2 out shows whole while it clips. */}
-              <AccordionPrimitive.Content className="-mx-4 overflow-hidden px-4 data-open:animate-accordion-down data-closed:animate-accordion-up motion-reduce:animate-none!">
-                <div className="flex flex-col gap-2 pt-2 pb-2.5">
-                  {word && (
-                    <div className="flex h-4 items-center justify-between text-xs text-muted-foreground">
-                      <span>Pick one</span>
-                      <span>{slot.shelf.length} to pick from</span>
-                    </div>
-                  )}
-                  <ToggleGroupPrimitive.Root
-                    type="single"
-                    value={pick?.id ?? ''}
-                    onValueChange={(v) => v && onPick(slot.id, v)}
-                    aria-label={`${slot.place}: ${slot.shelf.length} to pick from`}
-                    className="grid grid-cols-3 gap-2"
-                  >
-                    {slot.shelf.map((it) => (
-                      <ToggleGroupPrimitive.Item
-                        key={it.id}
-                        value={it.id}
-                        aria-label={it.name}
-                        className="grid h-16 place-items-center rounded transition-shadow duration-150 focus-visible:outline-hidden hover:shadow-tile-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-[state=on]:shadow-[inset_0_0_0_2px_var(--foreground)]"
-                        style={{ background: word ? 'var(--field)' : slot.tile }}
-                      >
-                        <ShelfSticker
-                          item={it}
-                          material={material}
-                          w={88}
-                          h={62}
-                          fitW={word ? 78 : 74}
-                          fitH={word ? 52 : 48}
-                        />
-                      </ToggleGroupPrimitive.Item>
-                    ))}
-                  </ToggleGroupPrimitive.Root>
-                </div>
-              </AccordionPrimitive.Content>
+              <AccordionContent className="gap-2 pb-2.5">
+                {word && (
+                  <div className="flex h-4 items-center justify-between text-xs text-muted-foreground">
+                    <span>Pick one</span>
+                    <span>{slot.shelf.length} to pick from</span>
+                  </div>
+                )}
+                <ToggleGroupPrimitive.Root
+                  type="single"
+                  value={pick?.id ?? ''}
+                  onValueChange={(v) => v && onPick(slot.id, v)}
+                  aria-label={`${slot.place}: ${slot.shelf.length} to pick from`}
+                  className="grid grid-cols-3 gap-2"
+                >
+                  {slot.shelf.map((it) => (
+                    <ToggleGroupPrimitive.Item
+                      key={it.id}
+                      value={it.id}
+                      aria-label={it.name}
+                      className="grid h-16 place-items-center rounded transition-shadow duration-150 focus-visible:outline-hidden hover:shadow-tile-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-[state=on]:shadow-[inset_0_0_0_2px_var(--foreground)]"
+                      style={{ background: word ? 'var(--field)' : slot.tile }}
+                    >
+                      <ShelfSticker
+                        item={it}
+                        material={material}
+                        w={88}
+                        h={62}
+                        fitW={word ? 78 : 74}
+                        fitH={word ? 52 : 48}
+                      />
+                    </ToggleGroupPrimitive.Item>
+                  ))}
+                </ToggleGroupPrimitive.Root>
+              </AccordionContent>
             </AccordionPrimitive.Item>
           )
         })}
@@ -1480,7 +1478,7 @@ const TILE_H = 112
  * area. A square mark stops at 64% of the tile's height (72), a very wide one at 80% of its width,
  * so it never crowds the edges (her answer: how big is ours to measure).
  */
-const TILE_SCALE = Math.sqrt((132 * 43.9) / 0.9) / TILE_H
+export const TILE_SCALE = Math.sqrt((132 * 43.9) / 0.9) / TILE_H
 const TILE_MAX_W = 0.8
 const TILE_MAX_H = 0.64
 

@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Popover } from 'radix-ui'
-import { SAMPLE_LOGOS } from '../lib/samples'
+import { gridMove, SAMPLE_LOGOS } from '../lib/samples'
 import { Tip } from '../tool/designme'
 import { ChevronDown } from '../tool/icons'
 import { SampleInk } from './SampleInk'
@@ -44,15 +44,7 @@ export function LogoSwitcher({
   const [active, setActive] = useState(pickedIndex)
 
   const move = (e: KeyboardEvent, i: number) => {
-    const last = SAMPLE_LOGOS.length - 1
-    const to =
-      e.key === 'ArrowRight' ? Math.min(last, i + 1)
-      : e.key === 'ArrowLeft' ? Math.max(0, i - 1)
-      : e.key === 'ArrowDown' ? (i + COLUMNS <= last ? i + COLUMNS : i)
-      : e.key === 'ArrowUp' ? (i - COLUMNS >= 0 ? i - COLUMNS : i)
-      : e.key === 'Home' ? 0
-      : e.key === 'End' ? last
-      : null
+    const to = gridMove(e.key, i, SAMPLE_LOGOS.length - 1, COLUMNS)
     if (to === null) return
     e.preventDefault()
     setActive(to)

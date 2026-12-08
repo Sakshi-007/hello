@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Popover } from 'radix-ui'
-import { SAMPLE_LOGOS, type SampleLogo } from '../lib/samples'
+import { gridMove, SAMPLE_LOGOS, type SampleLogo } from '../lib/samples'
 import { SampleInk } from '../videos/SampleInk'
 import { Upload } from './icons'
 
@@ -95,15 +95,7 @@ function SampleList({ picked, onPick }: { picked: string | null; onPick: (s: Sam
   }, [])
 
   const move = (e: KeyboardEvent, i: number) => {
-    const last = SAMPLE_LOGOS.length - 1
-    const to =
-      e.key === 'ArrowRight' ? Math.min(last, i + 1)
-      : e.key === 'ArrowLeft' ? Math.max(0, i - 1)
-      : e.key === 'ArrowDown' ? (i + columns <= last ? i + columns : i)
-      : e.key === 'ArrowUp' ? (i - columns >= 0 ? i - columns : i)
-      : e.key === 'Home' ? 0
-      : e.key === 'End' ? last
-      : null
+    const to = gridMove(e.key, i, SAMPLE_LOGOS.length - 1, columns)
     if (to === null) return
     e.preventDefault()
     setActive(to)

@@ -10,7 +10,7 @@ import { loadFonts } from '../lib/fonts'
 import { prepareLogo, shrinkLogo, type PreparedLogo } from '../lib/logo'
 import type { Scene } from '../lib/render'
 import { customerOf } from '../lib/samples'
-import { focusHeading } from '../lib/utils'
+import { useFocusHeadingOnce } from '../lib/utils'
 import type { ProjectRecord } from '../lib/types'
 import { Tip } from '../tool/designme'
 import { FilmLoop } from '../tool/FilmLoop'
@@ -56,10 +56,7 @@ export function Dashboard() {
   }, [])
   useEffect(refresh, [refresh])
   // Back from the editor (its Back link has gone), the focus starts on the page's heading, as the editor's does (C4).
-  const listed = projects !== null
-  useEffect(() => {
-    if (listed && (!document.activeElement || document.activeElement === document.body)) focusHeading()
-  }, [listed])
+  useFocusHeadingOnce(projects !== null)
   // The films' fonts before any card plays: a canvas doesn't wait for a font, and a sticker baked without its font
   // stays wrong. And New video's sample logos, drawn while the page is idle, so they're there when it opens.
   useEffect(() => {
@@ -409,17 +406,19 @@ function VideoRow({
  * The list's groups: the videos (the last edited first) under Today, Yesterday, Previous 7 days (the five days before
  * those), then each month with its year, in the browser's words for it ("November 2026"), as the cards' dates are.
  */
+/** A month's group: "November 2026", in the browser's words. Made once, not per render. */
+const MONTH = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' })
+
 function byDate(videos: ProjectRecord[], now = new Date()): { label: string; videos: ProjectRecord[] }[] {
   const [y, m, d] = [now.getFullYear(), now.getMonth(), now.getDate()]
   // Midnights, from the calendar, so a day is a day across a clock change.
   const today = new Date(y, m, d).getTime()
   const yesterday = new Date(y, m, d - 1).getTime()
   const week = new Date(y, m, d - 6).getTime()
-  const month = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' })
   const groups: { label: string; videos: ProjectRecord[] }[] = []
   for (const v of videos) {
     const t = v.updatedAt
-    const label = t >= today ? 'Today' : t >= yesterday ? 'Yesterday' : t >= week ? 'Previous 7 days' : month.format(t)
+    const label = t >= today ? 'Today' : t >= yesterday ? 'Yesterday' : t >= week ? 'Previous 7 days' : MONTH.format(t)
     const last = groups[groups.length - 1]
     if (last?.label === label) last.videos.push(v)
     else groups.push({ label, videos: [v] })
@@ -883,6 +882,9 @@ function useSize(ref: RefObject<HTMLElement | null>): { w: number; h: number } |
   return size
 }
 
+/** An older edit's date: "Dec 5, 2026", in the browser's words. Made once, not per card. */
+const DAY = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+
 /** "just now", "5m ago", "3h ago", then the date: "Dec 5, 2026". */
 function edited(ts: number): string {
   const diff = Date.now() - ts
@@ -890,5 +892,5 @@ function edited(ts: number): string {
   if (diff < minute) return 'just now'
   if (diff < 60 * minute) return `${Math.floor(diff / minute)}m ago`
   if (diff < 24 * 60 * minute) return `${Math.floor(diff / (60 * minute))}h ago`
-  return new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+  return DAY.format(ts)
 }

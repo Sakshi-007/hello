@@ -85,26 +85,6 @@ export async function deleteProject(id: string): Promise<void> {
   await tx.done
 }
 
-export async function duplicateProject(id: string): Promise<ProjectRecord | undefined> {
-  const db = await dbPromise
-  const source = await db.get('projects', id)
-  if (!source) return undefined
-  const logo = await db.get('logos', id)
-  const now = Date.now()
-  const copy: ProjectRecord = {
-    ...source,
-    id: crypto.randomUUID(),
-    name: `${source.name} copy`,
-    createdAt: now,
-    updatedAt: now,
-  }
-  const tx = db.transaction(['projects', 'logos'], 'readwrite')
-  await tx.objectStore('projects').put(copy)
-  if (logo) await tx.objectStore('logos').put(logo, copy.id)
-  await tx.done
-  return copy
-}
-
 export async function getLogo(id: string): Promise<Blob | undefined> {
   const db = await dbPromise
   return db.get('logos', id)

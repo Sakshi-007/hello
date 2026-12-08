@@ -9,6 +9,7 @@ import { shownSize, sizeDef, sizesOf } from '../lib/sizes'
 import { FPS, getFormat } from '../lib/types'
 import { Tip } from './designme'
 import { getFontsVersion } from './middle-cut'
+import { lastTenth, sliderKeyTime } from './Player'
 import { Close, Download, Pause, Play, Reset, Tick } from './icons'
 
 /**
@@ -82,7 +83,7 @@ export function ExportButton({ onExport, blocked }: { onExport: () => void; bloc
  * the preview 766 × 575, so 9:16 is 323 × 575 and 16:9 766 × 431.
  */
 export type ExportLayout = { scale: number; height: number }
-export const LAYOUT: ExportLayout = { scale: 1.45, height: 3 / 4 }
+const LAYOUT: ExportLayout = { scale: 1.45, height: 3 / 4 }
 const BASE_W = 528
 const EDGE = 24
 /**
@@ -483,8 +484,7 @@ function LivePreview({
   boxH: number
 }) {
   const seconds = filmSeconds(filmOf(scene.settings.film))
-  // The last tenth: a film never reaches its own end (it loops to 0).
-  const last = Math.floor(seconds * 10 - 1e-6) / 10
+  const last = lastTenth(seconds)
   const canvas = useRef<HTMLCanvasElement>(null)
   const played = useRef<HTMLDivElement>(null)
   const knob = useRef<HTMLDivElement>(null)
@@ -609,21 +609,10 @@ function LivePreview({
           onPointerCancel={() => setHeld(false)}
           onLostPointerCapture={() => setHeld(false)}
           onKeyDown={(e) => {
-            const time = clock.current.time
-            const step = e.shiftKey ? 1 : 0.1
-            const to = {
-              ArrowLeft: time - step,
-              ArrowDown: time - step,
-              ArrowRight: time + step,
-              ArrowUp: time + step,
-              PageDown: time - 1,
-              PageUp: time + 1,
-              Home: 0,
-              End: last,
-            }[e.key]
+            const to = sliderKeyTime(e.key, e.shiftKey, clock.current.time, last)
             if (to === undefined) return
             e.preventDefault()
-            seek(Math.round(to * 10) / 10)
+            seek(to)
           }}
         >
           <div className="h-1 w-full overflow-hidden rounded-sm bg-[#e5e5e5]">

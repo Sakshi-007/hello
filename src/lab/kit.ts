@@ -152,6 +152,9 @@ export const loopSeconds = (d: Direction, variant: number) => d.seconds?.(varian
 
 export const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t
+/** The nearest of the sizes `ks` already made (a sticker bake's scale): the smallest at least `k`, else the largest.
+ * The stickers draw it while a size is still moving or baking, so no frame waits on a new bake (peel, option-d). */
+export const nearestK = (ks: number[], k: number) => ks.filter((m) => m >= k).sort((a, b) => a - b)[0] ?? Math.max(...ks)
 /** Progress of `p` through the window [a, b], clamped to 0 – 1. */
 export const seg = (p: number, a: number, b: number) => clamp((p - a) / (b - a))
 export const smooth = (t: number) => t * t * (3 - 2 * t)

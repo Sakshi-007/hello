@@ -1,3 +1,5 @@
+import { useEffect } from 'react'
+
 // shadcn's class helper: joins class names and lets later Tailwind classes win over earlier ones.
 export { cn } from 'cn'
 
@@ -12,4 +14,12 @@ export function focusHeading() {
   h.tabIndex = -1
   h.style.outline = 'none'
   h.focus({ preventScroll: true })
+}
+
+/** Once `ready` (the page's content is in), the focus starts on the heading, unless something has it already (C4).
+ * Home and the editor both open this way. */
+export function useFocusHeadingOnce(ready: boolean) {
+  useEffect(() => {
+    if (ready && (!document.activeElement || document.activeElement === document.body)) focusHeading()
+  }, [ready])
 }

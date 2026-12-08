@@ -55,3 +55,16 @@ export function sampleCustomer(fileName: string | null): string | null {
 export function customerOf(videoName: string, logoName: string | null): string {
   return sampleCustomer(logoName) ?? (videoName.trim() || 'Untitled')
 }
+
+/** Where an arrow, Home or End moves in a grid of sample tiles `cols` across (0 to `last`): left and right by one,
+ * up and down by a row (staying put at an edge), Home and End to the ends. null = not a key the grid uses. The
+ * editor's Samples, the Videos page's LogoSwitcher and New video's samples all move this way. */
+export function gridMove(key: string, i: number, last: number, cols: number): number | null {
+  return key === 'ArrowRight' ? Math.min(last, i + 1)
+    : key === 'ArrowLeft' ? Math.max(0, i - 1)
+    : key === 'ArrowDown' ? (i + cols <= last ? i + cols : i)
+    : key === 'ArrowUp' ? (i - cols >= 0 ? i - cols : i)
+    : key === 'Home' ? 0
+    : key === 'End' ? last
+    : null
+}
