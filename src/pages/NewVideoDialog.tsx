@@ -246,8 +246,16 @@ function Body() {
   const note = logo && !problem ? noteFor(logo, name) : null
 
   return (
-    <form onSubmit={create} onPaste={onPaste} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
-      <div className="flex flex-col gap-6 px-4 pt-2 pb-6">
+    <form
+      onSubmit={create}
+      onPaste={onPaste}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+      className="flex min-h-0 flex-col"
+    >
+      {/* When the window is shorter than the sheet, this middle scrolls; the title and Create video stay put. */}
+      <div className="flex min-h-0 flex-col gap-6 overflow-y-auto overscroll-contain px-4 pt-2 pb-6">
         <div className="flex flex-col gap-2">
           <label htmlFor="new-video-name" className="flex h-4 items-center text-xs text-muted-foreground">
             Name
