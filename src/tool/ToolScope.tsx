@@ -1,5 +1,4 @@
 import { useLayoutEffect, type ReactNode } from 'react'
-import { RingSwitch } from './RingSwitch'
 import './tool.css'
 
 /**
@@ -20,10 +19,5 @@ export function ToolScope({ children }: { children: ReactNode }) {
       delete document.body.dataset.style
     }
   }, [])
-  return (
-    <>
-      {children}
-      {import.meta.env.DEV && <RingSwitch />}
-    </>
-  )
+  return children
 }

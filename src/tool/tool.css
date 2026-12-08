@@ -130,7 +130,7 @@
     --destructive: #d63943;
     --border: #ebebeb; /* the only line: 1 px, between groups */
     --input: #f2f2f2; /* no strokes: a field's edge is its own fill */
-    --ring: #a3a3a3;
+    --ring: #5c5c5c; /* every focus ring: the field label's grey, 6.7 / 6.0 / 4.7 : 1 on panel, field, stage (C2 2) */
 
     --quiet: #404040; /* header actions */
     --field: #f2f2f2;
