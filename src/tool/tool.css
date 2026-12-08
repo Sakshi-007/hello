@@ -390,3 +390,32 @@
     transition-duration: 120ms;
   }
 }
+
+/* Stickers on the film (N9c; the sticker handoff §3, §5 and §6). A sticker's badge comes in over 200 ms from 0.6× and
+   clear, and goes at once (her live page). The docked shelf rises in over 160 ms from 8 px below, on the same curve,
+   centred on the film. Reduced motion: both just appear. */
+@keyframes sticker-badge-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes sticker-dock-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+.sticker-badge {
+  animation: sticker-badge-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.sticker-dock {
+  transform: translateX(-50%);
+  animation: sticker-dock-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sticker-badge,
+  .sticker-dock {
+    animation: none;
+  }
+}

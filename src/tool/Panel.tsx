@@ -731,7 +731,7 @@ function StickerStyles({ value, onChange }: { value: StickerStyle; onChange: (v:
 const SHELF_PAD_W = 57
 const SHELF_PAD_H = 56
 
-function ShelfSticker({
+export function ShelfSticker({
   item,
   material,
   w,

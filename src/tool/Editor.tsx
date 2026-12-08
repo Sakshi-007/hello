@@ -30,6 +30,7 @@ import { ExportProgress } from './ExportProgress'
 import { EXPORT_SIZES } from './ExportSheet'
 import { ChevronLeft } from './icons'
 import { Panel, type LogoNote } from './Panel'
+import { ShadowTuner, shadowTunerShown } from './ShadowTuner'
 import { Preview, previewRatio, type PreviewHandle } from './Preview'
 import { ToolScope } from './ToolScope'
 
@@ -104,6 +105,14 @@ export function Editor() {
     if (openGroup !== 'stickers') setStickerRow(null)
   }, [openGroup])
   useEffect(() => setStickerRow(null), [filmId])
+  // N9c: a row opened from a sticker on the film docks its shelf there too (her live page: from the panel, it doesn't).
+  const [stickerDocked, setStickerDocked] = useState(false)
+  // Dev: the Pop + Press shadow tuner (`?shadow`), to set the lifted shadow by eye.
+  const [shadowTuner, setShadowTuner] = useState(shadowTunerShown)
+  const openStickerRow = (slot: string | null, fromFilm: boolean) => {
+    setStickerRow(slot)
+    setStickerDocked(fromFilm)
+  }
   const jumpTo = (film: string | null, group: string | null) => {
     const slot = film && group ? slotOf(film, group) : undefined
     if (slot) preview.current?.jump(slot.at)
@@ -292,15 +301,34 @@ export function Editor() {
             onPlay={() => {
               setEditing(null)
               if (held) holdSize(false)
+              // Play shuts a shelf docked on the film, and its row with it (N9c).
+              if (stickerDocked && openSticker) setStickerRow(null)
             }}
             openGroup={openGroup}
             openSticker={openSticker}
+            stickerDocked={stickerDocked && openSticker !== null}
+            onStickerOpen={(slot) => {
+              // A sticker on the film (N9c): Stickers opens with its row, the film holds at the stickers' moment, and
+              // its shelf docks. null: the docked shelf shuts (a click on the film, Esc, the same sticker again).
+              if (!slot) return setStickerRow(null)
+              setOpenGroup('stickers')
+              openStickerRow(slot, true)
+              edit('stickers')
+            }}
+            onStickerPick={(slot, item) => update('stickerPicks', { ...settings.stickerPicks, [slot]: item })}
             onMark={(group) => {
               // As the panel opens it: the group opens, the film jumps to its slot and pauses.
               setOpenGroup(group)
               edit(group)
             }}
           />
+          {shadowTuner && (
+            <ShadowTuner
+              picks={settings.stickerPicks}
+              onShow={() => jumpTo(filmId, 'stickers')}
+              onClose={() => setShadowTuner(false)}
+            />
+          )}
           <Panel
             onFilm={(id) => update('film', id)}
             logo={logo}
@@ -325,7 +353,7 @@ export function Editor() {
             stickerPicks={settings.stickerPicks}
             onStickerPicks={(v) => update('stickerPicks', v)}
             openSticker={openSticker}
-            onOpenSticker={setStickerRow}
+            onOpenSticker={(slot) => openStickerRow(slot, false)}
             scene={scene}
             cursorNames={settings.cursorNames}
             cursorCrew={ownCrew}

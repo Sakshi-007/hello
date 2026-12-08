@@ -75,3 +75,5 @@ export const ChevronLeft = icon(16, 1, ['M10 4L6 8L10 12'])
 export const Pause = icon(16, 1, ['M5.33333 3.33333V12.6667M10.6667 3.33333V12.6667'])
 /** The player's play, once paused. Not in the Figma: Lucide's play at 16, stroke 1, like the pause. */
 export const Play = icon(16, 1, ['M4 2L13.3333 8L4 14V2Z'])
+/** A sticker's badge on the film (N9c, the sticker handoff's A1, 353:1169): the swap mark. 20, stroke 1.5, ink. */
+export const Swap = icon(20, 1.5, ['M6 8H14L11.5 5.5M14 12H6L8.5 14.5'])
