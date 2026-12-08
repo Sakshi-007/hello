@@ -107,6 +107,8 @@ export function UndoRedo({
           type="button"
           className="st-button"
           aria-label={label}
+          // The keys its tooltip shows, for a screen reader too (C4).
+          aria-keyshortcuts={which === 'undo' ? (MAC ? 'Meta+Z' : 'Control+Z') : MAC ? 'Shift+Meta+Z' : 'Control+Y Control+Shift+Z'}
           aria-disabled={!on || undefined}
           onClick={() => (which === 'undo' ? undo() : redo())}
         >

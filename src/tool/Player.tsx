@@ -98,6 +98,8 @@ export function Player({
             className="group absolute inset-y-0 left-4 z-10 grid w-8 place-items-center focus-visible:outline-hidden"
             onClick={() => onPlayingChange(!playing)}
             aria-label={playing ? 'Pause' : 'Play'}
+            // The key its tooltip shows, for a screen reader too (C4).
+            aria-keyshortcuts="Space"
           >
             <span className="grid size-6 place-items-center rounded group-focus-visible:ring-2 group-focus-visible:ring-ring">
               {playing ? <Pause /> : <Play />}

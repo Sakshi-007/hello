@@ -93,14 +93,16 @@
   transition: transform 150ms ease;
 }
 
-/* Its ×: 14, 7 down, its left edge 34 in (232:1359). The hit is a little wider than the mark. A narrowed size (C2
-   break-ui, finding 2) brings it in by half what it lost, so at 48 it's 4.5 from the right and 3.6 from "16:9". */
+/* Its ×: 14, 7 down, its left edge 34 in (232:1359). The hit is a little wider than the mark: 24, the least a target
+   may be (WCAG 2.5.8; C4), reaching 1 further left and right than the 22 it was, so the mark stays where it was. A
+   narrowed size (C2 break-ui, finding 2) brings it in by half what it lost, so at 48 it's 4.5 from the right and 3.6
+   from "16:9", and the hit ends at the size's right edge. */
 .size-switch .ss-remove {
   position: absolute;
   z-index: 2;
   top: 0;
-  left: calc(var(--ss-w) / 2 + 1px);
-  width: 22px;
+  left: calc(var(--ss-w) / 2);
+  width: 24px;
   height: 28px;
   display: grid;
   place-items: center;

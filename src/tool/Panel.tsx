@@ -1141,7 +1141,9 @@ export function Panel({
     <aside ref={aside} className="relative flex w-80 shrink-0 flex-col bg-background" aria-label="Video settings">
       {/* The scroller, and its edge's cue over its last rows, above Export's line (C2 finding 5). */}
       <div className="relative flex min-h-0 flex-1 flex-col">
-        <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
+        {/* Tab scrolls what it lands on to 48 clear of the bottom edge, so the scroll edge's pill (40 up from it) never
+            sits on it (C4: WCAG 2.4.11 and 2.4.12). Nothing else scrolls by it. */}
+        <div ref={scroller} className="min-h-0 flex-1 scroll-pb-12 overflow-y-auto">
           <StyleGroup scene={scene} onFilm={onFilm} />
           <Accordion type="single" collapsible value={openGroup} onValueChange={openTo}>
             {/* No Reset on the header (N2): Size has its own, beside it. The logo itself has nothing to set back. A stored

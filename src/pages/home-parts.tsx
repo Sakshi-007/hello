@@ -5,6 +5,7 @@ import { logoOne } from '../lab/directions/split-pull'
 import { opticalShift, type PreparedLogo } from '../lib/logo'
 import { INK_BOX, inkTile, type InkTile } from '../videos/logos'
 import { Close } from '../tool/icons'
+import { focusHeading } from '../lib/utils'
 
 /**
  * Parts Home and its sheets share (N10).
@@ -39,6 +40,15 @@ export function Sheet({
   contentProps?: ComponentProps<'div'>
   children: ReactNode
 }) {
+  // What had the focus as it opened (New video's button, a card's ⋯ once its menu shuts), to hand it back as it closes
+  // (C4): with no Radix Trigger to return to, the focus fell to the page. If that's gone (the video just deleted), the
+  // page's heading takes it, so the next Tab goes on from there.
+  const opener = useRef<HTMLElement | null>(null)
+  if (open && !opener.current && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
+    // Opened from a menu's item (a card's Delete): the item goes with the menu, so its ⋯ (the menu's label) instead.
+    const menu = document.activeElement.closest('[role="menu"]')?.getAttribute('aria-labelledby')
+    opener.current = (menu && document.getElementById(menu)) || document.activeElement
+  }
   return (
     <Dialog.Root open={open} onOpenChange={(o) => !o && onClose()}>
       <Dialog.Portal>
@@ -46,6 +56,13 @@ export function Sheet({
         <Dialog.Content
           aria-describedby={undefined}
           onOpenAutoFocus={onOpenAutoFocus}
+          onCloseAutoFocus={(e) => {
+            e.preventDefault()
+            const back = opener.current
+            opener.current = null
+            if (back?.isConnected) back.focus({ preventScroll: true })
+            else focusHeading()
+          }}
           // Centred by its margins (fixed, inset 0, margin auto), as tall as what's in it, but never past the window
           // (24 clear above and below): a short window or 200 % zoom scrolls the sheet's middle (C2 finding 3).
           className="export-dialog fixed inset-0 z-50 m-auto flex h-fit max-h-[calc(100dvh-48px)] flex-col rounded-[9px] bg-background shadow-dialog focus-visible:outline-hidden"

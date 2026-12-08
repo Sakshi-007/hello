@@ -10,6 +10,7 @@ import { loadFonts } from '../lib/fonts'
 import { prepareLogo, shrinkLogo, type PreparedLogo } from '../lib/logo'
 import type { Scene } from '../lib/render'
 import { sampleCustomer } from '../lib/samples'
+import { focusHeading } from '../lib/utils'
 import type { ProjectRecord } from '../lib/types'
 import { Tip } from '../tool/designme'
 import { FilmLoop } from '../tool/FilmLoop'
@@ -53,6 +54,11 @@ export function Dashboard() {
     listProjects().then(setProjects)
   }, [])
   useEffect(refresh, [refresh])
+  // Back from the editor (its Back link has gone), the focus starts on the page's heading, as the editor's does (C4).
+  const listed = projects !== null
+  useEffect(() => {
+    if (listed && (!document.activeElement || document.activeElement === document.body)) focusHeading()
+  }, [listed])
   // The films' fonts before any card plays: a canvas doesn't wait for a font, and a sticker baked without its font
   // stays wrong. And New video's sample logos, drawn while the page is idle, so they're there when it opens.
   useEffect(() => {
@@ -476,7 +482,7 @@ function VideoCard({
   )
 
   return (
-    <div className="relative flex min-w-0 flex-col gap-3">
+    <div data-card className="relative flex min-w-0 flex-col gap-3">
       <Link
         to={`/p/${project.id}`}
         className="group/card flex flex-col gap-3 focus-visible:outline-hidden"
@@ -615,8 +621,12 @@ function RenameField({ name, onDone, beside = false }: { name: string; onDone: (
         autoFocus
         onFocus={(e) => e.currentTarget.select()}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') finish(e.currentTarget.value)
-          if (e.key === 'Escape') finish(null)
+          if (e.key !== 'Enter' && e.key !== 'Escape') return
+          // Done from the keyboard: the focus goes back to the card's ⋯, where Rename came from, rather than to the
+          // page as the field goes (C4). A click away keeps it where the click put it.
+          const more = e.currentTarget.closest('[data-card]')?.querySelector<HTMLElement>('[aria-haspopup="menu"]')
+          finish(e.key === 'Enter' ? e.currentTarget.value : null)
+          more?.focus({ preventScroll: true })
         }}
         onBlur={(e) => finish(e.currentTarget.value)}
         className="font-semibold"
@@ -662,6 +672,8 @@ function DeleteSheet({
       onClose={onClose}
       title={`Delete “${p?.name ?? ''}”?`}
       width={400}
+      // A question before something that can't be undone: an alert dialog, which says its line as it opens (C4).
+      contentProps={{ role: 'alertdialog', 'aria-describedby': 'delete-what' }}
       onOpenAutoFocus={(e) => {
         e.preventDefault()
         ;(e.currentTarget as HTMLElement | null)?.focus()
@@ -699,7 +711,7 @@ function DeleteBody({
   return (
     <>
       <div className="flex flex-col gap-2 px-4 pb-6">
-        <p className="text-sm text-muted-foreground">
+        <p id="delete-what" className="text-sm text-muted-foreground">
           The video and its logo go for good. This can’t be undone.
         </p>
         {failed && (

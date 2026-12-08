@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject, type SVGProps } from 'react'
+import { useEffect, useRef, useState, type RefObject, type SVGProps } from 'react'
 import { Tip } from './designme'
 
 /**
@@ -13,6 +13,10 @@ import { Tip } from './designme'
  *   it sits in the stage's: it shows while the pointer moves and goes, with the pointer, after 2 s still, as a video
  *   player's controls do. No tooltip there: the tool's tooltips are drawn outside the film, where full screen hides
  *   them. On the way out the focus goes back where it was (the button, if it was pressed).
+ * - The keyboard (C4, her call A, 8 Dec): going in, the focus goes to the exit button, the one thing there to reach;
+ *   Tab stays on it (the page behind is still in the tab order, drawn under the film). It stays shown while it has
+ *   the keyboard's focus: the 2 s fade is for the pointer's. Space on it still plays and pauses, as everywhere in
+ *   full screen; Return, Esc or F leaves.
  */
 
 /** How long the pointer rests before the exit button and the pointer itself go. */
@@ -66,6 +70,7 @@ export function FullScreenButton({ off = false, onClick }: { off?: boolean; onCl
           type="button"
           className="st-button"
           aria-label="Full screen"
+          aria-keyshortcuts="F"
           aria-disabled={off || undefined}
           onClick={() => !off && onClick()}
         >
@@ -78,14 +83,20 @@ export function FullScreenButton({ off = false, onClick }: { off?: boolean; onCl
 
 /** The way back, in full screen: the same button, in the same corner. */
 export function ExitFullScreen({ onClick }: { onClick: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null)
+  // In, the focus lands here (C4). Ringed only if full screen was opened from the keyboard (:focus-visible's call).
+  useEffect(() => ref.current?.focus({ preventScroll: true }), [])
   return (
     <div className="stage-tools fs-tools">
       <button
+        ref={ref}
         type="button"
         className="st-button"
         aria-label="Exit full screen"
         // Not a click on the film (which plays and pauses).
         onPointerDown={(e) => e.stopPropagation()}
+        // Space plays and pauses (Preview's keys), so it doesn't press the button too.
+        onKeyUp={(e) => e.code === 'Space' && e.preventDefault()}
         onClick={onClick}
       >
         <Corners inward />

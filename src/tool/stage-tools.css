@@ -76,3 +76,8 @@
   opacity: 0;
   pointer-events: none;
 }
+/* Kept shown while it has the keyboard's focus (C4): the fade is for the pointer at rest, not the keyboard. */
+.stage-film[data-idle] .fs-tools:has(:focus-visible) {
+  opacity: 1;
+  pointer-events: auto;
+}

@@ -327,7 +327,7 @@ export function Preview({
   const format = getFormat(sizeId)
   const logo = scene.logo
   const seconds = filmSeconds(filmOf(scene.settings.film))
-  const wrapRef = useRef<HTMLDivElement>(null)
+  const wrapRef = useRef<HTMLElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const playedRef = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState({ w: 0, h: 0 })
@@ -451,8 +451,7 @@ export function Preview({
   const cssW = full ? Math.floor(format.width * fullScale) : shown.w
   const cssH = full ? Math.floor(format.height * fullScale) : shown.h
   // In, it plays (you go there to watch it), from where it is, as Play does. The focus leaves the button (full screen
-  // hides it), so Space plays and pauses rather than pressing it; it comes back there on the way out. Not while an
-  // export holds the film.
+  // hides it) for the exit button in there (C4); it comes back on the way out. Not while an export holds the film.
   const focusBack = useRef<HTMLElement | null>(null)
   const toggleFull = () => {
     const el = filmRef.current
@@ -463,7 +462,11 @@ export function Preview({
     focusBack.current?.blur()
     el.requestFullscreen()
       .then(() => changePlaying(true))
-      .catch(() => {})
+      .catch(() => {
+        // Refused (the browser's call): the focus goes back where it was, not left on the page (C4).
+        focusBack.current?.focus({ preventScroll: true })
+        focusBack.current = null
+      })
   }
   const toggleFullRef = useRef(toggleFull)
   toggleFullRef.current = toggleFull
@@ -860,9 +863,20 @@ export function Preview({
         if (slot) spots.current.get(slot)?.focus()
         return
       }
+      // Full screen, Tab stays on the exit button, the only thing in it to reach (C4): the page behind is still in
+      // the tab order, drawn under the film.
+      if (e.key === 'Tab' && document.fullscreenElement) {
+        e.preventDefault()
+        document.fullscreenElement.querySelector<HTMLElement>('.fs-tools button')?.focus({ preventScroll: true })
+        return
+      }
       if (e.metaKey || e.ctrlKey || e.altKey) return
-      // F, full screen in and out (as in a video player), from anywhere but a field or a menu.
+      // F, full screen in and out (as in a video player): only from the stage (the film, the player, the sizes, the
+      // tools above), or with nothing focused (the page, the video's name). Not from the panel: a one-letter key
+      // works only where its control is (C4, her call B; WCAG 2.1.4). Never in a field, a menu or a dialog.
       if (e.code === 'KeyF' && !e.shiftKey) {
+        const onPage = target === document.body || target.tagName === 'H1'
+        if (!onPage && !wrapRef.current?.contains(target)) return
         if (/INPUT|TEXTAREA|SELECT/.test(target.tagName) || target.isContentEditable) return
         if (target.closest('[role="menu"], [role="dialog"]')) return
         e.preventDefault()
@@ -870,7 +884,9 @@ export function Preview({
         return
       }
       if (e.code !== 'Space') return
-      if (/INPUT|TEXTAREA|SELECT|BUTTON/.test(target.tagName) || target.isContentEditable) return
+      // Full screen's exit button has the focus there (C4), but Space still plays and pauses, as it does in there.
+      const inFull = !!document.fullscreenElement?.contains(target)
+      if (!inFull && (/INPUT|TEXTAREA|SELECT|BUTTON/.test(target.tagName) || target.isContentEditable)) return
       // A menu's item (the "+" menu, N14): Space picks it.
       if (target.closest('[role="menu"]')) return
       e.preventDefault()
@@ -881,7 +897,8 @@ export function Preview({
   }, [])
 
   return (
-    <div
+    // The stage is the page's main part, as Home's list is; the panel beside it is its aside (C4).
+    <main
       ref={wrapRef}
       className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-stage"
       onDragOver={(e) => {
@@ -993,7 +1010,7 @@ export function Preview({
         />
       </div>
 
-    </div>
+    </main>
   )
 }
 
