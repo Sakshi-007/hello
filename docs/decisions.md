@@ -31,7 +31,7 @@ The one liberty I took is the multiplayer cursors.
 
 ### 3. Every frame drawn by hand before it moved (motion, 6 to 7 Dec)
 
-**Problem.** My first round in the lab was 31 variants in one evening, and none of them held up: nearly every frame
+**Problem.** My first round in the lab (in dev) was 31 variants in one evening, and none of them held up: nearly every frame
 was the logo in the middle with an effect round it.
 **What I found.** Variety wasn't the problem. Composition was: what's on screen at each moment, and why.
 **What I did.** I drew every frame of both final films by hand in Figma before they were animated, then built them
@@ -325,4 +325,13 @@ accessibility and real files, each with its findings fixed or decided. The list 
 - Minimum and maximum logo boxes per ratio (D22).
 - An extra sticker for Lite (D39).
 - A click sound (D42).
-- An agent using the tool through an MCP server: an idea, parked.
+- An agent using the tool through an MCP server (What's next).
+
+## What's next
+
+**An MCP agent.** Give an agent the cursor names, the use case and a link to the logo, and it builds the video. The
+tool already has every input it needs, so making a welcome video could be fully automated.
+
+**Multicolour logos.** Today every logo becomes one solid colour, which flattens logos like Mastercard's, where the
+colours are the logo. Next I'd build a greyscale method that keeps the tonal separation between colours. I didn't
+have time to build it.

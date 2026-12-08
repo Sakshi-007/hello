@@ -48,7 +48,7 @@ page's logo and size switches lock on them.
 
 ## Rules that keep it working
 
-1. **Connect, don't copy.** The tool, `/videos` and `/lab` draw with the same film code. Change a film in
+1. **Connect, don't copy.** The tool, `/videos` and `/lab` (in dev) draw with the same film code. Change a film in
    `src/lab/`, never a copy of it in the tool.
 2. **Loops are seamless.** Phase 1 draws the same frame as phase 0. Check the loop's join after any timing change.
 3. **The same every time.** No `Math.random` or clock time inside a draw: use `rng`, `shuffle` and `hash` from
@@ -63,12 +63,12 @@ page's logo and size switches lock on them.
 7. **The logo is one colour in the films:** black on white, white on black. The brand's colour (`brands.ts`) goes on
    a tile, never into the logo.
 8. **The tool's CSS is scoped:** a `tool` class on `<body>`, Tailwind's reset scoped to it, the older pages' CSS in a
-   lower cascade layer. When you touch it, check `/lab` and `/stickers` haven't changed.
+   lower cascade layer. When you touch it, check `/lab` and `/stickers` (in dev) haven't changed.
 9. **Any change to logos is checked on all 18 samples at 16:9, 1:1, 9:16 and 4:3.**
 
 ## Checking a change
 
-- `/lab?d=<film>&v=<version>&logo=<file>&f=<format>&t=<seconds>` opens a film at a moment. Formats: `landscape` (16:9),
+- In dev, `/lab?d=<film>&v=<version>&logo=<file>&f=<format>&t=<seconds>` opens a film at a moment. Formats: `landscape` (16:9),
   `square`, `vertical` (9:16), `classic` (4:3). Add `bare=1` for the frame alone, for screenshots.
 - `/p/<id>?t=2.2` opens a video in the editor, paused at 2.2 s.
 - For a refactor that shouldn't change how a film looks, render frames across the loop before and after, at every

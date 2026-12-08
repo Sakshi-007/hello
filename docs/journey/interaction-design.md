@@ -4,6 +4,12 @@ How the tool and the films page came to be. Each part is the problem, my researc
 collected in [decisions.md](../decisions.md); the other journeys are [motion design](motion-design.md) and
 [engineering](engineering.md). Dates are December 2026.
 
+## My interaction model
+
+The film is the interface. Editing jumps the film to the moment that thing is on screen, and the edit shows live on
+the film, the way tldraw shows it. Marks on the timeline show those moments. One group is open at a time. There is no
+save: every change keeps itself, so Export is the only action. The detail is in D35 to D41.
+
 ## 1. Who uses it, and for what (4 to 5 Dec)
 
 **Problem.** Steve's prototype had a dashboard, an editor with a control for everything (motion, background, finish,

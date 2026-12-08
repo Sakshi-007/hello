@@ -94,7 +94,8 @@ Alongside, I took my own ideas one at a time on their own branch (`ideas`).
 
 **Problem.** Stickers had to feel real and belong to tldraw, with no branding borrowed from anywhere.
 
-**Research.** About 25 kinds of sticker material. Ten were made and lit from both sides.
+**Research.** About 25 kinds of sticker material. Ten were made and lit from both sides in a sticker lab, my space
+for exploring them (`/stickers`, in dev).
 
 **Solution.**
 - Real material, drawn in code: a die-cut that follows the ink, a shadow cast from one light, paper with tooth and
@@ -103,6 +104,8 @@ Alongside, I took my own ideas one at a time on their own branch (`ideas`).
   scribble.
 - Most materials were too playful or too colourful for tldraw. Digital, Paper, Aluminium and Foil are the four in the
   tool (D23).
+
+The curated set is the Sticker sheet on the films page, under Behind the scenes.
 
 ## 7. Snap open, and the key frames (6 Dec)
 
