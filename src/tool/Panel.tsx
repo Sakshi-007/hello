@@ -423,7 +423,7 @@ function NameField({
                 onOpen(false)
               }
             }}
-            className="group/chip absolute top-0.5 left-1 z-10 grid size-8 cursor-pointer place-items-center rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="group/chip absolute top-0.5 left-1 z-10 grid size-8 cursor-pointer place-items-center rounded focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span
               aria-hidden
@@ -677,7 +677,7 @@ function Swatch({
           const keyboard = e.detail === 0
           flood(keyboard ? null : e.clientX, keyboard ? null : e.clientY)
         }}
-        className="swatch grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-[taken]:cursor-not-allowed"
+        className="swatch grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-[taken]:cursor-not-allowed"
         style={{ '--c': colour.hex } as CSSProperties}
       >
         <span ref={tile} className="swatch-tile">
@@ -845,7 +845,7 @@ function StickerSlots({
                 <div>
                   <AccordionPrimitive.Trigger
                     data-slot-row={slot.id}
-                    className="group/slot flex h-12 w-full items-center gap-3 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="group/slot flex h-12 w-full items-center gap-3 rounded text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span
                       className={cn(
@@ -887,7 +887,7 @@ function StickerSlots({
                         key={it.id}
                         value={it.id}
                         aria-label={it.name}
-                        className="grid h-16 place-items-center rounded transition-shadow duration-150 outline-none hover:shadow-[inset_0_0_0_2px_rgb(10_10_10/0.2)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-[state=on]:shadow-[inset_0_0_0_2px_var(--foreground)]"
+                        className="grid h-16 place-items-center rounded transition-shadow duration-150 focus-visible:outline-hidden hover:shadow-[inset_0_0_0_2px_rgb(10_10_10/0.2)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-[state=on]:shadow-[inset_0_0_0_2px_var(--foreground)]"
                         style={{ background: word ? 'var(--field)' : slot.tile }}
                       >
                         <ShelfSticker
@@ -1168,7 +1168,7 @@ export function Panel({
               <button
                 type="button"
                 aria-label="Replace logo, or try a sample"
-                className="group/file flex flex-col gap-2 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                className="group/file flex flex-col gap-2 rounded text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 <span className="relative block h-28 w-full overflow-hidden rounded bg-field transition-colors group-hover/file:bg-field-hover">
                   {logo && <LogoThumb logo={logo} />}
@@ -1376,7 +1376,7 @@ function SizeRow({
         onBlur={() => onHeld(false)}
         disabled={disabled}
         data-held={held ? '' : undefined}
-        className="group/size relative h-9 w-61 shrink-0 cursor-ew-resize touch-none overflow-hidden rounded bg-field select-none has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 data-disabled:cursor-default data-disabled:opacity-50"
+        className="group/size relative h-9 w-61 shrink-0 cursor-ew-resize touch-none overflow-hidden rounded bg-field select-none has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:outline-hidden data-disabled:cursor-default data-disabled:opacity-50"
       >
         {/* The fill, as far as the size goes. Its colour changes at once: rest, hover, held. */}
         <span
@@ -1411,7 +1411,7 @@ function SizeRow({
           ref={thumb}
           aria-label={`Logo size, ${ratio}`}
           aria-valuetext={recommended ? `${Math.round(size * 100)}%, recommended` : `${Math.round(size * 100)}%`}
-          className="block h-4 w-0.5 opacity-0 outline-none"
+          className="block h-4 w-0.5 opacity-0 focus-visible:outline-hidden"
         />
       </SliderPrimitive.Root>
       </Tip>
@@ -1426,7 +1426,7 @@ function SizeRow({
                 // Reset goes away: the field takes the focus.
                 thumb.current?.focus()
               }}
-              className="grid size-9 animate-[size-reset-in_160ms_cubic-bezier(0.2,0.8,0.2,1)] place-items-center rounded bg-field text-quiet transition-colors outline-none hover:bg-field-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:animate-[size-reset-fade_120ms_ease-out]"
+              className="grid size-9 animate-[size-reset-in_160ms_cubic-bezier(0.2,0.8,0.2,1)] place-items-center rounded bg-field text-quiet transition-colors focus-visible:outline-hidden hover:bg-field-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:animate-[size-reset-fade_120ms_ease-out]"
             >
               <Reset />
             </button>

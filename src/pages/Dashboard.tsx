@@ -145,7 +145,7 @@ const RING = 'group-focus-visible/card:ring-2 group-focus-visible/card:ring-ring
  */
 function NewCard({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="group/card flex flex-col gap-3 text-left outline-none">
+    <button type="button" onClick={onClick} className="group/card flex flex-col gap-3 text-left focus-visible:outline-hidden">
       <div
         className={cn(
           SHAPE,
@@ -212,7 +212,7 @@ function VideoCard({
     <div className="relative flex min-w-0 flex-col gap-3">
       <Link
         to={`/p/${project.id}`}
-        className="group/card flex flex-col gap-3 outline-none"
+        className="group/card flex flex-col gap-3 focus-visible:outline-hidden"
         onPointerEnter={(e) => e.pointerType !== 'touch' && setHovered(true)}
         onPointerLeave={() => setHovered(false)}
         onFocus={(e: FocusEvent<HTMLAnchorElement>) => setFocused(e.currentTarget.matches(':focus-visible'))}
@@ -268,12 +268,12 @@ function VideoCard({
 function CardMenu({ name, onRename, onDelete }: { name: string; onRename: () => void; onDelete: () => void }) {
   // Rename moves the focus into the name's field: the menu mustn't take it back to the ⋯ as it shuts.
   const keepFocus = useRef(false)
-  const item = 'flex h-9 cursor-default items-center rounded-[3px] px-3 text-sm outline-none select-none data-highlighted:bg-muted'
+  const item = 'flex h-9 cursor-default items-center rounded-[3px] px-3 text-sm focus-visible:outline-hidden select-none data-highlighted:bg-muted'
   return (
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger
         aria-label={`More for ${name}`}
-        className="absolute right-0 bottom-[5px] grid size-7 place-items-center rounded text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-field-focus"
+        className="absolute right-0 bottom-[5px] grid size-7 place-items-center rounded text-muted-foreground focus-visible:outline-hidden hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-field-focus"
       >
         <More />
       </DropdownMenu.Trigger>
@@ -286,7 +286,7 @@ function CardMenu({ name, onRename, onDelete }: { name: string; onRename: () => 
             if (keepFocus.current) e.preventDefault()
             keepFocus.current = false
           }}
-          className="z-50 flex w-40 flex-col rounded bg-popover p-1 text-popover-foreground shadow-[0_1px_3px_rgba(0,0,0,0.06),0_8px_24px_rgba(0,0,0,0.1)] outline-none"
+          className="z-50 flex w-40 flex-col rounded bg-popover p-1 text-popover-foreground shadow-[0_1px_3px_rgba(0,0,0,0.06),0_8px_24px_rgba(0,0,0,0.1)] focus-visible:outline-hidden"
         >
           <DropdownMenu.Item
             className={item}

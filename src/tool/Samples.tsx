@@ -52,12 +52,12 @@ export function SampleMenu({
           align="start"
           sideOffset={4}
           collisionPadding={8}
-          className="z-50 flex w-(--radix-popover-trigger-width) flex-col rounded bg-popover p-1 text-popover-foreground shadow-[0_1px_3px_rgba(0,0,0,0.06),0_8px_24px_rgba(0,0,0,0.1)] outline-none"
+          className="z-50 flex w-(--radix-popover-trigger-width) flex-col rounded bg-popover p-1 text-popover-foreground shadow-[0_1px_3px_rgba(0,0,0,0.06),0_8px_24px_rgba(0,0,0,0.1)] focus-visible:outline-hidden"
         >
           <button
             type="button"
             onClick={onUpload}
-            className="flex h-10 shrink-0 items-center gap-2 rounded-[3px] px-3 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex h-10 shrink-0 items-center gap-2 rounded-[3px] px-3 text-sm font-medium focus-visible:outline-hidden hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Upload />
             Upload an SVG or PNG
@@ -133,7 +133,7 @@ function SampleList({ picked, onPick }: { picked: string | null; onPick: (s: Sam
           onFocus={() => setActive(i)}
           onClick={() => onPick(s)}
           style={{ height: TILE_H }}
-          className="grid shrink-0 place-items-center rounded-[3px] outline-none transition-colors duration-100 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-selected:bg-field-focus"
+          className="grid shrink-0 place-items-center rounded-[3px] focus-visible:outline-hidden transition-colors duration-100 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-selected:bg-field-focus"
         >
           <InkLogo fileName={s.fileName} name={s.name} />
         </button>

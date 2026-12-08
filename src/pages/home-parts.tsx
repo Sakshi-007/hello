@@ -47,7 +47,7 @@ export function Sheet({
           aria-describedby={undefined}
           onOpenAutoFocus={onOpenAutoFocus}
           // Centred by its margins (fixed, inset 0, margin auto), as tall as what's in it.
-          className="export-dialog fixed inset-0 z-50 m-auto flex h-fit flex-col rounded-[9px] bg-background shadow-[0_8px_32px_rgba(0,0,0,0.16)] outline-none"
+          className="export-dialog fixed inset-0 z-50 m-auto flex h-fit flex-col rounded-[9px] bg-background shadow-[0_8px_32px_rgba(0,0,0,0.16)] focus-visible:outline-hidden"
           style={{ width }}
           {...contentProps}
         >
@@ -55,7 +55,7 @@ export function Sheet({
             <Dialog.Title className="truncate text-sm font-semibold">{title}</Dialog.Title>
             <Dialog.Close
               aria-label="Close"
-              className="grid size-7 shrink-0 place-items-center rounded text-quiet outline-none hover:bg-field-hover focus-visible:ring-2 focus-visible:ring-ring"
+              className="grid size-7 shrink-0 place-items-center rounded text-quiet focus-visible:outline-hidden hover:bg-field-hover focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Close />
             </Dialog.Close>

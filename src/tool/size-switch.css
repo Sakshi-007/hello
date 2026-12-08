@@ -84,6 +84,9 @@
 }
 .size-switch .ss-pick:focus-visible {
   box-shadow: 0 0 0 2px var(--ring);
+  /* Forced colours drop the shadow; this outline, invisible otherwise, is painted instead (C2 finding 1). */
+  outline: 2px solid transparent;
+  outline-offset: 2px;
 }
 .size-switch .ss-name {
   display: inline-block;
@@ -147,6 +150,9 @@
 }
 .size-switch .ss-more:focus-visible {
   box-shadow: 0 0 0 2px var(--ring);
+  /* Forced colours drop the shadow; this outline, invisible otherwise, is painted instead (C2 finding 1). */
+  outline: 2px solid transparent;
+  outline-offset: 2px;
 }
 @media (hover: hover) and (pointer: fine) {
   .size-switch .ss-more:not([aria-disabled='true']):hover {

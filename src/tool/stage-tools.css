@@ -32,6 +32,9 @@
 }
 .stage-tools .st-button:focus-visible {
   box-shadow: 0 0 0 2px var(--ring);
+  /* Forced colours drop the shadow; this outline, invisible otherwise, is painted instead (C2 finding 1). */
+  outline: 2px solid transparent;
+  outline-offset: 2px;
 }
 .stage-tools .st-button:not([aria-disabled='true']):active {
   background: var(--field-focus);

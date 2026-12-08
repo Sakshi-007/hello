@@ -287,7 +287,7 @@ function Body() {
             aria-label={logo ? `Logo: ${logo.file.name}. Replace` : 'Choose a logo: an SVG or PNG'}
             aria-invalid={logoMissing || undefined}
             aria-describedby={problem ? 'new-video-problem' : logoMissing ? 'new-video-logo-problem' : undefined}
-            className="group/file flex flex-col gap-2 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="group/file flex flex-col gap-2 rounded text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <span
               className={cn(
@@ -429,7 +429,7 @@ function Samples({ picked, onPick }: { picked: string | null; onPick: (s: Sample
           onKeyDown={(e) => move(e, i)}
           onFocus={() => setActive(i)}
           onClick={() => onPick(s)}
-          className="grid h-16 place-items-center rounded-[3px] outline-none transition-colors duration-100 not-aria-selected:hover:bg-field-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-selected:bg-background"
+          className="grid h-16 place-items-center rounded-[3px] focus-visible:outline-hidden transition-colors duration-100 not-aria-selected:hover:bg-field-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-selected:bg-background"
         >
           <SampleInk fileName={s.fileName} name={s.name} />
         </button>

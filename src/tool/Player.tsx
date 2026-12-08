@@ -97,7 +97,7 @@ export function Player({
         aria-valuemax={seconds}
         aria-valuenow={Math.round(time * 10) / 10}
         aria-valuetext={`${time.toFixed(1)} of ${seconds.toFixed(1)} seconds`}
-        className="relative h-10 touch-none rounded-full bg-field outline-none select-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="relative h-10 touch-none rounded-full bg-field focus-visible:outline-hidden select-none focus-visible:ring-2 focus-visible:ring-ring"
         onPointerDown={(e) => {
           if (e.button !== 0 || (e.target as Element).closest('button')) return
           e.currentTarget.setPointerCapture(e.pointerId)
@@ -159,7 +159,7 @@ export function Player({
           {/* As tall as the pill and 32 wide round the 16 icon: the tooltip's place, and an easy target. */}
           <button
             type="button"
-            className="group absolute -inset-y-2 left-2 grid w-8 place-items-center outline-none"
+            className="group absolute -inset-y-2 left-2 grid w-8 place-items-center focus-visible:outline-hidden"
             onClick={() => onPlayingChange(!playing)}
             aria-label={playing ? 'Pause' : 'Play'}
           >
