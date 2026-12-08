@@ -59,8 +59,9 @@ and a film that changes on every play can't be checked.
 **What I did.** One piece of film code draws all four (D29). Each film is a function of time and a seed, so the same
 customer always gets the same frames (D43). Every big change was checked against hundreds of frames drawn before it,
 byte for byte, and anything that felt slow was measured before it was changed (D44).
-**Trade-off.** The films are drawn in code, not in a video tool, so every effect is built by hand and costs time up
-front. In return a fix in one place is a fix everywhere, and nothing reaches an export unchecked.
+**Trade-off.** The films are drawn in code, not in a video tool, so there are no ready-made effects: each blur, glow
+or peel is written from scratch. That costs time up front, but every video after that gets it for free. In return a fix
+in one place is a fix everywhere, and nothing reaches an export unchecked.
 
 ## Who it's for, and what to make
 
