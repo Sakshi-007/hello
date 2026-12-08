@@ -868,7 +868,7 @@ function StickerSlots({
                 </div>
               </AccordionPrimitive.Header>
               {/* Out to the panel's edges and 10 under the tiles, so a focus ring 2 out shows whole while it clips. */}
-              <AccordionPrimitive.Content className="-mx-4 overflow-hidden px-4 data-open:animate-accordion-down data-closed:animate-accordion-up">
+              <AccordionPrimitive.Content className="-mx-4 overflow-hidden px-4 data-open:animate-accordion-down data-closed:animate-accordion-up motion-reduce:animate-none!">
                 <div className="flex flex-col gap-2 pt-2 pb-2.5">
                   {word && (
                     <div className="flex h-4 items-center justify-between text-xs text-muted-foreground">

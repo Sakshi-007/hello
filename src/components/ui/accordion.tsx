@@ -104,7 +104,7 @@ function AccordionContent({
   return (
     <AccordionPrimitive.Content
       data-slot="accordion-content"
-      className="-mx-4 overflow-hidden px-4 data-open:animate-accordion-down data-closed:animate-accordion-up"
+      className="-mx-4 overflow-hidden px-4 data-open:animate-accordion-down data-closed:animate-accordion-up motion-reduce:animate-none!"
       {...props}
     >
       <div className={cn("flex flex-col gap-6 pt-2 pb-6", className)}>
