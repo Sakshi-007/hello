@@ -100,7 +100,26 @@ export type LayoutOptions = {
   /** On 9:16, tldraw.com as it is on a phone (phone.ts; her call, 7 Dec: the two films she kept, not the dropped
    * ones): its interface at the phone's scale, its top row and toolbar where the phone has them, no style panel. */
   phone?: boolean
+  /** The making a little bigger on 2:3 (FILL): the two films she kept. */
+  fill?: boolean
 }
+
+/**
+ * How much bigger the films' things are drawn than the screen's short side gives (her note, 8 Dec: "21:9 & 2:3 can
+ * be scaled up a little bit, as long as things don't get cropped"). Everything is sized by the short side, so 21:9
+ * came out as 16:9 with empty sides, and 2:3 as 1:1 with empty top and bottom. tldraw's interface never grows: it's
+ * the browser's, the size it is on that screen.
+ *
+ * STAGE, the opening on black (Recommended's tiles and the mark; Lite's mark, handles and plate): 1.2 on 21:9, 1.15
+ * on 2:3, where Recommended's grid at its tallest then fills 79% of the height.
+ * FILL, the making once tldraw fills the screen (the logo and its frame, the stickers, the cursors): 1.15 on 2:3. Not
+ * 21:9: it's as tall as 16:9 and its logo already takes the extra width, so even 1.1 put the sticker's person's
+ * name tag under the screen's bottom edge on five of the 18 samples (1.2: on most).
+ */
+export const STAGE: Partial<Record<string, number>> = { '21:9': 1.2, '2:3': 1.15 }
+export const FILL: Partial<Record<string, number>> = { '2:3': 1.15 }
+export const stageOf = (W: number, H: number) => STAGE[ratioOf(W, H) ?? ''] ?? 1
+export const fillOf = (W: number, H: number) => FILL[ratioOf(W, H) ?? ''] ?? 1
 
 export type Layout = {
   /** The screen. */
@@ -162,17 +181,20 @@ export type Layout = {
  * toolbar's tray.
  */
 export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOptions): Layout {
-  const u = Math.min(W, H) / 1080
+  // The film's 1080p pixel (bigger on 2:3: FILL); tldraw's interface keeps the screen's own (u0).
+  const fill = o.fill ? fillOf(W, H) : 1
+  const u0 = Math.min(W, H) / 1080
+  const u = u0 * fill
   const land = W >= H
   const phone = !!o.phone && isPhone(W, H)
   const pk = W / PHONE.w
-  const uf = phone ? pk * PHONE.css : o.ui ?? uiScale(W, u)
+  const uf = phone ? pk * PHONE.css : o.ui ?? uiScale(W, u0)
   const ud = uf * o.dock
-  const m = Math.min(W, H)
+  const m = Math.min(W, H) * fill
   const S = o.cursor ?? 1.4 * u * (phone ? 2 : 1) // the cursors, as her frame has them; on the phone 2× (her pick, 8 Dec), their tags kept on it (kit keepTagsOn)
   const z = (land ? 0.95 : 1.2) * u
 
-  const half = land ? { w: W / 2, h: H } : { w: W, h: H / 2 }
+  const half = land ? { w: (W / 2) * fill, h: H * fill } : { w: W * fill, h: (H / 2) * fill }
   const sidesMin = 0.06 * m // the frame's side padding never goes below this; past it the logo shrinks
   const maxW = W * 0.86 - 2 * sidesMin
 

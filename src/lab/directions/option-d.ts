@@ -2,7 +2,7 @@ import { clamp, hexToRgb, lerp, roundRect, STYLE_PANEL_H, STYLE_PANEL_W, TL, twe
 import { aim, at, type Move, type P } from '../hand'
 import { brandColour } from '../brands'
 import { opticalShift } from '../../lib/logo'
-import { arrive, bringSticker, drawCanvas, drawOver, drawPlayer, frameAt, GOOGLE, layout, makeFrame, moveSticker, outside, person, type Beat, type Layout, type Making, type Player, type StickerBeat, type Who, wholly } from '../making'
+import { arrive, bringSticker, drawCanvas, drawOver, drawPlayer, frameAt, GOOGLE, layout, makeFrame, moveSticker, outside, person, stageOf, type Beat, type Layout, type Making, type Player, type StickerBeat, type Who, wholly } from '../making'
 import { bakeFor, type Sticker } from '../../stickers/scene'
 import { drawSticker, type Baked } from '../../stickers/bake'
 import type { Material } from '../../stickers/designs'
@@ -488,10 +488,11 @@ function dropOf(L: Layout, k: number, inFrame: boolean, gh: number, canvasW: num
 /** A stand-in logo of Google's shape: the drop's sticker is the size it is on Google's. */
 const GOOGLE_SHAPE = { width: GOOGLE, height: 1 } as Env['logo']
 
-/** `phone`: on 9:16, tldraw.com as on a phone (phone.ts). Recommended asks for it; Canvas in canvas, dropped, keeps
- * the desktop's. */
+/** `phone`: on 9:16, tldraw.com as on a phone (phone.ts), and on 21:9 and 2:3 the grid a little bigger (making.ts
+ * STAGE; the making on 2:3, FILL). Recommended asks for both; Canvas in canvas, dropped, keeps the desktop's and the
+ * short side's size. */
 export function plan(ctx: Ctx, W: number, H: number, env: Env, phone = false) {
-  const u = Math.min(W, H) / 1080
+  const u = (Math.min(W, H) / 1080) * (phone ? stageOf(W, H) : 1)
   const C: P = [W / 2, H / 2]
   const wide = W >= H
   const ratio = Math.max(W, H) / Math.min(W, H)
@@ -515,7 +516,7 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env, phone = false) {
   const peel = peelOf(env)
   const over = t('overlap') / 100
   const lift = t('logoUp') / 100
-  const lay = (e: Env, s: number, below?: number) => layout(ctx, W, H, e, { dock: 1, topBar: BROWSER.h + 46, long: 0.75, ink: true, welcome: peelWelcome(s, peel.material), below, panel: true, phone })
+  const lay = (e: Env, s: number, below?: number) => layout(ctx, W, H, e, { dock: 1, topBar: BROWSER.h + 46, long: 0.75, ink: true, welcome: peelWelcome(s, peel.material), below, panel: true, phone, fill: phone })
   // Full screen, the frame holds the sticker under the logo, as far over it as in the drop (9:16: the sticker
   // is taller than the frame's usual bottom padding, which pushed it up over long logos, 40% of BlackRock's).
   const fits = (e: Env, gh?: number): Layout => {

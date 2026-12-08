@@ -1,6 +1,6 @@
 import { clamp, ease, hexToRgb, lerp, roundRect, scratchCanvas, TL, TOOL, tweak, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
 import { opticalShift } from '../../lib/logo'
-import { arrive, bringSticker, drawCanvas, drawOver, layout, makeFrame, outside, person, where, type Making } from '../making'
+import { arrive, bringSticker, drawCanvas, drawOver, layout, makeFrame, outside, person, stageOf, where, type Making } from '../making'
 import { crew } from './split'
 import { logoOne } from './split-pull'
 import { peelWelcome } from './peel'
@@ -127,10 +127,15 @@ type P = [number, number]
 export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   // The making, as Snap open lays it out (her frame 5 is Snap open's main): the browser, tldraw.com's bar.
   // The welcome is peel's arrow, in the video's Sticker style (T10, her pick: the older blue badge couldn't change).
-  const L = layout(ctx, W, H, env, { dock: 1, topBar: BROWSER.h + 46, long: 0.75, ink: true, panel: true, phone: true, welcome: peelWelcome(1, env.stickers) })
+  const L = layout(ctx, W, H, env, { dock: 1, topBar: BROWSER.h + 46, long: 0.75, ink: true, panel: true, phone: true, fill: true, welcome: peelWelcome(1, env.stickers) })
   const { u, S, uf } = L
-  // The mark's 1080p pixel: u, or PHONE_MARK times it on the phone (L.phone: 9:16, tldraw.com's phone interface).
-  const um = u * (L.phone ? PHONE_MARK : 1)
+  // The opening's 1080p pixel (bigger on 21:9 and 2:3: making.ts STAGE), and the mark's: that, or PHONE_MARK times
+  // it on the phone (L.phone: 9:16, tldraw.com's phone interface).
+  const us = (Math.min(W, H) / 1080) * stageOf(W, H)
+  const um = us * (L.phone ? PHONE_MARK : 1)
+  // The plate holds their logo at Kp of its size on the canvas: K, or more where the opening is bigger than the
+  // making (21:9); the open zooms the canvas from Kp to 1.
+  const Kp = (K * us) / u
   const C: P = [W / 2, H / 2]
   const t = (id: string) => tweak(env, TWEAKS, id)
   const HIN = t('hin')
@@ -141,8 +146,8 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
 
   // The plate: their logo at K of its size on the canvas, her padding round it (Google's size if there's no logo;
   // the padding 2× on the phone, with the mark).
-  const lw = (env.logo ? L.lw : L.google) * K
-  const lh = (env.logo ? L.lh : L.google / 3) * K
+  const lw = (env.logo ? L.lw : L.google) * Kp
+  const lh = (env.logo ? L.lh : L.google / 3) * Kp
   const plate = { w: lw + 2 * PAD_X * um, h: lh + 2 * PAD_Y * um }
   // The canvas point the plate shows at its centre: their logo's middle, as the eye sees it (her note,
   // 7 Dec: Runway "is not centred"; its box was, but its y hangs below its letters).
@@ -191,7 +196,7 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   // its own: the wordmark all there as long before it (her "Mark fully in"), in focus as the plate lands.
   const STRETCH_LAND = STRETCH + firstCrossing(STRETCH_R, STRETCH_B)
   const LOGO_IN = STRETCH_LAND - (LAND - MARK_IN)
-  return { L, u, um, S, uf, C, HIN, BLUE_AT, STRETCH, STRETCH_LAND, LOGO_IN, OPEN, OPEN_R, DOCK_UP, plate, lw, lh, F, M, st, mei, RC, CLOSE, LAND, GO, MARK_IN, SWAP_BLUR, loop }
+  return { L, u, us, um, Kp, S, uf, C, HIN, BLUE_AT, STRETCH, STRETCH_LAND, LOGO_IN, OPEN, OPEN_R, DOCK_UP, plate, lw, lh, F, M, st, mei, RC, CLOSE, LAND, GO, MARK_IN, SWAP_BLUR, loop }
 }
 
 type Plan = ReturnType<typeof plan>
@@ -240,7 +245,7 @@ function handles(ctx: Ctx, b: Box, size: number, r: number, color: string, grow 
 
 /** Frames 1 to 4: the mark, its handles, the stretch to their plate (and the seam's mark, from the landing on). */
 function opening(ctx: Ctx, G: Plan, ms: number, env: Env, W: number, H: number) {
-  const { u, um, C } = G
+  const { us, um, C } = G
   const P = pushAt(G, ms)
   const ending = ms >= G.LAND
   const e = ending ? 0 : spring(ms - G.STRETCH, STRETCH_R, STRETCH_B)
@@ -290,7 +295,7 @@ function opening(ctx: Ctx, G: Plan, ms: number, env: Env, W: number, H: number) 
   const grow = ending ? 1 - ease.in(clamp((ms - G.GO) / HANDLES_GO)) : ease.out(clamp((ms - G.HIN) / HANDLES_COME))
   const blue = ending ? 0 : ease.inOut(clamp((ms - G.BLUE_AT) / BLUE_TURN))
   // On the phone they're the mark's size (2×) on the mark, and come back to hers on the plate, with the stretch.
-  const hu = lerp(um, u, e)
+  const hu = lerp(um, us, e)
   handles(ctx, b, HANDLE * hu * P, HANDLE_R * hu * P * clamp(1 - e), mix(WHITE, BLUE, blue), grow)
 }
 
@@ -338,7 +343,7 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
     const w = pw * Math.pow(W / pw, s)
     const h = ph * Math.pow(H / ph, s)
     const wb: Box = { x: C[0] - w / 2, y: C[1] - h / 2, w, h }
-    const c0 = K * P
+    const c0 = G.Kp * P
     const c = c0 * Math.pow(1 / c0, s)
     const F: P = [lerp(G.F[0], C[0], s), lerp(G.F[1], C[1], s)]
     ctx.save()
