@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { filmSeconds, type Film } from '../lib/films'
-import { SWAP, swapAt } from '../lab/directions/selection'
-import { renderFrame, type Scene } from '../lib/render'
+import { sizeForFrame } from '../lib/logo-size'
+import { envFor, renderFrame, type Scene } from '../lib/render'
 import { getFormat, type Format } from '../lib/types'
 import { SegmentedControl, Tip } from '../tool/designme'
 import { glideEase, reducedMotion } from '../tool/glide'
@@ -29,9 +29,8 @@ import { SAVED_WORDS, type FilmWords } from './words'
  *   size would be (her ask, 8 Dec: it had a box as tall as the tallest size, so on a taller window a 16:9 film floated
  *   between them). At 900 tall every size is 495 tall, so nothing moves up or down there.
  * - a size switch glides, as the editor's does (her ask, 8 Dec): the film's box over 360 ms on the Size's curve, the
- *   switch row and the pill with it. Inside it the film swaps under a blur, the films' own (her next note: laid out at
- *   each shape between, the film's tldraw bar jumped; "blur transitions everywhere"): the old size's picture blurs
- *   out as the new size's comes into focus. A window resized, another film and reduced motion land at once.
+ *   film drawn at each shape between, the switch row and the pill with it. A window resized, another film and reduced
+ *   motion land at once.
  * - the text keeps to the pill's edges: as wide as the pill (530) and starting where it starts (x 295), her edit of
  *   238:1272, 7 Dec. A longer text runs on down, and the stage scrolls if it must.
  *
@@ -73,11 +72,6 @@ const stillMotion = reducedMotion
 
 /** A size switch glides this long, on the Size's curve (glide.ts): the editor's stage's (Preview.tsx STAGE_GLIDE_MS). */
 const SIZE_GLIDE_MS = 360
-/**
- * The swap inside it, on the films' curves (selection.ts swapAt): the picture it left fades and blurs over its first
- * 240 ms; the new one is there under it throughout, fully blurred until 60 ms, in focus as the box lands at 360.
- */
-const SWAP_IN = 300
 
 /** A film's box, as shown (CSS pixels). */
 interface FilmRect {
@@ -85,7 +79,7 @@ interface FilmRect {
   h: number
 }
 
-/** A size switch under way: from where, to where, since when, from which size, and the picture it left. */
+/** A size switch under way: from where, to where, since when, and from which size. As the editor's (StageGlide). */
 interface SizeGlide {
   from: FilmRect
   to: FilmRect
@@ -93,25 +87,21 @@ interface SizeGlide {
   /** The size the film set off from: a switch caught mid-way, the size it was going to. */
   fromFormat: Format
   raf: number
-  /** The film as it was on screen when the switch was asked for (caught mid-way, the swap as it was): it blurs out. */
-  leaving: HTMLCanvasElement | null
+  /** The logo's on-screen width (CSS pixels) as last drawn. */
+  logoW?: number
+  /** A switch caught mid-way: the logo's width carries on from where that one had it. */
+  fromLogoW?: number
+  /** The logo's width at both ends, measured once, and again only if the film or its scene changes mid-switch. */
+  ends?: { of: unknown[]; from: number | null; to: number | null }
 }
 
 /**
  * The film's box as shown: it glides to `to` when the size shown (`key`) changes on the same film, from wherever it
- * is, as the editor's stage does (Preview.tsx useStageGlide, her ask, 8 Dec). It lands at once when only the stage's
- * size changed (a window resized), on another film or saved video, and with reduced motion. The glide is handed back
- * for the frame loop, which swaps the pictures under a blur as the box glides (her next note, the same day: the films
- * laid out at each shape between jumped, their tldraw bar most of all; "we are going with blur transitions
- * everywhere"). `snapshot` takes the picture on screen as the switch is asked for.
+ * is, as the editor's stage does (Preview.tsx useStageGlide, her ask, 8 Dec: "in the editor it's a smooth glide"). It
+ * lands at once when only the stage's size changed (a window resized), on another film or saved video, and with
+ * reduced motion. The glide is handed back for the frame loop, which draws the film at each shape between.
  */
-function useSizeGlide(
-  to: FilmRect,
-  key: string,
-  sourceId: string,
-  format: Format,
-  snapshot: () => HTMLCanvasElement | null,
-) {
+function useSizeGlide(to: FilmRect, key: string, sourceId: string, format: Format) {
   const [shown, setShown] = useState(to)
   const now = useRef(to)
   const glide = useRef<SizeGlide | null>(null)
@@ -139,89 +129,22 @@ function useSizeGlide(
       else glide.current = null
     }
     // Caught mid-way, it carries on from what was shown.
-    glide.current = { from, to, t0, fromFormat: was.format, leaving: snapshot(), raf: requestAnimationFrame(step) }
+    glide.current = { from, to, t0, fromFormat: was.format, fromLogoW: g?.logoW, raf: requestAnimationFrame(step) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [to.w, to.h, key, sourceId])
   useEffect(() => () => cancelAnimationFrame(glide.current?.raf ?? 0), [])
   return [shown, glide] as const
 }
 
-/** A copy of what a canvas shows now. */
-function copyOf(canvas: HTMLCanvasElement | null): HTMLCanvasElement | null {
-  if (!canvas || !canvas.width || !canvas.height) return null
-  const c = document.createElement('canvas')
-  c.width = canvas.width
-  c.height = canvas.height
-  c.getContext('2d')!.drawImage(canvas, 0, 0)
-  return c
+/** How wide a film has the logo at its slot in a W × H frame at this Size; null when there's none or it doesn't say. */
+function logoWidthOf(film: Film, scene: Scene, W: number, H: number, size: number): number | null {
+  if (!scene.logo || !film.direction.logoBox) return null
+  scratch ??= document.createElement('canvas')
+  const env = { ...envFor({ ...scene, draft: true }, film.variant), logoSize: size }
+  const at = film.direction.logoBox(scratch.getContext('2d')!, W, H, env)
+  return at ? at.box.w : null
 }
-
-/** The swap's scratch canvases: the new size's picture before it's placed, and each picture's small, padded copy. */
-const swapScratch = {
-  incoming: null as HTMLCanvasElement | null,
-  small: [null, null] as (HTMLCanvasElement | null)[],
-  soft: [null, null] as (HTMLCanvasElement | null)[],
-}
-const sized = (c: HTMLCanvasElement | null, w: number, h: number) => {
-  const out = c ?? document.createElement('canvas')
-  if (out.width !== w || out.height !== h) {
-    out.width = w
-    out.height = h
-  }
-  return out
-}
-
-/**
- * The blur is drawn small, and scaled up: at most 6 pixels of blur where it's made, so a heavy one costs a fraction of
- * the full size's work and looks the same (measured: a full-size blur of 120 pixels stalled the first frame 110 ms).
- */
-const BLUR_AT_MOST = 6
-
-/**
- * One of the swap's pictures, filling the box (cropped, as a cover), `blur` device pixels soft, `alpha` there. Its
- * edges are carried out before it's blurred, so the blur reads the film's own edge colour there and not the stage's
- * grey (a canvas blur takes what's outside as clear): the swap stays the film's colours to the box's edges.
- */
-function drawLayer(ctx: CanvasRenderingContext2D, slot: 0 | 1, src: HTMLCanvasElement, pw: number, ph: number, blur: number, alpha: number) {
-  const s = Math.max(pw / src.width, ph / src.height)
-  const x = (pw - src.width * s) / 2
-  const y = (ph - src.height * s) / 2
-  ctx.globalAlpha = alpha
-  if (blur < 0.5) {
-    ctx.drawImage(src, x, y, src.width * s, src.height * s)
-    ctx.globalAlpha = 1
-    return
-  }
-  // The picture at its size in the box, made k times smaller.
-  const k = Math.max(1, blur / BLUR_AT_MOST)
-  const sw = Math.max(1, Math.round((src.width * s) / k))
-  const sh = Math.max(1, Math.round((src.height * s) / k))
-  const kx = (src.width * s) / sw
-  const ky = (src.height * s) / sh
-  const b = blur / k
-  const p = Math.ceil(b * 2.5)
-  const small = (swapScratch.small[slot] = sized(swapScratch.small[slot], sw + 2 * p, sh + 2 * p))
-  const sx = small.getContext('2d')!
-  sx.clearRect(0, 0, small.width, small.height)
-  sx.imageSmoothingEnabled = true
-  sx.imageSmoothingQuality = 'medium'
-  sx.drawImage(src, p, p, sw, sh)
-  // Its edges carried out p pixels: sides, then corners, the outermost row or column of pixels stretched.
-  sx.imageSmoothingEnabled = false
-  sx.drawImage(small, p, p, 1, sh, 0, p, p, sh)
-  sx.drawImage(small, p + sw - 1, p, 1, sh, p + sw, p, p, sh)
-  sx.drawImage(small, 0, p, sw + 2 * p, 1, 0, 0, sw + 2 * p, p)
-  sx.drawImage(small, 0, p + sh - 1, sw + 2 * p, 1, 0, p + sh, sw + 2 * p, p)
-  const soft = (swapScratch.soft[slot] = sized(swapScratch.soft[slot], sw + 2 * p, sh + 2 * p))
-  const fx = soft.getContext('2d')!
-  fx.clearRect(0, 0, soft.width, soft.height)
-  fx.filter = `blur(${b}px)`
-  fx.drawImage(small, 0, 0)
-  fx.filter = 'none'
-  ctx.imageSmoothingEnabled = true
-  ctx.drawImage(soft, x - p * kx, y - p * ky, soft.width * kx, soft.height * ky)
-  ctx.globalAlpha = 1
-}
+let scratch: HTMLCanvasElement | undefined
 
 /** What the stage plays: a film, drawn by the films' code for the page's logo, or a saved video (cards.ts). */
 export type StageSource =
@@ -327,7 +250,7 @@ export function Stage({
     const f = getFormat(id)
     return { w: Math.round(f.width * fitOf(f)), h: Math.round(f.height * fitOf(f)) }
   }
-  const [shownBox, glideRef] = useSizeGlide(sizeOf(shownSize), shownSize, sourceId, format, () => copyOf(canvasRef.current))
+  const [shownBox, glideRef] = useSizeGlide(sizeOf(shownSize), shownSize, sourceId, format)
   const { w: cssW, h: cssH } = shownBox
   // The film's size as the page shows it (React's last commit), for the frame loop, so mid-glide the picture always
   // takes the shape of the box on screen (as the editor's filmCss).
@@ -355,42 +278,46 @@ export function Stage({
     if (!canvas || !css.w || !css.h) return
     const { scene, film, format, time, seconds } = live.current
     if (!scene || !film) return
-    // A size switch gliding: the box glides, and inside it the film swaps under a blur, as the films' own swaps do
-    // (selection.ts swapAt and SWAP.blur, her tuned close): the picture it left blurs as it fades, and the new size,
-    // laid out as it lands, comes into focus under it as the box lands. Each fills the box between, cropped. No
-    // shape between is ever laid out, so nothing in the film jumps.
+    // A size switch gliding: the film drawn quick (Env.draft) at each shape between, as the editor's stage does, the
+    // logo's on-screen width gliding straight from the old size's to the new one's. Left to the film, a shape between
+    // lays the logo out at its own share, which dips as it passes square.
     const g = glideRef.current
-    const swapping = g !== null && g.fromFormat.id !== format.id
+    const shaping = g !== null && g.fromFormat.id !== format.id
+    let liveSize: number | undefined
+    if (shaping) {
+      const p = glideEase(Math.min(1, (now - g.t0) / SIZE_GLIDE_MS))
+      const a = sizeForFrame(scene.settings.logoSizes, g.fromFormat.width, g.fromFormat.height)
+      const b = sizeForFrame(scene.settings.logoSizes, format.width, format.height)
+      liveSize = a + (b - a) * p
+      const cssWidth = (r: FilmRect, size: number) => {
+        const w = logoWidthOf(film, scene, r.w * 2, r.h * 2, size)
+        return w === null ? null : w / 2
+      }
+      const of = [a, b, scene, film]
+      if (!g.ends || of.some((v, i) => v !== g.ends!.of[i])) {
+        g.ends = { of, from: g.fromLogoW ?? cssWidth(g.from, a), to: cssWidth(g.to, b) }
+      }
+      const { from, to } = g.ends
+      const here = cssWidth(css, liveSize)
+      if (from !== null && to !== null && here) {
+        g.logoW = from + (to - from) * p
+        liveSize *= g.logoW / here
+      }
+    }
     // Drawn at display size, as the editor and the lab do (never bigger than the export): the films size everything
-    // from the frame's short side, so this is the exported frame, smaller. Mid-glide, the canvas is the box's shape.
+    // from the frame's short side, so this is the exported frame, smaller. Mid-glide, the picture takes the shape of
+    // the box the page shows, so it's never squeezed into another.
     const dpr = Math.min(2, window.devicePixelRatio || 1)
-    const pw = Math.min(swapping ? Math.max(format.width, g.fromFormat.width) : format.width, Math.round(css.w * dpr))
+    const pw = Math.min(shaping ? Math.max(format.width, g.fromFormat.width) : format.width, Math.round(css.w * dpr))
     const ph = g ? Math.round((pw * css.h) / css.w) : Math.round((pw * format.height) / format.width)
     if (canvas.width !== pw || canvas.height !== ph) {
       canvas.width = pw
       canvas.height = ph
     }
-    if (swapping) {
-      const { out, goA, focus } = swapAt(now - g.t0, SWAP_IN, SIZE_GLIDE_MS)
-      const blur = SWAP.blur * Math.min(pw, ph)
-      // The new size as it lands, drawn quick (Env.draft), at its landed size.
-      const tw = Math.min(format.width, Math.round(g.to.w * dpr))
-      const th = Math.round((tw * format.height) / format.width)
-      const incoming = (swapScratch.incoming = sized(swapScratch.incoming, tw, th))
-      const ix = incoming.getContext('2d')!
-      ix.setTransform(1, 0, 0, 1, 0, 0)
-      renderFrame(ix, tw, th, time / seconds, { ...scene, draft: true }, film)
-      const ctx = canvas.getContext('2d')!
-      ctx.setTransform(1, 0, 0, 1, 0, 0)
-      ctx.clearRect(0, 0, pw, ph)
-      drawLayer(ctx, 0, incoming, pw, ph, blur * (1 - focus), 1)
-      if (g.leaving && goA > 0) drawLayer(ctx, 1, g.leaving, pw, ph, blur * out, goA)
-      if (playedRef.current) playedRef.current.style.transform = `scaleX(${time / seconds})`
-      return
-    }
     const ctx = canvas.getContext('2d')!
     ctx.setTransform(1, 0, 0, 1, 0, 0)
-    renderFrame(ctx, pw, ph, time / seconds, g ? { ...scene, draft: true } : scene, film)
+    const drawnScene: Scene = g ? { ...scene, draft: true, ...(liveSize === undefined ? {} : { liveSize }) } : scene
+    renderFrame(ctx, pw, ph, time / seconds, drawnScene, film)
     // The track fills every frame, not only when the time's tenth changes, so it moves smoothly.
     if (playedRef.current) playedRef.current.style.transform = `scaleX(${time / seconds})`
   }
