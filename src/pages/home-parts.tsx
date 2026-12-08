@@ -52,11 +52,13 @@ export function Sheet({
           style={{ width }}
           {...contentProps}
         >
-          <div className="flex h-12 shrink-0 items-center justify-between pr-[10px] pl-4">
-            <Dialog.Title className="truncate text-sm font-semibold">{title}</Dialog.Title>
+          {/* A long title (Delete "an 80-character name"?) wraps to more lines rather than losing its end and its
+              question mark (C2 break-ui, finding 6). One line is 48 tall, as before; the × stays on the first line. */}
+          <div className="flex min-h-12 shrink-0 items-start justify-between gap-2 py-[15px] pr-[10px] pl-4">
+            <Dialog.Title className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]">{title}</Dialog.Title>
             <Dialog.Close
               aria-label="Close"
-              className="grid size-7 shrink-0 place-items-center rounded text-quiet focus-visible:outline-hidden hover:bg-field-hover focus-visible:ring-2 focus-visible:ring-ring"
+              className="-my-[5px] grid size-7 shrink-0 place-items-center rounded text-quiet focus-visible:outline-hidden hover:bg-field-hover focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Close />
             </Dialog.Close>
