@@ -1,19 +1,54 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type RefObject } from 'react'
 import { Link } from 'react-router-dom'
-import { NewProjectDialog } from '../components/NewProjectDialog'
-import { deleteProject, duplicateProject, listProjects } from '../lib/db'
-import { getFormat, type ProjectRecord } from '../lib/types'
+import { DropdownMenu } from 'radix-ui'
+import { cn } from 'cn'
+import { Input } from '@/components/ui/input'
+import { deleteProject, getLogo, listProjects, updateProject } from '../lib/db'
+import { FILMS } from '../lib/films'
+import { loadFonts } from '../lib/fonts'
+import { prepareLogo, type PreparedLogo } from '../lib/logo'
+import type { Scene } from '../lib/render'
+import { sampleCustomer } from '../lib/samples'
+import type { ProjectRecord } from '../lib/types'
+import { FilmLoop } from '../tool/FilmLoop'
+import { More, Plus, Search } from '../tool/icons'
+import { ToolScope } from '../tool/ToolScope'
+import { InkLogo, Sheet, type InkFit } from './home-parts'
+import { NewVideoDialog, warmSamples } from './NewVideoDialog'
 
+/**
+ * Home (N10; Figma 204:1164 to 204:1371): where marketing opens their old videos and starts a new one. A 56 top bar
+ * with the tool's name, then "Your videos" and how many, a search field (once there are videos), and the cards, four
+ * across at 1440: New video first, then each video, the last edited first. Each card is the customer's logo in black on
+ * the grey, its name and when it was last edited, and a ⋯ menu (Rename, Delete). The pointer on a card (or the
+ * keyboard's focus) plays its video in the thumbnail. The first run (204:1371) is the same page with no videos yet:
+ * the heading without a count, no search, only the New video card.
+ *
+ * Her notes (Notion, "Views in the tool"): style and ratio don't matter on a card; no download, no copy link, no
+ * Duplicate (every ratio lives in one video). The calls in the Figma's notes (208:1343) are built as drawn.
+ */
 export function Dashboard() {
   const [projects, setProjects] = useState<ProjectRecord[] | null>(null)
   const [creating, setCreating] = useState(false)
+  const [deleting, setDeleting] = useState<ProjectRecord | null>(null)
   const [query, setQuery] = useState('')
+  const [fontsReady, setFontsReady] = useState(false)
 
   const refresh = useCallback(() => {
     listProjects().then(setProjects)
   }, [])
-
   useEffect(refresh, [refresh])
+  // The films' fonts before any card plays: a canvas doesn't wait for a font, and a sticker baked without its font
+  // stays wrong. And New video's sample logos, drawn while the page is idle, so they're there when it opens.
+  useEffect(() => {
+    let alive = true
+    loadFonts().then(() => alive && setFontsReady(true))
+    const stop = warmSamples()
+    return () => {
+      alive = false
+      stop()
+    }
+  }, [])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -21,133 +56,353 @@ export function Dashboard() {
     return projects.filter((p) => p.name.toLowerCase().includes(q))
   }, [projects, query])
 
-  return (
-    <div className="dashboard">
-      <header className="topbar">
-        <div className="brand">Logo Loops</div>
-        <button className="button primary" onClick={() => setCreating(true)}>
-          New video
-        </button>
-      </header>
+  const any = projects !== null && projects.length > 0
 
-      <main className="dashboard-main">
-        <div className="dashboard-heading">
-          <h1>Videos</h1>
-          {projects && projects.length > 0 && (
-            <input
-              className="input search"
-              type="search"
-              placeholder="Search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
+  return (
+    <ToolScope>
+      <div className="min-h-dvh bg-background">
+        <header className="flex h-14 items-center px-6">
+          <span className="text-[15px] leading-5 font-medium">hello</span>
+        </header>
+
+        <main className="flex flex-col gap-6 p-6">
+          <div className="flex h-9 items-center justify-between">
+            <h1 className="flex items-center gap-2 text-sm font-semibold">
+              Your videos
+              {any && <span className="font-normal text-muted-foreground">{projects.length}</span>}
+            </h1>
+            {any && (
+              <div className="relative w-60">
+                <Search className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  type="search"
+                  aria-label="Search videos"
+                  placeholder="Search"
+                  className="pl-9"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </div>
+            )}
+          </div>
+
+          {projects && (
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-x-4 gap-y-6">
+              <NewCard onClick={() => setCreating(true)} />
+              {filtered!.map((p) => (
+                <VideoCard key={p.id} project={p} fontsReady={fontsReady} onChange={refresh} onDelete={() => setDeleting(p)} />
+              ))}
+            </div>
+          )}
+          {query.trim() && filtered?.length === 0 && (
+            <p className="text-sm text-muted-foreground">No videos match “{query.trim()}”.</p>
+          )}
+        </main>
+      </div>
+
+      <NewVideoDialog open={creating} onClose={() => setCreating(false)} />
+      <DeleteSheet
+        project={deleting}
+        onClose={() => setDeleting(null)}
+        onDeleted={() => {
+          setDeleting(null)
+          refresh()
+        }}
+      />
+    </ToolScope>
+  )
+}
+
+/* ---------------------------------------------------------------- the cards */
+
+/** A card's picture: the grey, corners 4, 16:9 (336 × 189 at 1440). Under the pointer the New video card darkens a
+ * step (#e8e8e8, the tool's grey under the pointer); a focused card has the tool's ring, 2 px #a3a3a3, 2 out. */
+const THUMB = 'relative aspect-video overflow-hidden rounded bg-field transition-colors duration-150'
+const RING = 'group-focus-visible/card:ring-2 group-focus-visible/card:ring-ring group-focus-visible/card:ring-offset-2'
+
+/** The first card: a + on the grey, "New video" under it (204:1178). */
+function NewCard({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="group/card flex flex-col gap-3 text-left outline-none">
+      <div className={cn(THUMB, RING, 'grid place-items-center group-hover/card:bg-field-hover')}>
+        <Plus />
+      </div>
+      <span className="text-sm font-semibold">New video</span>
+    </button>
+  )
+}
+
+/**
+ * The customer's logo on a card, in black, sized by area with the films' own rule, as the editor's Logo tile: set so
+ * Google is the Figma's (204:1199: fitted in 144 × 40 on the 336 × 189 picture, so 118 × 40); a square mark stops at
+ * 30% of the height, a very wide one at 60% of the width.
+ */
+const CARD_FIT: InkFit = { scale: Math.sqrt((118 * 40) / 0.9) / 189, maxW: 0.6, maxH: 0.3 }
+
+/**
+ * Where each film plays from on a card: the moment the editor's Style card rests on (Panel.tsx, STYLES), so the
+ * customer's logo is there at once.
+ */
+const PLAYS_FROM: Record<string, number> = { [FILMS[0].id]: 0.42, [FILMS[1].id]: 0.73 }
+
+function VideoCard({
+  project,
+  fontsReady,
+  onChange,
+  onDelete,
+}: {
+  project: ProjectRecord
+  fontsReady: boolean
+  onChange: () => void
+  onDelete: () => void
+}) {
+  const logo = useLogo(project.id)
+  const thumb = useRef<HTMLDivElement>(null)
+  const measured = useSize(thumb)
+  const size = measured && measured.w > 0 && measured.h > 0 ? measured : null
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const [renaming, setRenaming] = useState(false)
+  const reduced = useReducedMotion()
+
+  // The video plays while the pointer is on the card, or the keyboard's focus (her note). Once it has played, its
+  // film stays mounted, so it fades back out over the logo (200 ms) rather than cutting.
+  const canPlay = !!logo && fontsReady && !reduced && !!size
+  const playing = canPlay && (hovered || focused)
+  const [played, setPlayed] = useState(false)
+  useEffect(() => {
+    if (playing) setPlayed(true)
+  }, [playing])
+
+  const scene = useMemo<Scene | null>(
+    () =>
+      logo ? { settings: project.settings, logo, name: sampleCustomer(project.logoName) ?? (project.name.trim() || 'Untitled') } : null,
+    [logo, project.settings, project.logoName, project.name],
+  )
+
+  return (
+    <div className="relative flex min-w-0 flex-col gap-3">
+      <Link
+        to={`/p/${project.id}`}
+        className="group/card flex flex-col gap-3 outline-none"
+        onPointerEnter={(e) => e.pointerType !== 'touch' && setHovered(true)}
+        onPointerLeave={() => setHovered(false)}
+        onFocus={(e: FocusEvent<HTMLAnchorElement>) => setFocused(e.currentTarget.matches(':focus-visible'))}
+        onBlur={() => setFocused(false)}
+      >
+        <div ref={thumb} className={cn(THUMB, RING)}>
+          {logo && size && <InkLogo logo={logo} width={size.w} height={size.h} fit={CARD_FIT} />}
+          {logo === null && (
+            <span className="absolute inset-0 grid place-items-center text-xs text-muted-foreground">No logo yet</span>
+          )}
+          {scene && size && played && (
+            <div className={cn('absolute inset-0 transition-opacity duration-200', playing ? 'opacity-100' : 'opacity-0')}>
+              <FilmLoop
+                scene={scene}
+                from={PLAYS_FROM[project.settings.film] ?? 0}
+                playing={playing}
+                width={size.w}
+                height={size.h}
+                crop={1}
+              />
+            </div>
           )}
         </div>
-
-        {projects === null ? null : projects.length === 0 ? (
-          <div className="empty">
-            <h2>No videos yet</h2>
-            <p>Upload a customer's logo and turn it into an 8-second looping video for social.</p>
-            <button className="button primary" onClick={() => setCreating(true)}>
-              Create your first video
-            </button>
-          </div>
-        ) : (
-          <div className="grid">
-            <button className="card new-card" onClick={() => setCreating(true)}>
-              <span className="new-card-plus">+</span>
-              <span>New video</span>
-            </button>
-            {filtered!.map((p) => (
-              <ProjectCard key={p.id} project={p} onChange={refresh} />
-            ))}
+        {!renaming && (
+          <div className="flex min-w-0 flex-col gap-1 pr-9">
+            <span className="truncate text-sm font-semibold">{project.name}</span>
+            <span className="text-xs text-muted-foreground">Edited {edited(project.updatedAt)}</span>
           </div>
         )}
-      </main>
-
-      {creating && <NewProjectDialog onClose={() => setCreating(false)} />}
-    </div>
-  )
-}
-
-function ProjectCard({ project, onChange }: { project: ProjectRecord; onChange: () => void }) {
-  const [thumbUrl, setThumbUrl] = useState<string | null>(null)
-  const [menuOpen, setMenuOpen] = useState(false)
-
-  useEffect(() => {
-    if (!project.thumbnail) return
-    const url = URL.createObjectURL(project.thumbnail)
-    setThumbUrl(url)
-    return () => URL.revokeObjectURL(url)
-  }, [project.thumbnail])
-
-  useEffect(() => {
-    if (!menuOpen) return
-    const close = () => setMenuOpen(false)
-    window.addEventListener('click', close)
-    return () => window.removeEventListener('click', close)
-  }, [menuOpen])
-
-  const formats = project.settings.formats.map((id) => getFormat(id).ratio)
-  const uniqueRatios = [...new Set(formats)]
-
-  return (
-    <div className="card project-card">
-      <Link to={`/p/${project.id}`} className="card-link">
-        <div className="thumb" style={{ background: project.settings.bgColor }}>
-          {thumbUrl ? <img src={thumbUrl} alt="" /> : <span className="thumb-empty">No logo yet</span>}
-        </div>
-        <div className="card-meta">
-          <div className="card-title" title={project.name}>
-            {project.name}
-          </div>
-          <div className="card-sub">
-            Edited {formatDate(project.updatedAt)}
-            {uniqueRatios.length > 0 && <> · {uniqueRatios.join(', ')}</>}
-          </div>
-        </div>
       </Link>
-      <div className="card-menu">
-        <button
-          className="icon-button"
-          aria-label="More actions"
-          onClick={(e) => {
-            e.stopPropagation()
-            setMenuOpen((v) => !v)
+      {renaming && (
+        <RenameField
+          name={project.name}
+          onDone={async (name) => {
+            setRenaming(false)
+            if (name && name !== project.name) {
+              await updateProject(project.id, { name })
+              onChange()
+            }
           }}
-        >
-          ⋯
-        </button>
-        {menuOpen && (
-          <div className="menu" onClick={(e) => e.stopPropagation()}>
-            <button
-              onClick={async () => {
-                setMenuOpen(false)
-                await duplicateProject(project.id)
-                onChange()
-              }}
-            >
-              Duplicate
-            </button>
-            <button
-              className="danger"
-              onClick={async () => {
-                setMenuOpen(false)
-                if (!window.confirm(`Delete “${project.name}”? This can't be undone.`)) return
-                await deleteProject(project.id)
-                onChange()
-              }}
-            >
-              Delete
-            </button>
-          </div>
-        )}
-      </div>
+        />
+      )}
+      <CardMenu name={project.name} onRename={() => setRenaming(true)} onDelete={onDelete} />
     </div>
   )
 }
 
-function formatDate(ts: number): string {
+/**
+ * The card's ⋯ (204:1192): always there, in quiet grey, 28 square at the end of the name's row; pressed (its menu
+ * open), #e6e6e6. Its menu (204:1440): 160 wide, white, under the ⋯ and flush with its right edge, Rename and Delete,
+ * both in ink (the editor has no red); the one under the pointer or the arrows #f2f2f2.
+ */
+function CardMenu({ name, onRename, onDelete }: { name: string; onRename: () => void; onDelete: () => void }) {
+  // Rename moves the focus into the name's field: the menu mustn't take it back to the ⋯ as it shuts.
+  const keepFocus = useRef(false)
+  const item = 'flex h-9 cursor-default items-center rounded-[3px] px-3 text-sm outline-none select-none data-highlighted:bg-muted'
+  return (
+    <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Trigger
+        aria-label={`More for ${name}`}
+        className="absolute right-0 bottom-[5px] grid size-7 place-items-center rounded text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-field-focus"
+      >
+        <More />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          align="end"
+          sideOffset={4}
+          collisionPadding={8}
+          onCloseAutoFocus={(e) => {
+            if (keepFocus.current) e.preventDefault()
+            keepFocus.current = false
+          }}
+          className="z-50 flex w-40 flex-col rounded bg-popover p-1 text-popover-foreground shadow-[0_1px_3px_rgba(0,0,0,0.06),0_8px_24px_rgba(0,0,0,0.1)] outline-none"
+        >
+          <DropdownMenu.Item
+            className={item}
+            onSelect={() => {
+              keepFocus.current = true
+              onRename()
+            }}
+          >
+            Rename
+          </DropdownMenu.Item>
+          <DropdownMenu.Item className={item} onSelect={onDelete}>
+            Delete
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  )
+}
+
+/**
+ * Rename (not drawn: a first take, to show her): the card's name becomes the tool's field, its words selected. Return
+ * or a click away keeps the new name, Esc keeps the old one; an empty name keeps the old one too.
+ */
+function RenameField({ name, onDone }: { name: string; onDone: (name: string | null) => void }) {
+  const done = useRef(false)
+  const finish = (value: string | null) => {
+    if (done.current) return
+    done.current = true
+    onDone(value?.trim() || null)
+  }
+  return (
+    <div className="pr-9">
+      <Input
+        aria-label="Video name"
+        defaultValue={name}
+        maxLength={80}
+        autoFocus
+        onFocus={(e) => e.currentTarget.select()}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') finish(e.currentTarget.value)
+          if (e.key === 'Escape') finish(null)
+        }}
+        onBlur={(e) => finish(e.currentTarget.value)}
+        className="font-semibold"
+      />
+    </div>
+  )
+}
+
+/**
+ * Delete's question (not drawn: a first take, to show her). A sheet, as New video is: its title asks, one line says
+ * what it means, and one button across, in ink (× closes it, so no Cancel, as New video has none).
+ */
+function DeleteSheet({
+  project,
+  onClose,
+  onDeleted,
+}: {
+  project: ProjectRecord | null
+  onClose: () => void
+  onDeleted: () => void
+}) {
+  // Kept while the sheet goes, so its title doesn't empty as it fades.
+  const shown = useRef(project)
+  if (project) shown.current = project
+  const p = shown.current
+  return (
+    <Sheet
+      open={project !== null}
+      onClose={onClose}
+      title={`Delete “${p?.name ?? ''}”?`}
+      width={400}
+      // The focus starts on the sheet itself, not on × or Delete, so nothing is ringed until Tab.
+      onOpenAutoFocus={(e) => {
+        e.preventDefault()
+        ;(e.currentTarget as HTMLElement | null)?.focus()
+      }}
+    >
+      <p className="-mt-2 text-sm text-muted-foreground">The video and its logo go for good. This can’t be undone.</p>
+      <button
+        type="button"
+        onClick={async () => {
+          if (!project) return
+          await deleteProject(project.id)
+          onDeleted()
+        }}
+        className="h-9 w-full rounded bg-primary text-sm font-semibold text-primary-foreground outline-none transition-colors hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      >
+        Delete
+      </button>
+    </Sheet>
+  )
+}
+
+/* ---------------------------------------------------------------- helpers */
+
+/** A video's logo, prepared once for its card (undefined while it's read; null if it has none, or it can't be read). */
+function useLogo(id: string): PreparedLogo | null | undefined {
+  const [logo, setLogo] = useState<PreparedLogo | null | undefined>(undefined)
+  useEffect(() => {
+    let alive = true
+    getLogo(id)
+      .then((blob) => (blob ? prepareLogo(blob) : null))
+      .then(
+        (l) => alive && setLogo(l),
+        () => alive && setLogo(null),
+      )
+    return () => {
+      alive = false
+    }
+  }, [id])
+  return logo
+}
+
+/** An element's size in CSS pixels, kept up to date (the cards grow and shrink with the window). */
+function useSize(ref: RefObject<HTMLElement | null>): { w: number; h: number } | null {
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const ro = new ResizeObserver(() => {
+      const w = el.clientWidth
+      const h = el.clientHeight
+      setSize((s) => (s && s.w === w && s.h === h ? s : { w, h }))
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [ref])
+  return size
+}
+
+function useReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
+  useEffect(() => {
+    const m = matchMedia('(prefers-reduced-motion: reduce)')
+    const on = () => setReduced(m.matches)
+    m.addEventListener('change', on)
+    return () => m.removeEventListener('change', on)
+  }, [])
+  return reduced
+}
+
+/** "just now", "5m ago", "3h ago", then the date: "Dec 5, 2026" (204:1191…). */
+function edited(ts: number): string {
   const diff = Date.now() - ts
   const minute = 60_000
   if (diff < minute) return 'just now'

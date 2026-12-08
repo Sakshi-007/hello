@@ -21,6 +21,7 @@
 @source './';
 @source '../components/ui';
 @source '../videos';
+@source '../pages'; /* Home and New video (N10) */
 
 /*
   The UI font: Google Sans Flex, cut by scripts/make-ui-font.py with its roundness (ROND 100), optical size

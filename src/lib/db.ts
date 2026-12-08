@@ -13,23 +13,34 @@ const dbPromise = openDB<Schema>('logo-loops', 1, {
   },
 })
 
+/** Every video, the last edited first, each with its settings filled in (as getProject), so Home can play them. */
 export async function listProjects(): Promise<ProjectRecord[]> {
   const db = await dbPromise
   const all = await db.getAll('projects')
-  return all.sort((a, b) => b.updatedAt - a.updatedAt)
+  return all.map(filled).sort((a, b) => b.updatedAt - a.updatedAt)
 }
 
 export async function getProject(id: string): Promise<ProjectRecord | undefined> {
   const db = await dbPromise
   const p = await db.get('projects', id)
-  if (!p) return undefined
-  // Fill in any settings added after this project was created. `logoScale` (one size for every ratio, which no film
-  // read) became `logoSizes` in T7; an older video's is dropped, so it opens at the films' own sizes.
+  return p && filled(p)
+}
+
+/**
+ * Fill in any settings added after this project was created. `logoScale` (one size for every ratio, which no film
+ * read) became `logoSizes` in T7; an older video's is dropped, so it opens at the films' own sizes.
+ */
+function filled(p: ProjectRecord): ProjectRecord {
   const { logoScale: _, ...settings } = p.settings as typeof p.settings & { logoScale?: number }
   return { ...p, settings: { ...DEFAULT_SETTINGS, ...settings } }
 }
 
-export async function createProject(name: string): Promise<ProjectRecord> {
+/**
+ * A new video (N10): New video asks for its name and its logo first, so both are stored together, in one go; if
+ * either can't be, neither is. `logo.name` is the file's name, as the editor shows it (a sample's is its own file name,
+ * so the films know it's that sample).
+ */
+export async function createProject(name: string, logo?: { blob: Blob; name: string }): Promise<ProjectRecord> {
   const now = Date.now()
   const project: ProjectRecord = {
     id: crypto.randomUUID(),
@@ -37,11 +48,14 @@ export async function createProject(name: string): Promise<ProjectRecord> {
     createdAt: now,
     updatedAt: now,
     settings: { ...DEFAULT_SETTINGS },
-    logoName: null,
+    logoName: logo?.name ?? null,
     thumbnail: null,
   }
   const db = await dbPromise
-  await db.put('projects', project)
+  const tx = db.transaction(['projects', 'logos'], 'readwrite')
+  await tx.objectStore('projects').put(project)
+  if (logo) await tx.objectStore('logos').put(logo.blob, project.id)
+  await tx.done
   return project
 }
 

@@ -487,6 +487,13 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
   can't make videos); the dialog opening and closing, the ring arriving, the tick taking its place (reduced motion:
   they just appear).
 - Done when: side by side with the three flow frames and every state in Row 2 at 1440 × 900.
+- **Built in the `export` session** (Mon 7 to Tue 8 Dec): `aa0a3d3` (the dialog), then her asks: docked by the panel
+  tried and dropped (`2ba01d9`, `3517708`: back in the middle, the whole page blurred, 12 px under ink at 32%), a click
+  outside closes it (`0b8dee7`), one size system with a lab (`16303f6`), her pick 1.45x at 4:3, the lab gone
+  (`abbba8e`: dialog 798 × 799, preview 766 × 575). `ExportSheet.tsx` and `ExportProgress.tsx` went; `Settings.formats`
+  stays (C1). Still hers to look at: the dimmed Export's reason as its tooltip; the dialog in and out (200 / 150 ms,
+  from 96%, to 98%); the ring and tick popping in (160 ms). Not tested: the live video pausing on a stutter while a size
+  is made (headless never stuttered).
 
 **N10 · Home and New video, and the first run (M–L)** · 202:1164 to 238:1164
 - Her call (Mon 7 Dec, night): inkwell builds them, at the end, once the editor is done.
@@ -495,6 +502,32 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
   dialog are still the original repo's (`Dashboard.tsx`, `NewProjectDialog.tsx`).
 - The first run (her checklist): what marketing sees before uploading anything.
 - Hover play on Home, Rename and Delete are on her cut-first list: in only if there's time.
+- **Built in the `export` session** (Tue 8 Dec), from section 202:1164's H1 to H4 and N1 to N4 (238:1164 is the
+  Videos page's switcher, not Home's), with the calls in its notes (208:1343) as drawn. Checked at 1440 × 900: first
+  run, the empty sheet (560 × 584 at 440, 158), a sample picked, their own logo (Colab at 171 × 40), an unsupported
+  file, Home with four videos, a card playing, the menu.
+  - Home (`src/pages/Dashboard.tsx`, in the tool's theme now): "Your videos" and the count, search once there are
+    videos, cards four across at 1440 (336 × 189), New video first, the last edited next. A card is the logo in black
+    on the grey, sized by area as the editor's Logo tile (Google at the Figma's 118 × 40), its name, "Edited …" and the
+    ⋯. First run: the heading alone, only the New video card. Duplicate went (her Notion: no Duplicate).
+  - New video (`src/pages/NewVideoDialog.tsx`; `NewProjectDialog.tsx` and `Modal.tsx` went): a sheet with her sheet
+    rules (the export dialog's blur, motion, and a click outside closes it). The name first (the focus starts there),
+    then the logo: dropped (anywhere on the sheet), chosen, **pasted** (an image, or an SVG's own text; plain words
+    still paste into the name), or one of the twelve samples the Figma shows, in its order. Their file is read at once:
+    shown in the drop zone in black with Replace, or the zone turns amber and says why ("“x.pdf” isn’t an SVG or PNG",
+    "couldn’t be read", "has nothing in it"), with Choose another file. Create video stores the video and its logo in
+    one go (`db.ts` createProject) and opens it; the editor reads the logo as it always has.
+  - Hover play: the pointer on a card, or the keyboard's focus, plays its video in the thumbnail, the whole frame,
+    from where the Style card rests (Recommended 3.8 s, Lite 5.8 s); it fades in and back out over the logo (200 ms).
+    Not with reduced motion.
+  - Rename and Delete, from the ⋯ (204:1440). Not drawn, first takes to show her: Rename turns the name into the
+    tool's field (Return or a click away keeps it, Esc doesn't); Delete asks in a small sheet ("Delete “Canary”?",
+    one line, one ink Delete; × closes it).
+  - Calls of ours, to look at: a picked sample doesn't fill in the name; the drop zone darkens a step while a file is
+    dragged over the sheet, with no new words; paste isn't mentioned on the sheet (the Figma's words); a rename counts
+    as an edit (the card moves to the front). `tool.css` now scans `src/pages` for classes (one line).
+  - Left for C1: the old Home's classes in `styles.css` (`.dashboard`, `.modal`, `.card`…) and `db.ts`
+    duplicateProject have no users now.
 
 **N11 · Checks, now C1 to C5 (one per session)** · her call, Mon 7 Dec, late night: the list stops at the
 checks, and each is run with the skills
