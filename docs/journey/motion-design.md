@@ -184,8 +184,6 @@ scenes, each with why, and a line showing how far it got.
 - 21:9 and 2:3 a little bigger, nothing cropped, and every size change glides.
 - Every film checked at every ratio with every sample logo, and the loop's join checked after every timing change.
 
-**[To finish once `main` is merged into `stickers`: check this list against `main`.]**
-
 ## 13. What I'd do next
 
 The art-directed angle, with the other next steps, is in [What's next](../decisions.md#whats-next).

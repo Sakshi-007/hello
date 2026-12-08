@@ -97,10 +97,13 @@ Each one decided something before it was built:
 
 - **Export** is one dialog with the video playing in it and a download per size, each made at its own logo size, and
   it lists exactly the sizes the video has.
-- **Home** shows your videos and a new one; with many videos, a list by date.
-- **A new video** asks for a name, then its logo.
-
-**[To finish once `export` and `main` are merged: what Home, a new video and the first run became.]**
+- **Home** shows your videos as cards: the customer's logo, its name and when it was edited. The pointer on a card
+  plays its video in the thumbnail. With many videos, a switch shows them as a list by date.
+- **A new video** is a sheet: a name, then the logo, dropped, chosen, pasted or one of the samples. A file that can't
+  be the logo says why at once.
+- **The first run** is the film page. With no videos yet, Home plays Recommended big with a sample logo, a new sample
+  each loop, and one button: New video. From the first video on, Home is the grid. The film can be paused, with a
+  button that shows on hover.
 
 ## 7. The last day (8 Dec)
 

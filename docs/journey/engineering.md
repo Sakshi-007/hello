@@ -127,5 +127,3 @@ For each part: what I did, and the bar I set.
 | The art direction | Every photo credited and linked; photos load as you scroll |
 | The line under each film not chosen | Matches its Figma at every ratio; read as one sentence by a screen reader |
 | Checks, then the merge into `main` | Keyboard, screen-reader names, reduced motion, every sample on every film, a slow network, a small window |
-
-**[To finish once every branch is merged: check these tables against `main`.]**
