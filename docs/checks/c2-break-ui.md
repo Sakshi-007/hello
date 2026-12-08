@@ -55,8 +55,29 @@ it's cut); 5 `src/tool/FilmLoop.tsx:30` (CROP); 6 `src/pages/home-parts.tsx:56`;
 - **C. A name over 80.** My pick: leave it. No real customer's video name gets close, and a counter on a name field
   is noise. The other way: show "80 / 80" once it's reached, as the panel's fields do.
 
+## Her calls, and the fixes (Tue 8 Dec)
+
+She said yes to all seven plain fixes; A as I picked it; B left as it is ("it's fine really"); C fixed her way, a
+counter. All checked at 1440 × 900 (nothing changed there) and 720 × 450, with no console errors; typecheck and build
+pass.
+
+| # | Commit | What it does now |
+| --- | --- | --- |
+| 1 | `bd9311f` | The preview shrinks for the window's height only to 352 across (the 319 player pill, 16 spare each side); past that the dialog stops at the window less 24 and, under its header, the preview and rows scroll. Seven sizes at 200 %: 384 × 402, it opens with the size on screen in view. |
+| 2 (A) | `c7b2925` | Every size narrows alike to fit, down to 48, not 44: at 44 the hover × had no room beside "16:9" (22 across). Still too wide at 48, the switch moves left of centre just enough to keep the "+" 8 clear of the panel. Seven at 720 × 450: 48 each; at 800 × 600: 53, centred. |
+| 3 | `c6d35ce` | The card says "Logo couldn’t be opened" for a stored logo that can't be; "No logo yet" only when there's none. |
+| 4 | `224fcca` | The shut Cursors group cuts at the end: "Aleksandra Kowalczyk, Max…". A group says how it's cut (`cut`); Logo keeps the middle. |
+| 5 (B) | none | Left, her call: the film is right, the card is a preview. |
+| 6 | `61f36eb` | A sheet's title wraps (66 tall for two lines; one line stays 48), so Delete keeps its closing quote and "?". |
+| 7 | `c6d35ce` | A cut name shows whole in the tool's tooltip, under it, only when it's cut. |
+| 8 | `c6d35ce` | A card reads its logo only within a screen of the window, at full size (so its measures are the editor's), then keeps a copy 1024 on its long side and frees the big one. 150 videos: 27 cards read on opening, about 2 MB each with the film's ink copy (was 3.9 MB for the logo alone, on every card). |
+| 9 | `c6d35ce` | The no-match line breaks anywhere; a 57-character query with no space stays inside a 720 window. |
+| 10 (C) | `b710ade` | "n / 80": on New video's Name line (as the panel's "21 / 28"), and under Rename's field at its right end. Screen readers hear "n of 80 characters". |
+
 ## Seen on the way (not from the data)
 
+- Home warms New video's twelve samples at full size (about 43 MB, seen while measuring fix 8). It doesn't grow with
+  the videos, so it's left.
 - The search box's clear × is Chrome's own blue one (a `type="search"` field draws it). Every other control is grey.
   Hers to call: hide it (Esc and select-all still clear) or draw a grey × in its place.
 
