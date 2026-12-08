@@ -9,7 +9,7 @@ import type { Material } from '../../stickers/designs'
 import { cutH, cutW, LIGHT, peelWelcome, TILT } from './peel'
 import { OUT } from './notes'
 import { crew } from './split'
-import { HOLD, logoOne, SETTLE, theirSelection } from './split-pull'
+import { HOLD, logoDrawn, SETTLE, theirSelection } from './split-pull'
 import { pickOf, slotById, type ShelfItem } from '../../lib/sticker-slots'
 import { BROWSER, crossing, drawer, semicolonPath, spring } from './snap'
 import { dockHidden, dockMargin, tlChrome, tlToolbar } from '../interface'
@@ -925,7 +925,7 @@ function wordmark(ctx: Ctx, G: Plan, env: Env, b: Box & { r: number }, ms: numbe
   ctx.save()
   rr(ctx, b, b.r)
   ctx.clip()
-  ctx.drawImage(logoOne(env.logo, L.lw, L.lh, light ? BLACK : WHITE, env.draft), g.x, g.y, g.w, g.h)
+  ctx.drawImage(logoDrawn(ctx, env.logo, L.lw, L.lh, g.w, light ? BLACK : WHITE, env.draft), g.x, g.y, g.w, g.h)
   ctx.restore()
 }
 

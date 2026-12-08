@@ -6,7 +6,7 @@ import { ratioOf, SAFE_AREA, SAFE_AREA_ON } from '../lib/logo-size'
 import { frameShape, hintOutline, selectionBox } from './tl-shapes'
 import { isPhone, PHONE, phoneDockHeight, phoneDockMargin, phoneToolCentre } from './phone'
 import { OUT } from './directions/notes'
-import { becoming, HOLD, logoOne, SETTLE, ST, sticker, stickerSize, theirSelection } from './directions/split-pull'
+import { becoming, HOLD, logoDrawn, SETTLE, ST, sticker, stickerSize, theirSelection } from './directions/split-pull'
 
 /* ---------------------------------------------------------------- "Welcome to tldraw" */
 
@@ -785,7 +785,7 @@ export function drawCanvas(ctx: Ctx, M: Making, ms: number, env: Env, view: View
     if (made && fb) frameShape(ctx, fb.x, fb.y, fb.w, fb.h, uf, L.name)
     // Their logo, wherever it is (it may be on its way in).
     const g = M.logo?.at ? M.logo.at(ms) : L.logo
-    if (env.logo) inFrame(ctx, () => ctx.drawImage(logoOne(env.logo!, L.lw, L.lh, '#000000', env.draft), g.x, g.y, g.w, g.h))
+    if (env.logo) inFrame(ctx, () => ctx.drawImage(logoDrawn(ctx, env.logo!, L.lw, L.lh, g.w, '#000000', env.draft), g.x, g.y, g.w, g.h))
     const sel = M.logo?.selected
     if (sel && ms >= sel.from && ms < sel.until) theirSelection(ctx, g, S, sel.by.color)
     const st = M.sticker?.beat

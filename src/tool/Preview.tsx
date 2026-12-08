@@ -743,12 +743,14 @@ export function Preview({
       ...(stickerDim ? { stickerDim } : {}),
       ...(stickerSwaps ? { stickerSwaps, reduceMotion: reducedMotion() } : {}),
     }
-    // Drawn at display size, as the lab does (never bigger than the export): the films size
-    // everything from the frame's short side, so this is the exported frame, smaller.
+    // Drawn at exactly the box the page shows, pixel for pixel: the films size everything from the frame's short side,
+    // so this is the exported frame at the screen's size. Not capped at the export's width any more, and the height not
+    // worked out from the width (her report, 8 Dec: 1:1 and 4:3 soft at every zoom step): the width capped, the closest
+    // zoom and full screen stretched 16:9, 1:1 and 4:3 by 15% or more; the height worked out on its own came out a
+    // pixel or two off the box's, so the browser resampled every row. Exports render on their own, untouched.
     const dpr = Math.min(2, window.devicePixelRatio || 1)
-    // Mid-glide, the picture takes the shape of the box the page shows, so it's never squeezed into another.
-    const pw = Math.min(shaping ? Math.max(format.width, stage.fromFormat.width) : format.width, Math.round(css.w * dpr))
-    const ph = stage ? Math.round((pw * css.h) / css.w) : Math.round((pw * format.height) / format.width)
+    const pw = Math.round(css.w * dpr)
+    const ph = Math.round(css.h * dpr)
     if (canvas.width !== pw || canvas.height !== ph) {
       canvas.width = pw
       canvas.height = ph

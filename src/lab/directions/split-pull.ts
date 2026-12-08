@@ -186,6 +186,22 @@ export function logoOne(logo: NonNullable<Env['logo']>, w: number, h: number, co
   })
 }
 
+/** How much bigger each bake logoDrawn makes is than the last: a zoom bakes only a few sizes, each one drawn smaller. */
+const DRAWN_STEP = 1.08
+
+/**
+ * logoOne for a logo drawn `drawnW` wide, in ctx's units, through ctx's transform. Baked at the layout's size (lw × lh),
+ * as before, unless that lands it bigger on screen: then baked bigger, in steps of 8%, so it's never stretched. Her
+ * report (8 Dec): 1:1's logo soft while the camera zooms into the canvas, drawn up to 1.18× its bake for about 2 s of
+ * each loop. Drawn smaller (every other size, and 1:1 once it lands) it's exactly what it was.
+ */
+export function logoDrawn(ctx: Ctx, logo: NonNullable<Env['logo']>, lw: number, lh: number, drawnW: number, color: string, draft = false): HTMLCanvasElement {
+  const t = ctx.getTransform()
+  const up = (drawnW * Math.hypot(t.a, t.b)) / lw
+  const k = up > 1.001 ? Math.pow(DRAWN_STEP, Math.ceil(Math.log(up) / Math.log(DRAWN_STEP) - 1e-9)) : 1
+  return logoOne(logo, lw * k, lh * k, color, draft)
+}
+
 /**
  * The logo in one colour at its own size (the rule in logoOne), made once per colour; every size is this, scaled.
  * Its white is made clear BEFORE it's scaled (T8): scaled first, the soft edge where ink meets a white part turned
