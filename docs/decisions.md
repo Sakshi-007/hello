@@ -17,7 +17,8 @@ the implementation and building together before the polish.
 **What I did.** Every film shows people making something together on tldraw's own canvas around the customer's logo:
 someone draws a frame round it, someone sticks "Welcome to tldraw" on it. That making is one shared piece of both
 films (D15).
-**Trade-off.** **[To finish: your pick of the two options in chat.]**
+**Trade-off.** The logo shares the screen with people, a frame and stickers, so each film is busier than a plain logo
+reveal. To keep it readable in under 10 seconds, each film keeps to one main move at a time (D19).
 
 ### 2. Only what tldraw really has, read from its source (motion and engineering, 5 Dec)
 
@@ -327,4 +328,3 @@ accessibility and real files, each with its findings fixed or decided. The list 
 - An agent using the tool through an MCP server: an idea, parked.
 - Greys for a multi-colour logo: each of its colours a different grey, so its parts stay apart when the film draws it
   in one colour. Today every logo is one black; greys would change Google in both films. An engineering next step.
-- **[To finish once `export`, `a11y` and the checks are merged: anything else parked on the way.]**

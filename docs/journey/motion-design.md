@@ -192,11 +192,5 @@ research and a first set of pictures are on the films page.
 
 ## What I took from it
 
-**[To finish: mine to rewrite.]**
-
-- Judge motion moving. Stills on a board hid what was wrong and what was right.
-- One idea taken all the way beat 31 sketches.
-- Copying tldraw exactly, from its source, made the films feel native. Every part I invented looked fake next to it.
-- Every move needs a cause: a hand, a click, a drop. Motion with nobody behind it reads as a machine.
-- Watch it once, as someone scrolling past would. If two things happen at once, one of them goes.
-- Give me a slider and I'll find the number faster than describing it.
+It's fine to have lots of ideas and let an agent explore them in its own generative way. But to reach the bar of
+craft I care about, I still had to draw every frame by hand, and only then have it animated.
