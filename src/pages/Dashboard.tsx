@@ -98,12 +98,11 @@ export function Dashboard() {
                   onChange={(e) => setQuery(e.target.value)}
                 />
                 {/* Her comment on 415:1574: a search with no match says so by the search box, under it, so the
-                    grid doesn't move. */}
-                {noMatch && (
-                  <p id="no-match" role="status" className="absolute top-full right-0 mt-2 text-xs text-muted-foreground">
-                    No videos match “{query.trim()}”.
-                  </p>
-                )}
+                    grid doesn't move. The status line is always there, empty until nothing matches: a live region
+                    that arrives with its words is often not read out (C2 finding 8). */}
+                <p id="no-match" role="status" className="absolute top-full right-0 mt-2 text-xs text-muted-foreground">
+                  {noMatch && `No videos match “${query.trim()}”.`}
+                </p>
               </div>
             </div>
 
