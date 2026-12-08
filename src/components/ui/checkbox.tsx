@@ -7,7 +7,7 @@ import { Checkbox as CheckboxPrimitive } from "radix-ui"
 import { Check } from "@/tool/icons"
 
 /*
-  shadcn's Checkbox as the Figma's (the Export sizes, 188:1439): 16 square, corners 4, no stroke. Off it's a
+  shadcn's Checkbox as the Figma's (the Export sizes): 16 square, corners 4, no stroke. Off it's a
   #e5e5e5 square; on it's ink with a white 12 px tick.
 */
 function Checkbox({

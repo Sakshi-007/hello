@@ -2,10 +2,10 @@ import { CANVASES, FIGMA_H, type CanvasPair, type CanvasPhoto } from './canvases
 import { ART_WORDS } from './words'
 
 /**
- * The art direction sheet on the Videos page (V5; 228:1281, the top, and 216:1314, scrolled): the stage becomes a page
+ * The art direction sheet on the Videos page (V5; the top, and scrolled): the stage becomes a page
  * that scrolls, holding one dark sheet (#444, corners 4, the paper shadow), as the sticker sheet holds its light one.
  *
- * It opens with her words (228:1331's layout): "What's next", the heading, her three
+ * It opens with her words ( 's layout): "What's next", the heading, her three
  * paragraphs (her final copy, 7 Dec, in words.ts; the brand paragraph's look, ink at 90%), a hairline and the images'
  * note. The words keep to one column, 500 wide (8 Dec, her yes to the skills review's "under 75 characters a line"; it
  * was 640, about 95 a line): her paragraphs run 75 or fewer, and the note shares the column's edge. Each paragraph
@@ -57,7 +57,7 @@ export function ArtDirection() {
               </p>
             ))}
           </div>
-          {/* The one line: 48 above and below, across the sheet's inside (228:1337). */}
+          {/* The one line: 48 above and below, across the sheet's inside. */}
           <hr className="my-12 h-px border-0 bg-white/16" />
           <p className="max-w-[500px] text-[13px]/5 text-pretty text-white/60">{ART_WORDS.note}</p>
 

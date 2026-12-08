@@ -25,21 +25,21 @@ import { Alert as AlertIcon, Upload, UploadLarge } from '../tool/icons'
 import { InkLogo, SampleInk, Sheet, SheetFooter, Spinner, type InkFit } from './home-parts'
 
 /**
- * New video (N10, redone as option A of 397:1164, her pick): the sheet Home's New video card opens, made only of
+ * New video (N10, redone as option A, her pick): the sheet Home's New video card opens, made only of
  * parts the tool already has, at the panel's spacing. A name first (it becomes the card's title), then the logo,
  * exactly as the editor's Logo group shows it: the 112 tile (a drop zone while empty), the file's name and Replace
  * under it, the panel's red line for a file that can't be used and its amber note for what the video will do with
  * the one that's in. Then "Or start from a sample", 24 below. The foot is the panel's Export row: Create video, greyed
  * until there's a name and a logo (her call), stores the video with its logo and opens it in the editor. Greyed, it
  * says what's missing as its tooltip (Export's way), and a press turns each empty input red (her call, 8 Dec), each
- * with a red line saying what it needs: "Add a name" under Name, and the logo's file line (her notes on 418:1178).
+ * with a red line saying what it needs: "Add a name" under Name, and the logo's file line (her notes).
  * Picking a sample fills an empty Name with the sample's name (her call, 8 Dec).
  *
  * A file that can't be used never takes the logo's place: the one already in (theirs or a sample) stays, as in the
  * editor, and the red line says why the new one wasn't taken.
  */
 
-/** The samples it shows: twelve, four across, in the Figma's order (205:1254). The editor's menu has all of them. */
+/** The samples it shows: twelve, four across, in the Figma's order. The editor's menu has all of them. */
 const SAMPLES = [
   'replit.svg',
   'google.svg',
@@ -281,7 +281,7 @@ function Body() {
             aria-describedby={nameMissing ? 'new-video-name-problem' : undefined}
             className={cn(nameMissing && RED)}
           />
-          {/* Pressed too early (her notes on 418:1178): each empty input says what it needs, in red, as the panel's
+          {/* Pressed too early (her notes): each empty input says what it needs, in red, as the panel's
               red line does. */}
           {nameMissing && (
             <p id="new-video-name-problem" className="text-xs text-destructive">

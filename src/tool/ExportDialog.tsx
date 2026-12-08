@@ -12,7 +12,7 @@ import { getFontsVersion } from './middle-cut'
 import { Close, Download, Pause, Play, Reset, Tick } from './icons'
 
 /**
- * Export (N21): the export dialog's final handoff, Figma 382:1164, and its notes in sakshi-assets
+ * Export (N21): the export dialog's final handoff, and its notes in sakshi-assets
  * (hello/tool-polish-options/final-handoff-export-dialog.md). Her picks: P3 (the player pill) and R2 (an icon Download
  * per row). It replaces N5's sheet of ticks and its stand-in progress dialog.
  *
@@ -36,7 +36,7 @@ const BLOCKED: Record<ExportBlocked, string> = {
 }
 
 /**
- * The panel's Export, pinned at its foot (383:1329): the ink button across a 60 row, with no chevron now. It opens the
+ * The panel's Export, pinned at its foot: the ink button across a 60 row, with no chevron now. It opens the
  * dialog.
  *
  * Dimmed, it says why (not drawn: a first take, to show her). The sheet said it under its ticks; with no sheet, the
@@ -347,7 +347,7 @@ function Body({
 }
 
 /**
- * A size's Download (R2, 383:1228): a 28 square at the row's end, 4 in, and its words 4 before it. At rest the
+ * A size's Download (R2): a 28 square at the row's end, 4 in, and its words 4 before it. At rest the
  * download glyph; waiting, an empty ring and "Waiting"; making, the ring fills in ink from the top, clockwise, and the
  * percent; made, a tick and the file size (under the pointer the glyph comes back: "Download again"); couldn't, the
  * words in red, "Couldn’t make it. Try again." (D40: errors say what to do), and the reset glyph ("Try again").
@@ -424,7 +424,7 @@ function SizeDownload({
   )
 }
 
-/** The ring (383:1228): 14 across, 2 thick, #e5e5e5; making, it fills in ink from the top, clockwise. */
+/** The ring: 14 across, 2 thick, #e5e5e5; making, it fills in ink from the top, clockwise. */
 const RING_R = 6
 const RING_C = 2 * Math.PI * RING_R
 
@@ -449,7 +449,7 @@ function Ring({ progress }: { progress: number }) {
   )
 }
 
-/** The pill's slider (P3, 383:1165): 160 × 4. */
+/** The pill's slider (P3): 160 × 4. */
 const SLIDER_W = 160
 /**
  * While a size is being made the live video shares the page with it. Three frames in a row slower than this and it
@@ -460,7 +460,7 @@ const STUTTER_FRAMES = 3
 
 /**
  * The video playing live, drawn as the editor's stage draws it (renderFrame at the preview's size), never from a made
- * file; and the player on it (P3, 383:1165): a white pill, 32 tall, centred 12 above the preview's bottom edge, with
+ * file; and the player on it (P3): a white pill, 32 tall, centred 12 above the preview's bottom edge, with
  * the pause, the time, a 160 slider and "30 fps". The slider takes the editor player's drag and keys: press anywhere
  * on it and drag to scrub; arrows step a tenth of a second (Shift: a second); Home and End.
  *
@@ -477,7 +477,7 @@ function LivePreview({
   scene: Scene
   formatId: string
   making: boolean
-  /** The preview (382:1357; 528 × 297 in the handoff, LAYOUT's now): the stage's grey, each size inside it at its true
+  /** The preview (528 × 297 in the handoff, LAYOUT's now): the stage's grey, each size inside it at its true
    * shape. */
   boxW: number
   boxH: number

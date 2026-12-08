@@ -8,8 +8,8 @@ import { Toggle as TogglePrimitive } from "radix-ui"
   until it's picked, then white with corners 3 (the track's 4, less its padding's worth), its name Medium ink; not
   picked, the name is Regular grey. No shadow, unlike the size switch.
   Sizes:
-  - tile: the Sticker style tiles (188:1906), 76 tall, a 40 px picture over a 12 px name, 4 apart.
-  - card: the Style cards, with a look of their own (the design polish, 280:1374): no track, 140 × 111, corners 4,
+  - tile: the Sticker style tiles, 76 tall, a 40 px picture over a 12 px name, 4 apart.
+  - card: the Style cards, with a look of their own (the design polish): no track, 140 × 111, corners 4,
     a 140 × 79 picture over a 32 name bar (ToggleCardName), both in a CardFace (card-pick.tsx), which clips them to
     the corners and lifts under the pointer; the button itself stays unclipped, so the lift's shadow is never cut.
     In a CardGroup the picked card sits on its blue sheet (7 Dec, late night: the Videos rail's look, which took
@@ -48,7 +48,7 @@ function Toggle({
 }
 
 /*
-  A card's name bar (280:1374): 32 tall, #f2f2f2, the name centred: Regular 13 #5c5c5c (--field-label, as every grey
+  A card's name bar: 32 tall, #f2f2f2, the name centred: Regular 13 #5c5c5c (--field-label, as every grey
   word on a grey field: #737373 is only 4.24:1 on it), ink on hover; picked, ink and Medium 13 (the card's own
   weight). The bar no longer turns ink when picked (until 7 Dec, late night): the blue sheet says which is picked
   now, as on the Videos rail. Its colours change in 150 ms, like the panel's other hovers.

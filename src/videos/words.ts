@@ -81,7 +81,7 @@ export const TABS = {
   behind: 'Behind the scenes',
 }
 
-/** The headers of Behind the scenes' three groups (228:1243, 228:1260, 228:1269). Selected's one group has none. */
+/** The headers of Behind the scenes' three groups. Selected's one group has none. */
 export const GROUP_WORDS = {
   notChosen: 'Not chosen',
   madeOnTheWay: 'Made on the way',
@@ -95,7 +95,7 @@ export const SHEET_WORDS = {
 }
 
 /**
- * The art direction sheet (V5; 228:1331): the words before the photos, top to bottom. Her final copy (7 Dec, Notion "Plan,
+ * The art direction sheet (V5): the words before the photos, top to bottom. Her final copy (7 Dec, Notion "Plan,
  * next steps and parked ideas", "Use the copy as written"), with the heading cut to "An art-directed cut" and nothing
  * about branding (her words, 7 Dec: "This is about just the video"). The canvases' group names, captions and credits are
  * in canvases.ts, with the photos.
@@ -164,7 +164,7 @@ export const STICKER_WORDS = {
   othersSheet: 'Sticker sheet of the materials not chosen: Shiny, Holographic, Prismatic, Cracked ice, Glitter, Pixie dust, Mirror, Reflective and Lenticular, four stickers each',
 }
 
-/** The logo switcher (238:1167): the grey word on its button, and the menu's name for screen readers. */
+/** The logo switcher: the grey word on its button, and the menu's name for screen readers. */
 export const LOGO_WORDS = {
   button: 'Logo',
   menu: 'Sample logos',

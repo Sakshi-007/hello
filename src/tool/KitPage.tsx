@@ -7,7 +7,7 @@ import { ToolScope } from './ToolScope'
  * T2 the parts in their states (KitParts.tsx).
  */
 
-/** The panel's type, from the Figma's notes ("The system, for building it", 188:2229). */
+/** The panel's type, from the Figma's notes ("The system, for building it"). */
 const TYPE = [
   { role: 'Group name', text: 'Stickers', cls: 'text-sm font-semibold text-foreground', sf: [13, 600, '#0a0a0a'] },
   { role: 'Label', text: 'What they’re building', cls: 'text-xs font-normal text-muted-foreground', sf: [12, 400, '#737373'] },

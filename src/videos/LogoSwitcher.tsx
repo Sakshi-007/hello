@@ -7,8 +7,8 @@ import { INK_BOX, inkTile, type InkTile } from './logos'
 import { LOGO_WORDS } from './words'
 
 /**
- * The Videos page's logo switcher ("Videos · the logo switcher": shut 238:1167, hover 238:1322, open 238:1349 with
- * its menu 238:1376, focus 238:1574, the longest name 238:1220). At the right end of the ratio switch's row, its right
+ * The Videos page's logo switcher ("Videos · the logo switcher": shut, hover, open with
+ * its menu, focus, the longest name). At the right end of the ratio switch's row, its right
  * edge on the film's.
  *
  * The button: "Logo" grey, the sample's name in ink, the chevron; #f2f2f2, #e6e6e6 under the pointer and while open,

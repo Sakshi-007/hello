@@ -14,7 +14,7 @@ import { focusHeading } from '../lib/utils'
 /* ---------------------------------------------------------------- a sheet */
 
 /**
- * A sheet over Home (New video and Delete, 397:1164): the export dialog's shell (ExportDialog.tsx), so every sheet in
+ * A sheet over Home (New video and Delete): the export dialog's shell (ExportDialog.tsx), so every sheet in
  * the tool is one thing. White, corners 9, its shadow; a 48 header with the title (SemiBold 14) at 16 in and a 28 ×
  * at 10 from the right. What's under the header is the sheet's own: a body at the panel's spacing, then a footer
  * (SheetFooter). Her rules for every sheet: the whole page behind blurs, 12 px under ink at 32%, it sits in the
@@ -192,10 +192,10 @@ export function useReducedMotion(): boolean {
 /**
  * tldraw's mark, 24 square: the round semicolon, path for path from @tldraw/editor 5.7.0's "made with tldraw"
  * watermark (as the sticker sheet's and the films' marks are: src/stickers/designs.ts SEMICOLON), on a square tile
- * whose corners and glyph are measured off her Figma mark (Frame 4's start, 29:336): corners 10 on 106, the
+ * whose corners and glyph are measured off her Figma mark (Frame 4's start): corners 10 on 106, the
  * semicolon 61% of the tile tall, centred. Her mark is a white tile on black; on Home's white page it's the same
- * mark in ink: an ink tile, a white semicolon. Home's top bar shows it before "project hello" (her pick C of
- * 422:1164, 8 Dec).
+ * mark in ink: an ink tile, a white semicolon. Home's top bar shows it before "project hello" (her pick C,
+ * 8 Dec).
  */
 const SEMICOLON =
   'M590.656 300.449c0 49.706-40.294 90-90 90-49.705 0-90-40.294-90-90 0-49.705 40.295-90 90-90 49.706 0 90 40.295 90 90' +

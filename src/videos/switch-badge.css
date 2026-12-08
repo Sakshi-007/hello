@@ -1,5 +1,5 @@
 /*
-  The switcher badge (SwitchBadge.tsx). Figma 436:1346, made chunky: 40 tall where Figma's is 34, its words 15 where
+  The switcher badge (SwitchBadge.tsx), made chunky: 40 tall where Figma's is 34, its words 15 where
   Figma's are 14, its icon 18 where Figma's is 16. The white edge is a 4 px ring outside the red, as Figma's outside
   stroke. Under the dialogs' scrim (z-50), so a sheet blurs it with the rest of the page.
 */
@@ -18,7 +18,7 @@
   height: 40px;
   padding: 0 11px; /* the 18 icon in the middle of a 40 square */
   border-radius: 12px;
-  background: #590505; /* her red, as she set it on E (Figma 430:1279) */
+  background: #590505; /* her red, as she set it on E */
   color: #fff;
   font-size: 15px;
   line-height: 20px;

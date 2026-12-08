@@ -39,9 +39,9 @@ export const ChevronDown = icon(16, 1, ['M4 6L8 10L12 6'])
 export const ChevronUp = icon(16, 1, ['M12 10L8 6L4 10'])
 /** A ticked checkbox: 12, white on ink. */
 export const Check = icon(12, 1.25, ['M10 3L4.5 8.5L2 6'])
-/** A size made, in the export dialog (N21, 383:1228): Lucide's check at 14, ink. */
+/** A size made, in the export dialog (N21): Lucide's check at 14, ink. */
 export const Tick = icon(14, 1.16667, ['M11.6667 3.5L5.25 9.91667L2.33333 7'])
-/** tldraw's close, the export dialog's ×: 16, stroke 1, #404040 (382:1357). */
+/** tldraw's close, the export dialog's ×: 16, stroke 1, #404040. */
 export const Close = icon(16, 1, ['M12 4L4 12', 'M4 4L12 12'])
 /** Export, and each size's Download in the export dialog. 14. */
 export const Download = icon(14, 0.875, [
@@ -79,17 +79,17 @@ export const ChevronLeft = icon(16, 1, ['M10 4L6 8L10 12'])
 export const Pause = icon(16, 1, ['M5.33333 3.33333V12.6667M10.6667 3.33333V12.6667'])
 /** The player's play, once paused. Not in the Figma: Lucide's play at 16, stroke 1, like the pause. */
 export const Play = icon(16, 1, ['M4 2L13.3333 8L4 14V2Z'])
-/** A sticker's badge on the film (N9c, the sticker handoff's A1, 353:1169): the swap mark. 20, stroke 1.5, ink. */
+/** A sticker's badge on the film (N9c, the sticker handoff's A1): the swap mark. 20, stroke 1.5, ink. */
 export const Swap = icon(20, 1.5, ['M6 8H14L11.5 5.5M14 12H6L8.5 14.5'])
 
-/** More sizes (N14, 232:1191): the "+" beside the size switch. 16, stroke 1, #404040. */
+/** More sizes (N14): the "+" beside the size switch. 16, stroke 1, #404040. */
 export const Plus = icon(16, 1, ['M8 3.33333V12.6667M3.33333 8H12.6667'])
 
 export const Minus = icon(16, 1, ['M3.33333 8H12.6667'])
-/** Takes a size off the switch (N14, 232:1359): the × a size shows under the pointer. 14, stroke 1, #404040. */
+/** Takes a size off the switch (N14): the × a size shows under the pointer. 14, stroke 1, #404040. */
 export const Remove = icon(14, 1, ['M4 4L10 10M10 4L4 10'])
 
-/* Home and New video (N10, 204:1164 and 205:1164). */
+/* Home and New video (N10). */
 
 /** Home's search field. 16, #737373. */
 export const Search = icon(16, 1, [

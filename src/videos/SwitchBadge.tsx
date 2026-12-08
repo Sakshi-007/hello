@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import './switch-badge.css'
 
 /**
- * The switcher badge (her ask, 8 Dec; her pick E, the sticker, in her dark red, from Figma 436:1346, reading 1): the
+ * The switcher badge (her ask, 8 Dec; her pick E, the sticker, in her dark red, reading 1): the
  * bottom left of the tool's Home, its editor and the Videos page, 20 in from the left and the bottom. It's the only way
  * between the take-home's two parts, the tool and its videos, so it says it leaves the part you're in.
  *
@@ -75,7 +75,7 @@ export function SwitchBadge({ on }: { on: keyof typeof SIDES }) {
   )
 }
 
-// Figma 436:1348 / 436:1351 / the "leaves" arrow, drawn on a 16 (14) grid and shown at 18 (16).
+// The marks and the "leaves" arrow, drawn on a 16 (14) grid and shown at 18 (16).
 function PlayIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden className="shrink-0">

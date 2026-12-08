@@ -5,7 +5,7 @@ import { getFormat } from '../lib/types'
 import { getFontsVersion } from './middle-cut'
 
 /**
- * A Style card's thumbnail (188:2151, 188:2158, "loop (closer crop, 1.6×)"): the film playing on a loop, drawn small by
+ * A Style card's thumbnail ("loop (closer crop, 1.6×)"): the film playing on a loop, drawn small by
  * the films' own renderer, 1.6 times closer than the whole frame so the logo and the cursors read at 140 wide. Her
  * GIFs in the Figma are exactly that: the frame's middle, 1.6×, the film at its own length.
  *
@@ -30,7 +30,7 @@ const easeOut = (t: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3)
 /** How much closer than the whole frame: the Figma's "closer crop, 1.6×". */
 export const CROP = 1.6
 
-/** The card's picture, in CSS pixels (140 × 79, the design polish's 280:1374; was 138 × 78 on the grey track). */
+/** The card's picture, in CSS pixels (140 × 79, the design polish; was 138 × 78 on the grey track). */
 export const THUMB_W = 140
 export const THUMB_H = 79
 

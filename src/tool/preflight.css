@@ -2,7 +2,7 @@
   Tailwind CSS 4.3.5 preflight (MIT, Tailwind Labs, Inc.; built on modern-normalize, MIT, Sindre Sorhus),
   scoped to .tool so its reset never reaches /lab, /stickers or the old editor. Nested rules read as
   ".tool <selector>"; :where() keeps them as weak as the original element selectors.
-  Made by: the T1 step in docs/tool-build-plan.md (regenerate from node_modules/tailwindcss/preflight.css
+  Made in T1 (regenerate from node_modules/tailwindcss/preflight.css
   when Tailwind is upgraded, replacing "html, :host" with & and adding & to the universal reset).
 */
 :where(.tool) {

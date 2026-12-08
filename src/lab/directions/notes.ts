@@ -36,7 +36,7 @@ export const NOTE_FILLS = ['#FC8282', '#FAA475', '#98D08A', '#6FC896', '#9BC4FD'
 // tldraw's 12 collaborator colours (USER_COLORS).
 export const PEOPLE = ['#FF802B', '#EC5E41', '#F2555A', '#F04F88', '#E34BA9', '#BD54C6', '#9D5BD2', '#7B66DC', '#02B1CC', '#11B3A3', '#39B178', '#55B467']
 /**
- * The cursors' seven colours, the tool's palette (Figma 188:1953, 280:1258): darker than USER_COLORS, so the white
+ * The cursors' seven colours, the tool's palette: darker than USER_COLORS, so the white
  * name on each tag reads. The crew (split.ts) takes its colours from these, so the films' own colours are always ones
  * the tool offers (N3, N4). In hue order, as the palette shows them.
  */

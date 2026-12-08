@@ -229,7 +229,7 @@ const PRESS = bezier(0.5, 0, 0.9, 0.5)
 const SETTLE_IN = bezier(0.2, 0.8, 0.3, 1)
 
 /**
- * Pop + Press, how a new sticker arrives (the handoff §5, the mix of M2 and M3; Figma 353:1182), at `ms` since the
+ * Pop + Press, how a new sticker arrives (the handoff §5, the mix of M2 and M3), at `ms` since the
  * pick, scaled about its middle: 0–120 the old one to 0.8× and out; at 120 the new one appears lifted, 1.2×, 6 px up on
  * a 960 film, a soft shadow under it (POP_SHADOW); 120–160 it fades in; 160–310 it presses to 0.95×, flat; 310–460
  * it settles to 1×. None picked: the old one only shrinks away, 140 ms. Reduced motion: a 120 ms cross-fade.

@@ -43,11 +43,11 @@ import { ScrollEdge } from './ScrollEdge'
 import { Alert as AlertIcon, ChevronDown, ChevronUp, Download, Reset, Star, Upload } from './icons'
 
 /**
- * The editor's panel ("Final final handoff", 188:2143): 320 wide, docked to the right, full height. Style, then the
+ * The editor's panel ("Final final handoff"): 320 wide, docked to the right, full height. Style, then the
  * groups that open one at a time (Logo, Use case, Stickers, Cursors), scrolling; Export pinned under them.
  *
  * T3 builds its frame, T5 its groups (Group, below), T6 Style's looping cards. What's inside each group comes in its
- * own task (plan, docs/tool-build-plan.md): Logo T7–T8, Frame name T9, Stickers T10 and N9a (its slots),
+ * own task: Logo T7–T8, Frame name T9, Stickers T10 and N9a (its slots),
  * Cursors N3 (their names) and N4 (their colours), the Export sheet N5.
  */
 
@@ -72,8 +72,8 @@ function useSameScene(scene: Scene): Scene {
 }
 
 /**
- * Style: always open, so a plain header (no chevron) over the two cards, 8 apart, no track (the design polish,
- * 280:1374). Each card shows its film with the video's own logo and names, closer in (FilmLoop), and plays it only
+ * Style: always open, so a plain header (no chevron) over the two cards, 8 apart, no track (the design
+ * polish). Each card shows its film with the video's own logo and names, closer in (FilmLoop), and plays it only
  * while a pointer is on it (her note, 7 Dec: playing all the time was worse); under it, its name bar. The picked one
  * sits on the blue sheet and a card under the pointer rises, the Videos rail's look and the same code (card-pick.tsx;
  * her ask, 7 Dec, late night: until then the picked card's name bar went ink). Picking one switches the film.
@@ -144,7 +144,7 @@ export function ExportRow({ onExport }: { onExport?: () => void }) {
 }
 
 /**
- * A label row over its control (188:1177): Regular 12 grey, an optional note on the right, 8 above the control.
+ * A label row over its control: Regular 12 grey, an optional note on the right, 8 above the control.
  * The label names the control (`htmlFor`). A note is for the eye (a counter: the field says it in words, TextField),
  * unless it has an id (`noteId`): then it's a hint the controls point to (`aria-describedby`), as Cursors' is.
  */
@@ -214,7 +214,7 @@ function useOwnOrTyped(value: string, fallback: string, onChange: (value: string
 
 /**
  * A short text the film shows (T9 and T10: the frame's name, the sticker's words), with the Figma's live counter
- * ("21 / 28") that stops input at its limit (188:1143, 188:1559). Empty, it's the film's own (useOwnOrTyped).
+ * ("21 / 28") that stops input at its limit. Empty, it's the film's own (useOwnOrTyped).
  */
 function TextField({
   label,
@@ -267,7 +267,7 @@ function TextField({
 }
 
 /**
- * Cursors (N3, N4; 188:1303, as the final final handoff draws them, and the design polish's palette, 280:1258):
+ * Cursors (N3, N4, as the final final handoff draws them, and the design polish's palette):
  * "Names" with its hint, then a field for each of the three people, in the crew's order (split.ts crew), each with
  * their colour as a 16 chip in it. The films' tags take what's typed; empty, the film's own name (useOwnOrTyped). No
  * counter: a tag shows what fits in tldraw's 120 and ends in "…" (kit.ts tagText), which the hint heads off.
@@ -354,7 +354,7 @@ function CursorNames({
 type CursorColour = (typeof CURSOR_COLOURS)[number]
 
 /**
- * One person's name (188:1356): the field, 12 in, their chip, 8, then the name, so the text starts 36 in. The chip is
+ * One person's name: the field, 12 in, their chip, 8, then the name, so the text starts 36 in. The chip is
  * the palette's button (N4): a 32 target round it, the chip growing to 18 under the pointer (as the tiles' dots do),
  * and its colour changing in 160 ms when one is picked. Under the field, their palette, when open: it also opens by
  * itself as the name is clicked or tabbed into (her call, Mon 7 Dec), with the caret staying in the name.
@@ -589,7 +589,7 @@ const FLOOD_FADE_MS = 60
 const PRESS_MS = 110
 
 /**
- * One colour's tile (280:1602; the look and its motion are in tool.css). Picking it floods it: a circle of its colour
+ * One colour's tile (the look and its motion are in tool.css). Picking it floods it: a circle of its colour
  * grows from the point pressed (from the keyboard, its centre) until it covers the farthest corner, clipped by the
  * tile, and the pick lands as it nearly does, so the tick draws in on a full tile. The picked one does nothing. With
  * reduced motion, no circle: the pick lands at once and the tile fades to picked in 120 ms.
@@ -693,7 +693,7 @@ function Swatch({
 }
 
 /**
- * A Sticker style tile's picture (188:1258): the films' own Select sticker (Option D's grid, the same seed), baked by
+ * A Sticker style tile's picture: the films' own Select sticker (Option D's grid, the same seed), baked by
  * peel's renderer in that material, 40 px, so the tile shows what the films will. The Figma's stand-ins were renders
  * of the same sticker.
  */
@@ -719,7 +719,7 @@ function StickerTile({ material }: { material: Material }) {
   return <canvas ref={ref} className="size-10" aria-hidden />
 }
 
-/** Sticker style (188:1256): the four tiles on their grey track; the picked one white, its name in ink. */
+/** Sticker style: the four tiles on their grey track; the picked one white, its name in ink. */
 function StickerStyles({ value, onChange }: { value: StickerStyle; onChange: (v: StickerStyle) => void }) {
   return (
     <ToggleGroup
@@ -740,7 +740,7 @@ function StickerStyles({ value, onChange }: { value: StickerStyle; onChange: (v:
   )
 }
 
-/** The room round a shelf sticker's cut, in sticker units, across and down (the Figma's renders, 347:1174). */
+/** The room round a shelf sticker's cut, in sticker units, across and down (the Figma's renders). */
 const SHELF_PAD_W = 57
 const SHELF_PAD_H = 56
 
@@ -787,13 +787,13 @@ export function ShelfSticker({
 }
 
 /**
- * The film's stickers that can change, one row each (N9a, the sticker handoff §2; 347:1174 and 347:1299): "In the
+ * The film's stickers that can change, one row each (N9a, the sticker handoff §2): "In the
  * grid", then per slot a 48 tall row, its pick's thumbnail on the tile's own colour (36, the sticker 26; the grey
  * tile with its 1 px line), the pick's name, a chevron. One row open at a time (`open`, held by the editor, so the
  * stage can dim the rest): its shelf sits under it, three across, 64 tall, the pick ringed in 2 px ink. Pictures sit on
  * their tile's colour (G2), word stickers on the panel's grey as ready-made tiles (W2), with "Pick one · 6 to pick
  * from" over them. Under the pointer a tile wears the docked shelf's ring (ink at 20%, build note 3), and a row's
- * chevron goes ink (no hover is drawn for the rows: the Logo tile's, 280:1508). Esc shuts the open row.
+ * chevron goes ink (no hover is drawn for the rows: the Logo tile's). Esc shuts the open row.
  *
  * A shelf is a radio group (one pick), its row the button that opens it; the row says where the slot is (a screen
  * reader hears "Yellow tile: Pen").
@@ -861,7 +861,7 @@ function StickerSlots({
                       <span className="sr-only">{slot.place}: </span>
                       {pick?.name ?? 'None'}
                     </span>
-                    {/* Under the pointer the chevron goes ink, as the Logo tile's Replace does (280:1508, 150 ms). */}
+                    {/* Under the pointer the chevron goes ink, as the Logo tile's Replace does (150 ms). */}
                     <ChevronDown className="shrink-0 text-muted-foreground transition-colors duration-150 group-hover/slot:text-foreground group-data-[state=open]/slot:hidden" />
                     <ChevronUp className="hidden shrink-0 text-muted-foreground transition-colors duration-150 group-hover/slot:text-foreground group-data-[state=open]/slot:block" />
                   </AccordionPrimitive.Trigger>
@@ -913,7 +913,7 @@ function StickerSlots({
 }
 
 /**
- * One of the groups that open one at a time (188:999 all shut, 188:2047 long values). Shut, its row shows what it's
+ * One of the groups that open one at a time (all shut, then with long values). Shut, its row shows what it's
  * set to, cut in the middle to fit. Open, Reset shows only if something in it differs from its default; pressing it
  * puts everything back and hands focus to the group's row, since Reset itself goes away.
  *
@@ -983,7 +983,7 @@ export type LogoNote = 'removed' | 'box' | 'small' | 'text'
 
 /**
  * Its words. Each says what the video will do with this file, then what would do better, as T8's note does (the
- * Figma's, 188:1509). Only one shows: the Editor picks the most telling.
+ * Figma's). Only one shows: the Editor picks the most telling.
  */
 export const LOGO_NOTES: Record<LogoNote, string> = {
   removed: 'We removed the background. Check the edges look clean.',
@@ -1162,7 +1162,7 @@ export function Panel({
                 }}
               />
               <div className="flex flex-col gap-2">
-                {/* The file as a preview tile (the design polish, 280:1174, 280:1508): tile, name and Replace are one
+                {/* The file as a preview tile (the design polish): tile, name and Replace are one
                     button, one tab stop. A click anywhere on it opens the menu under it (N18, her pick of three ways): an
                     upload, then the samples. Replace stays in view, for touch and the keyboard. Hover anywhere: the tile
                     and Replace darken; the logo doesn't change. */}
@@ -1201,8 +1201,7 @@ export function Panel({
                     {logoError}
                   </p>
                 )}
-                {/* What the video will do with the logo that's in: T8's box taken away, the Figma's amber note
-                    (188:1509), and N8's two more in the same look. Held back while a red line shows: one thing at a
+                {/* What the video will do with the logo that's in: T8's box taken away, the Figma's amber note, and N8's two more in the same look. Held back while a red line shows: one thing at a
                     time, as before. */}
                 {logoNote && !logoError && (
                   <Alert>
@@ -1307,7 +1306,7 @@ export function Panel({
 }
 
 /**
- * Size as a field (N2, the design polish's handoff 3; every state in 280:1742): one grey field 244 × 36, "Size · 16:9"
+ * Size as a field (N2, the design polish's handoff 3; every state): one grey field 244 × 36, "Size · 16:9"
  * on the left, the % on the right, and the size as a fill from the left with an ink edge at its end. Stops 50% to 130%
  * in 10s, a dot at each inner one (100%'s darker). A press or a drag anywhere on it lands on the nearest stop; arrows
  * move one (its tooltip says ↑ ↓), Page Up/Down (and Shift with an arrow) three, Home/End the ends. Reset sits beside
@@ -1451,7 +1450,7 @@ function SizeRow({
   )
 }
 
-/** The Logo tile's size (288 × 112, 280:1174) and how big their logo sits in it. */
+/** The Logo tile's size (288 × 112) and how big their logo sits in it. */
 const TILE_W = 288
 const TILE_H = 112
 

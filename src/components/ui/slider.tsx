@@ -5,7 +5,7 @@ import { cn } from "cn"
 import { Slider as SliderPrimitive } from "radix-ui"
 
 /*
-  shadcn's Slider as the Figma's Size slider (188:1517): 32 tall, a 4 px #e5e5e5 track with round ends, the filled
+  shadcn's Slider as the Figma's Size slider: 32 tall, a 4 px #e5e5e5 track with round ends, the filled
   part ink, a 16 px ink knob. While it's dragged the knob grows a halo (28 across, ink at 10%); the same halo shows
   when it has the keyboard's focus. No hover in the Figma, so none here.
   `held` (T8): the owner says when it's being dragged, so the halo can go while the pointer is still down (play

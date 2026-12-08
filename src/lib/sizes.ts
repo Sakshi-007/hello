@@ -1,7 +1,7 @@
 import type { Settings } from './types'
 
 /**
- * A video's sizes (N14, 228:1164 rows 2 and 3): the size switch over the film shows them, the "+" beside it adds one
+ * A video's sizes (N14, rows 2 and 3): the size switch over the film shows them, the "+" beside it adds one
  * from the menu, and a size's × (on hover) takes it away. Her comments: "no custom size", and "you can remove any,
  * you can add any, you can just not remove the last one. When everything is added the plus button gets disabled."
  *

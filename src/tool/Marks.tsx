@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { EASE_OUT as EASE, easeOut as ease, reducedMotion as reduced } from './glide'
 
 /**
- * N12: the player's timeline marks ("Timeline marks on the editor's player · Sakshi's four picks", 307:1600). One
+ * N12: the player's timeline marks ("Timeline marks on the editor's player · Sakshi's four picks"). One
  * mark on the track per panel group, at that group's slot (src/lib/slots.ts).
  *
  * Her pick (Mon 7 Dec, late night, after trying all four on the live tool): the whole of P, with R's flag in place

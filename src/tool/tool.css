@@ -1,6 +1,6 @@
 /*
   The tool's look: Tailwind v4 + shadcn, themed with the Figma's values ("Final final handoff",
-  notes "The system, for building it", node 188:2229). Sakshi's call, 7 Dec 2026: the Figma's values, not
+  notes "The system, for building it"). Sakshi's call, 7 Dec 2026: the Figma's values, not
   designme's Studio light.
 
   Everything here is scoped. Every page of the tool wraps itself in <ToolScope>, which puts the class
@@ -135,7 +135,7 @@
     --quiet: #404040; /* header actions */
     --field: #f2f2f2;
     --field-focus: #e6e6e6; /* a focused field, with a caret */
-    --field-hover: #e8e8e8; /* a grey surface under the pointer: the Logo tile, Size's Reset (280:1164) */
+    --field-hover: #e8e8e8; /* a grey surface under the pointer: the Logo tile, Size's Reset */
     --check-off: #e5e5e5; /* an unticked checkbox */
     --hint: #a3a3a3; /* the shortcut in a tooltip ("Space") */
     --warning: #fdf1dc;
@@ -143,7 +143,7 @@
     --warning-foreground: #6b3f00;
     --stage: #d9d9d9; /* the editor's stage, round the film */
     --played: #e0e0e0; /* the player's track, as far as the film has played */
-    --field-label: #5c5c5c; /* a label inside a grey field: #737373 fails 4.5:1 on it (Size, 280:1742) */
+    --field-label: #5c5c5c; /* a label inside a grey field: #737373 fails 4.5:1 on it (Size) */
     --size-fill: #e3e3e3; /* the Size field's fill, as far as the size goes */
     --size-fill-hover: #dddddd;
     --size-fill-held: #d6d6d6;
@@ -193,7 +193,7 @@
   }
 }
 
-/* Cursors' colours (N4; the design polish 280:1258, 280:1602, 280:1636 and the live page, look B). A tile, 36 square,
+/* Cursors' colours (N4; the design polish and the live page, look B). A tile, 36 square,
    corners 8: at rest its colour at 16% on white with a 14 dot; hovered 26%, the dot 18; picked, the colour fills it,
    the dot shrinks away and a white tick draws in. A press dips it to 94% (110 ms, on the 220 ms curve). The Flood
    (.swatch-flood) is a circle the Panel grows from the point pressed; the pick lands at 85% of it. */
@@ -303,7 +303,7 @@
   }
 }
 
-/* The export dialog (N21, 382:1164). Its motion isn't drawn: a first take, to show her.
+/* The export dialog (N21). Its motion isn't drawn: a first take, to show her.
    - The whole page behind it blurs (12 px) under the ink at 32% (her ask, 7 Dec, late night: every sheet's backdrop
      blurs, darker than 20%), and just fades in and out with the dialog: no sweep (her call).
    - The dialog comes in over 150 ms on the tool's curve, from 96% and clear, and goes over 150 ms too, to 98% (her

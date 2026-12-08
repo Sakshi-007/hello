@@ -39,9 +39,9 @@ import { ToolScope } from './ToolScope'
 import { SwitchBadge } from '../videos/SwitchBadge'
 
 /**
- * The editor ("Final final handoff", 188:2110): the top bar (back, the video's name), the stage with the film
- * playing (src/tool/Preview.tsx) and the panel docked on the right (src/tool/Panel.tsx). T3 of the plan
- * (docs/tool-build-plan.md). The old sidebar it replaces is in git history (before T3).
+ * The editor ("Final final handoff"): the top bar (back, the video's name), the stage with the film
+ * playing (src/tool/Preview.tsx) and the panel docked on the right (src/tool/Panel.tsx). Built in T3.
+ * The old sidebar it replaces is in git history (before T3).
  */
 
 type SaveState = 'saved' | 'saving' | 'error'

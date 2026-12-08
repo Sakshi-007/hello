@@ -9,12 +9,12 @@ import { MiddleCut } from "@/tool/MiddleCut"
   shadcn's Accordion as the panel's groups ("Final final handoff"): one open at a time, a 1 px #ebebeb line
   between groups, edge to edge, and 16 in at the sides.
   - The header row is 48: the group's name (Semibold 13, ink), then, while shut, its value (Regular 13, grey) on
-    one 160 column, 8 before the chevron, cut in the middle when it's longer (188:2047). While open, the value goes
+    one 160 column, 8 before the chevron, cut in the middle when it's longer. While open, the value goes
     and any actions (Reset) sit 12 before it.
   - The whole row opens and shuts the group; the actions sit on top of it and stay their own buttons.
   - Open: 8 from the header to the first control, 24 under the last.
   - The body clips while it opens, so it reaches out to the panel's edges (-mx-4, px-4): a focus ring 2 out (the
-    Logo tile, 280:1164) shows whole instead of being cut at the sides.
+    Logo tile) shows whole instead of being cut at the sides.
   The opening's motion isn't in the Figma: shadcn's own for now, options for her later (plan, T14).
 */
 

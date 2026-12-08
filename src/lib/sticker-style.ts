@@ -1,8 +1,8 @@
 import type { Material } from '../stickers/designs'
 
 /**
- * The Stickers group (T10, Figma 188:1211): what every sticker in both films is made of. Also the Frame name's limit
- * (T9, 188:1143), as the fields share their parts.
+ * The Stickers group (T10): what every sticker in both films is made of. Also the Frame name's limit
+ * (T9), as the fields share their parts.
  */
 
 export type StickerStyle = 'digital' | 'paper' | 'aluminium' | 'foil'

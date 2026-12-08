@@ -116,7 +116,7 @@ Commit messages name tasks by ID.
 |---|---|
 | T1 to T15 | The editor's first plan: foundations, the frame, the groups (later folded into the N list) |
 | N1 to N26 | The editor's second list: the design polish, stickers, export, Home and New video, Undo, Zoom, more sizes, full screen, Home's list view |
-| C1 to C5 | The checks: code, interface (with the worst-case data), motion, accessibility, real files. Reports in `docs/checks/` |
+| C1 to C5 | The checks: code, interface (with the worst-case data), motion, accessibility, real files. Summary in `docs/checks.md` |
 | V1 to V8 | The films page: the frame, the logo switcher, the cards, the sticker sheet, the art direction, the line under each film not chosen, checks and the merge, ideas 1 and 2 as saved videos |
 
 ## Branches

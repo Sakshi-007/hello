@@ -7,7 +7,7 @@ import { Plus, Remove } from './icons'
 import './size-switch.css'
 
 /**
- * The size switch over the film, and the "+" beside it (N14, 228:1164 rows 2 and 3; her pick S3b, 232:1335).
+ * The size switch over the film, and the "+" beside it (N14, rows 2 and 3; her pick S3b).
  *
  * - The switch shows the video's sizes, in the order they were added. Picking one shows the film at it.
  * - Every size is 60 wide. Under the pointer, while more than one is left, its name slides 9 to the left and its ×
@@ -280,7 +280,7 @@ export function SizeSwitch({
 }
 
 /**
- * A size's shape in the menu (232:1215 and on): a 1 px #404040 outline, corners 1.5, centred in 16. Its long side is
+ * A size's shape in the menu: a 1 px #404040 outline, corners 1.5, centred in 16. Its long side is
  * 12 (4:5 9.6 × 12, 2:3 8 × 12, 21:9 12 × 5.1), a square 11, so it doesn't look bigger than the rest.
  */
 function RatioIcon({ ratio }: { ratio: string }) {

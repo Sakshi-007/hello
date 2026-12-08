@@ -1,7 +1,7 @@
 /*
   designme's parts in the tool's look. The theme bridge (loaded just before this) already gives them the tool's
   colours and corners; this adds what the bridge leaves out, from the Figma ("Final final handoff"): the font, the
-  size switch's measures (node 188:2118) and the tooltip's (189:998).
+  size switch's measures and the tooltip's.
 
   designme's own rules reach high (":root [data-style=studio] …"), so these use the bridge's own way to win:
   ":not(#\#)", which matches every element and counts as an id.

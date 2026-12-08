@@ -22,15 +22,15 @@ import { InkLogo, Sheet, SheetFooter, Spinner, TldrawMark, useReducedMotion, typ
 import { NAME_MAX, NewVideoDialog, warmSamples } from './NewVideoDialog'
 
 /**
- * Home (N10; Figma 204:1164 to 204:1371): where marketing opens their old videos and starts a new one. A 56 top bar
+ * Home (N10): where marketing opens their old videos and starts a new one. A 56 top bar
  * with the tool's name in the middle, then "Your videos" and how many, a search field, and the cards, four across at
  * 1440: New video first, then each video, the last edited first. Each card is the customer's logo in black on the grey,
  * its name and when it was last edited, and a ⋯ menu (Rename, Delete). The pointer on a card (or the keyboard's focus)
  * plays its video in the thumbnail. The first run, with no videos yet, is the film page instead (FirstRun.tsx, her
- * pick of 410:1164, every situation in 415:1164).
+ * pick, every situation).
  *
  * Her notes (Notion, "Views in the tool"): style and ratio don't matter on a card; no download, no copy link, no
- * Duplicate (every ratio lives in one video). The calls in the Figma's notes (208:1343) are built as drawn.
+ * Duplicate (every ratio lives in one video). The calls in the Figma's notes are built as drawn.
  *
  * N26 (her ask, 8 Dec, seeing 150 videos; her pick B of the mock-ups): a switch right of the search shows the videos
  * as the grid of cards or as a list, by date (VideoList, below). The pick is kept for next time.
@@ -84,7 +84,7 @@ export function Dashboard() {
   return (
     <ToolScope>
       <div className="flex min-h-dvh flex-col bg-background">
-        {/* Her top bar (her pick C of 422:1164, 8 Dec): tldraw's mark and the tool's name, "project hello", on the
+        {/* Her top bar (her pick C, 8 Dec): tldraw's mark and the tool's name, "project hello", on the
             left, 24 in, as the editor's top bar has its back arrow and the video's name; on the grid it lines up
             with "Your videos". */}
         <header className="flex h-14 items-center gap-2 px-6">
@@ -436,8 +436,8 @@ const THUMB = cn(SHAPE, 'bg-field')
 const RING = 'group-focus-visible/card:ring-2 group-focus-visible/card:ring-ring group-focus-visible/card:ring-offset-2'
 
 /**
- * The first card: a + and "New video" under it (204:1178). Unlike the videos it's not grey but the page's white,
- * edged with a 1 px dashed line (her note on 418:1200), #c4c4c4, the lightest grey a dash still reads in; under the
+ * The first card: a + and "New video" under it. Unlike the videos it's not grey but the page's white,
+ * edged with a 1 px dashed line (her note), #c4c4c4, the lightest grey a dash still reads in; under the
  * pointer it takes the cards' grey.
  */
 function NewCard({ onClick }: { onClick: () => void }) {
@@ -565,8 +565,8 @@ function VideoCard({
 }
 
 /**
- * The card's ⋯ (204:1192): always there, in quiet grey, 28 square at the end of the name's row; pressed (its menu
- * open), #e6e6e6. Its menu (204:1440): 160 wide, white, under the ⋯ and flush with its right edge, Rename and Delete,
+ * The card's ⋯: always there, in quiet grey, 28 square at the end of the name's row; pressed (its menu
+ * open), #e6e6e6. Its menu: 160 wide, white, under the ⋯ and flush with its right edge, Rename and Delete,
  * both in ink (the editor has no red); the one under the pointer or the arrows #f2f2f2. A list's row places its ⋯
  * and shows it in its own way (`className`).
  */
@@ -686,7 +686,7 @@ function RenameField({
 }
 
 /**
- * Delete's question (D1 of 397:1164, her pick): the New video sheet's shell, 400 wide. The title asks, with the video's
+ * Delete's question (D1, her pick): the New video sheet's shell, 400 wide. The title asks, with the video's
  * name; one line (13, grey) says what it means; the foot holds Cancel (grey) and Delete video (red), on the right.
  * While it goes: a spinner and "Deleting…". If it can't: the panel's red line says so and the button says Try again.
  * The focus starts on the sheet itself, so nothing is ringed until Tab, and Return doesn't delete by accident.
@@ -883,7 +883,7 @@ function useSize(ref: RefObject<HTMLElement | null>): { w: number; h: number } |
   return size
 }
 
-/** "just now", "5m ago", "3h ago", then the date: "Dec 5, 2026" (204:1191…). */
+/** "just now", "5m ago", "3h ago", then the date: "Dec 5, 2026". */
 function edited(ts: number): string {
   const diff = Date.now() - ts
   const minute = 60_000

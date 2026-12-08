@@ -22,7 +22,7 @@ import { canFullScreen, ExitFullScreen, FullScreenButton, useFullScreen } from '
 import './stage-tools.css'
 
 /**
- * The editor's stage ("Final final handoff", 188:2117): the grey that fills the window left of the panel, with the
+ * The editor's stage ("Final final handoff"): the grey that fills the window left of the panel, with the
  * size switch, the film and the player stacked in its middle. It owns playback, so the panel doesn't re-render
  * every frame.
  *

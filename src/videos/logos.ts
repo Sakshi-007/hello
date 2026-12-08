@@ -4,7 +4,7 @@ import { loadSampleLogo, SAMPLE_LOGOS } from '../lib/samples'
 
 /**
  * The Videos page's sample logos: each prepared once (the same trimmed raster the films draw, from src/lib/logo.ts),
- * kept, and drawn small in ink for the logo switcher's menu ("Videos · the logo switcher", menu 238:1376).
+ * kept, and drawn small in ink for the logo switcher's menu ("Videos · the logo switcher", its menu).
  *
  * Kept, so a logo picked twice (or picked from the menu, where it was already drawn) swaps in at once. All 18 kept is
  * what /lab does too.
@@ -27,7 +27,7 @@ export function preparedSample(fileName: string): Promise<PreparedLogo> {
 
 /* ---------------------------------------------------------------- the menu's tiles */
 
-/** Each logo is fitted in this box, in the middle of its 104 × 56 tile (238:1377…). */
+/** Each logo is fitted in this box, in the middle of its 104 × 56 tile. */
 export const INK_BOX = { w: 76, h: 24 }
 
 /** The ink: the tool's foreground, #0a0a0a. */

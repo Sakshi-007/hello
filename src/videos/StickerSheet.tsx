@@ -7,7 +7,7 @@ import { sheetFor, sheetNow, unhurried, type SheetGroup, type SheetMaterial, typ
 import { SHEET_WORDS, STICKER_WORDS } from './words'
 
 /**
- * The sticker sheet on the Videos page (V4; 216:1268, with her switch on top): the stage becomes a page that scrolls,
+ * The sticker sheet on the Videos page (V4, with her switch on top): the stage becomes a page that scrolls,
  * holding the material switch and, under it, the sheet: the stickers drawn live by the sticker code (src/stickers/,
  * baked and lit as /stickers does them, never a copy) with the light sweeping across, so the metal ones catch it. With
  * reduced motion the light stays at the top left, where the stickers were made.

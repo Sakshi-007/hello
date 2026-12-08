@@ -8,7 +8,7 @@
  *
  * Each was picked from a contact sheet of the film every quarter second (Google's logo), at a moment when what the
  * group changes is on screen and at rest. Since N12 the player's track marks each group's slot, so no two groups
- * share a moment (her drawing, 307:1600, and her answer for Lite, 7 Dec, late night):
+ * share a moment (her drawing, and her answer for Lite, 7 Dec, late night):
  * - Recommended (Option D, 9 s): the canvas settles into the stay from about 7.4 s, everyone at rest round the
  *   logo in its frame, until the close at about 8.6 s. The logo is never alone on the canvas (the welcome sticker
  *   is on it until Noor moves it out), so the logo, the frame's name and the cursors all land in the stay, spread

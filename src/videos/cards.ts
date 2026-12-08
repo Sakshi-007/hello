@@ -3,7 +3,7 @@ import { CROP } from '../tool/FilmLoop'
 import { FILM_WORDS, GROUP_WORDS, SHEET_WORDS, type TABS } from './words'
 
 /**
- * The rail's cards (V3; rails of 216:1165, 216:1206, 216:1268, 228:1213), tab by tab and group by group: Selected in
+ * The rail's cards (V3; rails), tab by tab and group by group: Selected in
  * the Figma's order, Behind the scenes' groups in hers (8 Dec): What's next, Not chosen, Made on the way. A card is a
  * film (its loop, drawn by the films' own code), a saved video (an MP4, played as it was saved) or a sheet (a
  * picture of its top).

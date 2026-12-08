@@ -10,14 +10,14 @@ import { EASE_OUT } from '../tool/glide'
 import { Pause, Play } from '../tool/icons'
 
 /**
- * Home's first run (her pick, 8 Dec: option 1 of 410:1164, every situation in 415:1164): while there are no videos,
+ * Home's first run (her pick, 8 Dec: option 1, every situation): while there are no videos,
  * Home is what the tool makes. Recommended sits big (960, the whole frame) with a sample logo in it. Under it her copy
- * (her pick of 8 Dec, cleaned up from her line on 415:1169) says what it is and how, and one button starts it: New video. From the first video on, Home is the grid (her
+ * (her pick of 8 Dec, cleaned up from her line) says what it is and how, and one button starts it: New video. From the first video on, Home is the grid (her
  * call, 8 Dec: no smaller film kept on).
  *
  * The film plays on its own (she tried it playing only under the pointer, 8 Dec, and went back: it's more alive
  * this way). It opens on its light moment, and behind the New video sheet's blur it rests on that same still, never
- * the black of a loop's start (her note on 418:1172); when the sheet closes it plays on from there. Each loop brings
+ * the black of a loop's start (her note); when the sheet closes it plays on from there. Each loop brings
  * the next sample, and the still follows. With reduced motion it's the still alone.
  *
  * It can be paused (C2 finding 6: anything that moves for over 5 s needs a way to stop it), by her editor's rule

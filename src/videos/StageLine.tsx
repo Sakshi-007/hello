@@ -1,17 +1,17 @@
 import { memo } from 'react'
 
 /**
- * The BTS stage line (V5b; the design session's handoff to this session, 307:2042): under a dropped film's text on
+ * The BTS stage line (V5b; the design session's handoff to this session): under a dropped film's text on
  * Behind the scenes, how far the film got before it was dropped, so an early one isn't judged as if it were finished.
  * It reads "got this far, then dropped", not "step 3, go to the next".
  *
- * Her pick, G, "a bracket over the way it went, with the tag" (307:2048; 7 Dec, after seeing G and L side by side on
+ * Her pick, G, "a bracket over the way it went, with the tag" (7 Dec, after seeing G and L side by side on
  * the page, L at 8dedf25): a 1 px hairline from Idea to the stop, a 1 × 6 tick up from it at each stage reached,
  * tldraw's name tag on the last tick, the names 8 under the hairline. With "a ton of space" above it (her words, 7
  * Dec: it stuck to the text at the handoff's 8): 40, then halved to 20 the same night ("this is a bit too much right
  * now… half-ish"): still clear of the text, and closer than the pill is to the title (32), so it reads as the text's.
  *
- * Shared with the handoff's other option (307:2099): five stages, the same for every film; the line spans the pill's
+ * Shared with the handoff's other option: five stages, the same for every film; the line spans the pill's
  * 530, the points at 0, 132.5, 265, 397.5 and 530; names Regular 12 on 16 in the page's font, Idea left-aligned to
  * its point, Polish right-aligned, the rest centred; the stages reached and the line ink #0a0a0a, the rest grey; the
  * tag in ink, white Inter 12, padding 3 / 6, radius 6, "Dropped here", its left edge on the stop. All

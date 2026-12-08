@@ -4,12 +4,12 @@ import { Marks, PRESS_SLOP, type Mark } from './Marks'
 import { Pause, Play } from './icons'
 
 /**
- * The player under the film ("Final final handoff", 188:2128): a white pill holding a grey track that fills as the
+ * The player under the film ("Final final handoff"): a white pill holding a grey track that fills as the
  * film plays, the pause button and the time. T4 of the plan.
  *
  * - Press anywhere on the track and drag to scrub: the film follows the pointer and holds there until you let go,
  *   then carries on if it was playing (the button keeps its icon all along).
- * - The pause button's tooltip, "Pause · Space", sits 8 above the pill, centred on the button (189:998): the
+ * - The pause button's tooltip, "Pause · Space", sits 8 above the pill, centred on the button: the
  *   button's box is as tall as the pill, so designme's Tip, which goes 8 above its target, lands there.
  * - The track is a slider for the keyboard too: arrows step a tenth of a second (Shift: a second), Home and End go
  *   to the ends. Space plays and pauses from anywhere but a field (the editor's stage listens for it).

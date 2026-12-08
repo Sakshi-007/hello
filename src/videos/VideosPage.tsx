@@ -21,9 +21,9 @@ import { FILM_WORDS, LOAD_FAILED, PAGE_TITLE, SAVED_WORDS } from './words'
 import './videos.css'
 
 /**
- * The Videos page, at /videos: the link Sakshi sends tldraw ("Videos · the logo switcher", 238:1167). No top bar: the
+ * The Videos page, at /videos: the link Sakshi sends tldraw ("Videos · the logo switcher"). No top bar: the
  * grey stage on the left with the picked film, and the 320 rail docked on the right, as in the editor. Built in the
- * tasks of docs/videos-build-plan.md: V1, the frame and the film; V2, the logo switcher; V3, the rail's cards (Rail);
+ * tasks V1 to V5: V1, the frame and the film; V2, the logo switcher; V3, the rail's cards (Rail);
  * V4, the sticker sheet (StickerSheet); V5, the art direction (ArtDirection).
  *
  * It opens on Selected, with Recommended picked and the Google sample (Sakshi, 7 Dec: no choices in the address).

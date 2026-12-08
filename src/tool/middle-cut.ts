@@ -1,6 +1,6 @@
 /**
  * Cuts a value that's too long in the middle, so both ends stay readable: "deutsche-telekom-logo-mono.svg" becomes
- * "deutsche-t…o-mono.svg" in the panel's 160 px column ("Final final handoff", 188:2047). The start says what it is,
+ * "deutsche-t…o-mono.svg" in the panel's 160 px column ("Final final handoff"). The start says what it is,
  * the end keeps a file's type and the last name in a list.
  *
  * Widths are measured in the real font (the panel's Google Sans Flex, at the element's own size and weight), not

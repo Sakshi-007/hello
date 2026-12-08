@@ -148,7 +148,7 @@ export function logoWidthAt(scene: Scene, W: number, H: number): number | null {
  *   stops growing stops against its line, and the grid shows why. Her ask (7 Dec, night): white inside, a very light
  *   red outside. Inside it's left as the film has it (the frame's white); outside, the whole screen takes tldraw's
  *   red at 6%. Its edge a solid line and thirds inside, ink at low opacity, in the film's interface scale (the round-6
- *   drawing, Figma 146:1554). Her min and max (7 Dec, night): that box is the max; the min, the least the logo must
+ *   drawing). Her min and max (7 Dec, night): that box is the max; the min, the least the logo must
  *   cover, is dashed inside it.
  */
 export function drawLogoGuides(ctx: CanvasRenderingContext2D, W: number, H: number, scene: Scene, o: { handles: boolean; grid: number }) {

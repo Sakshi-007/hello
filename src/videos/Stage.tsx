@@ -13,7 +13,7 @@ import { StageLine } from './StageLine'
 import { SAVED_WORDS, type FilmWords } from './words'
 
 /**
- * The Videos page's stage with a film picked ("Videos · the logo switcher", 238:1167; 9:16 in 238:1271): the grey
+ * The Videos page's stage with a film picked ("Videos · the logo switcher"; 9:16): the grey
  * left of the rail, holding one column. Top to bottom: the ratio switch (and, from V2, the logo switcher at the
  * other end of its row), the film, the editor's player pill, then the film's title over its text, on the pill's edges.
  *
@@ -35,8 +35,8 @@ import { SAVED_WORDS, type FilmWords } from './words'
  *   motion land at once. A switch to or from 9:16 (tldraw.com as on a phone, another layout) glides too: the film is
  *   laid out a share of each end, so every part scales and moves with the box, and only the interface one end has
  *   and the other hasn't fades (her ask, the same day; "between", below).
- * - the text keeps to the pill's edges: as wide as the pill (530) and starting where it starts (x 295), her edit of
- *   238:1272, 7 Dec. A longer text runs on down, and the stage scrolls if it must.
+ * - the text keeps to the pill's edges: as wide as the pill (530) and starting where it starts (x 295), her edit,
+ *   7 Dec. A longer text runs on down, and the stage scrolls if it must.
  *
  * It owns the clock, as the editor's stage does (src/tool/Preview.tsx), so the rail doesn't re-render every frame.
  * Space plays and pauses from anywhere but a field or a focused button.

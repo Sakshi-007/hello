@@ -299,8 +299,8 @@ description or a still. Nothing goes in that I didn't decide.
 Up to six AI coding agents at once, each on its own branch and worktree with its own job, and written rules for all
 of them: who owns which files, merge `main` in before each task (tried first without touching anything), stop and ask
 when a merge reaches someone else's code. No rebases or force pushes while building.
-**[To finish after the history clean-up: one line saying the history was rewritten once, at the end, to take private
-chat out of commit messages, with every commit kept.]**
+At the end, the history was rewritten once to take private chat out of commit messages and old drafts, with every
+commit kept.
 
 ## The tool, the last day
 

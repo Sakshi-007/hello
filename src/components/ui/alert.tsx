@@ -3,7 +3,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
 /*
-  shadcn's Alert as the Figma's one warning ("We removed the background…", 188:1509): an amber fill (#fdf1dc), no
+  shadcn's Alert as the Figma's one warning ("We removed the background…"): an amber fill (#fdf1dc), no
   stroke, corners 4, 12 above and below, 10 at the sides; its 16 px icon (#c96a00) 8 before the words, Regular 12
   on 16 in #6b3f00.
 */

@@ -6,7 +6,7 @@ import { ShelfSticker } from './Panel'
 import { Swap } from './icons'
 
 /*
- * Stickers on the film (N9c; the sticker handoff §3 and §5, Figma 347:1363 and 353:1169): Recommended's three stickers
+ * Stickers on the film (N9c; the sticker handoff §3 and §5): Recommended's three stickers
  * that can change answer on the film itself, as tldraw's shapes answer on its canvas.
  *
  * - A **spot** over each sticker, its cut plus 6 all round, with the pointing hand. Paused on the grid (from the
@@ -115,7 +115,7 @@ export function StickerDock({
           )}
           style={{ background: slot.tile }}
         >
-          {/* The Figma's pictures are 26.4 square in the 40 (347:1384); word stickers fit 56 × 32 (her live page). */}
+          {/* The Figma's pictures are 26.4 square in the 40; word stickers fit 56 × 32 (her live page). */}
           <ShelfSticker
             item={it}
             material={material}

@@ -10,12 +10,12 @@ import { Star } from '../tool/icons'
 import { groupOf, RAIL, tabOf, type Card, type Tab } from './cards'
 import { TABS } from './words'
 
-/** A card's picture: rail A's 288 × 162 (280:1477). */
+/** A card's picture: rail A's 288 × 162. */
 const PIC_W = 288
 const PIC_H = 162
 
 /**
- * A card in rail A's look (280:1476, 280:1483), over the Toggle's `card` size: 288 wide, corners 4, no track. The name
+ * A card in rail A's look, over the Toggle's `card` size: 288 wide, corners 4, no track. The name
  * is 14 on 20: Regular grey, ink on hover, Medium ink once picked (the Toggle's own). The film's canvas loses its own
  * 3 px corners, so the picture meets the bar square and only the card's corners round.
  *
@@ -29,7 +29,7 @@ const PIC_H = 162
 const CARD = 'w-[288px] text-[14px]/5'
 
 /**
- * The rail (V3, restyled as rail A: 280:1441 in the design session's final handoff, 280:1164): 320 wide, docked on the
+ * The rail (V3, restyled as rail A: in the design session's final handoff): 320 wide, docked on the
  * right. The two tabs (an ink switch, 76 tall with its 16 around), a hairline, then the tab's cards, the body
  * scrolling under the tabs.
  *
@@ -159,7 +159,7 @@ export function Rail({
 }
 
 /**
- * The name under the picture, on a 44 px bar (280:1478, 280:1485), #f2f2f2, picked or not: the blue sheet says which
+ * The name under the picture, on a 44 px bar, #f2f2f2, picked or not: the blue sheet says which
  * is picked now. Recommended's star badge (16 square, corners 4) is ink with a white star.
  */
 function NameBar({ card }: { card: Card }) {

@@ -1,7 +1,7 @@
 import type { Sticker } from '../stickers/scene'
 
 /**
- * The stickers that can change (N9, the sticker handoff, Figma 347:1164 §1): one list the films, the panel and (N9c) the
+ * The stickers that can change (N9, the sticker handoff §1): one list the films, the panel and (N9c) the
  * docked shelf on the film all read, so a pick in one shows in the others at once.
  *
  * Every sticker that can change is a **slot**: its place in the film, its moment, and its **shelf**, the stickers
