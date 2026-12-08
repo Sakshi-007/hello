@@ -69,7 +69,7 @@ export function Dashboard() {
             with "Your videos". */}
         <header className="flex h-14 items-center gap-2 px-6">
           <TldrawMark />
-          <span className="text-[15px] leading-5 font-medium">project hello</span>
+          <span className="text-title font-medium">project hello</span>
         </header>
 
         {projects !== null && !any && (
@@ -397,7 +397,7 @@ function DeleteBody({
   return (
     <>
       <div className="flex flex-col gap-2 px-4 pb-6">
-        <p className="text-[13px] leading-[18px] text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           The video and its logo go for good. This can’t be undone.
         </p>
         {failed && (

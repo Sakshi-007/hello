@@ -22,8 +22,8 @@ export function FirstRun({ paused, fontsReady, onNew }: { paused: boolean; fonts
   return (
     <div className="flex flex-col items-center px-6 py-10">
       <WelcomeFilm paused={paused} fontsReady={fontsReady} />
-      <h1 className="mt-8 text-[15px] leading-5 font-semibold">A video for every partner</h1>
-      <p className="mt-1.5 text-[13px] leading-[18px] text-muted-foreground">
+      <h1 className="mt-8 text-title font-semibold">A video for every partner</h1>
+      <p className="mt-1.5 text-sm text-muted-foreground">
         Making one is as simple as dropping in their logo and exporting.
       </p>
       <Button className="mt-6 px-6" onClick={onNew}>

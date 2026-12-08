@@ -310,7 +310,7 @@ function Body() {
               ) : (
                 <>
                   <UploadLarge className="text-quiet" />
-                  <span className="mt-3 text-[13px] leading-[18px]">Drop an SVG or PNG here</span>
+                  <span className="mt-3 text-sm">Drop an SVG or PNG here</span>
                   <span className="mt-1 text-xs text-field-label">or paste one</span>
                 </>
               )}
