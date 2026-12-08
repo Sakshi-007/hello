@@ -35,7 +35,7 @@ import type { Material } from '../stickers/designs'
 import { bakeFor, type Sticker } from '../stickers/scene'
 import { Tip } from './designme'
 import { FilmLoop } from './FilmLoop'
-import { DRAG_FOLLOW_MS, EASE_OUT, GLIDE_EASE, GLIDE_HELD_MS, GLIDE_MS, magnet, reducedMotion, SNAP_EASE, SNAP_MS } from './glide'
+import { DETENT_EASE, DETENT_MS, EASE_OUT, GLIDE_EASE, GLIDE_HELD_MS, GLIDE_MS, magnet, reducedMotion, SNAP_EASE, SNAP_MS } from './glide'
 import { ExportButton, type ExportBlocked } from './ExportDialog'
 import { MiddleCut } from './MiddleCut'
 import { SampleMenu } from './Samples'
@@ -1330,14 +1330,14 @@ export function Panel({
 /**
  * Size as a field (N2, the design polish's handoff 3; every state): one grey field 244 × 36, "Size · 16:9"
  * on the left, the % on the right, and the size as a fill from the left with an ink edge at its end. Stops 50% to 130%
- * in 10s, a mark at each inner one (100%'s blue). A drag follows the pointer, each stop pulling the fill in as it passes
- * (magnetic stops, glide.ts, her pick, 8 Dec), and springs onto the nearest stop when let go; arrows move one stop (its
+ * in 10s, a mark at each inner one. Dragged, each stop holds the fill, which leans a little toward the pointer and snaps
+ * to the next stop past halfway (magnetic stops, glide.ts, her pick, 8 Dec), and settles on it when let go; arrows move one stop (its
  * tooltip says ↑ ↓), Page Up/Down (and Shift with an arrow) three, Home/End the ends. Reset sits beside it in a 36
  * square slot that stays while it's hidden, so the field never moves under the pointer.
  *
  * Radix's slider does the pointer and what a screen reader hears, on its thumb; the keys are ours, a stop at a time.
  * The thumb is the edge's invisible twin, so the fill and the edge can glide (GLIDE_EASE) with the stage's logo: 90 ms
- * for a key held, 220 ms for a key pressed once or Reset; dragged, they follow; let go, they spring (SNAP_EASE). The
+ * for a key held, 220 ms for a key pressed once or Reset; dragged, they lean and snap (DETENT_EASE); let go, they spring (SNAP_EASE). The
  * ring of the keyboard's focus goes round the whole field.
  *
  * `onHeld` says when it's held: from the press to the release (Radix holds the pointer, so the release always comes
@@ -1416,7 +1416,7 @@ function SizeRow({
   }
   const glide =
     drag !== null
-      ? `transform ${DRAG_FOLLOW_MS}ms ease-out`
+      ? `transform ${DETENT_MS}ms ${DETENT_EASE}`
       : snapping
         ? `transform ${SNAP_MS}ms ${SNAP_EASE}`
         : `transform ${glideMs}ms ${GLIDE_EASE}`

@@ -1,6 +1,6 @@
 import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { filmOf, filmSeconds } from '../lib/films'
-import { SAFE_AREA_ON, sizeForFrame, type Ratio } from '../lib/logo-size'
+import { LOGO_SIZE_STEP, SAFE_AREA_ON, sizeForFrame, type Ratio } from '../lib/logo-size'
 import { drawLogoGuides, logoWidthAt, renderFrame, type Scene } from '../lib/render'
 import { slotOf } from '../lib/slots'
 import { getFormat, type Format } from '../lib/types'
@@ -14,7 +14,7 @@ import { stickerStyleOf } from '../lib/sticker-style'
 import { onBakesReady } from '../stickers/scene'
 import { SPOT_PAD, StickerDock, StickerSpots } from './StickerSpots'
 import { popLab } from './pop-lab'
-import { cubicBezier, easeOut, glideEase, reducedMotion } from './glide'
+import { cubicBezier, DETENT_MS, easeOut, glideEase, reducedMotion } from './glide'
 import { PILL_H, PILL_W, Player } from './Player'
 import type { Mark } from './Marks'
 import { Zoom } from './Zoom'
@@ -513,11 +513,17 @@ export function Preview({
     const { scene, format } = live.current
     const to = sizeForFrame(scene.settings.logoSizes, format.width, format.height)
     const key = `${scene.settings.film} ${format.width}x${format.height}`
-    // Dragged, the size the field's pointer has it at (between stops too); let go, it glides from there to the stop.
+    // Dragged, the size the field shows (its stop, leaning toward the pointer: glide.ts magnet): a lean at once, a snap
+    // to the next stop gliding across in the field's time; let go, it glides from there to the stop.
     const drag = live.current.sizeDrag
     if (drag !== null) {
-      glide.current = { key, from: drag, to: drag, t0: now, ms: 0 }
-      return drag
+      const g0 = glide.current
+      const here = g0 && g0.key === key ? at(g0, now) : drag
+      if (!g0 || g0.key !== key || g0.to !== drag) {
+        const snap = Math.abs(drag - here) > LOGO_SIZE_STEP / 2 && !reducedMotion()
+        glide.current = { key, from: here, to: drag, t0: now, ms: snap ? DETENT_MS : 0 }
+      }
+      return at(glide.current!, now)
     }
     let g = glide.current
     if (!g || g.key !== key) g = glide.current = { key, from: to, to, t0: now, ms: 0 }

@@ -63,24 +63,26 @@ export function cubicBezier(x1: number, y1: number, x2: number, y2: number) {
 
 /*
  * The Size field's magnetic stops (her ask and pick, 8 Dec, late night: "can it glide better, like a magnetic pull").
- * Dragged, the fill follows the pointer, but each 10% stop pulls it in as it passes: it lingers by a stop, then hurries
- * across the middle to the next. Let go, it springs onto the nearest stop, a touch past it and back. The stage's logo
- * follows the same pulled size, between stops too, and glides onto the stop as the field lands.
+ * First take: a soft pull ((2d)^2.5), which she found too weak: "I can stop between two checkpoints", and it should feel
+ * "difficult to move", "snapping into places, like check marks". Now detents: dragged, the fill stays on its stop and
+ * only leans a little toward the pointer (LEAN), as if held there; past halfway it snaps to the next stop, a touch past
+ * and back (DETENT). It never rests between two. Let go, it settles on the stop. The stage's logo does the same: leans
+ * with it, and glides across each snap in the same time.
  */
 
-/** How hard a stop pulls: 1 is none (the pointer exactly); 2.5 holds the fill within a quarter stop of it for half the way. */
-export const PULL = 2.5
+/** How far the fill leans toward the pointer while a stop holds it: a fifth of the way (about 5 px at most). */
+export const LEAN = 0.2
 
-/** A raw size `v` (the pointer's) pulled toward its nearest stop, on a field of stops `step` apart from `min`. */
+/** A raw size `v` (the pointer's) as the field shows it: its nearest stop, leaning LEAN of the way toward `v`. */
 export function magnet(v: number, min: number, step: number): number {
-  const u = (v - min) / step
-  const n = Math.round(u)
-  const d = u - n
-  return min + (n + (Math.sign(d) * Math.pow(Math.abs(2 * d), PULL)) / 2) * step
+  const n = Math.round((v - min) / step)
+  const at = min + n * step
+  return at + (v - at) * LEAN
 }
 
-/** While dragged, the fill catches up with the pointer this quickly (so a press on the track doesn't jump it). */
-export const DRAG_FOLLOW_MS = 80
+/** Dragged, a snap to the next stop: the fill and the stage's logo cross in this, the fill a touch past and back. */
+export const DETENT_MS = 170
+export const DETENT_EASE = 'cubic-bezier(0.34, 1.6, 0.64, 1)'
 
 /** Let go: the spring onto the stop, for the field (CSS), a little past and back; the stage glides there in the same time. */
 export const SNAP_MS = 340
