@@ -326,4 +326,3 @@ accessibility and real files, each with its findings fixed or decided. The list 
 - An extra sticker for Lite (D39).
 - A click sound (D42).
 - An agent using the tool through an MCP server: an idea, parked.
-- **[To finish once `export`, `a11y` and the checks are merged: anything else parked on the way.]**
