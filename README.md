@@ -3,7 +3,10 @@
 Welcome videos for tldraw's new customers, and a tool that sales and marketing use to make them on their own. My
 take-home for tldraw's design engineer role, built on Steve's prototype (his brief is at the bottom).
 
-The preview link is in my email to tldraw.
+| | |
+|---|---|
+| **The films** | [project-hello-app.vercel.app/videos](https://project-hello-app.vercel.app/videos) |
+| **The tool** | [project-hello-app.vercel.app](https://project-hello-app.vercel.app) |
 
 Made for desktop. Exporting needs a recent Chrome or Edge.
 
