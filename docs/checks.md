@@ -48,3 +48,8 @@ Every check I ran: what I tested, the worst case, and the result.
 | Logos and sizes | Every sample on every film | All hold |
 | Slow network | 88 art-direction photos | Load as you scroll |
 | Small window and phones | A small desktop window; a phone; an iPad | Desktop message on phones only; iPads get the full page |
+
+## Known limits
+
+- **A cut-off PNG is taken:** Chrome draws the part it could read, with nothing said (C5, finding 7).
+- **21:9 on X:** it's 2520 × 1080; X gives no largest size, guides say 1920 wide, so X may scale it down or turn it away (C5, finding 9).
