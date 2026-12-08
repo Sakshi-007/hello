@@ -651,7 +651,12 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env, phone = false) {
   const gap = (band - 2 * r2.y) / 2
   const sc: P = [fr.x + gap + r2.x, fr.y + gap + r2.y]
   const kHeld: P = [-0.3 * w2, 0.06 * w2]
-  const kRest: P = [sc[0] - r2.x, sc[1] + r2.y]
+  // His rest, unless his name tag would sit on their logo (the 9:16 check, 8 Dec: at the phone's 2x cursors it
+  // covered the logo's first letter on every sample): then he stops higher up the scribble's left end, as low as the
+  // tag still clears the logo's top, never above the scribble's top.
+  const kLow = sc[1] + r2.y
+  const onLogo = sc[0] - r2.x + L.tag.w > lg.x && kLow + L.tag.h > lg.y - gapMin
+  const kRest: P = [sc[0] - r2.x, onLogo ? Math.max(sc[1] - r2.y, lg.y - gapMin - L.tag.h) : kLow]
   const kIn = outside(L, 'left', (sc[1] + kHeld[1]) / H - 0.06)
   const kDry = carry(L, SCRIBBLE, who[0], kIn, sc, w2, rot, 0, kRest, kHeld)
   const kT = frame.release + 450 - kDry.released
