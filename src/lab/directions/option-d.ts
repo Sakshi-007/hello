@@ -41,7 +41,7 @@ import { isPhone } from '../phone'
  *   Her times are when her frames show, so each reflow starts early enough to have landed by then.
  *   end    it snaps straight back to the mark, and loops.
  *
- * Motion (her rule, 6 Dec: always moving, smooth, "like butter", squares out of squares): every reflow
+ * Motion (her rule, 6 Dec: always moving and smooth, squares out of squares): every reflow
  * is one spring on every tile together, each tile a beat after the last (a cascade), so tiles hand over
  * rather than queue; new tiles slide out from behind tiles already there (her polish note; they used to pop in
  * from 70% size): the partner's square, the Select and the "Build on top" tiles come OUT of the mark, the hand out of the
@@ -62,7 +62,7 @@ import { isPhone } from '../phone'
  * together, so the zoom has less far to go (PHONE_GRID).
  */
 
-/** The loop, by variant. The film was 8 s; her note (7 Dec: "it feels too rushed") asked for a 1 s stay
+/** The loop, by variant. The film was 8 s; her note (7 Dec: the end felt rushed) asked for a 1 s stay
  * once the last sticker is down, before the close, everyone at rest on it (their hands drift). Her sum
  * was 8 + 1 = 9 s, but the same note took out tldraw's blue "it will go in" outlines and had Noor's part
  * (Ines, in her seed) move the sticker that much sooner, so everyone's last click (now Kofi's part) comes
@@ -457,7 +457,7 @@ function carry(L: Layout, what: Sticker, by: Who, enter: P, to: P, w: number, ro
 /**
  * The drop: where Mei sticks "Welcome to tldraw" on their logo, and how much of the canvas the tile shows.
  *
- * Where (her note, 7 Dec: "not centred and not off-centre" read as no place at all): centred under the
+ * Where (her note, 7 Dec: neither centred nor clearly off-centre, it read as no place at all): centred under the
  * logo, its top over the logo's bottom by `over` of its height. The sticker is `k` times its usual size
  * (L's). At its usual size it's also kept wholly inside the frame that will be drawn round them both
  * (`inFrame`). Bigger, in the drop, it isn't: that frame is sized for the usual sticker, and squeezing a

@@ -495,7 +495,7 @@ const TAIL_COUNTS = 0.25
 /**
  * Where the eye puts a logo's middle, from the top, as a share of its height: 0.5 is its box's middle.
  *
- * Sakshi, 7 Dec: Runway, centred by its box, "is not centred". It was, by its box; it read high because
+ * Sakshi, 7 Dec: Runway, centred by its box, didn't look centred. It was, by its box; it read high because
  * its y hangs below the line the other letters sit on, and the eye centres the letters, not the box. Her
  * answer: optical, everywhere a logo is centred. So a part that hangs below the baseline (Runway's y,
  * Google's g, Replit's p, Tooning's smile) counts for a quarter of its height, as type is centred on its

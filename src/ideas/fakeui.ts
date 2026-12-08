@@ -17,9 +17,9 @@
  * kind of customer it's welcoming. Drawn on (8) and comments (3) are tldraw's
  * own, not fake UI: comments are drawn by `drawComment` below.
  *
- * Round 4, hers: no plan (the floor plan was "too specific"; keep it generic, a
- * chart, a graph), and a comment's words fit the card it's on ("how can a floor
- * plan be shipped?").
+ * Round 4, hers: no plan (the floor plan was too specific; generic instead, a
+ * chart, a graph), and a comment's words fit the card it's on (a "shipped" comment made no sense on a floor
+ * plan).
  *
  * The look: white cards, grey bars where words would be, and one accent, the
  * customer's colour (darkened when it's too light to read on white). Each card is

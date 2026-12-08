@@ -115,7 +115,7 @@ export function SizeSwitch({
   /**
    * Picks a size. Changing the film holds the page up for about 0.4 s (seen frame by frame, 8 Dec), and the knob used
    * to slide on `left`, which only moves when the page is free: it froze on the old size, then lurched across, while
-   * the new size's name had already turned ink (her "clashing"). Now the knob slides on `transform`, which the browser
+   * the new size's name had already turned ink, so the two landed out of step. Now the knob slides on `transform`, which the browser
    * keeps moving while the page is busy, and the film is changed a frame after the knob sets off, so the slide is
    * under way before the wait starts.
    */

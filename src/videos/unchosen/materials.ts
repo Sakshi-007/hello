@@ -225,7 +225,7 @@ function seeThrough(lift: number, gain: number, shine = 0): Surface['inkOn'] {
 
 /**
  * Holographic, prismatic, glitter and pixie dust: worked out whole for each light,
- * every pixel. Out after round one ("too playful"); kept as chips in the lab.
+ * every pixel. Out after round one (too playful for tldraw); kept as chips in the lab.
  */
 function surface(m: 'holo' | 'prism' | 'glitter' | 'pixie', seed: number, at: number): Surface {
   const { L, H } = lightVectors(at)

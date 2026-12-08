@@ -4,7 +4,7 @@ import { shownSize, sizesOf } from './sizes'
 import type { PreparedLogo } from './logo'
 
 /**
- * Undo and Redo for a video (N13, her call, Tue 8 Dec: "undo redo is very important").
+ * Undo and Redo for a video (N13, her call, Tue 8 Dec: a must for an editor).
  *
  * What a step is: anything that changes the video. Every setting (the style, the logo's Size, Use case, the stickers,
  * the cursors, the sizes) and the logo's file itself, which the editor puts back into storage when it's undone. Not

@@ -5,7 +5,7 @@ import { ART_WORDS } from './words'
  * The art direction sheet on the Videos page (V5; the top, and scrolled): the stage becomes a page
  * that scrolls, holding one dark sheet (#444, corners 4, the paper shadow), as the sticker sheet holds its light one.
  *
- * It opens with her words ( 's layout): "What's next", the heading, her three
+ * It opens with her words: "What's next", the heading, her three
  * paragraphs (her final copy, 7 Dec, in words.ts; the brand paragraph's look, ink at 90%), a hairline and the images'
  * note. The words keep to one column, 500 wide (8 Dec, her yes to the skills review's "under 75 characters a line"; it
  * was 640, about 95 a line): her paragraphs run 75 or fewer, and the note shares the column's edge. Each paragraph

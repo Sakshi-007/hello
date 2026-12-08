@@ -246,7 +246,7 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
   const avail = floor - topUI - 30 * u
   const PT = 0.178 * m
 
-  // The logo (her note, 6 Dec: "for Playground the logo is becoming smaller, we don't want that";
+  // The logo (her note, 6 Dec: for Playground the logo mustn't get smaller;
   // make the frame wider, not taller). Its size by its shape and ink (logoSize, her pick C on the two films).
   const base = env.logo ? logoSize(env.logo.width / env.logo.height, half, maxW, o.long, o.ink ? env.logo.ink : undefined) : { w: 0, h: 0 }
   const grow = env.logoSize ?? 1
@@ -331,8 +331,8 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
       const lo = Math.min(hi, Math.max(least.w / base.w, least.h / base.h))
       k = clamp(grow * clamp(1, lo, hi), lo, hi)
     }
-    // Without one, the size picked, whatever it is (her call, 8 Dec, late night: "keep it open", she couldn't see
-    // 110% as it stopped at 100%). It used to stop at the frame's room and the style panel, never below the film's own:
+    // Without one, the size picked, whatever it is (her call, 8 Dec, late night: no cap, as she couldn't see
+    // 110% when it stopped at 100%). It used to stop at the frame's room and the style panel, never below the film's own:
     // k = max(1, most(max(1, min(grow, room)))). While Size is held the editor shows that room as a dashed grid (T8's).
   }
   const lw = base.w * k

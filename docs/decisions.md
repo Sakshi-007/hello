@@ -168,11 +168,14 @@ at 12. Two earlier ideas are there too, as the videos they were when I dropped t
 Once the sticker moved to the frame's corner, the film went straight back to the mark and felt rushed. I gave it about
 a second on the finished canvas, tried 8.7 and 9 seconds, and kept 9. Lite is 8, as the brief asks.
 
-**D22. Logos sized by shape and weight, centred by eye** (6 to 7 Dec)
+**D22. Logos sized by shape and weight, centred by eye** (6 to 8 Dec)
 The same width for every logo made long ones tiny; the same height made them huge. Now a compact logo gets the same
 area as Google's, a long one keeps more of its height, and every logo is evened out by how heavy its ink is. Logos
 are centred on their letters, not their tails, so a hanging "g" or "y" doesn't push them up. A minimum and maximum
-box per ratio was built and then parked: Size kept moving past them, which made it look broken.
+box per ratio was built and then parked: Size kept moving past them, which made it look broken. In their place,
+each logo now has its own range in each ratio, worked out from the logo: big enough that its lines stay readable and it
+fills more than the grid's middle cell, small enough that its frame keeps clear of the screen's edge. Outside that
+range Size turns a subtle red: I don't recommend it, but you can still do it.
 
 **D23. Four sticker materials, quiet and real** (6 Dec)
 Digital, Paper, Aluminium and Foil. Ten more were made and lit (holographic, glitter, lenticular, mirror and others);
@@ -340,7 +343,7 @@ its own path between two layouts, designed like any other move (What's next).
 
 - A real tldraw canvas in the tool (D4).
 - The art-directed cut (D24).
-- Minimum and maximum logo boxes per ratio (D22).
+- Hard stops on Size: outside a logo's range it turns red, but still lets you go there (D22).
 - An extra sticker for Lite (D39).
 - A click sound (D42).
 - A glide between sizes (D53).

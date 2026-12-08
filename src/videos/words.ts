@@ -23,7 +23,7 @@ export const FILM_WORDS: Record<string, FilmWords> = {
     // Her words (7 Dec, Notion "Art Direction Polish", locked, as written), in place of Claude's draft.
     text: 'It opens and closes on tldraw, so the brand frames the whole video. The customer’s logo appears in the first half second, on its own brand colour. That’s the hook: people see who tldraw is now working with, so they don’t scroll past. When the welcome sticker drops, that colour block turns into a canvas, and as you zoom in you see it was a tldraw canvas all along.',
   },
-  // Calm is now Lite (her name, 7 Dec: "it is a bit light, a lighter version of the same thing"). The tool's own Style
+  // Calm is now Lite (her name, 7 Dec: a lighter version of the same thing). The tool's own Style
   // card still says Calm (src/tool/Panel.tsx, inkwell's).
   selection: {
     title: 'Lite',
