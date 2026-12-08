@@ -12,13 +12,15 @@ changes until then, through reloads. Close goes back to her videos and hides the
 
 **Worst case, one failure per video:** the longest name (80), "X", a name with no space to break at, Japanese, Arabic,
 an emoji first, Vietnamese marks, two called "Untitled"; a very wide logo (12 to 1), a tall crest (1 to 3), a 48 × 16
-PNG, a white logo, an app icon on its own colour, four colours, a hairline logo, an SVG with no size, no logo, and a
-stored logo that's broken. The first video also has all seven sizes, 21:9 shown, the logo at 130 % everywhere, long
+PNG, a white logo, an app icon on its own colour, four colours, a hairline logo, an SVG with no size; and two New video
+can't make (it checks the logo before the video exists): no logo, and a stored logo that's broken, put straight
+into the store to see how the tool copes if one ever goes missing. The first video also has all seven sizes, 21:9 shown, the logo at 130 % everywhere, long
 cursor names and the longest sticker words. Every name is made up.
 
 **Checked at:** 1440 × 900, and 720 × 450 for 200 % zoom (as C2 part two did). No dark mode or right-to-left layout:
 the tool has neither. No console errors in any run. All findings were seen in screenshots, except 9 (reasoned from
-the CSS).
+the CSS). Finding 3 was first rated Broken; her question (can a video exist without a logo?) showed it can't
+happen through the tool, so it's Fragile.
 
 ## What broke
 
@@ -26,7 +28,7 @@ the CSS).
 | --- | --- | --- | --- | --- | --- |
 | 1 | Broken | Export | 7 sizes, 200 % zoom | The sheet is 542 tall in a 450 window, and nothing scrolls: its title and × sit 46 px above the top, and 21:9's row is below the bottom (Esc still closes). The player's "30 fps" is cut at the sheet's right edge. | Cap it at the window less 48 and let the middle scroll, as C2 fix 3 did for New video (`max-h-[calc(100dvh-48px)]`, `overflow-y-auto` on the middle) |
 | 2 | Broken | Size switch | 6 or 7 sizes, 200 % zoom | Wider than the stage (400 wide). With six, the + is under the panel, so the seventh can't be added. With seven, 16:9 starts 10 px off the stage and 21:9 ends 10 px under the panel. | See decision A |
-| 3 | Broken | Home card | A stored logo that can't be opened | The card says "No logo yet", which isn't true. The editor says "This video's logo couldn't be opened. Choose it again." | Tell "none" from "can't be opened" in `useLogo`; the card says "Logo couldn't be opened" |
+| 3 | Fragile | Home card | A stored logo that can't be opened (New video can't make one; only storage going wrong could) | The card says "No logo yet", which isn't true. The editor says "This video's logo couldn't be opened. Choose it again." | Tell "none" from "can't be opened" in `useLogo`; the card says "Logo couldn't be opened" |
 | 4 | Ugly | Cursors, shut | "Aleksandra Kowalczyk, Maximilian Schröder, Bartholomew Fitz" | Cut in the middle: "Aleksandra K…tholomew Fitz". Maximilian disappears, and two names are cut mid-word. The middle cut is right for a file name, whose end is its type, but wrong for a list. | Cut lists at the end: "Aleksandra Kowalczyk, Maxi…". Logo keeps its middle cut |
 | 5 | Ugly | Style card, Lite | A 12 to 1 wordmark at 130 % | The card's 1.6× close crop cuts the logo: "Northwind Industries Holdi". The film itself keeps it whole at every size. | See decision B |
 | 6 | Ugly | Delete sheet | The 80-character name | The title loses its end: "Delete “Northwind Industries Holdings — enterprise launc…", with no closing quote and no question mark. | Let the sheet's title wrap to a second line |
