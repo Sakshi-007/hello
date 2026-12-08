@@ -133,7 +133,7 @@ Others tab.
 
 **D24. The art-directed cut waits** (7 Dec)
 People have always found a canvas for their work: a cave wall, a chalkboard, a napkin. This cut would tell each
-announcement as part of that longer story. It's an angle I'd like to explore next. It's on the films page
+announcement as part of that longer story. It's an angle I'd like to explore further. It's on the films page
 under What's next.
 
 ## The tool
