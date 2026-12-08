@@ -103,8 +103,13 @@ interface StageGlide {
   from: StageRect
   to: StageRect
   t0: number
+  /** The size the film set off from. A zoom caught mid-switch keeps the switch's: the film is still a shape between. */
   fromFormat: Format
   raf: number
+  /** Mid-switch, the logo's on-screen width (CSS pixels) as last drawn. */
+  logoW?: number
+  /** A switch caught mid-way: the logo's width carries on from where that one had it. */
+  fromLogoW?: number
 }
 
 /**
@@ -143,7 +148,9 @@ function useStageGlide(to: StageRect, key: string, format: Format) {
       if (k < 1 && glide.current) glide.current.raf = requestAnimationFrame(step)
       else glide.current = null
     }
-    glide.current = { from, to, t0, fromFormat: was.format, raf: requestAnimationFrame(step) }
+    // Caught mid-way (her ask, 8 Dec: nothing stuck), it carries on from what was shown, whatever caught it.
+    const fromFormat = g && format.id === was.format.id ? g.fromFormat : was.format
+    glide.current = { from, to, t0, fromFormat, fromLogoW: g?.logoW, raf: requestAnimationFrame(step) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [to.w, to.h, to.boxH, key])
   useEffect(() => () => cancelAnimationFrame(glide.current?.raf ?? 0), [])
@@ -423,6 +430,13 @@ export function Preview({
   )
   const cssW = shown.w
   const cssH = shown.h
+  // The film's size as the page shows it (React's last commit), for the frame loop. Its own copy of cssW can lag a
+  // frame behind the page mid-glide, and mid-switch that drew the picture into a box of another shape (measured 8 Dec,
+  // as painted: a frame squeezed now and then, and nine frames up to 16% off with Zoom pressed mid-switch).
+  const filmCss = useRef({ w: cssW, h: cssH })
+  useLayoutEffect(() => {
+    filmCss.current = { w: cssW, h: cssH }
+  }, [cssW, cssH])
   const boxH = shown.boxH
   const filmTop = Math.floor((boxH - cssH) / 2)
   const groupH = SWITCH_H + GAP + boxH + GAP + PILL_H
@@ -504,7 +518,7 @@ export function Preview({
   // answer; the badges show unless a shelf is open or a sticker is arriving. Out of React: they follow the film.
   const placeSpots = (drawn: Map<string, SlotDrawn>, zoomed: boolean, pw: number) => {
     const l = live.current
-    const k = cssW / pw
+    const k = filmCss.current.w / pw
     const onGrid =
       !l.playing && !l.scrubbing && !l.frozen && !zoomed && l.stickersAt !== null && l.time >= l.stickersAt - 1e-3
     const badges = onGrid && !l.openSticker && Object.keys(swapRef.current.on).length === 0 && !popLab.slot
@@ -593,7 +607,7 @@ export function Preview({
   /** The view onto the frame's name: how close, and the point that stays put (the picture's pixels, unzoomed). */
   const viewFor = (b: FrameBase, pw: number, ph: number): View => {
     // Twelve pixels of the film's tldraw are 12 CSS pixels on the stage, and the longest name fits.
-    let z = 1 / (b.ui * (cssW / pw))
+    let z = 1 / (b.ui * (filmCss.current.w / pw))
     z = Math.min(z, (0.8 * pw) / ((NAME_MAX_EM * 12 + 12) * b.ui))
     z = Math.max(NAME_ZOOM_MIN, Math.min(NAME_ZOOM_MAX, z))
     // The name's box at NAME_AT in the view, the view kept inside the picture.
@@ -619,7 +633,8 @@ export function Preview({
 
   const draw = (now = performance.now()) => {
     const canvas = canvasRef.current
-    if (!canvas || !cssW || !cssH) return
+    const css = filmCss.current
+    if (!canvas || !css.w || !css.h) return
     const { format, time, seconds, grid } = live.current
     // Mid-glide, the logo between two stops: drawn quick (Env.draft), as while the field is held, so no frame waits on
     // a bake; it bakes exactly once it lands.
@@ -644,10 +659,13 @@ export function Preview({
         const w = logoWidthAt({ ...base, liveSize: size, draft: true }, r.w * 2, r.h * 2)
         return w === null ? null : w / 2
       }
-      const from = cssWidth(stage.from, a)
+      const from = stage.fromLogoW ?? cssWidth(stage.from, a)
       const to = cssWidth(stage.to, b)
-      const here = cssWidth({ w: cssW, h: cssH }, shapeSize)
-      if (from !== null && to !== null && here) shapeSize *= (from + (to - from) * shapeP) / here
+      const here = cssWidth(css, shapeSize)
+      if (from !== null && to !== null && here) {
+        stage.logoW = from + (to - from) * shapeP
+        shapeSize *= stage.logoW / here
+      }
     }
     const liveSize = sizeNow(now) ?? shapeSize
     const { lift } = live.current
@@ -664,8 +682,9 @@ export function Preview({
     // Drawn at display size, as the lab does (never bigger than the export): the films size
     // everything from the frame's short side, so this is the exported frame, smaller.
     const dpr = Math.min(2, window.devicePixelRatio || 1)
-    const pw = Math.min(shaping ? Math.max(format.width, stage.fromFormat.width) : format.width, Math.round(cssW * dpr))
-    const ph = shaping ? Math.round((pw * cssH) / cssW) : Math.round((pw * format.height) / format.width)
+    // Mid-glide, the picture takes the shape of the box the page shows, so it's never squeezed into another.
+    const pw = Math.min(shaping ? Math.max(format.width, stage.fromFormat.width) : format.width, Math.round(css.w * dpr))
+    const ph = stage ? Math.round((pw * css.h) / css.w) : Math.round((pw * format.height) / format.width)
     if (canvas.width !== pw || canvas.height !== ph) {
       canvas.width = pw
       canvas.height = ph
