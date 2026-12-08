@@ -99,6 +99,32 @@ export function SizeSwitch({
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
   const later = (ms: number, f: () => void) => timers.current.push(setTimeout(f, ms))
 
+  // The size just picked: the switch shows it at once, and the film follows a frame later (pick, below).
+  const [picking, setPicking] = useState<string | null>(null)
+  const shown = picking && sizes.includes(picking) ? picking : value
+  useEffect(() => {
+    if (picking && value === picking) setPicking(null)
+  }, [value, picking])
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [])
+  /**
+   * Picks a size. Changing the film holds the page up for about 0.4 s (seen frame by frame, 8 Dec), and the knob used
+   * to slide on `left`, which only moves when the page is free: it froze on the old size, then lurched across, while
+   * the new size's name had already turned ink (her "clashing"). Now the knob slides on `transform`, which the browser
+   * keeps moving while the page is busy, and the film is changed a frame after the knob sets off, so the slide is
+   * under way before the wait starts.
+   */
+  const pick = (id: string) => {
+    if (id === shown) return
+    setPicking(id)
+    requestAnimationFrame(() => alive.current && later(0, () => onValueChange(id)))
+  }
+
   const left = sizesLeft(sizes)
   const full = left.length === 0
   const removable = sizes.length > 1
@@ -122,7 +148,7 @@ export function SizeSwitch({
   const remove = (id: string, refocus: boolean) => {
     const at = sizes.indexOf(id)
     if (at < 0 || !removable) return
-    const shownAt = sizes.indexOf(value)
+    const shownAt = sizes.indexOf(shown)
     // The picked one stays picked and moves left with the sizes after the one going: the knob keeps pace with it.
     // The picked one going: the knob takes the shrink's pace too. On the switch's slower slide it hung past the
     // track's end, under the "+", while the last size shrank away (seen frame by frame, Tue 8 Dec).
@@ -132,14 +158,14 @@ export function SizeSwitch({
       setGoing((g) => g.filter((x) => x.id !== id))
       setKnobWith(false)
     })
-    const next = shownAfterRemove(sizes, value, id)
+    const next = shownAfterRemove(sizes, shown, id)
     setSaid(`${ratio(id)} removed. ${ratio(next)} shown.`)
     onRemove(id)
     if (refocus) focusSize(next)
   }
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    const i = sizes.indexOf(value)
+    const i = sizes.indexOf(shown)
     if (e.key === 'Delete' || e.key === 'Backspace') {
       const id = (e.target as HTMLElement).dataset.v
       if (!id || !removable) return
@@ -151,11 +177,26 @@ export function SizeSwitch({
     if (to === undefined) return
     e.preventDefault()
     const id = sizes[(to + sizes.length) % sizes.length]
-    onValueChange(id)
+    pick(id)
     focusSize(id)
   }
 
-  const knobAt = Math.max(0, sizes.indexOf(value))
+  const knobAt = Math.max(0, sizes.indexOf(shown))
+
+  // The hover fill: one grey pill under the knob that slides from size to size under the pointer, instead of each
+  // size cutting its own fill on and off (her ask, 8 Dec). It fades in where the pointer comes in (no slide from
+  // where it last was), and out when it leaves. Clicked, the knob slides over it: the size's own fill no longer
+  // fades out under the arriving knob, which read as the two clashing.
+  const [hover, setHover] = useState<{ id: string; snap: boolean } | null>(null)
+  const hoverAt = hover ? drawn.findIndex((d) => d.id === hover.id && !d.out) : -1
+  // Where it last was: fading out, it stays there instead of sliding back to the first size.
+  const hoverWas = useRef(0)
+  if (hoverAt >= 0) hoverWas.current = hoverAt
+  useEffect(() => {
+    if (!hover?.snap) return
+    const f = requestAnimationFrame(() => setHover((h) => (h ? { ...h, snap: false } : h)))
+    return () => cancelAnimationFrame(f)
+  }, [hover])
 
   const track = (
     <div
@@ -164,15 +205,23 @@ export function SizeSwitch({
       role="radiogroup"
       aria-label="Preview size"
       onKeyDown={onKey}
+      onPointerLeave={() => setHover(null)}
     >
+      <span
+        className="ss-hover"
+        data-on={hoverAt >= 0 ? '' : undefined}
+        data-snap={hover?.snap ? '' : undefined}
+        style={{ transform: `translateX(${hoverWas.current * segW}px)` }}
+        aria-hidden="true"
+      />
       <span
         className="ss-knob"
         data-move={knobWith ? 'with' : undefined}
-        style={{ left: INSET + knobAt * segW }}
+        style={{ transform: `translateX(${knobAt * segW}px)` }}
         aria-hidden="true"
       />
       {drawn.map(({ id, out }) => {
-        const on = !out && id === value
+        const on = !out && id === shown
         return (
           <div
             key={id}
@@ -180,6 +229,10 @@ export function SizeSwitch({
             data-in={id === coming ? '' : undefined}
             data-out={out ? '' : undefined}
             data-removable={removable && !out ? '' : undefined}
+            onPointerEnter={(e) => {
+              if (out || e.pointerType !== 'mouse') return
+              setHover((h) => ({ id, snap: !h }))
+            }}
           >
             <button
               type="button"
@@ -189,7 +242,7 @@ export function SizeSwitch({
               data-v={out ? undefined : id}
               aria-keyshortcuts={removable ? 'Delete' : undefined}
               className="ss-pick"
-              onClick={() => !out && onValueChange(id)}
+              onClick={() => !out && pick(id)}
             >
               <span className="ss-name">{ratio(id)}</span>
             </button>

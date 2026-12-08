@@ -21,6 +21,29 @@
   background: var(--field);
 }
 
+/* The hover fill: one pill, the hover grey, under the knob, sliding from size to size with the pointer (her ask,
+   8 Dec: each size cutting its own fill on and off felt clunky). Quicker than the knob, so it keeps up with the
+   pointer; it fades in where the pointer comes in (data-snap: no slide that frame) and fades out when it leaves. */
+.size-switch .ss-hover {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: var(--ss-w);
+  border-radius: calc(var(--radius) - 1px);
+  left: 2px;
+  background: var(--field-focus);
+  opacity: 0;
+  transition:
+    transform 0.24s var(--ss-ease),
+    opacity 150ms ease;
+}
+.size-switch .ss-hover[data-on] {
+  opacity: 1;
+}
+.size-switch .ss-hover[data-snap] {
+  transition: opacity 150ms ease;
+}
+
 .size-switch .ss-knob {
   position: absolute;
   top: 2px;
@@ -28,14 +51,16 @@
   width: var(--ss-w);
   border-radius: calc(var(--radius) - 1px);
   background: var(--background);
+  left: 2px;
   box-shadow: 0 1px 1.5px rgb(0 0 0 / 0.1);
-  /* designme's knob: the same slide as every switch in the tool */
-  transition: left 0.42s var(--dm-ease, var(--ss-ease));
+  /* designme's knob: the same slide as every switch in the tool. On transform, not left: changing the film holds the
+     page up for about 0.4 s, and a slide on left froze through it, then lurched (SizeSwitch.tsx, pick). */
+  transition: transform 0.42s var(--dm-ease, var(--ss-ease));
 }
 /* A size going out left of the picked one, or the picked one itself: the knob moves at the shrink's pace, so it
    never hangs past the track's end. */
 .size-switch .ss-knob[data-move='with'] {
-  transition: left var(--ss-out) var(--ss-ease);
+  transition: transform var(--ss-out) var(--ss-ease);
 }
 
 .size-switch .ss-seg {
@@ -76,9 +101,7 @@
   white-space: nowrap;
   color: var(--field-label);
   outline: none;
-  transition:
-    color 150ms ease,
-    background-color 150ms ease;
+  transition: color 150ms ease;
 }
 .size-switch .ss-pick[aria-checked='true'] {
   color: var(--foreground);
@@ -130,13 +153,10 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  /* Under the pointer: the fill (not on the picked one: the knob is its fill), the name in ink, and with more than
-     one size left, the × on its corner. Under the pointer itself, the badge takes the hover grey and its × the ink. */
+  /* Under the pointer: the name in ink (the fill is .ss-hover, sliding under the knob), and with more than one size
+     left, the × on its corner. Under the pointer itself, the badge takes the hover grey and its × the ink. */
   .size-switch .ss-seg:hover .ss-pick {
     color: var(--foreground);
-  }
-  .size-switch .ss-seg:hover .ss-pick[aria-checked='false'] {
-    background: var(--field-focus);
   }
   .size-switch .ss-seg[data-removable]:hover .ss-remove {
     opacity: 1;
@@ -191,5 +211,8 @@
   }
   .size-switch .ss-knob {
     transition: none;
+  }
+  .size-switch .ss-hover {
+    transition: opacity 150ms ease;
   }
 }
