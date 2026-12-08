@@ -5,6 +5,7 @@ import { logoOne } from '../lab/directions/split-pull'
 import { opticalShift, type PreparedLogo } from '../lib/logo'
 import { INK_BOX, inkTile, type InkTile } from '../videos/logos'
 import { Close } from '../tool/icons'
+import { focusHeading } from '../lib/utils'
 
 /**
  * Parts Home and its sheets share (N10).
@@ -84,19 +85,6 @@ export function Sheet({
       </Dialog.Portal>
     </Dialog.Root>
   )
-}
-
-/**
- * The focus to the page's heading (C4): where a screen reader starts reading a view it has just been taken to, and
- * where the focus goes when what had it is gone. Headings aren't stops on Tab, so it's focusable from code only
- * (tabindex -1) and draws no ring.
- */
-export function focusHeading() {
-  const h = document.querySelector<HTMLElement>('main h1, h1')
-  if (!h) return
-  h.tabIndex = -1
-  h.style.outline = 'none'
-  h.focus({ preventScroll: true })
 }
 
 /**

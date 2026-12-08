@@ -10,6 +10,7 @@ import { loadFonts } from '../lib/fonts'
 import { prepareLogo, shrinkLogo, type PreparedLogo } from '../lib/logo'
 import type { Scene } from '../lib/render'
 import { sampleCustomer } from '../lib/samples'
+import { focusHeading } from '../lib/utils'
 import type { ProjectRecord } from '../lib/types'
 import { Tip } from '../tool/designme'
 import { FilmLoop } from '../tool/FilmLoop'
@@ -41,6 +42,11 @@ export function Dashboard() {
     listProjects().then(setProjects)
   }, [])
   useEffect(refresh, [refresh])
+  // Back from the editor (its Back link has gone), the focus starts on the page's heading, as the editor's does (C4).
+  const listed = projects !== null
+  useEffect(() => {
+    if (listed && (!document.activeElement || document.activeElement === document.body)) focusHeading()
+  }, [listed])
   // The films' fonts before any card plays: a canvas doesn't wait for a font, and a sticker baked without its font
   // stays wrong. And New video's sample logos, drawn while the page is idle, so they're there when it opens.
   useEffect(() => {

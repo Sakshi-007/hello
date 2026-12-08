@@ -1,2 +1,15 @@
 // shadcn's class helper: joins class names and lets later Tailwind classes win over earlier ones.
 export { cn } from 'cn'
+
+/**
+ * The focus to the page's heading (C4): where it starts as Home or the editor opens, so a screen reader says where it
+ * is, and where it goes when what had it is gone. Headings aren't stops on Tab, so it's focusable from code only
+ * (tabindex -1) and draws no ring.
+ */
+export function focusHeading() {
+  const h = document.querySelector<HTMLElement>('main h1, h1')
+  if (!h) return
+  h.tabIndex = -1
+  h.style.outline = 'none'
+  h.focus({ preventScroll: true })
+}

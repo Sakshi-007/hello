@@ -24,6 +24,7 @@ import {
 } from '../lib/logo'
 import { envFor, logoStretch, type Scene } from '../lib/render'
 import { sampleCustomer } from '../lib/samples'
+import { focusHeading } from '../lib/utils'
 import { LOGO_SIZE, sizeChanged, sizeOf, withSize } from '../lib/logo-size'
 import { slotOf } from '../lib/slots'
 import { slotsOf } from '../lib/sticker-slots'
@@ -83,6 +84,12 @@ export function Editor() {
     else letGo.current = window.setTimeout(() => setSizing(false), SETTLE_MS)
   }, [])
   useEffect(() => () => clearTimeout(letGo.current), [])
+  // Opened (from Home's card, New video, or the address), the focus starts on the video's name, so a screen reader
+  // says where it is; it was left on the page, which says nothing (C4). Not if something has it already.
+  const loaded = project !== null
+  useEffect(() => {
+    if (loaded && (!document.activeElement || document.activeElement === document.body)) focusHeading()
+  }, [loaded])
   // How long the latest Size change glides (N2): the field's fill and the stage's logo both take it.
   const [glideMs, setGlideMs] = useState(GLIDE_MS)
   // The export dialog is up (N21): the video plays in it, so the stage behind stops meanwhile.
