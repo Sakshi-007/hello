@@ -19,7 +19,7 @@ import { useReducedMotion } from './home-parts'
  */
 export function FirstRun({ paused, fontsReady, onNew }: { paused: boolean; fontsReady: boolean; onNew: () => void }) {
   return (
-    <div className="flex flex-col items-center pt-10 pb-12">
+    <div className="flex flex-col items-center px-6 py-10">
       <WelcomeFilm paused={paused} fontsReady={fontsReady} />
       <h1 className="mt-8 text-[15px] leading-5 font-semibold">A video for every partner</h1>
       <p className="mt-1.5 text-[13px] leading-[18px] text-muted-foreground">
@@ -35,6 +35,14 @@ export function FirstRun({ paused, fontsReady, onNew }: { paused: boolean; fonts
 /** The stage: 960 × 540, the cards' grey and corners until the film can draw. */
 const W = 960
 const H = 540
+
+/**
+ * How wide the film shows: 960 where the screen has room, else as wide as fits, so the film, the words and New video
+ * always fit on one screen (her note, 8 Dec). The height left for the film is the screen less the top bar and the same
+ * again at the foot (56 + 56), the page's padding (40 + 40) and the words and button under it (136): 328 in all. Never
+ * under 480, so the film still reads on a very short window.
+ */
+const SHOWN_W = `max(480px, min(${W}px, 100vw - 48px, (100dvh - 328px) * 16 / 9))`
 
 /** The samples it plays, in turn: the four the Figma shows first, then the rest of New video's twelve. */
 const ORDER = [
@@ -169,8 +177,8 @@ function WelcomeFilm({ paused, fontsReady }: { paused: boolean; fontsReady: bool
 
   return (
     <div
-      className="relative overflow-hidden rounded bg-field"
-      style={{ width: W, height: H }}
+      className="relative aspect-video overflow-hidden rounded bg-field"
+      style={{ width: SHOWN_W }}
       onPointerEnter={(e) => e.pointerType !== 'touch' && setHovered(true)}
       onPointerLeave={() => setHovered(false)}
     >
@@ -178,14 +186,13 @@ function WelcomeFilm({ paused, fontsReady }: { paused: boolean; fontsReady: bool
         ref={stillRef}
         role="img"
         aria-label="A sample video: it plays under the pointer, with a different sample logo each time"
-        className="block"
-        style={{ width: W, height: H }}
+        className="block size-full"
       />
       <canvas
         ref={liveRef}
         aria-hidden
-        className="absolute inset-0 block"
-        style={{ width: W, height: H, opacity: 0 }}
+        className="absolute inset-0 block size-full"
+        style={{ opacity: 0 }}
       />
     </div>
   )

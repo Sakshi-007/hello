@@ -63,14 +63,16 @@ export function Dashboard() {
 
   return (
     <ToolScope>
-      <div className="min-h-dvh bg-background">
+      <div className="flex min-h-dvh flex-col bg-background">
         {/* Her top bar (415:1169, 8 Dec): the tool's name, "project hello", in the middle. */}
         <header className="flex h-14 items-center justify-center px-6">
           <span className="text-[15px] leading-5 font-medium">project hello</span>
         </header>
 
         {projects !== null && !any && (
-          <main>
+          // The film page sits in the middle of the screen, whatever its size (her note, 8 Dec): centred in the room
+          // under the top bar, with as much again kept free at the foot, so it's centred on the whole screen.
+          <main className="flex flex-1 flex-col justify-center pb-14">
             <FirstRun paused={creating} fontsReady={fontsReady} onNew={() => setCreating(true)} />
           </main>
         )}
