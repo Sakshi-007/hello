@@ -7,16 +7,17 @@ import { Input } from '@/components/ui/input'
 import { deleteProject, getLogo, listProjects, updateProject } from '../lib/db'
 import { FILMS } from '../lib/films'
 import { loadFonts } from '../lib/fonts'
-import { prepareLogo, type PreparedLogo } from '../lib/logo'
+import { prepareLogo, shrinkLogo, type PreparedLogo } from '../lib/logo'
 import type { Scene } from '../lib/render'
 import { sampleCustomer } from '../lib/samples'
 import type { ProjectRecord } from '../lib/types'
+import { Tip } from '../tool/designme'
 import { FilmLoop } from '../tool/FilmLoop'
 import { More, PlusLarge, Search } from '../tool/icons'
 import { ToolScope } from '../tool/ToolScope'
 import { FirstRun } from './FirstRun'
 import { InkLogo, Sheet, SheetFooter, Spinner, TldrawMark, useReducedMotion, type InkFit } from './home-parts'
-import { NewVideoDialog, warmSamples } from './NewVideoDialog'
+import { NAME_MAX, NewVideoDialog, warmSamples } from './NewVideoDialog'
 
 /**
  * Home (N10; Figma 204:1164 to 204:1371): where marketing opens their old videos and starts a new one. A 56 top bar
@@ -100,7 +101,12 @@ export function Dashboard() {
                 {/* Her comment on 415:1574: a search with no match says so by the search box, under it, so the
                     grid doesn't move. The status line is always there, empty until nothing matches: a live region
                     that arrives with its words is often not read out (C2 finding 8). */}
-                <p id="no-match" role="status" className="absolute top-full right-0 mt-2 text-xs text-muted-foreground">
+                <p
+                  id="no-match"
+                  role="status"
+                  // A query with no space or hyphen breaks anywhere, rather than running off the window (C2 break-ui, finding 9).
+                  className="absolute top-full right-0 mt-2 text-xs [overflow-wrap:anywhere] text-muted-foreground"
+                >
                   {noMatch && `No videos match “${query.trim()}”.`}
                 </p>
               </div>
@@ -183,8 +189,13 @@ function VideoCard({
   onChange: () => void
   onDelete: () => void
 }) {
-  const logo = useLogo(project.id)
   const thumb = useRef<HTMLDivElement>(null)
+  const seen = useSeen(thumb)
+  const read = useLogo(project.id, seen)
+  // A stored logo that can't be opened isn't "No logo yet" (C2 break-ui, finding 3). New video can't make one; only
+  // storage going wrong could.
+  const broken = read === 'broken'
+  const logo = broken ? null : read
   const measured = useSize(thumb)
   const size = measured && measured.w > 0 && measured.h > 0 ? measured : null
   const [hovered, setHovered] = useState(false)
@@ -220,7 +231,9 @@ function VideoCard({
         <div ref={thumb} className={cn(THUMB, RING)}>
           {logo && size && <InkLogo logo={logo} width={size.w} height={size.h} fit={CARD_FIT} />}
           {logo === null && (
-            <span className="absolute inset-0 grid place-items-center text-xs text-muted-foreground">No logo yet</span>
+            <span className="absolute inset-0 grid place-items-center text-xs text-muted-foreground">
+              {broken ? 'Logo couldn’t be opened' : 'No logo yet'}
+            </span>
           )}
           {scene && size && played && (
             <div className={cn('absolute inset-0 transition-opacity duration-200', playing ? 'opacity-100' : 'opacity-0')}>
@@ -237,7 +250,7 @@ function VideoCard({
         </div>
         {!renaming && (
           <div className="flex min-w-0 flex-col gap-1 pr-9">
-            <span className="truncate text-sm font-semibold">{project.name}</span>
+            <CardName name={project.name} />
             <span className="text-xs text-muted-foreground">Edited {edited(project.updatedAt)}</span>
           </div>
         )}
@@ -311,17 +324,20 @@ function CardMenu({ name, onRename, onDelete }: { name: string; onRename: () => 
  */
 function RenameField({ name, onDone }: { name: string; onDone: (name: string | null) => void }) {
   const done = useRef(false)
+  const [length, setLength] = useState(name.length)
   const finish = (value: string | null) => {
     if (done.current) return
     done.current = true
     onDone(value?.trim() || null)
   }
   return (
-    <div className="pr-9">
+    <div className="relative pr-9">
       <Input
         aria-label="Video name"
+        aria-description={`${length} of ${NAME_MAX} characters`}
         defaultValue={name}
-        maxLength={80}
+        maxLength={NAME_MAX}
+        onChange={(e) => setLength(e.currentTarget.value.length)}
         autoFocus
         onFocus={(e) => e.currentTarget.select()}
         onKeyDown={(e) => {
@@ -331,6 +347,14 @@ function RenameField({ name, onDone }: { name: string; onDone: (name: string | n
         onBlur={(e) => finish(e.currentTarget.value)}
         className="font-semibold"
       />
+      {/* Its counter, under it at its right end (C2 break-ui, finding 10; her pick C): there's no label line to put it
+          on, as New video has. It sits in the gap under the card, so nothing moves while it's there. */}
+      <span
+        aria-hidden="true"
+        className="absolute top-full right-9 mt-1 text-xs text-muted-foreground tabular-nums"
+      >
+        {length} / {NAME_MAX}
+      </span>
     </div>
   )
 }
@@ -433,22 +457,83 @@ function DeleteBody({
 
 /* ---------------------------------------------------------------- helpers */
 
-/** A video's logo, prepared once for its card (undefined while it's read; null if it has none, or it can't be read). */
-function useLogo(id: string): PreparedLogo | null | undefined {
-  const [logo, setLogo] = useState<PreparedLogo | null | undefined>(undefined)
+/**
+ * The long side a card keeps of its logo: its film at the widest card (about 370 across, at 2x) and Lite's closer
+ * crop (1.6x) never asks for more of a 12 to 1 wordmark.
+ */
+const CARD_LOGO = 1024
+
+/**
+ * A video's logo, prepared once for its card when the card first comes near the screen (`go`): undefined until then
+ * and while it's read; null if it has none; "broken" if its stored file can't be opened. It's read at full size, so
+ * its measures are the editor's, then only a card-size copy is kept (shrinkLogo; C2 break-ui, finding 8).
+ */
+function useLogo(id: string, go: boolean): PreparedLogo | null | 'broken' | undefined {
+  const [logo, setLogo] = useState<PreparedLogo | null | 'broken' | undefined>(undefined)
   useEffect(() => {
+    if (!go) return
     let alive = true
     getLogo(id)
-      .then((blob) => (blob ? prepareLogo(blob) : null))
+      .then((blob) => (blob ? prepareLogo(blob).then((l) => shrinkLogo(l, CARD_LOGO)) : null))
       .then(
         (l) => alive && setLogo(l),
-        () => alive && setLogo(null),
+        () => alive && setLogo('broken'),
       )
     return () => {
       alive = false
     }
-  }, [id])
+  }, [id, go])
   return logo
+}
+
+/**
+ * Whether an element has come within a screen of the window (and stays true): with 150 videos only the cards near the
+ * screen read their logos (C2 break-ui, finding 8).
+ */
+function useSeen(ref: RefObject<HTMLElement | null>): boolean {
+  const [seen, setSeen] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || seen) return
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setSeen(true)
+          io.disconnect()
+        }
+      },
+      { rootMargin: '100% 0px' },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [ref, seen])
+  return seen
+}
+
+/**
+ * A card's name, on one line. Cut with "…", it shows whole in the tool's tooltip under the pointer (C2 break-ui,
+ * finding 7: an 80-character name was cut at about 40 with nothing to show the rest). A screen reader has it whole
+ * already: the card's link reads all of it.
+ */
+function CardName({ name }: { name: string }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  const [cut, setCut] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const check = () => setCut(el.scrollWidth > el.clientWidth + 0.5)
+    check()
+    const ro = new ResizeObserver(check)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [name])
+  return (
+    <Tip label={name} off={!cut} side="bottom">
+      <span ref={ref} className="truncate text-sm font-semibold">
+        {name}
+      </span>
+    </Tip>
+  )
 }
 
 /** An element's size in CSS pixels, kept up to date (the cards grow and shrink with the window). */

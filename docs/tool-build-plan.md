@@ -48,9 +48,10 @@ decisions and she wants them done):
 | N24 | Zoom; the video glides on zoom and on a size switch (her ask, Tue 8 Dec) · **built; her second note in: Undo, Redo and Zoom in the stage's top right, the fade gone** | M |
 | N23 | Export lists the video's sizes, not a fixed four (her note, Tue 8 Dec) · **built** (aeb3a65) | S–M |
 | N25 | Full screen: the film alone, as big as the screen holds it (her ask, Tue 8 Dec) · **built** | S |
+| N26 | Home with many videos: a list view, and a switch between grid and list (her ask, Tue 8 Dec, seeing the 150 set) · **her pick: B, by date, bigger rows; moved to the `export` session** (`Coding/Hello-export`) | M |
 | C1 | Code check · **done** (c0d22bc, 89fab4a): seven bugs fixed, /simplify's cleanups in, nothing else seen changes | M |
-| C2 | UI check · **parts one and two done**: every drawn state matches its Figma frame; better-interface report in `docs/checks/c2-interface-review.md` (5 HIGH); **the seven invisible fixes done** (1, 3, 4, 7, 8, 10, 11); **2 done** (ring #5c5c5c, hers); **5 done** (the pill at the scroll edge, hers); **6 done** (the first-run film's pause, a button on hover, hers); the visible one left (9) hers, one at a time, then break-ui | M |
-| C3 | Motion check | M |
+| C2 | UI check · **parts one and two done**: every drawn state matches its Figma frame; better-interface report in `docs/checks/c2-interface-review.md` (5 HIGH); **the seven invisible fixes done** (1, 3, 4, 7, 8, 10, 11); **2 done** (ring #5c5c5c, hers); **5 done** (the pill at the scroll edge, hers); **6 done** (the first-run film's pause, a button on hover, hers); **9 done** (the export error says "Couldn’t make it. Try again.", D40); **part three done**: break-ui report in `docs/checks/c2-break-ui.md` (10 breaks, 2 Broken, both at 200 % zoom; 3 decisions), switch at `/?data=worst`; **her fixes done** (8 Dec: all seven, A as picked with a 48 floor, B left, C a "n / 80" counter); the search's clear × black (hers) | M |
+| C3 | Motion check · **checked**: report `docs/checks/c3-motion.md`; every motion matches its numbers; **the slow film through a size switch fixed** (fe8df12); 6 findings for her (3 reduced-motion gaps, a 50 ms catch as a switch starts, the paused stage drawing every frame, the sheets' ease-in exit); **her calls (8 Dec): 1, 2, 3, 5, 6 fixed** (paused, the stage rests: main thread 5.5 % → 1 %); 4 parked till her size-switch work lands, then measured again | M |
 | C4 | Accessibility check | S–M |
 | C5 | Real files check: her "Before sending" list | M |
 
@@ -572,6 +573,10 @@ checks, and each is run with the skills
     Left: those fixes, then `break-ui`.
 - **C3 · Motion:** every motion against its handoff's numbers (durations, curves; 60 fps while held);
   `improve-animations` and `fixing-motion-performance`; reduced motion everywhere.
+  - **Checked, Tue 8 Dec:** `docs/checks/c3-motion.md`. Every timing matches the plan. The film ran at about 62 % speed
+    through a size switch or zoom (the frame loop restarted each glide frame): fixed in fe8df12, 1.000 after. On the
+    production build everything holds 60 fps (Size held: 0 long frames) but a switch's and a zoom's first frames
+    (2 × ~50 ms, the films baking stickers at the new size). Six findings wait for her.
 - **C4 · Accessibility:** `better-accessibility`: keyboard and focus, screen-reader names, reduced motion, zoom.
 - **C5 · Real files, her "Before sending" checklist (Notion):** real MP4s at every ratio (every size N14 adds, too),
   the loop seamless, playing on X and LinkedIn; the export (WebCodecs) in Safari and Firefox; every sample logo, with
@@ -867,6 +872,34 @@ first); then N9a on.
   seven with 21:9 shown (rows, pixels, use words, a Download each, fits 24 clear, arrows wrap, End, 4:5 at its
   shape); 1:1, 4:5, 2:3, 21:9 in the order added, opening on 2:3, and a 21:9 file made and downloaded (3.0 MB);
   one size alone.
+
+**N26 · Home with many videos: list view, and a grid / list switch (M)** · her ask, Tue 8 Dec · not drawn
+- **Her words**, looking at Home with 150 videos (break-ui's set): "shall we make a quick list? Not list view but
+  maybe list view with sort by date edited. It's already sorted by date edited though. A few good practice thought
+  options and then a switch between grid and list."
+- **To do:** a few good-practice options for a list of videos (rows sorted by date edited, as the grid already is),
+  built live so she can switch between them (her pattern: a dev-only switch, `?param`, a key flips), then a grid /
+  list switch on Home. Try it with `?data=many` (150) and `?data=worst` (long names, other scripts).
+- **How it went:** she chose a quick mock-up over building in the app (Home's newest code was on `export`, not
+  `main`). Four options on a private canvas, each a working Home at 1280 × 800 with the switch, search and the
+  150 / worst data: A a table (Name, Created, Edited, sortable), B by date, C compact rows, D big rows.
+- **Her pick (Tue 8 Dec): B, by date, "with slightly bigger cards".** Built by the `export` session, which holds
+  Home (her call, the same night). What B is:
+  - **The switch:** beside search, right of it, a grey track (#f2f2f2, 2 in, radius 4) holding two 32 squares, Grid
+    then List (Lucide's layout-grid and list, 16, stroke 1.75); the one that's on is white with a 1 px soft shadow,
+    ink icon; the other is see-through, #737373. Tooltips "Grid", "List"; `aria-pressed`. Grid is today's cards.
+  - **Rows,** newest edit first (as the grid): `96px | name | edited | 28px` columns, gap 16, 70 high, 8 in at each
+    side, radius 4; under the pointer the row turns #f2f2f2 and its ⋯ (28 square, #737373; the cards' menu) shows,
+    right 8, centred. Thumb 96 × 54, radius 4, #f2f2f2, the logo inside at 62 % × 46 %, contained. Name 13 / 18
+    semibold, one line, cut at the end with the whole name in a tooltip, `dir="auto"`. Edited on the right,
+    12 / 16 #737373, as the cards say it ("3h ago", "Dec 3, 2026").
+  - **Groups:** a heading before each: Today, Yesterday, Previous 7 days, then each month with its year
+    ("November 2026"). Heading 12 / 16 semibold ink with its count after it in #737373 regular, 20 above and 8
+    below, 8 in; it sticks to the top of the list as you scroll (white behind it).
+  - **New video:** the first row, above Today: its thumb a dashed 1 px #c4c4c4 box with a + (16), "New video"
+    13 semibold; under the pointer the row turns grey like the others.
+  - **Search** filters the rows; groups with no match go; "No videos match “…”" as now.
+  - **Check** with `?data=many` and `?data=worst`.
 
 **N25 · Full screen (S)** · her ask, Tue 8 Dec · not drawn
 - **Her words:** "there should be a way to preview the video full screen. For whatever reason. I was asked not to

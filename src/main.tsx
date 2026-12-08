@@ -7,6 +7,7 @@ import { Editor } from './tool/Editor'
 import { LabPage } from './lab/LabPage'
 import { StickersPage } from './stickers/StickersPage'
 import { KitPage } from './tool/KitPage'
+import { DataSwitch } from './tool/DataSwitch'
 import './styles.css'
 
 createRoot(document.getElementById('root')!).render(
@@ -20,6 +21,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/stickers" element={<StickersPage />} />
         {import.meta.env.DEV && <Route path="/kit" element={<KitPage />} />}
       </Routes>
+      {import.meta.env.DEV && <DataSwitch />}
     </BrowserRouter>
   </StrictMode>,
 )

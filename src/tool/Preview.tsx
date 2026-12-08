@@ -177,6 +177,13 @@ const START_AT = import.meta.env.DEV ? Number(new URLSearchParams(location.searc
 
 /** The safe area's fade, in seconds, in as Logo opens and out on play (150 ms: as long as the Size knob's halo takes). */
 const GRID_FADE = 0.15
+/**
+ * Paused with nothing moving, the stage stops drawing (C3 finding 5, her call, 8 Dec: it drew the still film every
+ * frame, as busy paused as playing). It draws again on any change: a render (a setting, the time, its size), focus or
+ * a caret moving in the panel, a font arriving. It rests only after this many frames with nothing new, as some of what
+ * a frame draws waits on the frame before (where the film drew a cursor's tag or the frame's name, for the zoom).
+ */
+const SETTLE_FRAMES = 3
 /** Eased out, as the halo's transition is (ease, close enough at this length). */
 const easeGrid = (g: number) => 1 - (1 - g) * (1 - g)
 /*
@@ -332,7 +339,7 @@ export function Preview({
   })
 
   // Latest values for the animation loop without restarting it.
-  const live = useRef({ scene, format, seconds, time: START_AT ?? 0, playing: START_AT === null, frozen, scrubbing: false, handlesAt: null as number | null, grid: 0, glideMs, naming: null as Naming | null, cursorsAt: new Map<string, [number, number]>(), liftAt: null as number | null, lift: 0, dimAt: null as number | null, openSticker, stickersAt: null as number | null, docked: false })
+  const live = useRef({ scene, format, seconds, time: START_AT ?? 0, playing: START_AT === null, frozen, scrubbing: false, handlesAt: null as number | null, grid: 0, dirty: true, glideMs, naming: null as Naming | null, cursorsAt: new Map<string, [number, number]>(), liftAt: null as number | null, lift: 0, dimAt: null as number | null, openSticker, stickersAt: null as number | null, docked: false })
   live.current.scene = scene
   live.current.glideMs = glideMs
   live.current.handlesAt = editing === 'logo' ? (slotOf(scene.settings.film, 'logo')?.at ?? null) : null
@@ -347,6 +354,8 @@ export function Preview({
   live.current.seconds = seconds
   live.current.playing = playing
   live.current.frozen = frozen
+  // Anything a render changes, the stage draws (it rests paused, below).
+  live.current.dirty = true
   const onPlayRef = useRef(onPlay)
   onPlayRef.current = onPlay
   const onStickerOpenRef = useRef(onStickerOpen)
@@ -580,7 +589,7 @@ export function Preview({
   // frame, and draw tldraw's renaming look there. Or a cursor's name (in Cursors)? Then zoom in a little on where the
   // film drew that person's tag. The view follows its target while in, glides to a new one, and stays as it was going
   // back out.
-  const nameView = (now: number, pw: number, ph: number): { s: number; o: [number, number]; moving: boolean } => {
+  const nameView = (now: number, pw: number, ph: number): { s: number; o: [number, number]; moving: boolean; settled: boolean } => {
     const l = live.current
     const el = document.activeElement
     const field = el instanceof HTMLInputElement && el.dataset.filmText === 'frame-name' && !l.playing ? el : null
@@ -629,10 +638,12 @@ export function Preview({
     const dt = Math.max(0, (now - n.lookAt) / 1000)
     n.lookAt = now
     n.look = reducedMotion() ? look : look ? Math.min(1, n.look + dt / NAME_LOOK_FADE) : Math.max(0, n.look - dt / NAME_LOOK_FADE)
-    if (!n.view || n.v <= 0) return { s: 1, o: [0, 0], moving: false }
+    // Settled: the zoom landed (in or out), no pan, the look in or out. Else the stage keeps drawing.
+    const settled = now - n.t0 >= n.ms && n.pan === null && n.look === look
+    if (!n.view || n.v <= 0) return { s: 1, o: [0, 0], moving: false, settled }
     const s = Math.pow(n.view.z, n.v)
     const k = 1 - 1 / s
-    return { s, o: [n.view.f[0] * k, n.view.f[1] * k], moving: n.v < 1 || n.pan !== null }
+    return { s, o: [n.view.f[0] * k, n.view.f[1] * k], moving: n.v < 1 || n.pan !== null, settled }
   }
 
   /** A view on a cursor's name: a little closer, the tag's middle at the view's (the view kept inside the picture). */
@@ -671,10 +682,11 @@ export function Preview({
     frameNameEditing(ctx, drawn, { text: n.text, hint: n.hint, caret: n.caret, caretOn: false, alpha: nameEase(n.look) })
   }
 
-  const draw = (now = performance.now()) => {
+  /** Draws the stage's frame; true when nothing in it is moving, so the next one can be the same. */
+  const draw = (now = performance.now()): boolean => {
     const canvas = canvasRef.current
     const css = filmCss.current
-    if (!canvas || !css.w || !css.h) return
+    if (!canvas || !css.w || !css.h) return true
     const { format, time, seconds, grid } = live.current
     // Mid-glide, the logo between two stops: drawn quick (Env.draft), as while the field is held, so no frame waits on
     // a bake; it bakes exactly once it lands.
@@ -710,7 +722,8 @@ export function Preview({
         shapeSize *= stage.logoW / here
       }
     }
-    const liveSize = sizeNow(now) ?? shapeSize
+    const sizing = sizeNow(now)
+    const liveSize = sizing ?? shapeSize
     const { lift } = live.current
     const stickerDim = dimNow(now)
     const stickerSwaps = swapsNow(now)
@@ -756,12 +769,28 @@ export function Preview({
     if (handles || grid > 0) drawLogoGuides(ctx, pw, ph, scene, { handles, grid: easeGrid(grid) })
     // The track fills every frame, not only when the time's tenth changes, so it moves smoothly.
     if (playedRef.current) playedRef.current.style.transform = `scaleX(${time / seconds})`
+    // Still: no glide (the stage's, the logo's Size), the Cursors look out (its dots creep round while it's in), the
+    // grid in or out, no dim moving, no sticker arriving, the name zoom landed.
+    const dimMoving = stickerDim !== undefined && (stickerDim.v < 1 || stickerDim.prev !== undefined)
+    const popping = import.meta.env.DEV && popLab.slot !== null
+    return !stage && sizing === undefined && lift <= 0 && (grid <= 0 || grid >= 1) && !dimMoving && !stickerSwaps && n.settled && !popping
   }
+
+  // The loop always draws with this render's draw, so it never restarts: it used to restart whenever the film's size
+  // changed, every frame of a glide, and each restart dropped the time since the last frame, so a playing film ran at
+  // about 60% speed through a size switch (C3).
+  const drawRef = useRef(draw)
+  drawRef.current = draw
 
   useEffect(() => {
     let raf = 0
     let last = performance.now()
     let lastReported = -1
+    // Resting (SETTLE_FRAMES): how many frames in a row drew nothing moving, and what the last one saw outside React.
+    let still = 0
+    let saw: unknown[] = []
+    const fontsIn = () => (live.current.dirty = true)
+    document.fonts.addEventListener('loadingdone', fontsIn)
     const tick = (now: number) => {
       const dt = (now - last) / 1000
       last = now
@@ -784,7 +813,20 @@ export function Preview({
         : liftTo > lv
           ? Math.min(1, lv + (dt * 1000) / LIFT_IN_MS)
           : Math.max(0, lv - (dt * 1000) / LIFT_OUT_MS)
-      draw(now)
+      // What the frame reads outside React: focus, the name field's text and caret, a person's colours open, the screen.
+      const l = live.current
+      const el = document.activeElement
+      const field = el instanceof HTMLInputElement ? el : null
+      const sees = [el, field?.value, field?.selectionStart, field?.selectionEnd, document.querySelector('[data-film-cursor][data-open]'), window.devicePixelRatio, l.time, l.grid, l.lift]
+      const changed = sees.some((v, i) => v !== saw[i])
+      saw = sees
+      if (l.dirty || changed || l.playing || l.scrubbing) {
+        // Back from a rest, the renaming look fades from now, not from the frame it last drew.
+        if (still >= SETTLE_FRAMES && l.naming) l.naming.lookAt = now
+        still = 0
+      }
+      l.dirty = false
+      if (still < SETTLE_FRAMES) still = drawRef.current(now) ? still + 1 : 0
       const tenth = Math.floor(live.current.time * 10)
       if (tenth !== lastReported) {
         lastReported = tenth
@@ -793,9 +835,11 @@ export function Preview({
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cssW, cssH])
+    return () => {
+      cancelAnimationFrame(raf)
+      document.fonts.removeEventListener('loadingdone', fontsIn)
+    }
+  }, [])
 
   useEffect(() => {
     // Space plays and pauses, except where Space means something already: typing in a field, or pressing a

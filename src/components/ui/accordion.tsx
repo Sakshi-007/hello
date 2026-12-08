@@ -48,11 +48,17 @@ function AccordionTrigger({
   className,
   children,
   value,
+  cut = "middle",
   actions,
   ...props
 }: Omit<React.ComponentProps<typeof AccordionPrimitive.Trigger>, "value"> & {
   /** What the group is set to, shown while it's shut, cut in the middle to fit ("deutsche-t…o-mono.svg"). */
   value?: string
+  /**
+   * Where `value` is cut: in the middle for a file name, whose end is its type; at the end for a list, so it reads
+   * from its start ("Aleksandra Kowalczyk, Maxi…"; cut in the middle, a name in it vanished: C2 break-ui, finding 4).
+   */
+  cut?: "middle" | "end"
   /** Buttons shown while it's open, before the chevron (Reset). */
   actions?: React.ReactNode
 }) {
@@ -67,12 +73,17 @@ function AccordionTrigger({
         {...props}
       >
         <span className="min-w-0 flex-1 truncate">{children}</span>
-        {value != null && (
-          <MiddleCut
-            text={value}
-            className="w-40 shrink-0 font-normal text-muted-foreground group-data-[state=open]/accordion-header:hidden"
-          />
-        )}
+        {value != null &&
+          (cut === "end" ? (
+            <span className="w-40 shrink-0 truncate font-normal text-muted-foreground group-data-[state=open]/accordion-header:hidden">
+              {value}
+            </span>
+          ) : (
+            <MiddleCut
+              text={value}
+              className="w-40 shrink-0 font-normal text-muted-foreground group-data-[state=open]/accordion-header:hidden"
+            />
+          ))}
       </AccordionPrimitive.Trigger>
       {actions != null && (
         <div className="relative z-10 mr-1 hidden items-center group-data-[state=open]/accordion-header:flex">
@@ -93,7 +104,7 @@ function AccordionContent({
   return (
     <AccordionPrimitive.Content
       data-slot="accordion-content"
-      className="-mx-4 overflow-hidden px-4 data-open:animate-accordion-down data-closed:animate-accordion-up"
+      className="-mx-4 overflow-hidden px-4 data-open:animate-accordion-down data-closed:animate-accordion-up motion-reduce:animate-none!"
       {...props}
     >
       <div className={cn("flex flex-col gap-6 pt-2 pb-6", className)}>

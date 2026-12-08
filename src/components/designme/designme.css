@@ -416,6 +416,8 @@ th:last-child>.dm-col-rz{display:none}
 .dm-mx-glide.dm-hg:has([data-hgr]:active)::before{transition-duration:var(--dm-t-fast),var(--dm-t-glide),var(--dm-t-glide),var(--dm-t-glide),var(--dm-t-press)}
 @media (prefers-reduced-motion:reduce){.dm-mx-glide.dm-hg[data-hg="b"]::before,.dm-mx-glide.dm-hg[data-hg="a"]::after{transition-property:opacity!important;transition-duration:var(--dm-t-fast)!important}.dm-mx-pop{filter:none!important}}
 
+/* reduced motion: the tooltip only fades (it carries data-dm itself, so the rule below, for what's inside, misses it) */
+@media (prefers-reduced-motion:reduce){.dm-tip{transform:none;filter:none}}
 @media (prefers-reduced-motion:reduce){:where([data-dm]) *,:where([data-dm]) *::before,:where([data-dm]) *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.dm-shim{color:var(--dm-fg);background:none}}
 
 /* bare: components that live in the chat stream sit on the chat surface, no card *//* chart palette, saturated */
