@@ -31,7 +31,8 @@ import { InkLogo, SampleInk, Sheet, SheetFooter, Spinner, type InkFit } from './
  * under it, the panel's red line for a file that can't be used and its amber note for what the video will do with
  * the one that's in. Then "Or start from a sample", 24 below. The foot is the panel's Export row: Create video, greyed
  * until there's a name and a logo (her call), stores the video with its logo and opens it in the editor. Greyed, it
- * says what's missing as its tooltip (Export's way), and a press turns each empty input red (her call, 8 Dec).
+ * says what's missing as its tooltip (Export's way), and a press turns each empty input red (her call, 8 Dec), each
+ * with a red line saying what it needs: "Add a name" under Name, and the logo's file line (her notes on 418:1178).
  * Picking a sample fills an empty Name with the sample's name (her call, 8 Dec).
  *
  * A file that can't be used never takes the logo's place: the one already in (theirs or a sample) stays, as in the
@@ -189,9 +190,9 @@ function Body() {
     e.preventDefault()
     if (busy) return
     if (!ready) {
-      // Each empty input turns red; the focus goes to the name if that's one of them.
+      // Each empty input turns red and says what it needs; the focus goes to the first of them, which reads it out.
       setTried(true)
-      if (noName) document.getElementById('new-video-name')?.focus()
+      document.getElementById(noName ? 'new-video-name' : 'new-video-logo-button')?.focus()
       return
     }
     setBusy(true)
@@ -239,6 +240,8 @@ function Body() {
   }
 
   const picked = coming ?? logo?.sample ?? null
+  const nameMissing = tried && noName
+  const logoMissing = tried && noLogo
   const fileName = !logo ? 'No logo yet' : logo.sample ? `${logo.sample.fileName} · a sample` : logo.file.name
   const note = logo && !problem ? noteFor(logo, name) : null
 
@@ -256,9 +259,17 @@ function Body() {
             maxLength={80}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            aria-invalid={tried && noName ? true : undefined}
-            className={cn(tried && noName && RED)}
+            aria-invalid={nameMissing || undefined}
+            aria-describedby={nameMissing ? 'new-video-name-problem' : undefined}
+            className={cn(nameMissing && RED)}
           />
+          {/* Pressed too early (her notes on 418:1178): each empty input says what it needs, in red, as the panel's
+              red line does. */}
+          {nameMissing && (
+            <p id="new-video-name-problem" className="text-xs text-destructive">
+              Add a name
+            </p>
+          )}
         </div>
 
         <div role="group" aria-labelledby="new-video-logo" className="flex flex-col gap-2">
@@ -270,17 +281,19 @@ function Body() {
               on it chooses a file. Empty, the tile is the drop zone and says so. Hover: the tile and the action
               darken. A file held over the sheet: the tile takes a focused field's grey. */}
           <button
+            id="new-video-logo-button"
             type="button"
             onClick={() => fileInput.current?.click()}
             aria-label={logo ? `Logo: ${logo.file.name}. Replace` : 'Choose a logo: an SVG or PNG'}
-            aria-describedby={problem ? 'new-video-problem' : undefined}
+            aria-invalid={logoMissing || undefined}
+            aria-describedby={problem ? 'new-video-problem' : logoMissing ? 'new-video-logo-problem' : undefined}
             className="group/file flex flex-col gap-2 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <span
               className={cn(
                 'relative flex w-full flex-col items-center justify-center overflow-hidden rounded transition-colors duration-150',
                 dragging ? 'bg-field-focus' : 'bg-field group-hover/file:bg-field-hover',
-                tried && noLogo && RED,
+                logoMissing && RED,
               )}
               style={{ height: TILE_H }}
             >
@@ -295,7 +308,13 @@ function Body() {
               )}
             </span>
             <span className="flex h-6 w-full items-center justify-between gap-3">
-              <MiddleCut text={fileName} className="min-w-0 flex-1 text-xs text-muted-foreground" />
+              {logoMissing ? (
+                <span id="new-video-logo-problem" className="min-w-0 flex-1 truncate text-xs text-destructive">
+                  Add a logo, or pick a sample below
+                </span>
+              ) : (
+                <MiddleCut text={fileName} className="min-w-0 flex-1 text-xs text-muted-foreground" />
+              )}
               <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-quiet transition-colors group-hover/file:text-foreground">
                 <Upload />
                 {logo ? 'Replace' : 'Choose a file'}
