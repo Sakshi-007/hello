@@ -900,6 +900,15 @@ first); then N9a on.
     13 semibold; under the pointer the row turns grey like the others.
   - **Search** filters the rows; groups with no match go; "No videos match “…”" as now.
   - **Check** with `?data=many` and `?data=worst`.
+- **Built** (Tue 8 Dec, on `export`, `Dashboard.tsx` only): as above. Grid is the first view; the pick is kept for
+  next time, as the stage's zoom is. Closed from the system where B didn't say: the switch's knob, shadow and hover
+  are the size switch's, and nothing slides; New video stays the first row while searching, as its card does on the
+  grid; a video with no logo says "No logo yet" in its thumbnail, as its card does; Rename puts the field where the
+  name is and its counter where the date was; the ⋯ also shows on the keyboard's focus and while its menu is open
+  (the row stays grey), and always on a screen with no pointer; a name in Arabic starts at the left like the others;
+  a row reached by Tab stops under its heading. Checked in headless Chrome at 1440 × 900 and 720 × 450 with
+  `?data=many` and `?data=worst`: groups, counts, the stuck heading, search, the menu, Rename, Tab order, the pick
+  kept through a reload; no errors but the old favicon 404.
 
 **N25 · Full screen (S)** · her ask, Tue 8 Dec · not drawn
 - **Her words:** "there should be a way to preview the video full screen. For whatever reason. I was asked not to

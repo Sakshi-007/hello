@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type RefObject } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FocusEvent, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router-dom'
 import { DropdownMenu } from 'radix-ui'
 import { cn } from 'cn'
@@ -13,7 +13,7 @@ import { sampleCustomer } from '../lib/samples'
 import type { ProjectRecord } from '../lib/types'
 import { Tip } from '../tool/designme'
 import { FilmLoop } from '../tool/FilmLoop'
-import { More, PlusLarge, Search } from '../tool/icons'
+import { More, Plus, PlusLarge, Search } from '../tool/icons'
 import { ToolScope } from '../tool/ToolScope'
 import { FirstRun } from './FirstRun'
 import { InkLogo, Sheet, SheetFooter, Spinner, TldrawMark, useReducedMotion, type InkFit } from './home-parts'
@@ -29,6 +29,9 @@ import { NAME_MAX, NewVideoDialog, warmSamples } from './NewVideoDialog'
  *
  * Her notes (Notion, "Views in the tool"): style and ratio don't matter on a card; no download, no copy link, no
  * Duplicate (every ratio lives in one video). The calls in the Figma's notes (208:1343) are built as drawn.
+ *
+ * N26 (her ask, 8 Dec, seeing 150 videos; her pick B of the mock-ups): a switch right of the search shows the videos
+ * as the grid of cards or as a list, by date (VideoList, below). The pick is kept for next time.
  */
 export function Dashboard() {
   const [projects, setProjects] = useState<ProjectRecord[] | null>(null)
@@ -36,6 +39,15 @@ export function Dashboard() {
   const [deleting, setDeleting] = useState<ProjectRecord | null>(null)
   const [query, setQuery] = useState('')
   const [fontsReady, setFontsReady] = useState(false)
+  const [view, setView] = useState<View>(storedView)
+  const pickView = (v: View) => {
+    setView(v)
+    try {
+      localStorage.setItem(VIEW_KEY, v)
+    } catch {
+      // Not kept, then; it still switches.
+    }
+  }
 
   const refresh = useCallback(() => {
     listProjects().then(setProjects)
@@ -82,42 +94,49 @@ export function Dashboard() {
         )}
         {any && (
           <main className="flex flex-col gap-6 p-6">
-            <div className="flex h-9 items-center justify-between">
+            <div className="flex h-9 items-center justify-between gap-4">
               <h1 className="flex items-center gap-2 text-sm font-semibold">
                 Your videos
                 <span className="font-normal text-muted-foreground">{projects.length}</span>
               </h1>
-              <div className="relative w-60">
-                <Search className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  type="search"
-                  aria-label="Search videos"
-                  aria-describedby={noMatch ? 'no-match' : undefined}
-                  placeholder="Search"
-                  className="pl-9"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-                {/* Her comment on 415:1574: a search with no match says so by the search box, under it, so the
-                    grid doesn't move. The status line is always there, empty until nothing matches: a live region
-                    that arrives with its words is often not read out (C2 finding 8). */}
-                <p
-                  id="no-match"
-                  role="status"
-                  // A query with no space or hyphen breaks anywhere, rather than running off the window (C2 break-ui, finding 9).
-                  className="absolute top-full right-0 mt-2 text-xs [overflow-wrap:anywhere] text-muted-foreground"
-                >
-                  {noMatch && `No videos match “${query.trim()}”.`}
-                </p>
+              <div className="flex items-center gap-2">
+                <div className="relative w-60">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    type="search"
+                    aria-label="Search videos"
+                    aria-describedby={noMatch ? 'no-match' : undefined}
+                    placeholder="Search"
+                    className="pl-9"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                  {/* Her comment on 415:1574: a search with no match says so by the search box, under it, so the
+                      videos don't move. The status line is always there, empty until nothing matches: a live region
+                      that arrives with its words is often not read out (C2 finding 8). */}
+                  <p
+                    id="no-match"
+                    role="status"
+                    // A query with no space or hyphen breaks anywhere, rather than running off the window (C2 break-ui, finding 9).
+                    className="absolute top-full right-0 mt-2 text-xs [overflow-wrap:anywhere] text-muted-foreground"
+                  >
+                    {noMatch && `No videos match “${query.trim()}”.`}
+                  </p>
+                </div>
+                <ViewSwitch view={view} onChange={pickView} />
               </div>
             </div>
 
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-x-4 gap-y-6">
-              <NewCard onClick={() => setCreating(true)} />
-              {filtered!.map((p) => (
-                <VideoCard key={p.id} project={p} fontsReady={fontsReady} onChange={refresh} onDelete={() => setDeleting(p)} />
-              ))}
-            </div>
+            {view === 'grid' ? (
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-x-4 gap-y-6">
+                <NewCard onClick={() => setCreating(true)} />
+                {filtered!.map((p) => (
+                  <VideoCard key={p.id} project={p} fontsReady={fontsReady} onChange={refresh} onDelete={() => setDeleting(p)} />
+                ))}
+              </div>
+            ) : (
+              <VideoList videos={filtered!} onNew={() => setCreating(true)} onChange={refresh} onDelete={setDeleting} />
+            )}
           </main>
         )}
       </div>
@@ -133,6 +152,244 @@ export function Dashboard() {
       />
     </ToolScope>
   )
+}
+
+/* ---------------------------------------------------------------- grid or list (N26) */
+
+type View = 'grid' | 'list'
+
+/** The screen's, not a video's: kept for next time, as the stage's zoom is (Preview.tsx, ZOOM_KEY). Grid at first. */
+const VIEW_KEY = 'hello.home.view'
+
+function storedView(): View {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid'
+  } catch {
+    return 'grid'
+  }
+}
+
+/** Lucide's layout-grid (ISC licence, lucide.dev), 16, its line 1.75 on Lucide's 24 (N26's B). */
+function GridIcon() {
+  return (
+    <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <rect width="7" height="7" x="3" y="3" rx="1" />
+      <rect width="7" height="7" x="14" y="3" rx="1" />
+      <rect width="7" height="7" x="14" y="14" rx="1" />
+      <rect width="7" height="7" x="3" y="14" rx="1" />
+    </svg>
+  )
+}
+
+/** Lucide's list (ISC licence, lucide.dev), as GridIcon. */
+function ListIcon() {
+  return (
+    <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d="M3 6h.01M3 12h.01M3 18h.01M8 6h13M8 12h13M8 18h13" />
+    </svg>
+  )
+}
+
+const VIEWS: { id: View; label: string; Icon: typeof GridIcon }[] = [
+  { id: 'grid', label: 'Grid', Icon: GridIcon },
+  { id: 'list', label: 'List', Icon: ListIcon },
+]
+
+/**
+ * Grid or list (N26, her pick B), right of the search: the size switch's track (grey, 2 in, corners 4) holding two 32
+ * squares, Grid then List. The one that's on is the size switch's knob, white with its 1 px soft shadow, its icon in
+ * ink; the other is see-through, its icon #737373, and under the pointer it takes the size switch's hover: the darker
+ * grey and ink. Each says its name in the tool's tooltip; a screen reader hears a group, "View", of two buttons, one
+ * pressed. The pick shows at once: nothing slides.
+ */
+function ViewSwitch({ view, onChange }: { view: View; onChange: (view: View) => void }) {
+  return (
+    <div role="group" aria-label="View" className="flex gap-0.5 rounded bg-field p-0.5">
+      {VIEWS.map(({ id, label, Icon }) => {
+        const on = view === id
+        return (
+          <Tip key={id} label={label} side="bottom">
+            <button
+              type="button"
+              aria-label={label}
+              aria-pressed={on}
+              onClick={() => onChange(id)}
+              className={cn(
+                'grid size-8 place-items-center rounded-[3px] transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+                on
+                  ? 'bg-background text-foreground shadow-[0_1px_1.5px_rgb(0_0_0/0.1)]'
+                  : 'text-muted-foreground hover:bg-field-focus hover:text-foreground',
+              )}
+            >
+              <Icon />
+            </button>
+          </Tip>
+        )
+      })}
+    </div>
+  )
+}
+
+/* ---------------------------------------------------------------- the list (N26) */
+
+/**
+ * The list (N26, her pick B: by date, with bigger rows): a row for each video, the last edited first as on the grid,
+ * under a heading for when: Today, Yesterday, Previous 7 days, then each month with its year. Each heading says how
+ * many are under it, and stays at the top of the window while its rows go by under it. New video is the first row.
+ * A search leaves only the rows that match; a heading left with none goes.
+ */
+function VideoList({
+  videos,
+  onNew,
+  onChange,
+  onDelete,
+}: {
+  videos: ProjectRecord[]
+  onNew: () => void
+  onChange: () => void
+  onDelete: (project: ProjectRecord) => void
+}) {
+  const groups = useMemo(() => byDate(videos), [videos])
+  return (
+    <div className="flex flex-col">
+      <NewRow onClick={onNew} />
+      {groups.map((g) => (
+        <DateGroup key={g.label} label={g.label} count={g.videos.length}>
+          {g.videos.map((p) => (
+            <VideoRow key={p.id} project={p} onChange={onChange} onDelete={() => onDelete(p)} />
+          ))}
+        </DateGroup>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * A group and its heading: 12/16 semibold ink, the count after it in grey, 20 above and 8 below, 8 in as the rows'
+ * insides are. The heading sticks to the top of the window, white behind it, until its group has gone by.
+ */
+function DateGroup({ label, count, children }: { label: string; count: number; children: ReactNode }) {
+  const id = useId()
+  return (
+    <section aria-labelledby={id} className="flex flex-col">
+      <h2 id={id} className="sticky top-0 z-10 flex gap-2 bg-background px-2 pt-5 pb-2 text-xs font-semibold">
+        {label}
+        <span className="font-normal text-muted-foreground">{count}</span>
+      </h2>
+      {children}
+    </section>
+  )
+}
+
+/**
+ * A row: 70 tall, 8 in at each side, corners 4; the thumbnail (96), the name, when it was edited, and the ⋯'s 28, 16
+ * apart. Under the pointer it turns grey. A focused row goes no higher than under its group's heading (44).
+ */
+const ROW = 'grid h-[70px] scroll-mt-11 grid-cols-[96px_minmax(0,1fr)_auto_28px] items-center gap-x-4 rounded px-2'
+const ROW_FOCUS = 'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring'
+
+/**
+ * New video, the list's first row: its thumbnail the New video card's dashed box (1 px #c4c4c4) with a 16 +, then
+ * "New video"; under the pointer the row turns grey as the others do.
+ */
+function NewRow({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className={cn(ROW, ROW_FOCUS, 'text-left transition-colors duration-150 hover:bg-muted')}>
+      <span className="grid h-[54px] place-items-center rounded border border-dashed border-size-stop">
+        <Plus />
+      </span>
+      <span className="text-sm font-semibold">New video</span>
+    </button>
+  )
+}
+
+/** A row's thumbnail: 96 × 54, corners 4, the cards' grey. */
+const ROW_THUMB = { w: 96, h: 54 }
+
+/** Its logo, in black: as big as it goes inside 62% × 46% of the thumbnail (N26's B). */
+const ROW_FIT: InkFit = { scale: 10, maxW: 0.62, maxH: 0.46 }
+
+/**
+ * A video's row: its thumbnail (the logo, as the cards show it before they play), its name (cut at the end, whole in
+ * a tooltip) and when it was last edited, as the cards say it. Its ⋯ is the cards' menu, 8 from the right, showing
+ * under the pointer, on the keyboard's focus and while its menu is open (always, on a screen with no pointer). Rename
+ * turns the name into the field, its counter where the date was.
+ */
+function VideoRow({ project, onChange, onDelete }: { project: ProjectRecord; onChange: () => void; onDelete: () => void }) {
+  const thumb = useRef<HTMLDivElement>(null)
+  const read = useLogo(project.id, useSeen(thumb))
+  const [renaming, setRenaming] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+
+  const picture = (
+    <div ref={thumb} className="relative h-[54px] overflow-hidden rounded bg-field">
+      {read && read !== 'broken' && <InkLogo logo={read} width={ROW_THUMB.w} height={ROW_THUMB.h} fit={ROW_FIT} />}
+      {(read === null || read === 'broken') && (
+        <span className="absolute inset-0 grid place-items-center px-2 text-center text-xs text-muted-foreground">
+          {read === 'broken' ? 'Logo couldn’t be opened' : 'No logo yet'}
+        </span>
+      )}
+    </div>
+  )
+
+  return (
+    <div className="group/row relative" data-open={menuOpen || undefined}>
+      {renaming ? (
+        <div className={cn(ROW, 'grid-cols-[96px_minmax(0,1fr)_28px]')}>
+          {picture}
+          <RenameField
+            beside
+            name={project.name}
+            onDone={async (name) => {
+              setRenaming(false)
+              if (name && name !== project.name) {
+                await updateProject(project.id, { name })
+                onChange()
+              }
+            }}
+          />
+        </div>
+      ) : (
+        <Link
+          to={`/p/${project.id}`}
+          className={cn(ROW, ROW_FOCUS, 'transition-colors duration-150 group-hover/row:bg-muted group-data-[open]/row:bg-muted')}
+        >
+          {picture}
+          <CardName name={project.name} />
+          <span className="text-xs whitespace-nowrap text-muted-foreground">{edited(project.updatedAt)}</span>
+        </Link>
+      )}
+      <CardMenu
+        name={project.name}
+        onRename={() => setRenaming(true)}
+        onDelete={onDelete}
+        onOpenChange={setMenuOpen}
+        className="top-1/2 right-2 bottom-auto -translate-y-1/2 scroll-mt-11 opacity-0 group-hover/row:opacity-100 hover:bg-field-hover hover:text-foreground focus-visible:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
+      />
+    </div>
+  )
+}
+
+/**
+ * The list's groups: the videos (the last edited first) under Today, Yesterday, Previous 7 days (the five days before
+ * those), then each month with its year, in the browser's words for it ("November 2026"), as the cards' dates are.
+ */
+function byDate(videos: ProjectRecord[], now = new Date()): { label: string; videos: ProjectRecord[] }[] {
+  const [y, m, d] = [now.getFullYear(), now.getMonth(), now.getDate()]
+  // Midnights, from the calendar, so a day is a day across a clock change.
+  const today = new Date(y, m, d).getTime()
+  const yesterday = new Date(y, m, d - 1).getTime()
+  const week = new Date(y, m, d - 6).getTime()
+  const month = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' })
+  const groups: { label: string; videos: ProjectRecord[] }[] = []
+  for (const v of videos) {
+    const t = v.updatedAt
+    const label = t >= today ? 'Today' : t >= yesterday ? 'Yesterday' : t >= week ? 'Previous 7 days' : month.format(t)
+    const last = groups[groups.length - 1]
+    if (last?.label === label) last.videos.push(v)
+    else groups.push({ label, videos: [v] })
+  }
+  return groups
 }
 
 /* ---------------------------------------------------------------- the cards */
@@ -275,17 +532,33 @@ function VideoCard({
 /**
  * The card's ⋯ (204:1192): always there, in quiet grey, 28 square at the end of the name's row; pressed (its menu
  * open), #e6e6e6. Its menu (204:1440): 160 wide, white, under the ⋯ and flush with its right edge, Rename and Delete,
- * both in ink (the editor has no red); the one under the pointer or the arrows #f2f2f2.
+ * both in ink (the editor has no red); the one under the pointer or the arrows #f2f2f2. A list's row places its ⋯
+ * and shows it in its own way (`className`).
  */
-function CardMenu({ name, onRename, onDelete }: { name: string; onRename: () => void; onDelete: () => void }) {
+function CardMenu({
+  name,
+  onRename,
+  onDelete,
+  onOpenChange,
+  className,
+}: {
+  name: string
+  onRename: () => void
+  onDelete: () => void
+  onOpenChange?: (open: boolean) => void
+  className?: string
+}) {
   // Rename moves the focus into the name's field: the menu mustn't take it back to the ⋯ as it shuts.
   const keepFocus = useRef(false)
   const item = 'flex h-9 cursor-default items-center rounded-[3px] px-3 text-sm focus-visible:outline-hidden select-none data-highlighted:bg-muted'
   return (
-    <DropdownMenu.Root modal={false}>
+    <DropdownMenu.Root modal={false} onOpenChange={onOpenChange}>
       <DropdownMenu.Trigger
         aria-label={`More for ${name}`}
-        className="absolute right-0 bottom-[5px] grid size-7 place-items-center rounded text-muted-foreground focus-visible:outline-hidden hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-field-focus"
+        className={cn(
+          'absolute right-0 bottom-[5px] grid size-7 place-items-center rounded text-muted-foreground focus-visible:outline-hidden hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-field-focus',
+          className,
+        )}
       >
         <More />
       </DropdownMenu.Trigger>
@@ -320,9 +593,10 @@ function CardMenu({ name, onRename, onDelete }: { name: string; onRename: () => 
 
 /**
  * Rename (not drawn: a first take, to show her): the card's name becomes the tool's field, its words selected. Return
- * or a click away keeps the new name, Esc keeps the old one; an empty name keeps the old one too.
+ * or a click away keeps the new name, Esc keeps the old one; an empty name keeps the old one too. In a list's row
+ * (`beside`), its counter stands beside it, where the date was.
  */
-function RenameField({ name, onDone }: { name: string; onDone: (name: string | null) => void }) {
+function RenameField({ name, onDone, beside = false }: { name: string; onDone: (name: string | null) => void; beside?: boolean }) {
   const done = useRef(false)
   const [length, setLength] = useState(name.length)
   const finish = (value: string | null) => {
@@ -331,7 +605,7 @@ function RenameField({ name, onDone }: { name: string; onDone: (name: string | n
     onDone(value?.trim() || null)
   }
   return (
-    <div className="relative pr-9">
+    <div className={beside ? 'flex min-w-0 items-center gap-4' : 'relative pr-9'}>
       <Input
         aria-label="Video name"
         aria-description={`${length} of ${NAME_MAX} characters`}
@@ -348,10 +622,14 @@ function RenameField({ name, onDone }: { name: string; onDone: (name: string | n
         className="font-semibold"
       />
       {/* Its counter, under it at its right end (C2 break-ui, finding 10; her pick C): there's no label line to put it
-          on, as New video has. It sits in the gap under the card, so nothing moves while it's there. */}
+          on, as New video has. It sits in the gap under the card, so nothing moves while it's there. A row has no
+          gap under it: there it takes the date's place, in the date's grey. */}
       <span
         aria-hidden="true"
-        className="absolute top-full right-9 mt-1 text-xs text-muted-foreground tabular-nums"
+        className={cn(
+          'text-xs whitespace-nowrap text-muted-foreground tabular-nums',
+          beside ? 'shrink-0' : 'absolute top-full right-9 mt-1',
+        )}
       >
         {length} / {NAME_MAX}
       </span>
@@ -527,9 +805,11 @@ function CardName({ name }: { name: string }) {
     ro.observe(el)
     return () => ro.disconnect()
   }, [name])
+  // dir="auto" (N26): a name in Arabic reads right to left and is cut at its own end; it still starts at the left,
+  // where every other name does.
   return (
     <Tip label={name} off={!cut} side="bottom">
-      <span ref={ref} className="truncate text-sm font-semibold">
+      <span ref={ref} dir="auto" className="truncate text-left text-sm font-semibold">
         {name}
       </span>
     </Tip>
