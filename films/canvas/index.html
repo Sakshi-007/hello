@@ -1,0 +1,656 @@
+<!doctype html>
+<!--
+  Film: "A canvas full of their work" (idea 2), remade in HyperFrames.
+
+  tldraw.com in a browser. The welcome: the customer's logo with "Welcome to tldraw"
+  under it, in a clearing on a canvas full of skeleton cards. tldraw's hand drags the
+  canvas away; as it goes, the canvas closes into a selected picture (handles, its
+  image toolbar) on tldraw's black, the cards staying the same size (a mask, never a
+  zoom). It glides on to the next welcome and the window opens again. 8 s, and the
+  last frame is the first.
+
+  Sakshi's board, "try this flow" frame, and her comment of 6 Dec 2026: the welcome
+  gets everything tldraw.com has on top (sidebar, title, page, comments, Share) and a
+  small browser strip that just says tldraw.com; the black state is the canvas as a
+  selected picture with handles. Her picks the same day: the strip and the top bar
+  stay through both states; the file is named after the company.
+
+  Variables: logo (a file in assets/logos), company (the file's name), accent (the
+  logo's colour, the cards' one accent). A query string (?logo=…&company=…&accent=…)
+  overrides them, which is how the Hello app's /films page plays it.
+-->
+<html
+  lang="en"
+  data-composition-variables='[
+    {"id":"logo","type":"string","label":"Logo (one of assets/logos/logos.js)","default":"honeycomb"},
+    {"id":"company","type":"string","label":"Company (the file name in tldraw.com; blank: the logo’s)","default":""},
+    {"id":"accent","type":"color","label":"The cards’ accent (blank: the logo’s colour)","default":""}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      @font-face {
+        font-family: 'Inter';
+        src: url('assets/fonts/Inter.woff2') format('woff2');
+        font-weight: 100 900;
+        font-display: block;
+      }
+      @font-face {
+        font-family: 'Shantell Sans';
+        src: url('assets/fonts/ShantellSans-600.woff2') format('woff2');
+        font-weight: 600;
+        font-display: block;
+      }
+      :root {
+        /* tldraw's light theme (tldraw.css 5.7.0) */
+        --tl-background: hsl(210, 20%, 98%);
+        --tl-low: hsl(204, 16%, 94%);
+        --tl-panel: hsl(0, 0%, 99%);
+        --tl-panel-contrast: hsl(0, 0%, 100%);
+        --tl-text-0: hsl(0, 0%, 11%);
+        --tl-text-1: hsl(0, 0%, 18%);
+        --tl-text-3: hsl(204, 4%, 45%);
+        --tl-disabled: hsl(204, 4%, 55%);
+        --tl-selected: hsl(214, 84%, 56%);
+        --tl-black: #1d1d1d;
+        --tl-shadow-2: 0px 0px 2px hsl(0, 0%, 0%, 16%), 0px 2px 3px hsl(0, 0%, 0%, 24%),
+          0px 2px 6px hsl(0, 0%, 0%, 0.1), inset 0px 0px 0px 1px var(--tl-panel-contrast);
+              }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--tl-black);
+        font-family: 'Inter', sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      #root {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+      }
+
+      /* ---------------------------------------------------------------- the browser */
+
+      /* Her browser's strip, from her screen recording of tldraw.com (5 Dec): 1.8x its
+         size there, as the whole interface is (tldraw's toolbar is 36% of the frame). */
+      #strip {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1920px;
+        height: 50px;
+        background: #f3f8f7;
+        border-bottom: 2px solid #e6ebea;
+        z-index: 30;
+      }
+      #strip svg {
+        position: absolute;
+        top: 12.5px;
+        width: 25px;
+        height: 25px;
+        overflow: visible;
+      }
+      #url {
+        position: absolute;
+        top: 0;
+        height: 48px;
+        left: 0;
+        right: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        padding-right: 38px;
+        color: #404544;
+        font-size: 20px;
+        font-weight: 500;
+        letter-spacing: -0.005em;
+      }
+      #url i {
+        width: 21px;
+        height: 21px;
+        background: #666b6a;
+        -webkit-mask: url('assets/tldraw/tla-link-strong.svg') center / contain no-repeat;
+        mask: url('assets/tldraw/tla-link-strong.svg') center / contain no-repeat;
+      }
+
+      /* The page: tldraw.com, below the strip. Its ground is tldraw's black, seen when
+         the canvas closes into a window. */
+      #page {
+        position: absolute;
+        left: 0;
+        top: 50px;
+        width: 1920px;
+        height: 1030px;
+        background: var(--tl-black);
+        overflow: hidden;
+      }
+      #win {
+        position: absolute;
+        inset: 0;
+        background: var(--tl-background);
+        overflow: hidden;
+      }
+      #world {
+        position: absolute;
+        left: 0;
+        top: 0;
+      }
+
+      /* ---------------------------------------------------------------- the canvas */
+
+      .marks {
+        position: absolute;
+        background-repeat: repeat;
+      }
+      .card {
+        position: absolute;
+        background: #fff;
+        border-radius: 14px;
+        box-shadow: inset 0 0 0 1px rgba(17, 24, 39, 0.07), 0 3px 16px rgba(17, 24, 39, 0.07);
+      }
+      .card svg {
+        position: absolute;
+        inset: 0;
+        overflow: visible;
+      }
+      .lockup {
+        position: absolute;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      .lockup img {
+        display: block;
+      }
+      .lockup span {
+        font-family: 'Shantell Sans', cursive;
+        font-weight: 600;
+        color: var(--tl-black);
+        white-space: nowrap;
+        line-height: 1;
+      }
+
+      /* tldraw's comments (packages/commenting): a 28px pin, its lower-left corner
+         square, the author's avatar inside; some with the thread's preview open. */
+      .pin {
+        position: absolute;
+        width: 29.4px;
+        height: 29.4px;
+        margin-top: -29.4px;
+        background: #fff;
+        border-radius: 14.7px 14.7px 14.7px 0;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 2px 6px rgba(0, 0, 0, 0.14);
+      }
+      .pin b {
+        position: absolute;
+        left: 3.15px;
+        top: 3.15px;
+        width: 23.1px;
+        height: 23.1px;
+        border-radius: 50%;
+        color: #fff;
+        font: 600 11.5px/23.1px 'Inter', sans-serif;
+        text-align: center;
+      }
+      .preview {
+        position: absolute;
+        height: 65px;
+        margin-top: -31.5px;
+        margin-left: 37.8px;
+        padding: 0 16px 0 31.5px;
+        background: #fff;
+        border-radius: 12.6px;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+        white-space: nowrap;
+      }
+      .preview::before {
+        content: '';
+        position: absolute;
+        left: 12.6px;
+        top: 14.7px;
+        width: 12.6px;
+        height: 12.6px;
+        border-radius: 50%;
+        background: var(--who);
+      }
+      .preview p {
+        font: 500 12.6px/1 'Inter', sans-serif;
+        color: #1d1d1d;
+        margin-top: 15px;
+      }
+      .preview p em {
+        font-style: normal;
+        font-weight: 400;
+        color: #8f949c;
+        margin-left: 6px;
+      }
+      .preview q {
+        display: block;
+        font: 400 13.6px/1 'Inter', sans-serif;
+        color: #1d1d1d;
+        margin-top: 10px;
+      }
+      .preview q::before,
+      .preview q::after {
+        content: none;
+      }
+
+      /* ---------------------------------------------------------------- tldraw.com's top bar */
+
+      /* tldraw.com's top-left and top-right panels sit on canvas-coloured chips
+         (top.module.css), so on the black they stay light. Placed as in her recording. */
+      #topleft {
+        position: absolute;
+        left: 0;
+        top: 0;
+        height: 66px;
+        padding: 0 26px 0 25.75px;
+        display: flex;
+        align-items: center;
+        padding-top: 12px;
+        padding-bottom: 6px;
+        background: var(--tl-background);
+        border-bottom-right-radius: 16.5px;
+        z-index: 20;
+      }
+      .tla-icon {
+        flex: none;
+        width: 22.5px;
+        height: 22.5px;
+        background: currentColor;
+      }
+      #tl-sidebar {
+        color: #000;
+        -webkit-mask: url('assets/tldraw/tla-sidebar-strong.svg') center / contain no-repeat;
+        mask: url('assets/tldraw/tla-sidebar-strong.svg') center / contain no-repeat;
+      }
+      #tl-title {
+        margin-left: 32.75px;
+        font-size: 18px;
+        font-weight: 800;
+        color: #000;
+        white-space: nowrap;
+      }
+      #tl-slash {
+        margin-left: 23px;
+        font-size: 18px;
+        color: var(--tl-text-3);
+      }
+      #tl-pagename {
+        margin-left: 22px;
+        font-size: 18px;
+        font-weight: 500;
+        color: var(--tl-text-1);
+        white-space: nowrap;
+      }
+      #tl-dots {
+        margin-left: 36px;
+        color: #606264;
+        -webkit-mask: url('assets/tldraw/tla-dots-vertical-strong.svg') center / contain no-repeat;
+        mask: url('assets/tldraw/tla-dots-vertical-strong.svg') center / contain no-repeat;
+      }
+      #topright {
+        position: absolute;
+        right: 9px;
+        top: 9px;
+        height: 54px;
+        display: flex;
+        gap: 3px;
+        z-index: 20;
+      }
+      #tl-comments {
+        width: 60px;
+        height: 60px;
+        margin-top: -3px;
+        border-radius: 12px;
+        background: var(--tl-background);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--tl-text-1);
+      }
+      #tl-comments i {
+        width: 22.5px;
+        height: 22.5px;
+        background: currentColor;
+        -webkit-mask: url('assets/tldraw/tla-comment.svg') center / contain no-repeat;
+        mask: url('assets/tldraw/tla-comment.svg') center / contain no-repeat;
+      }
+      #tl-share {
+        height: 54px;
+        padding: 3px;
+        border-radius: 12px;
+        background: var(--tl-background);
+      }
+      #tl-share span {
+        display: flex;
+        align-items: center;
+        height: 48px;
+        padding: 0 21px;
+        border-radius: 9px;
+        background: var(--tl-selected);
+        color: #fff;
+        font-size: 18px;
+        font-weight: 600;
+      }
+
+      /* ---------------------------------------------------------------- tldraw's own UI */
+
+      /* Drawn at tldraw's CSS sizes, then the whole layer is 1.5x (her board's size). */
+      #ui {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1280px;
+        height: 686.667px;
+        transform: scale(1.5);
+        transform-origin: 0 0;
+        z-index: 15;
+      }
+      .tl-icon {
+        position: absolute;
+        width: 18px;
+        height: 18px;
+        background: currentColor;
+        -webkit-mask: var(--src) center / contain no-repeat;
+        mask: var(--src) center / contain no-repeat;
+      }
+      .tl-panel {
+        position: absolute;
+        background: var(--tl-panel);
+        box-shadow: var(--tl-shadow-2);
+      }
+      #toolbar {
+        left: 410px;
+        top: 630.667px;
+        width: 460px;
+        height: 48px;
+        border-radius: 11px;
+      }
+      #tray {
+        position: absolute;
+        left: 418px;
+        top: 588.667px;
+        width: 238px;
+        height: 44px;
+        border-radius: 11px 11px 0 0;
+        background: var(--tl-background);
+      }
+      #tray::before {
+        content: '';
+        position: absolute;
+        left: 2px;
+        top: 2px;
+        right: 2px;
+        bottom: 0;
+        border-radius: 9px 9px 0 0;
+        background: var(--tl-low);
+      }
+      .sel-on {
+        position: absolute;
+        left: 4px;
+        top: 4px;
+        width: 40px;
+        height: 40px;
+        border-radius: 8px;
+        background: var(--tl-selected);
+      }
+      #stylepanel {
+        left: 1121.33px;
+        top: 53.33px;
+        width: 148px;
+        height: 285px;
+        border-radius: 9px;
+      }
+      .sw {
+        position: absolute;
+        width: 18px;
+        height: 18px;
+        margin: -9px 0 0 -9px;
+      }
+      .hint {
+        position: absolute;
+        width: 32px;
+        height: 32px;
+        margin: -16px 0 0 -16px;
+        border-radius: 6px;
+        background: hsla(0, 0%, 0%, 0.055);
+      }
+      #imgbar {
+        left: 580px;
+        top: 53.33px;
+        width: 120px;
+        height: 30px;
+        border-radius: 9px;
+      }
+      #zoom {
+        position: absolute;
+        left: 12px;
+        top: 655px;
+        height: 20px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--tl-text-1);
+      }
+      #badge {
+        position: absolute;
+        right: 4px;
+        bottom: 4px;
+        width: 100px;
+        height: 36px;
+        border-radius: 5px;
+        background: hsla(210, 20%, 98%, 0.62);
+      }
+      #badge i {
+        position: absolute;
+        left: 2px;
+        top: 2px;
+        width: 96px;
+        height: 32px;
+        background: hsla(0, 0%, 0%, 0.38);
+        -webkit-mask: url('assets/tldraw/watermark.svg') center / contain no-repeat;
+        mask: url('assets/tldraw/watermark.svg') center / contain no-repeat;
+      }
+
+      /* The canvas as a selected picture: tldraw's selection outline and corner handles. */
+      #sel {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1920px;
+        height: 1030px;
+        overflow: visible;
+        z-index: 12;
+      }
+
+      #hand {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 46px;
+        height: 46px;
+        margin: -21.4px 0 0 -21.4px;
+        z-index: 40;
+      }
+      #hand svg {
+        position: absolute;
+        inset: 0;
+        overflow: visible;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="8"
+      data-width="1920"
+      data-height="1080"
+    >
+      <div id="strip">
+        <!-- Her browser's buttons: sidebar, back, forward (greyed), reload. -->
+        <svg style="left: 20px" viewBox="0 0 16 16" fill="none" stroke="#616665" stroke-width="1.15">
+          <rect x="1.6" y="2.6" width="12.8" height="10.8" rx="2.2" />
+          <path d="M6 2.8v10.4" />
+        </svg>
+        <svg style="left: 79.5px" viewBox="0 0 16 16" fill="none" stroke="#565b5a" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M13 8H3.2M7.4 3.6 3 8l4.4 4.4" />
+        </svg>
+        <svg style="left: 138.5px" viewBox="0 0 16 16" fill="none" stroke="#abb0af" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 8h9.8M8.6 3.6 13 8l-4.4 4.4" />
+        </svg>
+        <svg style="left: 198.5px" viewBox="0 0 16 16" fill="none" stroke="#626766" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12.6 8.4A4.7 4.7 0 1 1 11.2 4.4" />
+          <path d="M12.2 2.4v2.8H9.4" />
+        </svg>
+        <div id="url"><i></i><span>tldraw.com</span></div>
+        <svg style="left: 1815.5px" viewBox="0 0 16 16" fill="none" stroke="#696e6d" stroke-width="1.15" stroke-linecap="round">
+          <rect x="1.8" y="1.8" width="12.4" height="12.4" rx="3" />
+          <path d="M4.8 6h6.4M4.8 10h6.4" />
+          <circle cx="9.6" cy="6" r="1.3" fill="#f3f8f7" />
+          <circle cx="6.4" cy="10" r="1.3" fill="#f3f8f7" />
+        </svg>
+        <svg style="left: 1873.5px" viewBox="0 0 16 16" fill="none" stroke="#595e5d" stroke-width="1.15">
+          <rect x="1.6" y="2.6" width="12.8" height="10.8" rx="2.2" />
+          <path d="M8 2.8v10.4" />
+        </svg>
+      </div>
+
+      <div id="page">
+        <div id="win"><div id="world"></div></div>
+
+        <svg id="sel" viewBox="0 0 1920 1030">
+          <g id="sel-g" opacity="0">
+            <rect x="192" y="137" width="1536" height="771" fill="none" stroke="hsl(214, 84%, 56%)" stroke-width="2.25" />
+            <rect x="186" y="131" width="12" height="12" fill="#fff" stroke="hsl(214, 84%, 56%)" stroke-width="2.25" />
+            <rect x="1722" y="131" width="12" height="12" fill="#fff" stroke="hsl(214, 84%, 56%)" stroke-width="2.25" />
+            <rect x="186" y="902" width="12" height="12" fill="#fff" stroke="hsl(214, 84%, 56%)" stroke-width="2.25" />
+            <rect x="1722" y="902" width="12" height="12" fill="#fff" stroke="hsl(214, 84%, 56%)" stroke-width="2.25" />
+          </g>
+        </svg>
+
+        <div id="ui">
+          <!-- The picture's own toolbar (DefaultImageToolbarContent): replace, crop, download, alt text. -->
+          <div id="imgbar" class="tl-panel" style="opacity: 0">
+            <i class="tl-icon" style="--src: url('assets/tldraw/tool-media.svg'); width: 15px; height: 15px; left: 7.5px; top: 7.5px; color: var(--tl-text-1)"></i>
+            <i class="tl-icon" style="--src: url('assets/tldraw/crop.svg'); width: 15px; height: 15px; left: 37.5px; top: 7.5px; color: var(--tl-text-1)"></i>
+            <i class="tl-icon" style="--src: url('assets/tldraw/download.svg'); width: 15px; height: 15px; left: 67.5px; top: 7.5px; color: var(--tl-text-1)"></i>
+            <i class="tl-icon" style="--src: url('assets/tldraw/alt.svg'); width: 15px; height: 15px; left: 97.5px; top: 7.5px; color: var(--tl-text-1)"></i>
+          </div>
+
+          <!-- The quick-actions tray: undo, redo, delete, duplicate, comment, more. Delete and
+               duplicate wake up while the picture is selected. -->
+          <div id="tray">
+            <i class="tl-icon" style="--src: url('assets/tldraw/undo.svg'); left: 15px; top: 13px; color: var(--tl-text-1)"></i>
+            <i class="tl-icon" style="--src: url('assets/tldraw/redo.svg'); left: 53px; top: 13px; color: var(--tl-disabled)"></i>
+            <i class="tl-icon" style="--src: url('assets/tldraw/trash.svg'); left: 91px; top: 13px; color: var(--tl-disabled)"></i>
+            <i class="tl-icon" style="--src: url('assets/tldraw/duplicate.svg'); left: 129px; top: 13px; color: var(--tl-disabled)"></i>
+            <i class="tl-icon live" style="--src: url('assets/tldraw/trash.svg'); left: 91px; top: 13px; color: var(--tl-text-1); opacity: 0"></i>
+            <i class="tl-icon live" style="--src: url('assets/tldraw/duplicate.svg'); left: 129px; top: 13px; color: var(--tl-text-1); opacity: 0"></i>
+            <i class="tl-icon" style="--src: url('assets/tldraw/comment.svg'); left: 167px; top: 13px; color: var(--tl-text-1)"></i>
+            <i class="tl-icon" style="--src: url('assets/tldraw/dots-vertical.svg'); left: 205px; top: 13px; color: var(--tl-text-1)"></i>
+          </div>
+          <div id="toolbar" class="tl-panel">
+            <div class="sel-on"></div>
+            <i class="tl-icon" style="--src: url('assets/tldraw/tool-pointer.svg'); left: 15px; top: 15px; color: #fff"></i>
+            <i class="tl-icon" style="--src: url('assets/tldraw/tool-hand.svg'); left: 61px; top: 15px; color: var(--tl-text-1)"></i>
+            <i class="tl-icon" style="--src: url('assets/tldraw/tool-pencil.svg'); left: 107px; top: 15px; color: var(--tl-text-1)"></i>
+            <i class="tl-icon" style="--src: url('assets/tldraw/tool-eraser.svg'); left: 153px; top: 15px; color: var(--tl-text-1)"></i>
+            <i class="tl-icon" style="--src: url('assets/tldraw/tool-arrow.svg'); left: 199px; top: 15px; color: var(--tl-text-1)"></i>
+            <i class="tl-icon" style="--src: url('assets/tldraw/tool-text.svg'); left: 245px; top: 15px; color: var(--tl-text-1)"></i>
+            <i class="tl-icon" style="--src: url('assets/tldraw/tool-note.svg'); left: 291px; top: 15px; color: var(--tl-text-1)"></i>
+            <i class="tl-icon" style="--src: url('assets/tldraw/tool-media.svg'); left: 337px; top: 15px; color: var(--tl-text-1)"></i>
+            <i class="tl-icon" style="--src: url('assets/tldraw/geo-rectangle.svg'); left: 383px; top: 15px; color: var(--tl-text-1)"></i>
+            <i class="tl-icon" style="--src: url('assets/tldraw/chevron-up.svg'); left: 427px; top: 15px; color: var(--tl-text-1)"></i>
+          </div>
+
+          <!-- The style panel as tldraw shows it for a picture's defaults. Built below. -->
+          <div id="stylepanel" class="tl-panel" style="opacity: 0"></div>
+
+          <div id="zoom"><span>100%</span><i class="tl-icon" style="position: static; --src: url('assets/tldraw/chevron-right.svg'); width: 12px; height: 12px"></i></div>
+          <div id="badge"><i></i></div>
+        </div>
+
+        <div id="topleft">
+          <i id="tl-sidebar" class="tla-icon"></i>
+          <span id="tl-title">Honeycomb</span>
+          <span id="tl-slash">/</span>
+          <span id="tl-pagename">Page 1</span>
+          <i id="tl-dots" class="tla-icon"></i>
+        </div>
+        <div id="topright">
+          <div id="tl-comments"><i></i></div>
+          <div id="tl-share"><span>Share</span></div>
+        </div>
+
+        <!-- macOS's hand, which tldraw shows while the canvas is dragged. Hotspot in the palm. -->
+        <div id="hand" data-layout-allow-overflow>
+          <svg id="hand-open" viewBox="0 0 32 32">
+            <defs>
+              <filter id="hand-shadow" x="-30%" y="-30%" width="160%" height="160%">
+                <feDropShadow dx="0" dy="0.7" stdDeviation="1" flood-color="#000" flood-opacity="0.25" />
+              </filter>
+            </defs>
+            <g filter="url(#hand-shadow)">
+              <g fill="none" stroke="#111" stroke-width="2.6" stroke-linejoin="round">
+                <rect x="8.6" y="6" width="4.4" height="10" rx="2.2" />
+                <rect x="12.9" y="3.4" width="4.4" height="12.6" rx="2.2" />
+                <rect x="17.2" y="4.2" width="4.4" height="11.8" rx="2.2" />
+                <rect x="21.5" y="7.2" width="4.4" height="8.8" rx="2.2" />
+                <rect x="7.5" y="12" width="18.5" height="14.5" rx="6" />
+                <rect x="-2.3" y="-7.5" width="4.6" height="12" rx="2.3" transform="translate(7.6 19) rotate(-38)" />
+              </g>
+            </g>
+            <g fill="#fff">
+              <rect x="8.6" y="6" width="4.4" height="10" rx="2.2" />
+              <rect x="12.9" y="3.4" width="4.4" height="12.6" rx="2.2" />
+              <rect x="17.2" y="4.2" width="4.4" height="11.8" rx="2.2" />
+              <rect x="21.5" y="7.2" width="4.4" height="8.8" rx="2.2" />
+              <rect x="7.5" y="12" width="18.5" height="14.5" rx="6" />
+              <rect x="-2.3" y="-7.5" width="4.6" height="12" rx="2.3" transform="translate(7.6 19) rotate(-38)" />
+            </g>
+            <path d="M12.9 12.5v4M17.2 12.5v4M21.5 12.5v4" stroke="#111" stroke-width="1.1" />
+          </svg>
+          <svg id="hand-closed" viewBox="0 0 32 32" style="opacity: 0">
+            <g filter="url(#hand-shadow)">
+              <g fill="none" stroke="#111" stroke-width="2.6" stroke-linejoin="round">
+                <rect x="8.6" y="8.5" width="4.4" height="7.5" rx="2.2" />
+                <rect x="12.9" y="8.5" width="4.4" height="7.5" rx="2.2" />
+                <rect x="17.2" y="8.5" width="4.4" height="7.5" rx="2.2" />
+                <rect x="21.5" y="8.5" width="4.4" height="7.5" rx="2.2" />
+                <rect x="7.5" y="11" width="18.5" height="14.5" rx="6" />
+                <rect x="5.3" y="14.2" width="7" height="4.6" rx="2.3" />
+              </g>
+            </g>
+            <g fill="#fff">
+              <rect x="8.6" y="8.5" width="4.4" height="7.5" rx="2.2" />
+              <rect x="12.9" y="8.5" width="4.4" height="7.5" rx="2.2" />
+              <rect x="17.2" y="8.5" width="4.4" height="7.5" rx="2.2" />
+              <rect x="21.5" y="8.5" width="4.4" height="7.5" rx="2.2" />
+              <rect x="7.5" y="11" width="18.5" height="14.5" rx="6" />
+              <rect x="5.3" y="14.2" width="7" height="4.6" rx="2.3" />
+            </g>
+            <path d="M12.9 11.5v3M17.2 11.5v3M21.5 11.5v3" stroke="#111" stroke-width="1.1" />
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <script src="assets/logos/logos.js"></script>
+    <script src="assets/film.js"></script>
+  </body>
+</html>

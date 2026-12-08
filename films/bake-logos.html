@@ -1,0 +1,40 @@
+<!doctype html>
+<!--
+  Bakes the sample logos for the films, with the app's own logo code (src/lib/logo.ts):
+  each logo trimmed to its ink and tinted tldraw's black (the films' rule: the logo is
+  always black), plus its colour (the cards' accent, as idea 2 picked it).
+  Run it through the app's dev server; films/bake-logos.mjs does that and writes the files.
+-->
+<html>
+  <body>
+    <pre id="out">working</pre>
+    <script type="module">
+      import { prepareLogo } from '/src/lib/logo.ts'
+      import { SAMPLE_LOGOS } from '/src/lib/samples.ts'
+      import { rgbToHex } from '/src/lib/color.ts'
+
+      const out = []
+      for (const s of SAMPLE_LOGOS) {
+        const blob = await (await fetch(s.url)).blob()
+        const logo = await prepareLogo(new File([blob], s.fileName, { type: blob.type }))
+        const c = document.createElement('canvas')
+        c.width = logo.width
+        c.height = logo.height
+        const x = c.getContext('2d')
+        x.drawImage(logo.image, 0, 0)
+        x.globalCompositeOperation = 'source-in'
+        x.fillStyle = '#1d1d1d'
+        x.fillRect(0, 0, c.width, c.height)
+        out.push({
+          key: s.fileName.replace(/\.\w+$/, ''),
+          name: s.name,
+          w: logo.width,
+          h: logo.height,
+          colour: logo.brandColors[0] ?? rgbToHex(logo.averageColor),
+          png: c.toDataURL('image/png'),
+        })
+      }
+      document.getElementById('out').textContent = JSON.stringify(out)
+    </script>
+  </body>
+</html>

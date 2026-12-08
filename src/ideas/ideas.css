@@ -1,0 +1,20 @@
+/* The ideas page borrows the lab's quiet workbench; only the switches are its own. */
+.ideas-knobs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  margin-bottom: 10px;
+}
+.ideas-knob {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.ideas-knob-label {
+  color: #6b6b68;
+}
+.ideas .lab-time .sec {
+  width: 44px;
+  font-variant-numeric: tabular-nums;
+}
