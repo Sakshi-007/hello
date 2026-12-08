@@ -5,8 +5,9 @@ import type { Sticker } from '../stickers/scene'
  * docked shelf on the film all read, so a pick in one shows in the others at once.
  *
  * Every sticker that can change is a **slot**: its place in the film, its moment, and its **shelf**, the stickers
- * made for that place. Recommended (2.0 s, the grid at rest) has three: its yellow, blue and grey tiles. Lite has one,
- * the extra sticker (N9b). Kofi's scribble and "Welcome to tldraw" are locked and never listed.
+ * made for that place. Recommended (2.0 s, the grid at rest) has three: its yellow, blue and grey tiles. Lite has none
+ * (its extra sticker, N9b, was dropped: her call, 7 Dec night). Kofi's scribble and "Welcome to tldraw" are locked and
+ * never listed.
  *
  * The pictures are peel's stickers (Figma page 1, Frame 5, Digital), drawn by peel's renderer in the video's Sticker
  * style. The word stickers' words are placeholders: marketing writes the real ones.
@@ -35,7 +36,7 @@ export interface StickerSlot {
   kind: 'picture' | 'word'
   /** The shelf, the start first. */
   shelf: ShelfItem[]
-  /** What it shows until it's changed; null = nothing (Lite's extra sticker, N9b). */
+  /** What it shows until it's changed; null = nothing. */
   start: string | null
 }
 
