@@ -453,7 +453,11 @@ export function Preview({
     focusBack.current?.blur()
     el.requestFullscreen()
       .then(() => changePlaying(true))
-      .catch(() => {})
+      .catch(() => {
+        // Refused (the browser's call): the focus goes back where it was, not left on the page (C4).
+        focusBack.current?.focus({ preventScroll: true })
+        focusBack.current = null
+      })
   }
   const toggleFullRef = useRef(toggleFull)
   toggleFullRef.current = toggleFull
