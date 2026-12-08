@@ -49,12 +49,19 @@ Ranked. None stops a send. Each is hers to call.
 | 2 | **MEDIUM, worst case only.** A 12:1 wordmark in Recommended at 9:16: the logo fills the frame's width, so the scribble sticker and Max's name tag sit on "Northwind". Every sample is clear of them. | `src/lab/directions/option-d.ts` (the films' code) | Hers: leave it (no sample is that wide), or move the top-left sticker and cursor up when the logo is that wide |
 | 3 | **LOW.** An all-white PNG gets the "black block" warning, not "is empty". | `logo.ts`, same line as 1 | Comes with 1 |
 | 4 | **LOW.** File names drop letters that aren't plain Latin: "Wiśniewska" → `wi-niewska-…mp4`, Vietnamese → `c-ng-ty-nh-s-ng-m-i-ra-m-t-…mp4`, a Japanese or Arabic name → `logo-loop-…mp4`. | `src/lib/export.ts`, `fileNameFor` | Strip the accents first (`normalize('NFKD')`), and keep any letter or digit (`\p{L}\p{N}`) |
-| 5 | **LOW.** A tiny PNG (48 × 16) is drawn soft, with nothing said. | New video, the Logo group | A note under the tile below a size, e.g. "This file is small, so the logo may look soft. An SVG stays sharp." |
+| 5 | ~~**LOW.** A tiny PNG (48 × 16) is drawn soft, with nothing said.~~ **Withdrawn:** New video and the Logo group already say "This logo is small, so it may look blurry in the video. A bigger PNG, or an SVG, will look sharp." The sweep went round that sheet, so it didn't show. | | |
 | 6 | **LOW.** An SVG whose words are live text (not outlined) draws them in a stand-in font: the brand's font isn't there. | `logo.ts` | A note when the SVG has `<text>`: "This logo has live text, so it may not use its own font. Outline the text, or use a PNG." |
 | 7 | **LOW.** A cut-off PNG is taken: Chrome draws the part it could read. | `logo.ts`, `loadImage` | Rare. `img.decode()` may catch it; or leave it |
 | 8 | **LOW.** An SVG saved with a `.png` name says "couldn’t be opened". | `logo.ts`, `isSvg` trusts the type | Rare. Look at the file's first bytes when a PNG won't open |
 | 9 | **INFO.** 21:9 is 2520 × 1080. X's own docs give no largest size; third-party guides give 1920 × 1200. X may scale it down or turn it away. | `src/lib/types.ts` | Hers: leave it, or make 21:9 1920 × 823 |
 | 10 | **INFO.** The files are tagged BT.709 colours with sRGB's curve (`iec61966-2-1`), as Chrome makes them. Every player tried reads them right. | Chrome's encoder | None |
+| 11 | **LOW, seen after fix 1.** A big file with a small mark (8000 × 8000, the mark 820 px across) is shrunk to 2048 before its white is trimmed, so the mark keeps only 211 px: it's called small and drawn soft, though the file had enough. | `logo.ts`, `prepareLogo`: `MAX_RASTER` applies to the whole file | Find the ink's bounds on a small pass, then draw only that part at up to 2048 |
+
+## Her calls, and the fixes (8 Dec)
+
+| # | Her call | Fix |
+| --- | --- | --- |
+| 1 | Fix it | `logo.ts`: what's left after the flood is counted in pixels (at least 64, an 8 × 8 square), not as 0.2 % of the image. An all-white file now loses its box and reads as empty (3 comes with it); nothing left on a light grey box (a white logo on #eee) keeps its box, as before. Checked: all 18 samples and the Roam PNG give the same pixels as before; of the 22 test files only three change, the three meant to (8000 × 8000 and 4000 × 4000 with small marks now cut out, all white now "is empty"). The film draws the mark, not a block. |
 
 ## Not checked here (hers)
 

@@ -289,6 +289,8 @@ const WHITE_AT = 245
 const FLOOD_AT = 225
 /** How far past the flood the rim's pixels are unmixed from the white (at up to 2048 px across). */
 const RIM = 2
+/** Fewer pixels than this left after the flood (an 8 × 8 square) is a speck, not a logo: the box stays. */
+const MIN_LEFT = 64
 
 /**
  * A PNG on a white box loses its box (T8, her method, 7 Dec): a pixel pass that floods in from the image's edges
@@ -298,8 +300,8 @@ const RIM = 2
  * The ink keeps its colours: the films draw every logo in one colour anyway (logoOne: black, or white on black).
  *
  * Only a box: most of the edge is near-white, and almost none of it is anything else. A logo on a coloured
- * box is left as it is, and so is a transparent PNG (its edges are clear). If the flood would leave next to nothing
- * (a white logo that fills its file), nothing is removed. Changes `img` in place; true when it did.
+ * box is left as it is, and so is a transparent PNG (its edges are clear). If the flood would leave only a speck
+ * (MIN_LEFT), or nothing on a light grey box, nothing is removed; an all-white file loses it all, and reads as empty. Changes `img` in place; true when it did.
  *
  * Near-white at the edge counts as white however see-through it is (8 Dec): Meta's file, exported at a half-pixel
  * width, ends in a column of half-clear white, and counted as "something else" that column (17% of the edge) kept
@@ -382,10 +384,15 @@ function removeBackground(img: ImageData): boolean {
     }
   }
 
-  // Next to nothing left: it wasn't a box round a logo.
+  // Next to nothing left: it wasn't a box round a logo, so the box stays. Counted in pixels, not as a share of the
+  // image (C5, 8 Dec): a small mark on a big white artboard is a logo, and as a share (0.2 %) it kept its box, which
+  // the films drew as a black block. Nothing left at all is a blank file when it's all white: then the box goes too,
+  // and the file reads as empty. Nothing left on a light grey box (a white logo on #eee) keeps its box, as before.
   let left = 0
   for (let p = 0; p < N; p++) if (!flooded[p] && !clear(p * 4)) left++
-  if (left < N * 0.002) return false
+  if (left === 0) {
+    for (let p = 0; p < N; p++) if (!clear(p * 4) && lightest(p * 4) < WHITE_AT) return false
+  } else if (left < MIN_LEFT) return false
 
   // Unmix: a pixel the flood reached, or on its rim, was ink laid over white. Its share of ink is how far it is from
   // white, out of how far the ink next to it is (the darkest pixel the flood didn't reach, close by: so Google's
