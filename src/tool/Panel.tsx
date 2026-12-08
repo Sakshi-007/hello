@@ -428,7 +428,7 @@ function NameField({
           >
             <span
               aria-hidden
-              className="cursor-chip size-4 rounded group-hover/chip:scale-[1.125]"
+              className="cursor-chip size-4 rounded motion-safe:group-hover/chip:scale-[1.125]"
               style={{ backgroundColor: hex }}
             />
           </button>
