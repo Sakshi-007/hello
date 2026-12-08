@@ -39,6 +39,15 @@ export function Sheet({
   contentProps?: ComponentProps<'div'>
   children: ReactNode
 }) {
+  // What had the focus as it opened (New video's button, a card's ⋯ once its menu shuts), to hand it back as it closes
+  // (C4): with no Radix Trigger to return to, the focus fell to the page. If that's gone (the video just deleted), the
+  // page's heading takes it, so the next Tab goes on from there.
+  const opener = useRef<HTMLElement | null>(null)
+  if (open && !opener.current && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
+    // Opened from a menu's item (a card's Delete): the item goes with the menu, so its ⋯ (the menu's label) instead.
+    const menu = document.activeElement.closest('[role="menu"]')?.getAttribute('aria-labelledby')
+    opener.current = (menu && document.getElementById(menu)) || document.activeElement
+  }
   return (
     <Dialog.Root open={open} onOpenChange={(o) => !o && onClose()}>
       <Dialog.Portal>
@@ -46,6 +55,13 @@ export function Sheet({
         <Dialog.Content
           aria-describedby={undefined}
           onOpenAutoFocus={onOpenAutoFocus}
+          onCloseAutoFocus={(e) => {
+            e.preventDefault()
+            const back = opener.current
+            opener.current = null
+            if (back?.isConnected) back.focus({ preventScroll: true })
+            else focusHeading()
+          }}
           // Centred by its margins (fixed, inset 0, margin auto), as tall as what's in it, but never past the window
           // (24 clear above and below): a short window or 200 % zoom scrolls the sheet's middle (C2 finding 3).
           className="export-dialog fixed inset-0 z-50 m-auto flex h-fit max-h-[calc(100dvh-48px)] flex-col rounded-[9px] bg-background shadow-dialog focus-visible:outline-hidden"
@@ -68,6 +84,19 @@ export function Sheet({
       </Dialog.Portal>
     </Dialog.Root>
   )
+}
+
+/**
+ * The focus to the page's heading (C4): where a screen reader starts reading a view it has just been taken to, and
+ * where the focus goes when what had it is gone. Headings aren't stops on Tab, so it's focusable from code only
+ * (tabindex -1) and draws no ring.
+ */
+export function focusHeading() {
+  const h = document.querySelector<HTMLElement>('main h1, h1')
+  if (!h) return
+  h.tabIndex = -1
+  h.style.outline = 'none'
+  h.focus({ preventScroll: true })
 }
 
 /**
