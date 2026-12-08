@@ -61,16 +61,17 @@
   padding-left: 8px;
 }
 
-/* Above the sticker: 10 to its white edge, as in Figma; her 260 wide, two lines. */
+/* Above the sticker: 10 to its white edge, as in Figma; her 260 wide. Its text alone, no title (her call, 8 Dec), so it
+   reads in the tool's own tooltip colours: white on ink, 12 on 15 (the tool's tooltips are white on ink too). */
 .switch-badge-tip {
   position: absolute;
   left: -4px;
   bottom: calc(100% + 14px);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
   width: 260px;
-  padding: 9px 10px 12px;
+  padding: 8px 10px 9px;
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: var(--font-weight-normal);
   border-radius: 6px;
   background: #1d1d1d;
   color: #fff;
@@ -80,19 +81,6 @@
   transition:
     opacity 150ms var(--switch-badge-ease),
     translate 200ms var(--switch-badge-ease);
-}
-
-.switch-badge-tip-title {
-  font-size: 13px;
-  line-height: 16px;
-  font-weight: var(--font-weight-semibold);
-}
-
-.switch-badge-tip-text {
-  font-size: 12px;
-  line-height: 15px;
-  font-weight: var(--font-weight-normal);
-  color: rgb(255 255 255 / 0.7);
 }
 
 /* Under the pointer or a keyboard's focus: it straightens, lifts with Pop + Press's lifted shadow, and opens. */

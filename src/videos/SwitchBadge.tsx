@@ -9,7 +9,7 @@ import './switch-badge.css'
  *
  * At rest it's the icon alone, tilted 4° like a sticker: play on the tool (the videos are where it goes), a pencil on
  * the videos (the tool). Under the pointer, or on a keyboard's focus, it straightens, lifts, opens to its words with a
- * "leaves" arrow, and a tip above it says what it does (her tip: 260 wide, two lines).
+ * "leaves" arrow, and a tip above it says what it does: one line of text, no title (her call, 8 Dec), 260 wide.
  *
  * Chunky (her word, 8 Dec): 40 tall, where Figma's was 34. Her icons are still to come ("not happy with the icon
  * details, but let's build it first").
@@ -20,13 +20,11 @@ const SIDES = {
     to: '/videos',
     icon: 'play',
     label: 'see the videos',
-    tip: 'Leaves the tool',
   },
   videos: {
     to: '/',
     icon: 'pencil',
     label: 'try the tool',
-    tip: 'Opens the tool',
   },
 } as const
 
@@ -50,8 +48,7 @@ export function SwitchBadge({ on }: { on: keyof typeof SIDES }) {
         </span>
       </Link>
       <div id={tipId} role="tooltip" className="switch-badge-tip">
-        <span className="switch-badge-tip-title">{side.tip}</span>
-        <span className="switch-badge-tip-text">{TIP_TEXT}</span>
+        {TIP_TEXT}
       </div>
     </div>
   )

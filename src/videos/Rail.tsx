@@ -21,8 +21,9 @@ const PIC_H = 162
  * The picked card's blue sheet and the lift under the pointer (her idea, 7 Dec; her values from the card lab, 7 Dec
  * night, the lab was 5c20245) are card-pick.tsx's, CardGroup and CardFace, shared with the tool's Style cards, so
  * the values live there only. The rail's own part: when the pick was on the other tab, the sheet comes in from that
- * tab's side (on Selected from the right, Behind the scenes' side; on Behind the scenes from the left). Opening a
- * tab, it's already in place.
+ * tab's side (on Selected from the right, Behind the scenes' side; on Behind the scenes from the left); when it was in
+ * another group of Behind the scenes, from that group's side, above or below (her note, 8 Dec: "it should slide from
+ * the direction that it's coming from"). Opening a tab, it's already in place.
  */
 const CARD = 'w-[288px] text-[14px]/5'
 
@@ -41,12 +42,12 @@ const CARD = 'w-[288px] text-[14px]/5'
  * Behind the scenes' three groups are an accordion (her call, 8 Dec: they have headings, and on a laptop the list ran
  * past the window's edge, hiding the Art direction card), in her order: What's next, Not chosen, Made on the way. It's
  * the editor's own (the panel's groups, components/ui/accordion.tsx): 48 px headers with their chevrons, a hairline
- * between, one open at a time, shadcn's opening; 8 from a header to its first card, 24 under the last. It opens on the
- * picked card's group, else What's next, and keeps what was open when the tab changes.
+ * between, one open at a time, shadcn's opening; 8 from a header to its first card, 24 under the last. Each time the tab
+ * opens, What's next is open (her call, 8 Dec), whatever was open before or wherever the pick is.
  *
  * Each group's cards are a ToggleGroup, so the arrow keys move through them and Tab goes on to the next header. One
  * card is picked across both tabs (`picked`): where it isn't shown (the other tab, or a shut group), none is. A pick
- * arriving from the other tab brings the sheet in from that tab's side; from another group, it lands in place.
+ * arriving from the other tab brings the sheet in from that tab's side; from another group, from above or below.
  */
 export function Rail({
   tab,
@@ -64,21 +65,33 @@ export function Rail({
 }) {
   // Kept here, not on the page, so a pointer moving over the cards never re-renders the stage.
   const [hovered, setHovered] = useState<string | null>(null)
-  // Behind the scenes' open group.
-  const [open, setOpen] = useState(() => (tabOf(picked) === 'behind' ? groupOf(picked) : RAIL.behind[0].id))
+  // Behind the scenes' open group: What's next, each time the tab opens.
+  const WHATS_NEXT = RAIL.behind[0].id
+  const [open, setOpen] = useState(() => (tabOf(picked) === 'behind' ? groupOf(picked) : WHATS_NEXT))
+  const [shownTab, setShownTab] = useState(tab)
+  if (shownTab !== tab) {
+    setShownTab(tab)
+    if (tab === 'behind') setOpen(WHATS_NEXT)
+  }
   // The pick before this one, for the sheet's way in: from the other tab, it slides in from that side.
   const [pick, setPick] = useState({ now: picked, before: picked })
   if (pick.now !== picked) setPick({ now: picked, before: pick.now })
-  const enterFrom = (side: Tab) =>
-    tabOf(pick.before) === side ? undefined : side === 'selected' ? ('right' as const) : ('left' as const)
+  // Behind the scenes' groups, top to bottom, for a pick arriving from another group's side.
+  const order = RAIL.behind.map((g) => g.id)
+  const enterFrom = (side: Tab, group?: string) => {
+    if (tabOf(pick.before) !== side) return side === 'selected' ? ('right' as const) : ('left' as const)
+    const from = groupOf(pick.before)
+    if (!group || !from || from === group) return undefined
+    return order.indexOf(from) < order.indexOf(group) ? ('top' as const) : ('bottom' as const)
+  }
 
-  const cards = (list: Card[], label?: string) => (
+  const cards = (list: Card[], label?: string, group?: string) => (
     <CardGroup
       orientation="vertical"
       value={picked}
       onValueChange={(v) => v && onPick(v)}
       aria-label={label}
-      enterFrom={enterFrom(tab)}
+      enterFrom={enterFrom(tab, group)}
       // Its own track is off: rail A's cards sit on none.
       className="w-full flex-col items-stretch gap-4 rounded-none bg-transparent p-0"
     >
@@ -134,7 +147,7 @@ export function Rail({
               <AccordionItem key={group.id} value={group.id}>
                 <AccordionTrigger>{group.header}</AccordionTrigger>
                 {/* The group is named by its header (the content is a region labelled by it). */}
-                <AccordionContent>{cards(group.cards)}</AccordionContent>
+                <AccordionContent>{cards(group.cards, undefined, group.id)}</AccordionContent>
               </AccordionItem>
             ))}
           </Accordion>
