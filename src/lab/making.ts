@@ -118,8 +118,31 @@ export type LayoutOptions = {
  */
 export const STAGE: Partial<Record<string, number>> = { '21:9': 1.2, '2:3': 1.15 }
 export const FILL: Partial<Record<string, number>> = { '2:3': 1.15 }
-export const stageOf = (W: number, H: number) => STAGE[ratioOf(W, H) ?? ''] ?? 1
-export const fillOf = (W: number, H: number) => FILL[ratioOf(W, H) ?? ''] ?? 1
+
+/**
+ * The tool's sizes, narrowest to widest: a shape between two of them (the editor's size switch draws every shape on
+ * the way, N24) takes a share of each one's boost by how far along it is, so the boost grows in as the shape nears
+ * 21:9 or 2:3 and never jumps on the switch's last frame (her check, 8 Dec: 16:9 to 21:9 grew the tiles 21% in one
+ * frame as it landed). Each size itself gets exactly its own: the films at rest, and every export, are as they were.
+ */
+const SIZES: readonly (readonly [string, number])[] = [
+  ['9:16', 9 / 16], ['2:3', 2 / 3], ['4:5', 4 / 5], ['1:1', 1], ['4:3', 4 / 3], ['16:9', 16 / 9], ['21:9', 21 / 9],
+]
+function boostAt(table: Partial<Record<string, number>>, W: number, H: number) {
+  const at = ratioOf(W, H)
+  if (at) return table[at] ?? 1
+  const r = W / H
+  const of = (i: number) => table[SIZES[i][0]] ?? 1
+  if (r <= SIZES[0][1]) return of(0)
+  for (let i = 1; i < SIZES.length; i++) {
+    if (r > SIZES[i][1]) continue
+    const k = (r - SIZES[i - 1][1]) / (SIZES[i][1] - SIZES[i - 1][1])
+    return of(i - 1) + (of(i) - of(i - 1)) * k
+  }
+  return of(SIZES.length - 1)
+}
+export const stageOf = (W: number, H: number) => boostAt(STAGE, W, H)
+export const fillOf = (W: number, H: number) => boostAt(FILL, W, H)
 
 export type Layout = {
   /** The screen. */
