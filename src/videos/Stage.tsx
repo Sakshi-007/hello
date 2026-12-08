@@ -24,7 +24,9 @@ import { SAVED_WORDS, type FilmWords } from './words'
  *   film is at 96, the pill at 615 and the title at 703, and a dropped film's stage line shows without scrolling.
  * - the switch's row keeps to the 16:9 film's edges whatever the size, so nothing moves sideways when
  *   you change size; the film sits in the middle of them (9:16 is 278 wide, at x 421).
- * - the film's box is as tall as the tallest size gets, so the pill and the text never move up or down either.
+ * - the switch row and the pill stay 24 from the film whatever its size, and the film stays centred where the tallest
+ *   size would be (her ask, 8 Dec: it had a box as tall as the tallest size, so on a taller window a 16:9 film floated
+ *   between them). At 900 tall every size is 495 tall, so nothing moves up or down there.
  * - the text keeps to the pill's edges: as wide as the pill (530) and starting where it starts (x 295), her edit of
  *   238:1272, 7 Dec. A longer text runs on down, and the stage scrolls if it must.
  *
@@ -170,11 +172,16 @@ export function Stage({
   }
   const { w: cssW, h: cssH } = sizeOf(shownSize)
   const wideW = sizeOf('landscape').w
-  const boxH = Math.max(...SIZES.map(({ value }) => sizeOf(value).h))
+  // The switch row and the pill stay with the film, 24 from it, whatever its size (her ask, 8 Dec): the room the column
+  // keeps for the tallest size goes half above the switch row and half below the text, so the film stays centred
+  // where it was. At 1440 × 900 every size is 495 tall and nothing moves; on a taller stage a 16:9 film no longer
+  // floats in a 9:16 box, and changing size moves the switch row and the pill with the film's edges.
+  const tallestH = Math.max(...SIZES.map(({ value }) => sizeOf(value).h))
+  const slackTop = Math.floor((tallestH - cssH) / 2)
+  const slackBottom = tallestH - cssH - slackTop
   // Whole pixels, measured from the stage's own left, so the film is never drawn half a pixel off (blurred).
   const colLeft = Math.floor((box.w - wideW) / 2)
   const filmLeft = Math.floor((box.w - cssW) / 2) - colLeft
-  const filmTop = Math.floor((boxH - cssH) / 2)
   // The pill, and the text under it, on the pill's edges.
   const pillW = Math.min(PILL_W, wideW)
 
@@ -254,7 +261,7 @@ export function Stage({
 
   return (
     <div ref={wrapRef} className="relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-stage">
-      <div className="flex flex-col" style={{ width: wideW, marginLeft: colLeft, paddingTop: TOP, paddingBottom: TOP }}>
+      <div className="flex flex-col" style={{ width: wideW, marginLeft: colLeft, paddingTop: TOP + slackTop, paddingBottom: TOP + slackBottom }}>
         <div className="flex items-center justify-between gap-4">
           {saved ? (
             // Locked on a saved video (her call, 8 Dec): 16:9 shown, dimmed as the locked logo switcher is, the reason on
@@ -281,8 +288,8 @@ export function Stage({
             width: cssW,
             height: cssH,
             marginLeft: filmLeft,
-            marginTop: GAP + filmTop,
-            marginBottom: boxH - cssH - filmTop + GAP,
+            marginTop: GAP,
+            marginBottom: GAP,
           }}
           // A click anywhere on the film plays and pauses it, as the editor's does (main's N7, her call, 7 Dec, late
           // night; here at her ask, 7 Dec night): a left press, on the press, so a pause stops on the frame pressed,
