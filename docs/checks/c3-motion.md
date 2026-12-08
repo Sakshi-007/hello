@@ -27,9 +27,15 @@ One bug was fixed during the check (below); her calls on the rest, and those fix
 
 ## Her calls, and the fixes (8 Dec)
 
-She said fix 1, 2, 3, 5 and 6. 4 is parked: she's reworking the size switch's transition in another session; once
-that lands, the catch at a switch's or a zoom's start is measured again (`fps`, production build), and tried again
-with her if it's still there. Each fix checked on the production build in headless Chrome.
+She said fix 1, 2, 3, 5 and 6. 4 was parked till her size switch work (on `export`) was in main. Each fix checked on the production build in
+headless Chrome.
+
+**4, measured again (8 Dec, after `export` merged, `010d7c3`):** still there, and no worse than before the merge
+(the same runs on `00caee8` and `126e81d`). Corrected: the long frame isn't at the switch's start but about 90 ms
+after its glide lands, one frame of 67 to 100 ms, playing. Only when the stickers land at a pixel size they haven't
+been drawn at yet: a new size, or a zoom (the zoom is kept between visits, so a size seen at another zoom counts as
+new). That frame cuts the stickers again: 18 `getImageData` reads (50 to 95 ms of the frame) and 50 to 100 new
+canvases (`src/stickers/bake.ts`). Going back to a size and zoom already drawn: no long frame. Her call next.
 
 | # | Fix | Checked |
 | --- | --- | --- |
