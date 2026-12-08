@@ -1,16 +1,22 @@
 import { openDB, type DBSchema } from 'idb'
+import { DATA_SET, databaseOf, takeFresh } from './data-switch'
 import { DEFAULT_SETTINGS, type ProjectRecord, type Settings } from './types'
 
-interface Schema extends DBSchema {
+export interface Schema extends DBSchema {
   projects: { key: string; value: ProjectRecord }
   logos: { key: string; value: Blob }
 }
 
-const dbPromise = openDB<Schema>('logo-loops', 1, {
+// Her videos, or (dev only, C2's break-ui) another set's, filled before anything reads them when it's just been
+// picked (data-switch.ts).
+const dbPromise = openDB<Schema>(databaseOf(DATA_SET), 1, {
   upgrade(db) {
     db.createObjectStore('projects', { keyPath: 'id' })
     db.createObjectStore('logos')
   },
+}).then(async (db) => {
+  if (import.meta.env.DEV && DATA_SET !== 'demo' && takeFresh()) await (await import('./worst-data')).fill(db, DATA_SET)
+  return db
 })
 
 /** Every video, the last edited first, each with its settings filled in (as getProject), so Home can play them. */
