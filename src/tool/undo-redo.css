@@ -1,25 +1,12 @@
 /*
-  Undo and Redo (N13), in the three places she's picking from (UndoRedo.tsx). Each button is 32 square with a 16 icon,
-  as the "+" and the back chevron. In the top bar (a, b) they sit on white like the back chevron, the hover grey
-  showing under them; on the stage (c) they wear the "+"'s grey, 16 in from the stage's top-left corner.
+  Undo and Redo (N13), in the top bar right of the video's name (her pick, 8 Dec). Each button is 32 square with a 16
+  icon, as the "+" and the back chevron, on white like the back chevron, the hover grey showing under them.
 */
 
 .undo-redo {
   display: flex;
   gap: 4px;
-}
-.undo-redo[data-place='a'] {
-  margin-left: auto;
-}
-.undo-redo[data-place='b'] {
   margin-left: 16px;
-}
-.undo-redo[data-place='c'] {
-  position: fixed;
-  /* the top bar is 56 */
-  top: 72px;
-  left: 16px;
-  z-index: 10;
 }
 
 .undo-redo .ur-button {
@@ -32,10 +19,6 @@
   outline: none;
   transition: background-color 150ms ease;
 }
-.undo-redo[data-place='c'] .ur-button {
-  background: var(--field);
-  color: var(--quiet);
-}
 .undo-redo .ur-button:focus-visible {
   box-shadow: 0 0 0 2px var(--ring);
 }
@@ -45,9 +28,6 @@
 @media (hover: hover) and (pointer: fine) {
   .undo-redo .ur-button:not([aria-disabled='true']):hover {
     background: var(--field);
-  }
-  .undo-redo[data-place='c'] .ur-button:not([aria-disabled='true']):hover {
-    background: var(--field-focus);
   }
 }
 /* Nothing to undo (or redo): the icon at 30%, no hover; its tooltip still says why. */

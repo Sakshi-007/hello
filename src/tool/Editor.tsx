@@ -9,7 +9,7 @@ import { tldrawUse } from '../lab/brands'
 import { crew } from '../lab/directions/split'
 import { filmOf } from '../lib/films'
 import { useHistory, type Moment } from '../lib/history'
-import { UndoRedo, undoPlace } from './UndoRedo'
+import { UndoRedo } from './UndoRedo'
 import { addSize, removeSize, sizesOf } from '../lib/sizes'
 import {
   isAcceptedFile,
@@ -206,7 +206,6 @@ export function Editor() {
 
   // ── Undo and Redo (N13) ──
   // Every change to the video is a step (src/lib/history.ts); a Size drag is one, taken when it's let go.
-  const [place] = useState(undoPlace)
   const moment = useMemo<Moment | null>(() => (settings ? { settings, logo, logoName } : null), [settings, logo, logoName])
   const history = useHistory({
     id,
@@ -309,7 +308,6 @@ export function Editor() {
             <h1 className="truncate text-[15px] leading-5 font-medium">{name.trim() || 'Untitled'}</h1>
           </div>
           <UndoRedo
-            place={place}
             canUndo={history.canUndo}
             canRedo={history.canRedo}
             onUndo={history.undo}
