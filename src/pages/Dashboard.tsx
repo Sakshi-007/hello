@@ -258,13 +258,19 @@ function VideoList({
   onDelete: (project: ProjectRecord) => void
 }) {
   const groups = useMemo(() => byDate(videos), [videos])
+  // A row renamed from the keyboard, until the list is drawn again (VideoRow). Its rows' effects run before this one,
+  // so a row that came back in another group has taken it by then; if none did, it's let go here.
+  const refocus = useRef<string | null>(null)
+  useEffect(() => {
+    refocus.current = null
+  }, [videos])
   return (
     <div className="flex flex-col">
       <NewRow onClick={onNew} />
       {groups.map((g) => (
         <DateGroup key={g.label} label={g.label} count={g.videos.length}>
           {g.videos.map((p) => (
-            <VideoRow key={p.id} project={p} onChange={onChange} onDelete={() => onDelete(p)} />
+            <VideoRow key={p.id} project={p} refocus={refocus} onChange={onChange} onDelete={() => onDelete(p)} />
           ))}
         </DateGroup>
       ))}
@@ -322,12 +328,32 @@ const ROW_FIT: InkFit = { scale: 10, maxW: 0.62, maxH: 0.46 }
  * a tooltip) and when it was last edited, as the cards say it. Its ⋯ is the cards' menu, 8 from the right, showing
  * under the pointer, on the keyboard's focus and while its menu is open (always, on a screen with no pointer). Rename
  * turns the name into the field, its counter where the date was.
+ *
+ * Rename done from the keyboard hands the focus back to the row's ⋯, as a card's does (C4; `data-card` is what the
+ * field looks for). A new name moves the video to the top of Today, and a row that changes group is a new row there:
+ * it takes the focus back as it comes (`refocus`).
  */
-function VideoRow({ project, onChange, onDelete }: { project: ProjectRecord; onChange: () => void; onDelete: () => void }) {
+function VideoRow({
+  project,
+  refocus,
+  onChange,
+  onDelete,
+}: {
+  project: ProjectRecord
+  refocus: { current: string | null }
+  onChange: () => void
+  onDelete: () => void
+}) {
+  const box = useRef<HTMLDivElement>(null)
   const thumb = useRef<HTMLDivElement>(null)
   const read = useLogo(project.id, useSeen(thumb))
   const [renaming, setRenaming] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  useEffect(() => {
+    if (refocus.current !== project.id) return
+    refocus.current = null
+    box.current?.querySelector<HTMLElement>('[aria-haspopup="menu"]')?.focus({ preventScroll: true })
+  }, [refocus, project.id])
 
   const picture = (
     <div ref={thumb} className="relative h-[54px] overflow-hidden rounded bg-field">
@@ -341,16 +367,17 @@ function VideoRow({ project, onChange, onDelete }: { project: ProjectRecord; onC
   )
 
   return (
-    <div className="group/row relative" data-open={menuOpen || undefined}>
+    <div ref={box} data-card className="group/row relative" data-open={menuOpen || undefined}>
       {renaming ? (
         <div className={cn(ROW, 'grid-cols-[96px_minmax(0,1fr)_28px]')}>
           {picture}
           <RenameField
             beside
             name={project.name}
-            onDone={async (name) => {
+            onDone={async (name, byKeyboard) => {
               setRenaming(false)
               if (name && name !== project.name) {
+                if (byKeyboard) refocus.current = project.id
                 await updateProject(project.id, { name })
                 onChange()
               }
@@ -604,13 +631,22 @@ function CardMenu({
  * or a click away keeps the new name, Esc keeps the old one; an empty name keeps the old one too. In a list's row
  * (`beside`), its counter stands beside it, where the date was.
  */
-function RenameField({ name, onDone, beside = false }: { name: string; onDone: (name: string | null) => void; beside?: boolean }) {
+function RenameField({
+  name,
+  onDone,
+  beside = false,
+}: {
+  name: string
+  /** The new name (null: keep the old one), and whether Return or Esc ended it. */
+  onDone: (name: string | null, byKeyboard: boolean) => void
+  beside?: boolean
+}) {
   const done = useRef(false)
   const [length, setLength] = useState(name.length)
-  const finish = (value: string | null) => {
+  const finish = (value: string | null, byKeyboard = false) => {
     if (done.current) return
     done.current = true
-    onDone(value?.trim() || null)
+    onDone(value?.trim() || null, byKeyboard)
   }
   return (
     <div className={beside ? 'flex min-w-0 items-center gap-4' : 'relative pr-9'}>
@@ -624,10 +660,10 @@ function RenameField({ name, onDone, beside = false }: { name: string; onDone: (
         onFocus={(e) => e.currentTarget.select()}
         onKeyDown={(e) => {
           if (e.key !== 'Enter' && e.key !== 'Escape') return
-          // Done from the keyboard: the focus goes back to the card's ⋯, where Rename came from, rather than to the
-          // page as the field goes (C4). A click away keeps it where the click put it.
+          // Done from the keyboard: the focus goes back to the card's ⋯ (or the list row's), where Rename came from,
+          // rather than to the page as the field goes (C4). A click away keeps it where the click put it.
           const more = e.currentTarget.closest('[data-card]')?.querySelector<HTMLElement>('[aria-haspopup="menu"]')
-          finish(e.key === 'Enter' ? e.currentTarget.value : null)
+          finish(e.key === 'Enter' ? e.currentTarget.value : null, true)
           more?.focus({ preventScroll: true })
         }}
         onBlur={(e) => finish(e.currentTarget.value)}
