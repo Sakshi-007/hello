@@ -5,8 +5,8 @@ take-home for tldraw's design engineer role, built on Steve's prototype (his bri
 
 | | |
 |---|---|
-| **The films** | [Preview link]/videos |
-| **The tool** | [Preview link] |
+| **The films** | [project-hello-app.vercel.app/videos](https://project-hello-app.vercel.app/videos) |
+| **The tool** | [project-hello-app.vercel.app](https://project-hello-app.vercel.app) |
 
 Made for desktop. Exporting needs a recent Chrome, Edge or Safari.
 
