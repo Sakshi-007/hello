@@ -127,16 +127,27 @@ export function Dashboard() {
 
 /* ---------------------------------------------------------------- the cards */
 
-/** A card's picture: the grey, corners 4, 16:9 (336 × 189 at 1440). Under the pointer the New video card darkens a
- * step (#e8e8e8, the tool's grey under the pointer); a focused card has the tool's ring, 2 px #a3a3a3, 2 out. */
-const THUMB = 'relative aspect-video overflow-hidden rounded bg-field transition-colors duration-150'
+/** A card's picture: the grey, corners 4, 16:9 (336 × 189 at 1440); a focused card has the tool's ring, 2 px
+ * #a3a3a3, 2 out. */
+const SHAPE = 'relative aspect-video overflow-hidden rounded transition-colors duration-150'
+const THUMB = cn(SHAPE, 'bg-field')
 const RING = 'group-focus-visible/card:ring-2 group-focus-visible/card:ring-ring group-focus-visible/card:ring-offset-2'
 
-/** The first card: a + on the grey, "New video" under it (204:1178). */
+/**
+ * The first card: a + and "New video" under it (204:1178). Unlike the videos it's not grey but the page's white,
+ * edged with a 1 px dashed line (her note on 418:1200), #c4c4c4, the lightest grey a dash still reads in; under the
+ * pointer it takes the cards' grey.
+ */
 function NewCard({ onClick }: { onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className="group/card flex flex-col gap-3 text-left outline-none">
-      <div className={cn(THUMB, RING, 'grid place-items-center group-hover/card:bg-field-hover')}>
+      <div
+        className={cn(
+          SHAPE,
+          RING,
+          'grid place-items-center border border-dashed border-size-stop bg-background group-hover/card:bg-field',
+        )}
+      >
         <PlusLarge />
       </div>
       <span className="text-sm font-semibold">New video</span>
