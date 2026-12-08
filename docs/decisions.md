@@ -47,8 +47,10 @@ composition, and the timing was decided moving.
 a look at every size, export.
 **What I did.** Every style looks finished with no edits. The panel holds only Style, Logo, Use case, Stickers,
 Cursors and Export. The type, the motion and its timing, and the layout are locked (D3, D30).
-**Trade-off.** Marketing can't make a new look or move things around. A new style needs a designer. That's the point:
-every post stays on brand, and nobody has to be a designer to make one.
+**Trade-off.** What marketing can change is limited on purpose. There's enough to make each video fit its partner, but
+not enough to change the look. These videos will keep coming, one for every partner, and they only build an identity of
+their own if they stay consistent. A new style is a design job. That's the point: every post stays on brand, and nobody
+has to be a designer to make one.
 
 ### 5. One renderer, the same frames every time, measured (engineering, 5 to 8 Dec)
 
