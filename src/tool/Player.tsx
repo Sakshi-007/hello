@@ -121,7 +121,12 @@ export function Player({
             // The key its tooltip shows, for a screen reader too (C4).
             aria-keyshortcuts="Space"
           >
-            <span className="grid size-6 place-items-center rounded group-focus-visible:ring-2 group-focus-visible:ring-ring">
+            {/* Under the pointer, a soft circle behind the icon, a quick fade in and out (her ask, 8 Dec). */}
+            <span
+              aria-hidden
+              className="absolute top-1/2 left-1/2 size-7 -translate-1/2 rounded-full bg-black/6 opacity-0 transition-opacity duration-150 ease-out group-hover:opacity-100"
+            />
+            <span className="relative grid size-6 place-items-center rounded group-focus-visible:ring-2 group-focus-visible:ring-ring">
               {playing ? <Pause /> : <Play />}
             </span>
           </button>
