@@ -925,6 +925,7 @@ function Group({
   id,
   name,
   value,
+  cut,
   changed = false,
   onReset,
   onEdit,
@@ -933,6 +934,8 @@ function Group({
   id: string
   name: string
   value?: string
+  /** Where its shut value is cut: "end" for a list (AccordionTrigger). */
+  cut?: 'middle' | 'end'
   changed?: boolean
   onReset?: () => void
   onEdit: (id: string) => void
@@ -944,6 +947,7 @@ function Group({
       <AccordionTrigger
         ref={row}
         value={value}
+        cut={cut}
         actions={
           changed && onReset ? (
             <Button
@@ -1275,6 +1279,7 @@ export function Panel({
               id="cursors"
               name="Cursors"
               value={cursorCrew.map((who, i) => cursorNames[i]?.trim() || who.name).join(', ')}
+              cut="end"
               changed={cursorNames.some((n) => n !== '') || cursorColours.some((c) => c !== '')}
               onReset={() => {
                 onCursorNames(cursorCrew.map(() => ''))
