@@ -82,3 +82,24 @@ viewport (findings 3 and 5); the ring's pairs computed from the tokens (finding 
 
 **Block:** five HIGH findings remain. Fixes that change nothing you can see at 1440 × 900: 1, 3, 4 (HIGH), 7, 8
 (MEDIUM), 10, 11 (LOW). Visible, so hers to call: 2, 5 (HIGH), 6 (MEDIUM), 9's words (LOW, but her own D40 rule).
+
+## Fixes (Tue 8 Dec, on her yes)
+
+The seven invisible fixes are in `main`, one commit each, checked with the same harness. Nothing changes at
+1440 × 900 in normal colours.
+
+| # | Commit | What changed | Checked |
+| --- | --- | --- | --- |
+| 1 | `c35aa67` | `focus-visible:outline-hidden` in place of `outline-none` (36 places, 14 files); the logo-size field `has-focus-visible:outline-hidden`; the three plain-CSS buttons a transparent 2 px outline in `:focus-visible`. Not the report's bare `outline-hidden`: Tailwind 4.3.5 gives it a transparent outline at all times under forced colours, so every button would wear a box | Forced colours: every Tab stop in the editor (shut, Logo, Stickers), export, Home and New video draws an outline. Normal: none shows |
+| 3 | `f5f68b4` | The Sheet caps at the window less 48; the New video form's middle scrolls (the whole middle, not only the samples), title and Create video stay | 1440 × 900 unchanged (649 tall); 720 × 450: sheet 24–426, Create video 378–414, End reaches the last sample |
+| 4 | `2265fd5` | "or paste one" in `text-field-label` | 5.97:1 (5.46 hovered, 5.36 a file held over) |
+| 7 | `a052e82` | `.stage-tools` first in the stage (z-index 1 keeps it painted on top); Play out of the Time slider, before it, in the same place | Tab: top bar → Undo, Redo, Zoom, Full screen → sizes → stickers → Play → Time → panel. Play's box unchanged |
+| 8 | `394bc3a` | The search's `role="status"` line always mounted, filled when nothing matches | Present and empty before a search; filled for "zzz"; empty again for "goo" |
+| 10 | `588242c` | `text-sm` for 13 on 18 ×3; new `--text-title` (15 on 20) for the three names. Not `--text-base`: the Videos page uses it as 16. Marks' tag left: it copies tldraw's own 12 px Inter | Six runs compute as before |
+| 11 | `04cb52b` | `--shadow-popover`, `--shadow-dialog`, `--shadow-tile-hover` | Nine places compute the same box-shadow as before |
+
+Left out on purpose: `src/videos` (the Videos page, the stickers session's files), the old prototype's `styles.css`,
+`/stickers`. Typecheck and build pass; `/lab`, `/stickers` and `/videos` load with no console errors.
+
+Still hers: 2 (the ring's colour), 5 (a cue at the panel's scroll edge), 6 (a pause on the first-run film),
+9 (the export error's words).
