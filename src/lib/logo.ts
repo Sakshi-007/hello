@@ -29,6 +29,24 @@ export interface PreparedLogo {
   onBox: boolean
 }
 
+/**
+ * A prepared logo at most `maxSide` on its long side, for a picture that small (Home's cards: C2 break-ui, finding 8).
+ * Its measures (colours, optical middle, ink, white or on a box) are the full size's, read before it was shrunk, so a
+ * card's film places it exactly as the editor does. The full-size canvas is let go at once: 150 cards each held one,
+ * about 3.9 MB on average, 590 MB in all.
+ */
+export function shrinkLogo(logo: PreparedLogo, maxSide: number): PreparedLogo {
+  const k = maxSide / Math.max(logo.width, logo.height)
+  if (k >= 1) return logo
+  const small = makeCanvas(logo.width * k, logo.height * k)
+  const ctx = small.getContext('2d')!
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(logo.image, 0, 0, small.width, small.height)
+  // A canvas's pixels are freed when it's sized to nothing, not when it's no longer referenced.
+  logo.image.width = logo.image.height = 0
+  return { ...logo, image: small, width: small.width, height: small.height }
+}
+
 /* ---------------------------------------------------------------- what can go wrong with a file (N8) */
 
 /**
