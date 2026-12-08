@@ -35,7 +35,8 @@ headless Chrome.
 after its glide lands, one frame of 67 to 100 ms, playing. Only when the stickers land at a pixel size they haven't
 been drawn at yet: a new size, or a zoom (the zoom is kept between visits, so a size seen at another zoom counts as
 new). That frame cuts the stickers again: 18 `getImageData` reads (50 to 95 ms of the frame) and 50 to 100 new
-canvases (`src/stickers/bake.ts`). Going back to a size and zoom already drawn: no long frame. Her call next.
+canvases (`src/stickers/bake.ts`). Going back to a size and zoom already drawn: no long frame. Her call (8 Dec): bake
+them in the background, the nearest bake on show till all are ready, then swap. Fixed: row 4 below.
 
 | # | Fix | Checked |
 | --- | --- | --- |
@@ -44,6 +45,7 @@ canvases (`src/stickers/bake.ts`). Going back to a size and zoom already drawn: 
 | 3 | The chip's hover scale is `motion-safe:` only. | Reduced: scale `none` under the pointer; without, 1.125 as before. |
 | 5 | The stage rests: paused with nothing moving, the frame loop keeps its clock but skips the draw. It draws again on a render (a setting, the time, the stage's size), on focus or a caret moving in the panel, a person's colours opening, a font arriving, and keeps drawing while anything moves (a glide, the Size glide, the Cursors look, the grid fading, the dim, a sticker's Pop, the name zoom). It rests after 3 still frames, as some of what a frame draws waits on the frame before. Back from a rest, the renaming look fades from then, not from the last frame drawn. | Paused: 0 draws a second, main thread 1 % (was 60 and 5.5 %); playing 60 as before. Woke and rested again for: Logo opening, Cursors (draws on while it's open: its dots creep), a cursor's name zoom, a Size key glide, a size switch, a zoom, a step on the time track, a sticker's dim and its Pop. |
 | 6 | The sheets go out on the tool's ease-out, cubic-bezier(0.2, 0, 0, 1). | Export's exit runs on it. |
+| 4 | On the tool's stage, a sticker at a size not baked yet is baked in the background (`stickers/scene.ts` `bakeLater`), drawn from its nearest bake till then. One step a frame, after the frame (`bake.ts` `bakeSteps`: grow, fill, round, finish, shadows; a whole sticker was up to 24 ms, the welcome's die-cut). When all are made they're kept at once and the stage draws again, so the stickers sharpen together. A newer size asked for replaces one still waiting. Only the stage asks (`Env.stickersLater`); exports, the cards and `/videos` bake as before. In the films' code, kept small (the films session's). | Prod build, 6 switches to a new size: the 50–67 ms frame just after landing is gone in all 6 (before: in all 6). After a switch, the stage is pixel-identical to a fresh load at that size. `/videos` and `/lab` draw, no console errors. **Left, not 4:** a 33–50 ms frame about 600 ms after any change, in both builds: the autosave's thumbnail (`Editor.tsx:197`, two frames at 640 × 360 600 ms after a change). |
 
 ## The numbers
 

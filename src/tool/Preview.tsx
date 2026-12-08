@@ -11,6 +11,7 @@ import { takeCursorsDrawn, type Env } from '../lab/kit'
 import { POP_MS, takeSlotsDrawn, type SlotDrawn } from '../lab/directions/option-d'
 import { pickOf, slotById, slotsOf, type StickerPicks } from '../lib/sticker-slots'
 import { stickerStyleOf } from '../lib/sticker-style'
+import { onBakesReady } from '../stickers/scene'
 import { SPOT_PAD, StickerDock, StickerSpots } from './StickerSpots'
 import { popLab } from './pop-lab'
 import { cubicBezier, easeOut, glideEase, reducedMotion } from './glide'
@@ -729,6 +730,8 @@ export function Preview({
     const stickerSwaps = swapsNow(now)
     const scene: Scene = {
       ...live.current.scene,
+      // A sticker at a new size bakes in the background, the nearest bake drawn till they're all made (C3 finding 4).
+      stickersLater: true,
       ...(liveSize === undefined ? {} : { liveSize, draft: true }),
       ...(stage ? { draft: true } : {}),
       ...(lift > 0 ? { cursorLift: { v: liftEase(lift), t: now / 1000 } } : {}),
@@ -791,6 +794,8 @@ export function Preview({
     let saw: unknown[] = []
     const fontsIn = () => (live.current.dirty = true)
     document.fonts.addEventListener('loadingdone', fontsIn)
+    // The stickers baked in the background are in: draw them, sharp.
+    const offBakes = onBakesReady(() => (live.current.dirty = true))
     const tick = (now: number) => {
       const dt = (now - last) / 1000
       last = now
@@ -838,6 +843,7 @@ export function Preview({
     return () => {
       cancelAnimationFrame(raf)
       document.fonts.removeEventListener('loadingdone', fontsIn)
+      offBakes()
     }
   }, [])
 

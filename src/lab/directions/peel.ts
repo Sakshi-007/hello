@@ -1,6 +1,6 @@
 import type { Ctx } from '../kit'
 import type { WelcomeArt } from '../making'
-import { bakeFor, type Sticker } from '../../stickers/scene'
+import { bakeFor, bakeLater, type Sticker } from '../../stickers/scene'
 import { drawSticker, type Baked } from '../../stickers/bake'
 import type { Material } from '../../stickers/designs'
 
@@ -31,8 +31,8 @@ export const cutW = (x: { b: Baked; k: number }) => x.b.w - 6 * x.k
 export const cutH = (x: { b: Baked; k: number }) => x.b.h - 6 * x.k
 
 /** The welcome, `s` times its size on the making (STICK_W of Google's wordmark); baked sharper when bigger. */
-export const peelWelcome = (s = 1, material: Material = 'digital'): WelcomeArt => (_ctx: Ctx, { z, google, u, draft }) => {
-  const x = welcomeBake(2 * u * Math.max(1, s), material, draft)
+export const peelWelcome = (s = 1, material: Material = 'digital'): WelcomeArt => (_ctx: Ctx, { z, google, u, draft, later }) => {
+  const x = welcomeBake(2 * u * Math.max(1, s), material, draft, later)
   const w = (s * STICK_W * google) / z
   return {
     w,
@@ -52,8 +52,15 @@ export const peelWelcome = (s = 1, material: Material = 'digital'): WelcomeArt =
  * baked exactly. (Its shape is the same in every material, so the sizes made are shared by all.)
  */
 const welcomeKs: number[] = []
-function welcomeBake(k: number, material: Material, draft = false): { b: Baked; k: number } {
-  if (draft && welcomeKs.length) k = welcomeKs.filter((m) => m >= k).sort((a, b) => a - b)[0] ?? Math.max(...welcomeKs)
+function welcomeBake(k: number, material: Material, draft = false, later = false): { b: Baked; k: number } {
+  const nearest = () => welcomeKs.filter((m) => m >= k).sort((a, b) => a - b)[0] ?? Math.max(...welcomeKs)
+  if (draft && welcomeKs.length) k = nearest()
+  else if (later && welcomeKs.length && !welcomeKs.includes(k)) {
+    // The stage, still (C3 finding 4): a new size bakes in the background (with the grid's stickers, shown all at
+    // once); till then, the nearest it has.
+    const b = bakeLater(WELCOME, WELCOME_TEXT, { face: 'shantell', material }, k)
+    if (!b) return welcomeBake(nearest(), material)
+  }
   if (!welcomeKs.includes(k)) {
     welcomeKs.push(k)
     if (welcomeKs.length > 24) welcomeKs.shift()

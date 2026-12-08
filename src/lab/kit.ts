@@ -50,6 +50,12 @@ export interface Env {
    * exact. A sticker baked at a new size takes longer than a frame, many times longer when zoomed in close.
    */
   stickersDraft?: boolean
+  /**
+   * A sticker at a size not baked yet is baked in the background (stickers/scene.ts bakeLater), drawn from the nearest
+   * bake till then: the tool's stage, still, so a size switch's landing never waits on a bake (C3 finding 4). Exports
+   * never set it.
+   */
+  stickersLater?: boolean
   /** What peel's stickers in the film are made of: the tool's Sticker style (T10). Missing = digital, the films' own. */
   stickers?: Material
   /**

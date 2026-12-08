@@ -6,7 +6,7 @@
  * the stickers popping up around the logo) is gone for now, since composition isn't
  * what this round is about. It lives in commit 79d8cf7 if it's wanted again.
  */
-import { bake, drawSticker, hits, type Baked, type Light, type Pose } from './bake'
+import { bake, bakeSteps, drawSticker, hits, type Baked, type Light, type Pose } from './bake'
 import { colours, design, DESIGNS, icon, ICONS, typeOf, type DesignId, type IconId, type Look } from './designs'
 import { atOf, type Side } from './materials'
 
@@ -33,21 +33,111 @@ export interface Placed {
 
 const baked = new Map<string, Baked>()
 
+/** Which sticker it is, in which look, at which turn: everything in a bake's key but its size. */
+const whoOf = (s: Sticker, text: string, look: Look, rot: number) =>
+  [s.design, text, look.face, look.material, look.light ?? 'left', rot.toFixed(3), s.seed].join('|')
+
+function keep(key: string, b: Baked) {
+  baked.set(key, b)
+  if (baked.size > 200) baked.delete(baked.keys().next().value!)
+}
+
+function bakeArgs(s: Sticker, text: string, look: Look, k: number, rot: number) {
+  const c = colours(look)
+  const t = typeOf(look.face)
+  const art = s.word === undefined ? icon(s.design as IconId, c) : design(s.design as DesignId, text, t, c)
+  return [art, { k, material: look.material, colours: c, rot, seed: s.seed, at: atOf(look.light) }] as const
+}
+
+const bakeNow = (s: Sticker, text: string, look: Look, k: number, rot: number) => bake(...bakeArgs(s, text, look, k, rot))
+
 export function bakeFor(s: Sticker, text: string, look: Look, k: number, rot = s.rot): Baked {
-  const key = [s.design, text, look.face, look.material, look.light ?? 'left', k.toFixed(3), rot.toFixed(3), s.seed].join('|')
+  const who = whoOf(s, text, look, rot)
+  const key = `${who}|${k.toFixed(3)}`
   let b = baked.get(key)
   if (b) {
     baked.delete(key)
     baked.set(key, b)
     return b
   }
-  const c = colours(look)
-  const t = typeOf(look.face)
-  const art = s.word === undefined ? icon(s.design as IconId, c) : design(s.design as DesignId, text, t, c)
-  b = bake(art, { k, material: look.material, colours: c, rot, seed: s.seed, at: atOf(look.light) })
-  baked.set(key, b)
-  if (baked.size > 200) baked.delete(baked.keys().next().value!)
+  // Baked in the background already, waiting for the rest: wanted now, it's kept now.
+  b = held.get(key)
+  if (b) held.delete(key)
+  else {
+    if (waiting.get(who)?.key === key) waiting.delete(who)
+    b = bakeNow(s, text, look, k, rot)
+  }
+  keep(key, b)
   return b
+}
+
+/* ---------------------------------------------------------------- baking in the background (C3 finding 4) */
+
+/*
+ * A sticker baked at a new size takes longer than a frame (its die-cut reads the canvas back, 10–30 ms each, more
+ * zoomed in), so a size switch landing baked them all in its first still frame: one frame of 67–100 ms, a catch just
+ * after the glide lands. The stage asks for them here instead (her call, 8 Dec): it draws each from the nearest bake
+ * it has, these bake one step a frame (bake.ts bakeSteps: a whole sticker, 24 ms, was still too long), after the
+ * frame, and only when all are made are they shown, all at once, so the stickers sharpen together, not one by one.
+ */
+
+/** Waiting to bake, one per sticker (a newer size wanted replaces an older one still waiting): who → the job. */
+const waiting = new Map<string, { key: string; steps: () => Generator<void, Baked> }>()
+/** Baked, held back till the rest are. */
+const held = new Map<string, Baked>()
+const readyListeners = new Set<() => void>()
+let turn = 0
+/** The bake under way: the first sticker waiting's, if it's still the size wanted. */
+let running: { key: string; steps: Generator<void, Baked> } | null = null
+
+function nextTurn() {
+  if (turn) return
+  // After the next frame's drawn: one bake between two frames, never inside one.
+  turn = requestAnimationFrame(() => {
+    setTimeout(() => {
+      turn = 0
+      const [who, job] = waiting.entries().next().value ?? []
+      if (!who || !job) return
+      // One step of the first sticker waiting; it's begun on its first turn (again, if a new size replaced it).
+      if (running?.key !== job.key) running = { key: job.key, steps: job.steps() }
+      const r = running.steps.next()
+      if (!r.done) return nextTurn()
+      waiting.delete(who)
+      held.set(job.key, r.value)
+      running = null
+      if (waiting.size) return nextTurn()
+      for (const [key, b] of held) keep(key, b)
+      held.clear()
+      for (const f of readyListeners) f()
+    }, 0)
+  })
+}
+
+/**
+ * The sticker at `k` pixels a unit if it's been baked and shown, else null, and it's baked in the background (one a
+ * frame). When every bake asked for is made, they're all kept at once and `onBakesReady`'s listeners are told, to
+ * draw again.
+ */
+export function bakeLater(s: Sticker, text: string, look: Look, k: number, rot = s.rot): Baked | null {
+  const who = whoOf(s, text, look, rot)
+  const key = `${who}|${k.toFixed(3)}`
+  const b = baked.get(key)
+  if (b) {
+    baked.delete(key)
+    baked.set(key, b)
+    return b
+  }
+  if (!held.has(key) && waiting.get(who)?.key !== key) {
+    waiting.set(who, { key, steps: () => bakeSteps(...bakeArgs(s, text, look, k, rot)) })
+    nextTurn()
+  }
+  return null
+}
+
+/** Called when the bakes asked of `bakeLater` are all made and kept. Returns the unsubscribe. */
+export function onBakesReady(f: () => void): () => void {
+  readyListeners.add(f)
+  return () => readyListeners.delete(f)
 }
 
 /** The cut's extent in the sticker's own pixels, about its centre. */

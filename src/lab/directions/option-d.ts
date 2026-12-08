@@ -3,7 +3,7 @@ import { aim, at, type Move, type P } from '../hand'
 import { brandColour } from '../brands'
 import { opticalShift } from '../../lib/logo'
 import { arrive, atEnds, betweenLayouts, bringSticker, drawCanvas, endSize, drawOver, drawPlayer, frameAt, GOOGLE, layout, makeFrame, mixOf, moveSticker, outside, person, stageOf, type Beat, type Layout, type Making, type Player, type StickerBeat, type Who, wholly } from '../making'
-import { bakeFor, type Sticker } from '../../stickers/scene'
+import { bakeFor, bakeLater, type Sticker } from '../../stickers/scene'
 import { drawSticker, type Baked } from '../../stickers/bake'
 import type { Material } from '../../stickers/designs'
 import { cutH, cutW, LIGHT, peelWelcome, TILT } from './peel'
@@ -125,10 +125,11 @@ export const handBlueOf = (v: number) => HAND_BLUES[v] ?? HAND_BLUES[0]
 /** What the grid's and the making's stickers are made of (the tool's Sticker style, T10), and the grid's picks (N9a),
  * the stickers arriving and the dim round the open one (the stage's, N9a). The welcome (peel.ts) is baked in the same
  * material. */
-type Peel = { material: Material; draft?: boolean; picks?: Env['stickerPicks']; swaps?: Env['stickerSwaps']; dim?: Env['stickerDim']; reduce?: boolean }
+type Peel = { material: Material; draft?: boolean; later?: boolean; picks?: Env['stickerPicks']; swaps?: Env['stickerSwaps']; dim?: Env['stickerDim']; reduce?: boolean }
 const peelOf = (env: Env): Peel => ({
   material: env.stickers ?? 'digital',
   draft: env.draft || env.stickersDraft,
+  later: env.stickersLater,
   picks: env.stickerPicks,
   swaps: env.stickerSwaps,
   dim: env.stickerDim,
@@ -168,18 +169,31 @@ const SCRIBBLE: Sticker = { id: 's3-scribble', design: 'scribble', rot: 0, seed:
  * does (peel.ts welcomeBake): a new size each frame would bake each frame, longer than a frame.
  */
 const bakedKs = new Map<string, number[]>()
+/** The nearest bake made: the smallest at least as sharp as `k`, else the sharpest. */
+const nearestK = (ks: number[], k: number) => ks.filter((m) => m >= k).sort((a, b) => a - b)[0] ?? Math.max(...ks)
 function baked(s: Sticker, u: number, p: Peel, words = ''): { b: Baked; k: number } {
   const text = s.word === undefined ? '' : words
   const of = `${s.id}|${text}|${p.material}`
   const ks = bakedKs.get(of) ?? []
+  const look = { face: 'plex', material: p.material } as const
   let k = 2 * u
-  if (p.draft && ks.length) k = ks.filter((m) => m >= k).sort((a, b) => a - b)[0] ?? Math.max(...ks)
+  if (p.draft && ks.length) k = nearestK(ks, k)
+  else if (p.later && ks.length && !ks.includes(k)) {
+    // The stage, still (C3 finding 4): a new size bakes in the background; till then, the nearest it has.
+    const b = bakeLater(s, text, look, k)
+    if (b) {
+      ks.push(k)
+      if (ks.length > 24) ks.shift()
+      return { b, k }
+    }
+    k = nearestK(ks, k)
+  }
   if (!ks.includes(k)) {
     ks.push(k)
     if (ks.length > 24) ks.shift()
     bakedKs.set(of, ks)
   }
-  return { b: bakeFor(s, text, { face: 'plex', material: p.material }, k), k }
+  return { b: bakeFor(s, text, look, k), k }
 }
 
 function placeSticker(ctx: Ctx, x: { b: Baked; k: number }, cx: number, cy: number, w: number, rot: number, lift: number, u: number, opacity = 1) {

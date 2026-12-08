@@ -29,6 +29,8 @@ export interface Scene {
   between?: Between
   /** Only the stickers drawn quick (Env.stickersDraft): the stage's Use case zoom, landed (N6). */
   stickersDraft?: boolean
+  /** New sticker sizes baked in the background (Env.stickersLater). Only the stage sets it. */
+  stickersLater?: boolean
   /** The Cursors look (kit.ts CursorLift): the cursors bigger, a dotted ring round each. Only the stage sets it. */
   cursorLift?: CursorLift
   /** Stickers arriving with Pop + Press, and the dim round an open sticker row (N9a, Env's). Only the stage sets them. */
@@ -62,6 +64,7 @@ export function envFor(scene: Scene, variant: number): Env {
     colours: scene.settings.cursorColours.map((id) => CURSOR_COLOURS.find((c) => c.id === id)?.hex ?? ''),
     draft: scene.draft,
     stickersDraft: scene.stickersDraft,
+    stickersLater: scene.stickersLater,
     between: scene.between,
   }
 }

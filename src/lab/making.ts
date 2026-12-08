@@ -18,7 +18,7 @@ import { becoming, HOLD, logoOne, SETTLE, ST, sticker, stickerSize, theirSelecti
  */
 export type Welcome = { w: number; h: number; tilt: number; draw: (ctx: Ctx, cx: number, cy: number, k: number, lift: number) => void }
 /** Makes a film's welcome for a layout: `z` its canvas zoom, `google` how wide Google's wordmark is there. */
-export type WelcomeArt = (ctx: Ctx, o: { z: number; google: number; u: number; draft?: boolean }) => Welcome
+export type WelcomeArt = (ctx: Ctx, o: { z: number; google: number; u: number; draft?: boolean; later?: boolean }) => Welcome
 export const OLD_WELCOME: WelcomeArt = (ctx) => {
   const s = stickerSize(ctx)
   return { w: s.w, h: s.h, tilt: ST.tilt, draw: sticker }
@@ -328,7 +328,7 @@ function layoutAs(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOptions, la
   // Google's wordmark at the film's own size, so the logo's Size never changes it.
   const googleBox = logoSize(GOOGLE, half, maxW, o.long)
   const google = googleBox.w
-  const st = (o.welcome ?? OLD_WELCOME)(ctx, { z, google, u, draft: env.draft || env.stickersDraft })
+  const st = (o.welcome ?? OLD_WELCOME)(ctx, { z, google, u, draft: env.draft || env.stickersDraft, later: env.stickersLater })
   const tilt = st.tilt
   const sw = st.w * z
   const sh = st.h * z

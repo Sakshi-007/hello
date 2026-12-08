@@ -100,9 +100,9 @@ const texAt = (t: Tex, x: number, y: number) => t.v[(((y % t.h) + t.h) % t.h) * 
 
 /**
  * The cut: the ink grown by `r` pixels in every direction, its holes filled, its
- * corners rounded the way a plotter's blade rounds them.
+ * corners rounded the way a plotter's blade rounds them. In three steps (see bakeSteps).
  */
-function dieCut(art: HTMLCanvasElement, r: number): HTMLCanvasElement {
+function* dieCut(art: HTMLCanvasElement, r: number): Generator<void, HTMLCanvasElement> {
   const w = art.width
   const h = art.height
   const [, g] = canvas(w, h)
@@ -114,6 +114,7 @@ function dieCut(art: HTMLCanvasElement, r: number): HTMLCanvasElement {
     }
   }
   g.drawImage(art, 0, 0)
+  yield
 
   // Solid where there is ink (or grown ink), then flood the outside from the border:
   // whatever the flood can't reach is a hole, and gets filled.
@@ -151,6 +152,7 @@ function dieCut(art: HTMLCanvasElement, r: number): HTMLCanvasElement {
     fd.data[i * 4 + 3] = outside[i] ? 0 : 255
   }
   f.putImageData(fd, 0, 0)
+  yield
 
   // Round every corner: blur, then cut back at the half-way line with a soft edge.
   const [cut, k] = canvas(w, h)
@@ -262,6 +264,18 @@ export interface BakeOptions {
 }
 
 export function bake(art: Art, o: BakeOptions): Baked {
+  const steps = bakeSteps(art, o)
+  for (;;) {
+    const r = steps.next()
+    if (r.done) return r.value
+  }
+}
+
+/**
+ * A bake in steps, each well under a frame, so one can bake in the background between frames (scene.ts bakeLater,
+ * C3 finding 4): the whole die-cut of the welcome took 24 ms, too long for one gap. Run straight through, it's `bake`.
+ */
+export function* bakeSteps(art: Art, o: BakeOptions): Generator<void, Baked> {
   const { k } = o
   const pad = Math.ceil((art.edge + 3) * k)
   const w = Math.ceil(art.w * k) + pad * 2
@@ -273,7 +287,8 @@ export function bake(art: Art, o: BakeOptions): Baked {
   art.draw(ic)
   ic.setTransform(1, 0, 0, 1, 0, 0)
 
-  const cut = dieCut(ink, art.edge * k)
+  const cut = yield* dieCut(ink, art.edge * k)
+  yield
   const at = o.at ?? -1
 
   const [body, bc] = canvas(w, h)
@@ -294,6 +309,7 @@ export function bake(art: Art, o: BakeOptions): Baked {
     relight = lightPlay({ material: o.material, body: bc, ink: ic, cut, w, h, k, pad, artW: art.w, artH: art.h, seed: o.seed, rot: o.rot })
     relight(at)
   }
+  yield
 
   const alpha = cut.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, w, h).data.filter((_, i) => i % 4 === 3)
 
