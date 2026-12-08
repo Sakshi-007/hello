@@ -36,7 +36,7 @@ Every check I ran: what I tested, the worst case, and the result.
 | Worst-case data | 80-character names, no spaces, Japanese, Arabic, an emoji first; a 12 to 1 logo, a tall crest, a 48 × 16 PNG, a white logo, a hairline logo; all seven sizes at 200% zoom | Ten breaks (two broken, both at 200%); nine fixed, one left by choice (a very long wordmark is cropped on Lite's small card; the film keeps it whole) |
 | Many videos | 150 videos, two years of them, on Home | Opens quickly; led to a list view by date |
 | Motion | Every animation against its numbers, the film's clock, reduced motion everywhere | All match; a film that slowed through a size switch now keeps its pace; a paused stage rests (main thread load cut to a fifth); three reduced-motion gaps fixed. **[To finish: one long frame after a switch to a size not drawn yet; my call on it is still to come.]** |
-| Accessibility | Keyboard, focus, screen-reader names, 200% zoom, text spacing, on every screen | **[To finish from the report once `a11y` is merged.]** |
+| Accessibility | Every screen and overlay by keyboard alone: focus order and rings, screen-reader names (from Chrome's accessibility tree), 200% zoom, WCAG's text-spacing override, target sizes. Full screen from the keyboard: focus lands on the exit button and stays there, Space plays and pauses, F or Return leaves and focus goes back | 17 findings, 15 fixed and 2 left by choice (a field's caret stays its focus mark, as in tldraw; one skipped heading level). Checked on `main`: passed |
 | Real files | **[To finish.]** | **[To finish.]** |
 
 ## The films page

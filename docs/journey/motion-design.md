@@ -188,10 +188,7 @@ scenes, each with why, and a line showing how far it got.
 
 ## 13. What I'd do next
 
-The art-directed angle (D24). People have always found a canvas for their work: a cave wall held a story, a
-chalkboard a proof, a city wall a voice. tldraw brings that range to software, and each new customer is one more
-example. I researched canvases through history, in seven groups from walls and stone to things made to vanish; the
-research and a first set of pictures are on the films page.
+The art-directed angle, with the other next steps, is in [What's next](../decisions.md#whats-next).
 
 ## What I took from it
 

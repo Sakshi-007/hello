@@ -335,3 +335,8 @@ tool already has every input it needs, so making a welcome video could be fully 
 **Multicolour logos.** Today every logo becomes one solid colour, which flattens logos like Mastercard's, where the
 colours are the logo. Next I'd build a greyscale method that keeps the tonal separation between colours. I didn't
 have time to build it.
+
+**The art-directed angle** (D24). People have always found a canvas for their work: a cave wall held a story, a
+chalkboard a proof, a city wall a voice. tldraw brings that range to software, and each new customer is one more
+example. I researched canvases through history, in seven groups from walls and stone to things made to vanish; the
+research and a first set of pictures are on the films page.
