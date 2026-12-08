@@ -133,8 +133,8 @@ Others tab.
 
 **D24. The art-directed cut waits** (7 Dec)
 People have always found a canvas for their work: a cave wall, a chalkboard, a napkin. This cut would tell each
-announcement as part of that longer story. It's the first thing I'd build next: I think it would have the most impact
-on the people who decide to build on tldraw. It's on the films page under What's next.
+announcement as part of that longer story. It's what I'd build next: I think it would matter most to the people who
+choose tldraw. It's on the films page under What's next.
 
 ## The tool
 
