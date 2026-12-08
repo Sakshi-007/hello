@@ -223,7 +223,7 @@ function Body({
       // In plain words (N8): the encoder's own message means nothing to the person exporting. Kept for us.
       console.error(e)
       set(id, { status: 'error' })
-      setSaid(`Couldn’t make ${format.ratio}`)
+      setSaid(`Couldn’t make ${format.ratio}. Try again.`)
     } finally {
       busy.current = false
     }
@@ -336,8 +336,8 @@ function Body({
  * A size's Download (R2, 383:1228): a 28 square at the row's end, 4 in, and its words 4 before it. At rest the
  * download glyph; waiting, an empty ring and "Waiting"; making, the ring fills in ink from the top, clockwise, and the
  * percent; made, a tick and the file size (under the pointer the glyph comes back: "Download again"); couldn't, the
- * words in red and the reset glyph ("Try again"). The ring arriving and the tick taking its place aren't drawn: a
- * first take (tool.css, .export-pop).
+ * words in red, "Couldn’t make it. Try again." (D40: errors say what to do), and the reset glyph ("Try again").
+ * The ring arriving and the tick taking its place aren't drawn: a first take (tool.css, .export-pop).
  */
 function SizeDownload({
   ratio,
@@ -364,7 +364,7 @@ function SizeDownload({
         : job?.status === 'done'
           ? formatBytes(job.blob.size)
           : job?.status === 'error'
-            ? 'Couldn’t make it'
+            ? 'Couldn’t make it. Try again.'
             : ''
 
   return (
