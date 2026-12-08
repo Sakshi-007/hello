@@ -9,12 +9,13 @@ import { useReducedMotion } from './home-parts'
 
 /**
  * Home's first run (her pick, 8 Dec: option 1 of 410:1164, every situation in 415:1164): while there are no videos,
- * Home is what the tool makes. Recommended plays big (960, the whole frame) with a sample logo in it, the next sample
- * each loop, so it reads as any partner. Under it one line says what it is, her line says how, and one button starts
- * it: New video. From the first video on, Home is the grid (her call, 8 Dec: no smaller film kept on).
+ * Home is what the tool makes. Recommended sits big (960, the whole frame) with a sample logo in it. Under it one line
+ * says what it is, one says how, and one button starts it: New video. From the first video on, Home is the grid (her
+ * call, 8 Dec: no smaller film kept on).
  *
- * The film pauses where it is while the New video sheet is open, behind its blur, and plays on when it closes (her
- * call, 8 Dec). With reduced motion it's one still, one sample.
+ * The film is a thumbnail that plays only under the pointer (her note on 418:1168), as Home's cards do: the still is
+ * its light moment, never the black of a loop's start (her note on 418:1172), and it's what shows behind the New video
+ * sheet's blur. Each loop brings the next sample, and the still follows. With reduced motion it's the still alone.
  */
 export function FirstRun({ paused, fontsReady, onNew }: { paused: boolean; fontsReady: boolean; onNew: () => void }) {
   return (
@@ -52,7 +53,7 @@ const ORDER = [
 ]
 const SAMPLES = ORDER.map((f) => SAMPLE_LOGOS.find((s) => s.fileName === f)).filter((s): s is SampleLogo => !!s)
 
-/** With reduced motion, the moment it rests on: the Figma's still (the logo in the frame, the stickers on). */
+/** The thumbnail, and where each hover plays from: the Figma's still (the logo in the frame, the stickers on). */
 const STILL_AT = 0.75
 
 const film = FILMS[0]
@@ -77,11 +78,15 @@ function load(sample: SampleLogo): Promise<Loaded | null> {
 }
 
 function WelcomeFilm({ paused, fontsReady }: { paused: boolean; fontsReady: boolean }) {
-  const ref = useRef<HTMLCanvasElement>(null)
+  const stillRef = useRef<HTMLCanvasElement>(null)
+  const liveRef = useRef<HTMLCanvasElement>(null)
   const reduced = useReducedMotion()
   const [first, setFirst] = useState<Loaded | null>(null)
-  const live = useRef({ paused })
-  live.current = { paused }
+  const [hovered, setHovered] = useState(false)
+  // It plays only under the pointer (her note on 418:1168), never behind the sheet, never with reduced motion.
+  const playing = hovered && !paused && !reduced
+  const live = useRef({ playing })
+  live.current = { playing }
 
   useEffect(() => {
     let alive = true
@@ -93,62 +98,67 @@ function WelcomeFilm({ paused, fontsReady }: { paused: boolean; fontsReady: bool
 
   useEffect(() => {
     if (!first || !fontsReady) return
-    const canvas = ref.current!
-    const ctx = canvas.getContext('2d')!
+    const still = stillRef.current!
+    const canvas = liveRef.current!
     const seconds = filmSeconds(film)
     const sceneOf = (l: Loaded): Scene => ({ settings: { ...DEFAULT_SETTINGS, film: film.id }, logo: l.logo, name: l.name })
 
-    const size = () => {
+    const draw = (c: HTMLCanvasElement, phase: number, scene: Scene) => {
       const dpr = Math.min(2, window.devicePixelRatio || 1)
       const pw = Math.round(W * dpr)
       const ph = Math.round(H * dpr)
-      if (canvas.width !== pw || canvas.height !== ph) {
-        canvas.width = pw
-        canvas.height = ph
+      if (c.width !== pw || c.height !== ph) {
+        c.width = pw
+        c.height = ph
       }
-    }
-    const draw = (phase: number, scene: Scene) => {
-      size()
+      const ctx = c.getContext('2d')!
       ctx.setTransform(1, 0, 0, 1, 0, 0)
-      ctx.clearRect(0, 0, canvas.width, canvas.height)
-      renderFrame(ctx, canvas.width, canvas.height, phase, scene)
+      ctx.clearRect(0, 0, c.width, c.height)
+      renderFrame(ctx, c.width, c.height, phase, scene)
     }
 
-    if (reduced) {
-      draw(STILL_AT, sceneOf(first))
-      return
-    }
+    // The thumbnail: the film's light moment (the logo in the frame, the stickers on), with whichever sample is in.
+    let scene = sceneOf(first)
+    draw(still, STILL_AT, scene)
+    if (reduced) return
 
     // The loop: which sample is in, and the next one, made ready while this one plays, so the swap never waits.
     let index = 0
-    let scene = sceneOf(first)
     let next: Loaded | null = null
     let alive = true
     const ready = (i: number) => load(SAMPLES[i % SAMPLES.length]).then((l) => alive && (next = l))
     ready(1)
 
-    let played = 0 // seconds of film played, kept while paused
+    let played = STILL_AT * seconds // seconds of film; each play starts on the thumbnail, so nothing jumps
+    let was = false
     let last = performance.now()
-    let loop = 0
     let raf = 0
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick)
       const dt = (now - last) / 1000
       last = now
-      if (live.current.paused) return
+      const on = live.current.playing
+      if (on !== was) {
+        // The live film shows once it has drawn; on the pointer leaving it fades (200 ms, as a card's) to the still.
+        canvas.style.transition = on ? 'none' : 'opacity 200ms'
+        if (!on) canvas.style.opacity = '0'
+        if (on) played = STILL_AT * seconds // each hover plays from the thumbnail again
+        was = on
+      }
+      if (!on) return
+      const before = Math.floor(played / seconds)
       played += Math.min(dt, 0.1) // a long gap (a hidden tab) doesn't skip the film ahead
       const at = played / seconds
-      if (Math.floor(at) !== loop) {
-        loop = Math.floor(at)
-        // A new loop starts on black with tldraw's mark: the moment to change the partner.
-        if (next) {
-          index = (index + 1) % SAMPLES.length
-          scene = sceneOf(next)
-          next = null
-          ready(index + 1)
-        }
+      if (Math.floor(at) !== before && next) {
+        // A new loop starts on black with tldraw's mark: the moment to change the partner. The thumbnail follows.
+        index = (index + 1) % SAMPLES.length
+        scene = sceneOf(next)
+        next = null
+        ready(index + 1)
+        draw(still, STILL_AT, scene)
       }
-      draw(at % 1, scene)
+      draw(canvas, at % 1, scene)
+      canvas.style.opacity = '1'
     }
     raf = requestAnimationFrame(tick)
     return () => {
@@ -158,13 +168,24 @@ function WelcomeFilm({ paused, fontsReady }: { paused: boolean; fontsReady: bool
   }, [first, fontsReady, reduced])
 
   return (
-    <div className="overflow-hidden rounded bg-field" style={{ width: W, height: H }}>
+    <div
+      className="relative overflow-hidden rounded bg-field"
+      style={{ width: W, height: H }}
+      onPointerEnter={(e) => e.pointerType !== 'touch' && setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
+    >
       <canvas
-        ref={ref}
+        ref={stillRef}
         role="img"
-        aria-label="A sample video playing, with a different sample logo each time"
+        aria-label="A sample video: it plays under the pointer, with a different sample logo each time"
         className="block"
         style={{ width: W, height: H }}
+      />
+      <canvas
+        ref={liveRef}
+        aria-hidden
+        className="absolute inset-0 block"
+        style={{ width: W, height: H, opacity: 0 }}
       />
     </div>
   )
