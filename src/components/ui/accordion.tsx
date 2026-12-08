@@ -61,7 +61,7 @@ function AccordionTrigger({
       <AccordionPrimitive.Trigger
         data-slot="accordion-trigger"
         className={cn(
-          "flex min-w-0 flex-1 items-center gap-2 self-stretch text-left text-sm font-semibold text-foreground outline-none after:absolute after:inset-0 after:rounded focus-visible:after:ring-2 focus-visible:after:ring-ring disabled:pointer-events-none disabled:opacity-50",
+          "flex min-w-0 flex-1 items-center gap-2 self-stretch text-left text-sm font-semibold text-foreground focus-visible:outline-hidden after:absolute after:inset-0 after:rounded focus-visible:after:ring-2 focus-visible:after:ring-ring disabled:pointer-events-none disabled:opacity-50",
           className
         )}
         {...props}

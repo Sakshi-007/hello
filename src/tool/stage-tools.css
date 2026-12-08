@@ -8,6 +8,8 @@
 
 .stage-tools {
   position: absolute;
+  /* Before the film in the page now (for Tab's order), so this keeps them painted over it, as when they came last. */
+  z-index: 1;
   top: 24px;
   right: 24px;
   display: flex;
@@ -32,6 +34,9 @@
 }
 .stage-tools .st-button:focus-visible {
   box-shadow: 0 0 0 2px var(--ring);
+  /* Forced colours drop the shadow; this outline, invisible otherwise, is painted instead (C2 finding 1). */
+  outline: 2px solid transparent;
+  outline-offset: 2px;
 }
 .stage-tools .st-button:not([aria-disabled='true']):active {
   background: var(--field-focus);
@@ -44,4 +49,30 @@
 /* At an end, or nothing to undo: the icon at 30%, no hover; its tooltip still says why. */
 .stage-tools .st-button[aria-disabled='true'] svg {
   opacity: 0.3;
+}
+
+/*
+  Full screen (her ask, 8 Dec; FullScreen.tsx): the film's own box fills the screen, the picture in its middle on
+  black, no shadow. Its exit button is the corner's, in the same place (top right, 24 in); it and the pointer go after
+  2 s still (data-idle), and come back as soon as the pointer moves.
+*/
+.stage-film:fullscreen {
+  display: grid;
+  place-items: center;
+  background: #000;
+  box-shadow: none;
+  outline: none;
+}
+.stage-film::backdrop {
+  background: #000;
+}
+.stage-film[data-idle] {
+  cursor: none;
+}
+.stage-film .fs-tools {
+  transition: opacity 200ms ease;
+}
+.stage-film[data-idle] .fs-tools {
+  opacity: 0;
+  pointer-events: none;
 }

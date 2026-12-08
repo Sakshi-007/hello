@@ -6,6 +6,8 @@ import { renderFrame, type Scene } from '../lib/render'
 import { loadSampleLogo, sampleCustomer, SAMPLE_LOGOS, type SampleLogo } from '../lib/samples'
 import { DEFAULT_SETTINGS } from '../lib/types'
 import { useReducedMotion } from './home-parts'
+import { EASE_OUT } from '../tool/glide'
+import { Pause, Play } from '../tool/icons'
 
 /**
  * Home's first run (her pick, 8 Dec: option 1 of 410:1164, every situation in 415:1164): while there are no videos,
@@ -17,13 +19,19 @@ import { useReducedMotion } from './home-parts'
  * this way). It opens on its light moment, and behind the New video sheet's blur it rests on that same still, never
  * the black of a loop's start (her note on 418:1172); when the sheet closes it plays on from there. Each loop brings
  * the next sample, and the still follows. With reduced motion it's the still alone.
+ *
+ * It can be paused (C2 finding 6: anything that moves for over 5 s needs a way to stop it), by her editor's rule
+ * (D41): a click anywhere on the film pauses it on the frame pressed, and plays it again; Tab lands on the film, and
+ * Space or Enter does the same. What shows that it can (her pick of four, 8 Dec: Hover, over nothing, always, or a
+ * flash in the middle): a small round Pause button in the corner while the pointer's on the film, while it has the
+ * focus, and for as long as it's paused, when it says Play.
  */
 export function FirstRun({ paused, fontsReady, onNew }: { paused: boolean; fontsReady: boolean; onNew: () => void }) {
   return (
     <div className="flex flex-col items-center px-6 py-10">
       <WelcomeFilm paused={paused} fontsReady={fontsReady} />
-      <h1 className="mt-8 text-[15px] leading-5 font-semibold">A video for every partner</h1>
-      <p className="mt-1.5 text-[13px] leading-[18px] text-muted-foreground">
+      <h1 className="mt-8 text-title font-semibold">A video for every partner</h1>
+      <p className="mt-1.5 text-sm text-muted-foreground">
         Making one is as simple as dropping in their logo and exporting.
       </p>
       <Button className="mt-6 px-6" onClick={onNew}>
@@ -91,10 +99,19 @@ function WelcomeFilm({ paused, fontsReady }: { paused: boolean; fontsReady: bool
   const liveRef = useRef<HTMLCanvasElement>(null)
   const reduced = useReducedMotion()
   const [first, setFirst] = useState<Loaded | null>(null)
-  // It plays, except behind the sheet and with reduced motion.
-  const playing = !paused && !reduced
-  const live = useRef({ playing })
-  live.current = { playing }
+  // Her pause (D41): a click on the film, or Space or Enter on it.
+  const [held, setHeld] = useState(false)
+  // It plays, except when it's been paused, behind the sheet, and with reduced motion.
+  const playing = !held && !paused && !reduced
+  const live = useRef({ playing, sheet: paused })
+  live.current = { playing, sheet: paused }
+
+  const toggle = () => {
+    const hold = !held
+    // At once for the loop too, so a pause stops on the frame it was asked on, as the editor's does.
+    live.current.playing = !hold && !paused && !reduced
+    setHeld(hold)
+  }
 
   useEffect(() => {
     let alive = true
@@ -138,22 +155,28 @@ function WelcomeFilm({ paused, fontsReady }: { paused: boolean; fontsReady: bool
     ready(1)
 
     let played = STILL_AT * seconds // seconds of film; each play starts on the still, so nothing jumps
-    let was = false
+    let wasSheet: boolean | null = null
     let last = performance.now()
     let raf = 0
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick)
       const dt = (now - last) / 1000
       last = now
-      const on = live.current.playing
-      if (on !== was) {
+      const sheet = live.current.sheet
+      if (sheet !== wasSheet) {
         // The live film shows once it has drawn; when the sheet opens it fades (200 ms, as a card's) to the still.
-        canvas.style.transition = on ? 'none' : 'opacity 200ms'
-        if (!on) canvas.style.opacity = '0'
-        if (on) played = STILL_AT * seconds // after the sheet, it plays on from the still
-        was = on
+        canvas.style.transition = sheet ? 'opacity 200ms' : 'none'
+        if (sheet) canvas.style.opacity = '0'
+        else {
+          // After the sheet it plays on from the still, or, paused, rests on it.
+          played = STILL_AT * seconds
+          draw(canvas, STILL_AT, scene)
+          canvas.style.opacity = '1'
+        }
+        wasSheet = sheet
       }
-      if (!on) return
+      // Paused, it stays on the frame it was paused on.
+      if (!live.current.playing) return
       const before = Math.floor(played / seconds)
       played += Math.min(dt, 0.1) // a long gap (a hidden tab) doesn't skip the film ahead
       const at = played / seconds
@@ -175,9 +198,16 @@ function WelcomeFilm({ paused, fontsReady }: { paused: boolean; fontsReady: bool
     }
   }, [first, fontsReady, reduced])
 
+  // The corner button: Pause while it plays, Play while it's paused; the two swap in place.
+  const swap = (on: boolean) => ({
+    opacity: on ? 1 : 0,
+    scale: on ? '1' : '0.75',
+    transition: `opacity 150ms ${EASE_OUT}, scale 150ms ${EASE_OUT}`,
+  })
+
   return (
     <div
-      className="relative aspect-video overflow-hidden rounded bg-field"
+      className="group/film relative aspect-video overflow-hidden rounded bg-field has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:outline-hidden"
       style={{ width: SHOWN_W }}
     >
       <canvas
@@ -192,6 +222,30 @@ function WelcomeFilm({ paused, fontsReady }: { paused: boolean; fontsReady: bool
         className="absolute inset-0 block size-full"
         style={{ opacity: 0 }}
       />
+      {/* With reduced motion it's a still: nothing to pause. */}
+      {!reduced && (
+        <button
+          type="button"
+          aria-label={held ? 'Play' : 'Pause'}
+          className="absolute inset-0 focus-visible:outline-hidden"
+          // On the press, so a pause stops on the frame pressed (D41, as the editor's stage); a key's click has no
+          // press, so Space and Enter come through onClick.
+          onPointerDown={(e) => e.button === 0 && toggle()}
+          onClick={(e) => e.detail === 0 && toggle()}
+        >
+          {/* 32 in from the right and 32 up, the same both ways (her note, 8 Dec), and clear of the film's own "Made
+              with tldraw" (3 to 19 up, 3 to 51 in, at 960). */}
+          <span
+            aria-hidden
+            data-shown={held || undefined}
+            className="absolute right-8 bottom-8 grid size-8 scale-75 place-items-center rounded-full bg-background text-foreground opacity-0 shadow-popover group-hover/film:scale-100 group-hover/film:opacity-100 group-has-focus-visible/film:scale-100 group-has-focus-visible/film:opacity-100 data-shown:scale-100 data-shown:opacity-100"
+            style={{ transition: `opacity 200ms ${EASE_OUT}, scale 200ms ${EASE_OUT}` }}
+          >
+            <Pause className="col-start-1 row-start-1" style={swap(!held)} />
+            <Play className="col-start-1 row-start-1" style={swap(held)} />
+          </span>
+        </button>
+      )}
     </div>
   )
 }

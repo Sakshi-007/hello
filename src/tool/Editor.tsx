@@ -337,7 +337,7 @@ export function Editor() {
                 <ChevronLeft />
               </Link>
             </Button>
-            <h1 className="truncate text-[15px] leading-5 font-medium">{name.trim() || 'Untitled'}</h1>
+            <h1 className="truncate text-title font-medium">{name.trim() || 'Untitled'}</h1>
           </div>
         </header>
         <div className="flex min-h-0 flex-1">

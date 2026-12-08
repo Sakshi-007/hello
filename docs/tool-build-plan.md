@@ -46,9 +46,10 @@ decisions and she wants them done):
 | N10 | ~~Home and New video, and the first run~~ **moved to the `export` session**, after its N21 | M–L |
 | N13 | Undo and Redo (her call: "very important") · **built, beside the video's name (her pick)** | M |
 | N24 | Zoom; the video glides on zoom and on a size switch (her ask, Tue 8 Dec) · **built; her second note in: Undo, Redo and Zoom in the stage's top right, the fade gone** | M |
-| N23 | Export lists the video's sizes, not a fixed four (her note, Tue 8 Dec) · **next, before the checks** | S–M |
+| N23 | Export lists the video's sizes, not a fixed four (her note, Tue 8 Dec) · **built** (aeb3a65) | S–M |
+| N25 | Full screen: the film alone, as big as the screen holds it (her ask, Tue 8 Dec) · **built** | S |
 | C1 | Code check · **done** (c0d22bc, 89fab4a): seven bugs fixed, /simplify's cleanups in, nothing else seen changes | M |
-| C2 | UI check | M |
+| C2 | UI check · **parts one and two done**: every drawn state matches its Figma frame; better-interface report in `docs/checks/c2-interface-review.md` (5 HIGH); **the seven invisible fixes done** (1, 3, 4, 7, 8, 10, 11); **2 done** (ring #5c5c5c, hers); **5 done** (the pill at the scroll edge, hers); **6 done** (the first-run film's pause, a button on hover, hers); the visible one left (9) hers, one at a time, then break-ui | M |
 | C3 | Motion check | M |
 | C4 | Accessibility check | S–M |
 | C5 | Real files check: her "Before sending" list | M |
@@ -556,6 +557,19 @@ checks, and each is run with the skills
 - **C2 · UI:** every state side by side with its Figma frame at 1440 × 900; `better-interface` (one ranked report);
   `break-ui` with worst-case data (long names, empty fields, every sticker on every shelf, very wide and very tall
   logos).
+  - **Part one done, Tue 8 Dec:** every state the Figma draws, beside the live tool at 1440 × 900 (headless, Figma
+    left): the panel (280:1374, 280:1174, 280:1508, 280:1258, 347:1174, 347:1299, 188:1143, 188:1559), the export
+    dialog (382:1176, 382:1418, 382:1648), the stickers on the film (347:1363, 353:1169), Home and New video
+    (415:1164's 418:1168 to 418:1200), the editor whole. Nothing differs but her own later calls (Lite, Use case,
+    Style's blue selection, "Recommended · 16:9", Replace's sample menu, a taken colour faded, one Export button,
+    the 1.45× dialog, Home's top bar on the left, the light still behind the sheet) and the known font stand-in.
+    Stills in sakshi-assets `hello/tool-c2/`. Left: `better-interface` and `break-ui`.
+  - **Part two done, Tue 8 Dec:** `better-interface`, one ranked report: `docs/checks/c2-interface-review.md`. 11
+    findings, 5 HIGH: focus rings vanish in Windows high contrast (`outline-none` + box-shadow rings); the ring
+    colour #a3a3a3 under 3:1 on every surface; the New video sheet can't fit a short window (200 % zoom: title and
+    Create video out of reach); "or paste one" at 4.24:1; Cursors under the panel's scroll edge with no cue at
+    200 %. Invisible fixes (1, 3, 4, 7, 8, 10, 11) wait for her yes; visible ones (2, 5, 6, 9) are hers to call.
+    Left: those fixes, then `break-ui`.
 - **C3 · Motion:** every motion against its handoff's numbers (durations, curves; 60 fps while held);
   `improve-animations` and `fixing-motion-performance`; reduced motion everywhere.
 - **C4 · Accessibility:** `better-accessibility`: keyboard and focus, screen-reader names, reduced motion, zoom.
@@ -853,6 +867,26 @@ first); then N9a on.
   seven with 21:9 shown (rows, pixels, use words, a Download each, fits 24 clear, arrows wrap, End, 4:5 at its
   shape); 1:1, 4:5, 2:3, 21:9 in the order added, opening on 2:3, and a 21:9 file made and downloaded (3.0 MB);
   one size alone.
+
+**N25 · Full screen (S)** · her ask, Tue 8 Dec · not drawn
+- **Her words:** "there should be a way to preview the video full screen. For whatever reason. I was asked not to
+  add a lot of bells and whistles but this is a video editor."
+- **Closed from her system** (not drawn; her rule, 7 Dec: a gap I close myself): one more 32 square in the stage's top right
+  corner, 8 after Zoom in (Lucide's maximize, as Zoom's magnifiers are Lucide's), tooltip "Full screen · F". The
+  corner's width counts it, so the size switch still stops under the corner where it would reach it.
+- **What full screen is:** the film's own box goes full screen (`FullScreen.tsx`, the Fullscreen API), so it's the
+  same canvas and clock, drawn as big as the screen holds the size shown (16:9 on a 1440 × 900 screen: 1440 × 810),
+  on black. Never sharper than the export, as on the stage. Nothing to edit on it: no switch, no player, no sticker
+  badges or shelf, no handles. It plays as it opens (my call: you go there to watch it); a click or Space pauses.
+- **Out:** Esc (the browser's), F, or the exit button (Lucide's minimize) in the screen's top right, 24 in. The button
+  and the pointer show while the pointer moves and go after 2 s still, as a video player's controls do; no tooltip
+  there (the tool's tooltips are drawn outside the film). The focus goes back where it was. An export opening takes
+  it out first; the button is off while one runs. Hidden where a browser can't (an iPhone).
+- **Checked** in headless Chrome, no console errors: the corner (Undo, Redo, Zoom out, Zoom in, Full screen), the
+  tooltip, in by the button and by F (plays, fits the screen, centred, 16:9 and 9:16), Space and a click pause, the
+  button and pointer go after 2 s and come back on a move, out by the button (no play toggle, the stage's size again,
+  focus back on the button) and by F, F in a field types. Headless Chrome refuses a second full screen in one page at
+  random (a plain `<div>` too), so going in again was tried only in a fresh page; the code path is the first one's.
 
 **N15 · "Calm" becomes "Lite" (S)**
 - The Videos page locked "Lite (was Calm)" on 7 Dec; its notes say the tool's Style card still says Calm and that

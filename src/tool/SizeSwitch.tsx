@@ -203,7 +203,7 @@ export function SizeSwitch({
               align="start"
               sideOffset={4}
               collisionPadding={8}
-              className="z-50 flex w-40 flex-col rounded bg-popover p-1 text-popover-foreground shadow-[0_1px_3px_rgba(0,0,0,0.06),0_8px_24px_rgba(0,0,0,0.1)] outline-none"
+              className="z-50 flex w-40 flex-col rounded bg-popover p-1 text-popover-foreground shadow-popover focus-visible:outline-hidden"
               onPointerDownCapture={() => (byPointer.current = true)}
               onKeyDownCapture={() => (byPointer.current = false)}
               onCloseAutoFocus={(e) => {
@@ -220,7 +220,7 @@ export function SizeSwitch({
                 <DropdownMenu.Item
                   key={s.id}
                   onSelect={() => add(s.id)}
-                  className="flex h-9 shrink-0 cursor-default items-center gap-2 rounded-[3px] px-3 text-sm outline-none select-none data-highlighted:bg-field"
+                  className="flex h-9 shrink-0 cursor-default items-center gap-2 rounded-[3px] px-3 text-sm focus-visible:outline-hidden select-none data-highlighted:bg-field"
                 >
                   <RatioIcon ratio={s.ratio} />
                   {s.ratio}

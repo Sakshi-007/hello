@@ -246,8 +246,16 @@ function Body() {
   const note = logo && !problem ? noteFor(logo, name) : null
 
   return (
-    <form onSubmit={create} onPaste={onPaste} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
-      <div className="flex flex-col gap-6 px-4 pt-2 pb-6">
+    <form
+      onSubmit={create}
+      onPaste={onPaste}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+      className="flex min-h-0 flex-col"
+    >
+      {/* When the window is shorter than the sheet, this middle scrolls; the title and Create video stay put. */}
+      <div className="flex min-h-0 flex-col gap-6 overflow-y-auto overscroll-contain px-4 pt-2 pb-6">
         <div className="flex flex-col gap-2">
           <label htmlFor="new-video-name" className="flex h-4 items-center text-xs text-muted-foreground">
             Name
@@ -287,7 +295,7 @@ function Body() {
             aria-label={logo ? `Logo: ${logo.file.name}. Replace` : 'Choose a logo: an SVG or PNG'}
             aria-invalid={logoMissing || undefined}
             aria-describedby={problem ? 'new-video-problem' : logoMissing ? 'new-video-logo-problem' : undefined}
-            className="group/file flex flex-col gap-2 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="group/file flex flex-col gap-2 rounded text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <span
               className={cn(
@@ -302,8 +310,8 @@ function Body() {
               ) : (
                 <>
                   <UploadLarge className="text-quiet" />
-                  <span className="mt-3 text-[13px] leading-[18px]">Drop an SVG or PNG here</span>
-                  <span className="mt-1 text-xs text-muted-foreground">or paste one</span>
+                  <span className="mt-3 text-sm">Drop an SVG or PNG here</span>
+                  <span className="mt-1 text-xs text-field-label">or paste one</span>
                 </>
               )}
             </span>
@@ -429,7 +437,7 @@ function Samples({ picked, onPick }: { picked: string | null; onPick: (s: Sample
           onKeyDown={(e) => move(e, i)}
           onFocus={() => setActive(i)}
           onClick={() => onPick(s)}
-          className="grid h-16 place-items-center rounded-[3px] outline-none transition-colors duration-100 not-aria-selected:hover:bg-field-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-selected:bg-background"
+          className="grid h-16 place-items-center rounded-[3px] focus-visible:outline-hidden transition-colors duration-100 not-aria-selected:hover:bg-field-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-selected:bg-background"
         >
           <SampleInk fileName={s.fileName} name={s.name} />
         </button>

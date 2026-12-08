@@ -43,11 +43,20 @@
   --font-weight-medium: 495;
   --font-weight-semibold: 560;
 
-  /* Type: labels and header actions 12 on 16, values, group names and buttons 13 on 18 (the Figma's panels). */
+  /* Type: labels and header actions 12 on 16, values, group names and buttons 13 on 18 (the Figma's panels); a page's
+     or a video's name 15 on 20 (the top bars, the first run's title). Not "base": the Videos page's 16 is that. */
   --text-xs: 12px;
   --text-xs--line-height: 16px;
   --text-sm: 13px;
   --text-sm--line-height: 18px;
+  --text-title: 15px;
+  --text-title--line-height: 20px;
+
+  /* Shadows written once (C2 finding 11): a menu or anything floating over a picture (the export preview's player);
+     a sheet over the page; a tile under the pointer, a 2 px ink edge at 20 % inside it. */
+  --shadow-popover: 0 1px 3px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.1);
+  --shadow-dialog: 0 8px 32px rgba(0, 0, 0, 0.16);
+  --shadow-tile-hover: inset 0 0 0 2px rgb(10 10 10 / 0.2);
 
   /* Spacing is Tailwind's own 4 px step (p-1 = 4, p-2 = 8, p-3 = 12, p-4 = 16, p-6 = 24). */
 }
@@ -121,7 +130,7 @@
     --destructive: #d63943;
     --border: #ebebeb; /* the only line: 1 px, between groups */
     --input: #f2f2f2; /* no strokes: a field's edge is its own fill */
-    --ring: #a3a3a3;
+    --ring: #5c5c5c; /* every focus ring: the field label's grey, 6.7 / 6.0 / 4.7 : 1 on panel, field, stage (C2 2) */
 
     --quiet: #404040; /* header actions */
     --field: #f2f2f2;

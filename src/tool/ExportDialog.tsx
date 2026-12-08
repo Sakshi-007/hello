@@ -153,7 +153,7 @@ export function ExportDialog({
             back.current?.focus()
           }}
           // Centred by its margins (fixed, inset 0, margin auto), at its size from LAYOUT.
-          className="export-dialog fixed inset-0 z-50 m-auto flex flex-col rounded-[9px] bg-background shadow-[0_8px_32px_rgba(0,0,0,0.16)] outline-none"
+          className="export-dialog fixed inset-0 z-50 m-auto flex flex-col rounded-[9px] bg-background shadow-dialog focus-visible:outline-hidden"
           style={{ width: size.w, height: size.h }}
         >
           <Body
@@ -274,7 +274,7 @@ function Body({
         <Dialog.Title className="text-sm font-semibold">Export</Dialog.Title>
         <Dialog.Close
           aria-label="Close"
-          className="grid size-7 place-items-center rounded text-quiet outline-none hover:bg-field-hover focus-visible:ring-2 focus-visible:ring-ring"
+          className="grid size-7 place-items-center rounded text-quiet focus-visible:outline-hidden hover:bg-field-hover focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Close />
         </Dialog.Close>
@@ -297,7 +297,7 @@ function Body({
                 onClick={() => setOnScreen(id)}
                 onKeyDown={(e) => onRowKey(e, i)}
                 className={cn(
-                  'flex h-10 items-center rounded px-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+                  'flex h-10 items-center rounded px-2 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
                   on && 'bg-field',
                 )}
               >
@@ -388,7 +388,7 @@ function SizeDownload({
           aria-disabled={busy || undefined}
           onClick={() => !busy && onPress()}
           className={cn(
-            'group pointer-events-auto grid size-7 place-items-center rounded text-quiet outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'group pointer-events-auto grid size-7 place-items-center rounded text-quiet focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
             busy ? 'cursor-default' : 'hover:bg-field-hover hover:text-foreground',
           )}
         >
@@ -562,12 +562,12 @@ function LivePreview({
     <div className="relative mx-4 grid shrink-0 place-items-center overflow-hidden rounded bg-[#d9d9d9]" style={{ height: boxH }}>
       <canvas ref={canvas} className="block" style={{ width: cssW, height: cssH }} />
 
-      <div className="absolute bottom-3 left-1/2 flex h-8 -translate-x-1/2 items-center rounded-full bg-background pr-3 pl-1 shadow-[0_8px_24px_rgba(0,0,0,0.1),0_1px_3px_rgba(0,0,0,0.06)]">
+      <div className="absolute bottom-3 left-1/2 flex h-8 -translate-x-1/2 items-center rounded-full bg-background pr-3 pl-1 shadow-popover">
         <button
           type="button"
           aria-label={moving ? 'Pause' : 'Play'}
           onClick={onPlay}
-          className="grid size-6 place-items-center rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="grid size-6 place-items-center rounded focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
         >
           {moving ? <Pause /> : <Play />}
         </button>
@@ -582,7 +582,7 @@ function LivePreview({
           aria-valuemax={seconds}
           aria-valuenow={shown}
           aria-valuetext={`${shown.toFixed(1)} of ${seconds.toFixed(1)} seconds`}
-          className="group relative ml-3 flex h-8 touch-none items-center outline-none select-none"
+          className="group relative ml-3 flex h-8 touch-none items-center focus-visible:outline-hidden select-none"
           style={{ width: SLIDER_W }}
           onPointerDown={(e) => {
             if (e.button !== 0) return

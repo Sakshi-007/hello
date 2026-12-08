@@ -17,7 +17,7 @@ import { Toggle as TogglePrimitive } from "radix-ui"
   Hover isn't in the Figma: the name darkens to ink, as on the size switch.
 */
 const toggleVariants = cva(
-  "group/toggle inline-flex items-center justify-center rounded-[3px] whitespace-nowrap text-field-label transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-background data-[state=on]:font-medium data-[state=on]:text-foreground [&_img]:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "group/toggle inline-flex items-center justify-center rounded-[3px] whitespace-nowrap text-field-label transition-colors focus-visible:outline-hidden hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-background data-[state=on]:font-medium data-[state=on]:text-foreground [&_img]:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       size: {
