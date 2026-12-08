@@ -7,6 +7,7 @@ import type { Scene } from '../lib/render'
 import { sampleCustomer } from '../lib/samples'
 import { DEFAULT_SETTINGS } from '../lib/types'
 import { ToolScope } from '../tool/ToolScope'
+import { SwitchBadge } from './SwitchBadge'
 import { ArtDirection } from './ArtDirection'
 import { cardOf, RAIL_FILMS, tabOf, type Tab } from './cards'
 import { DesktopOnly, PAGE_MIN_W, useDesktop } from './DesktopOnly'
@@ -157,6 +158,7 @@ function VideosOnDesktop() {
           <Rail tab={tab} onTab={setTab} picked={picked} onPick={setPicked} sceneOf={scenes} />
         </main>
       </div>
+      <SwitchBadge on="videos" />
     </ToolScope>
   )
 }
