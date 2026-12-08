@@ -44,7 +44,7 @@ decisions and she wants them done):
 | N21 | ~~Export: one dialog, the video playing in it, a Download per size~~ **moved to the `export` session** (`Coding/Hello-export`) | M–L |
 | N14 | More sizes: a "+" beside the ratio switch · **built, checked** (the export dialog's part waits for `export` in main) | M–L |
 | N10 | ~~Home and New video, and the first run~~ **moved to the `export` session**, after its N21 | M–L |
-| N13 | If there's time: Undo (ask her first) | S |
+| N13 | Undo and Redo (her call: "very important") · **built, in three places for her to pick** | M |
 | C1 | Code check | M |
 | C2 | UI check | M |
 | C3 | Motion check | M |
@@ -681,8 +681,21 @@ first); then N9a on.
   - **Calls for her:** 25% bigger; the gap 4.5 px; the dots' size and spacing (2 and 5.5 px) and their speed; the
     ring runs over what's near (Max's ring crosses the scribble's selection on Recommended).
 
-**N13 · If there's time: Undo (S)**
-- Ask her whether it's needed.
+**N13 · Undo and Redo (M)** · not drawn
+- Ask her whether it's needed. **Her answer** (Tue 8 Dec): "no nono undo redo is very important, idk how I missed it".
+- **Built** (Tue 8 Dec, Hello `9727938`): `lib/history.ts` (useHistory: past/future of Moments = settings + logo +
+  logoName; previewFormat and formats are the view, carried; runs of frameName/cursorNames/logoSizes within 1 s are
+  one step; a Size drag (`sizing`) is one step on let-go; a Size undone on a ratio not shown switches the stage to
+  it; a replaced logo's file goes back into storage), `tool/UndoRedo.tsx` + `undo-redo.css` (two 32 buttons, Lucide
+  undo-2/redo-2, tooltips "Undo ⌘Z" / "Redo ⇧⌘Z", "Nothing to undo" at 30%; ⌘Z, ⇧⌘Z, Ctrl+Z/Y; a text field keeps
+  its own ⌘Z; nothing while a `[role=dialog][data-state=open]` is up). Editor: two imports after `filmOf`'s, the
+  hook after `update`, the buttons in the header (off the export branch's hunks; the trial merge of `export` into
+  main auto-merges Editor.tsx).
+- **Her pick to come:** `?undo=a` the top bar's right end, `?undo=b` beside the name, `?undo=c` the stage's
+  top-left in the "+"'s grey (kept in localStorage `hello.undoPlace`). Once picked, the other two go (`undoPlace`,
+  the `data-place` rules).
+- **For the merge of `export` into main** (her yes): the trial merge's one conflict is `src/tool/icons.tsx`, where
+  N14 (Plus, Remove) and N10 both added icons at the end: keep both.
 
 **N14 · More sizes: a "+" beside the ratio switch (M–L)** · 228:1164, rows 2–3
 - **Dropped from this list by mistake:** the list was made from the design polish's handoff only, and this round
