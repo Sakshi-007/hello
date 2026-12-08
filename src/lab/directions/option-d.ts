@@ -1,8 +1,8 @@
-import { clamp, hexToRgb, lerp, mixed, roundRect, STYLE_PANEL_H, STYLE_PANEL_W, TL, tweak, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
+import { blend, clamp, hexToRgb, lerp, mixed, roundRect, STYLE_PANEL_H, STYLE_PANEL_W, TL, tweak, type BetweenEnd, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
 import { aim, at, type Move, type P } from '../hand'
 import { brandColour } from '../brands'
 import { opticalShift } from '../../lib/logo'
-import { arrive, bringSticker, drawCanvas, drawOver, drawPlayer, frameAt, GOOGLE, layout, makeFrame, mixOf, moveSticker, outside, person, stageOf, type Beat, type Layout, type Making, type Player, type StickerBeat, type Who, wholly } from '../making'
+import { arrive, atEnds, betweenLayouts, bringSticker, drawCanvas, endSize, drawOver, drawPlayer, frameAt, GOOGLE, layout, makeFrame, mixOf, moveSticker, outside, person, stageOf, type Beat, type Layout, type Making, type Player, type StickerBeat, type Who, wholly } from '../making'
 import { bakeFor, type Sticker } from '../../stickers/scene'
 import { drawSticker, type Baked } from '../../stickers/bake'
 import type { Material } from '../../stickers/designs'
@@ -13,6 +13,7 @@ import { HOLD, logoOne, SETTLE, theirSelection } from './split-pull'
 import { pickOf, slotById, type ShelfItem } from '../../lib/sticker-slots'
 import { BROWSER, crossing, drawer, semicolonPath, spring } from './snap'
 import { dockHidden, dockMargin, tlChrome, tlToolbar } from '../interface'
+import { isPhone } from '../phone'
 import { closeSwap, SWAP } from './selection'
 
 /*
@@ -487,38 +488,114 @@ function dropOf(L: Layout, k: number, inFrame: boolean, gh: number, canvasW: num
 /** A stand-in logo of Google's shape: the drop's sticker is the size it is on Google's. */
 const GOOGLE_SHAPE = { width: GOOGLE, height: 1 } as Env['logo']
 
-/** `phone`: on 9:16, tldraw.com as on a phone (phone.ts), and on 21:9 and 2:3 the grid a little bigger (making.ts
- * STAGE; the making on 2:3, FILL). Recommended asks for both; Canvas in canvas, dropped, keeps the desktop's and the
- * short side's size. */
-export function plan(ctx: Ctx, W: number, H: number, env: Env, phone = false) {
-  const u = (Math.min(W, H) / 1080) * (phone ? stageOf(W, H) : 1)
-  const C: P = [W / 2, H / 2]
+/** The grid's 1080p pixel on a W x H frame: the short side's, or more on 21:9 and 2:3 (making.ts STAGE) where asked. */
+const unitOf = (W: number, H: number, phone: boolean) => (Math.min(W, H) / 1080) * (phone ? stageOf(W, H) : 1)
+
+/** The canvas tile's short side (1080p pixels) on a frame `ratio` long (its long side over its short): the tile is the
+ * screen's shape, 620 along the long side (her 16:9 frame), or 420 across a square. A shape between a square and 6:5
+ * (none of the tool's sizes; a size switch draws them on the way) takes a share of each, so the tile doesn't jump a
+ * fifth bigger as the switch passes 6:5. */
+const tileShort = (ratio: number) => (ratio > 1.2 ? 620 / ratio : lerp(420, 620 / 1.2, (ratio - 1) / 0.2))
+
+/** Her plan for a frame `ratio` long: across, or on an upright frame (9:16) turned a quarter (rows for columns). */
+function statesFor(ratio: number, land: boolean): Record<Id, St[]> {
+  const ch = tileShort(ratio)
+  const ST = states(ch * ratio, ch)
+  if (!land) for (const id of Object.keys(ST) as Id[]) ST[id] = ST[id].map((s) => ({ ...s, x: s.y, y: s.x, w: s.h, h: s.w }))
+  return ST
+}
+
+/** One end of a switch (Env.between): its frame, from this W x H one. */
+function endFrame(W: number, H: number, e: BetweenEnd) {
+  const [w, h] = endSize(W, H, e)
+  return { w, h, r: Math.max(w, h) / Math.min(w, h) }
+}
+
+/** The plan at one end of a switch, as it is there at rest. */
+const endStates = (W: number, H: number, e: BetweenEnd) => statesFor(endFrame(W, H, e).r, e.land)
+
+/** Where Mei rests once the frame's made (on L, at rest): just off its top-right corner (her right frame), unless she
+ * and her name tag would go under tldraw's style panel (a phone has none) or off the screen (1:1 and 9:16): then just
+ * inside the corner. */
+function meiTop(L: Layout): P {
+  const { W, m, S } = L
+  const fr = L.frame
+  const panel: Box = { x: W - (8 + STYLE_PANEL_W) * L.ui.desk, y: 88 * L.ui.desk, w: (8 + STYLE_PANEL_W) * L.ui.desk, h: STYLE_PANEL_H * L.ui.desk }
+  const out: P = [fr.x + fr.w + 6 * S, fr.y + 6 * S]
+  const inside: P = [fr.x + fr.w - 6 * S - L.tag.w, fr.y + 6 * S]
+  const clear = 0.01 * m
+  const hits = out[0] + L.tag.w + clear > panel.x && out[1] < panel.y + panel.h + clear
+  const off = out[0] + L.tag.w > W - 0.02 * m
+  const atDesk: P = hits || off ? inside : out
+  const atPhone: P = off ? inside : out
+  return [mixed(atDesk[0], atPhone[0], L.phoneMix), mixed(atDesk[1], atPhone[1], L.phoneMix)]
+}
+
+/** Where Noor rests once she's moved the sticker to the frame's corner (on L, at rest): just off its lower-right
+ * corner, or just under it where that's off the screen. */
+function noorRest(L: Layout): P {
+  const { x, y, hx, hy } = L.sticker
+  return x + hx + L.tag.w < L.W - 0.02 * L.m ? [x + hx, y + hy] : L.rests.sticker
+}
+
+/**
+ * Kofi's scribble (on L): as wide as the welcome and turned the other way, inside the frame's top left: centred in
+ * the band between the frame's top and the logo's, and as far in from the frame's left as from its top. Smaller only
+ * if that band is too tight for it. And his rest, just off its lower-left corner, unless his name tag would sit on
+ * their logo (the 9:16 check, 8 Dec: at the phone's 2x cursors it covered the logo's first letter on every sample):
+ * then he stops higher up the scribble's left end, as low as the tag still clears the logo's top, never above the
+ * scribble's top.
+ */
+function kofiAt(L: Layout, peel: Peel) {
+  const fr = L.frame
+  const lg = L.logo
+  const sw = L.sticker.w
+  const sx = baked(SCRIBBLE, L.u, peel)
+  const ar = cutH(sx) / cutW(sx)
+  const rot = -TILT
+  const reach = (w: number) => ({ x: (w / 2) * Math.cos(rot) + ((w * ar) / 2) * Math.abs(Math.sin(rot)), y: (w / 2) * Math.abs(Math.sin(rot)) + ((w * ar) / 2) * Math.cos(rot) })
+  const band = lg.y - fr.y
+  const gapMin = 0.012 * L.m
+  const w2 = Math.min(sw, (sw * (band - 2 * gapMin)) / (2 * reach(sw).y))
+  const r2 = reach(w2)
+  const gap = (band - 2 * r2.y) / 2
+  const sc: P = [fr.x + gap + r2.x, fr.y + gap + r2.y]
+  const kLow = sc[1] + r2.y
+  const onLogo = sc[0] - r2.x + L.tag.w > lg.x && kLow + L.tag.h > lg.y - gapMin
+  const rest: P = [sc[0] - r2.x, onLogo ? Math.max(sc[1] - r2.y, lg.y - gapMin - L.tag.h) : kLow]
+  return { rot, w2, sc, rest }
+}
+
+/**
+ * The making's places and sizes, as laid out on a frame: the canvas tile (the screen's shape; it becomes the window),
+ * the making full screen (L; Ld, with the drop's sticker), the drop (pre: the sticker under the logo in it, pre1 at its
+ * usual size; F: the canvas's point at the tile's middle; c0: the tile's zoom on the canvas, cG on Google's; s: the
+ * sticker's size there against its usual), and where Mei, Noor and Kofi rest once they're done.
+ */
+interface Rest {
+  canvasW: number
+  canvasH: number
+  L: Layout
+  Ld: Layout
+  s: number
+  pre: P
+  pre1: P
+  F: P
+  c0: number
+  cG: number
+  meiTop: P
+  nRest: P
+  kRest: P
+}
+
+/** The making's places and sizes on a W x H frame, at rest (Rest). */
+function restOf(ctx: Ctx, W: number, H: number, env: Env, phone: boolean): Rest {
   const wide = W >= H
   const ratio = Math.max(W, H) / Math.min(W, H)
-  // The canvas tile is the screen's shape: 620 along the long side (her 16:9 frame), or 420 across a square. A shape
-  // between a square and 6:5 (none of the tool's sizes; a size switch draws them on the way) takes a share of each,
-  // so the tile doesn't jump a fifth bigger as the switch passes 6:5.
-  const ch = ratio > 1.2 ? 620 / ratio : lerp(420, 620 / 1.2, (ratio - 1) / 0.2)
+  // The canvas tile, the screen's shape, on the five's grid (plan: ug).
+  const ug = unitOf(W, H, phone) * (phone && isPhone(W, H) ? PHONE_GRID.five : 1)
+  const ch = tileShort(ratio)
   const cl = ch * ratio
-  const ST = states(cl, ch)
-  // 9:16: the plan turned a quarter (rows for columns); mid-switch to or from it (Env.between), each tile a share of
-  // the way between its place in each, so the columns glide into rows. The canvas tile (the partner's last) stays the
-  // screen's shape, as it becomes the window.
-  const mix = mixOf(W, H, env, phone)
-  const turn = 1 - mix.land
-  if (turn > 0) {
-    for (const id of Object.keys(ST) as Id[]) {
-      ST[id] = ST[id].map((s) => {
-        const t = { ...s, x: s.y, y: s.x, w: s.h, h: s.w }
-        return turn >= 1 ? t : { ...s, x: lerp(s.x, t.x, turn), y: lerp(s.y, t.y, turn), w: lerp(s.w, t.w, turn), h: lerp(s.h, t.h, turn) }
-      })
-    }
-    if (turn < 1) ST.partner[ST.partner.length - 1] = { x: 0, y: 0, w: wide ? cl : ch, h: wide ? ch : cl, r: 20, a: 1 }
-  }
-  // The grid's 1080p pixel: u, or bigger on the phone (PHONE_GRID): `ug` the five's (the canvas tile, the zoom),
-  // `ug0` the start's, to the 3 x 2 (gridAt eases from one to the other).
-  const ug = u * mixed(1, PHONE_GRID.five, mix.phone)
-  const ug0 = u * mixed(1, PHONE_GRID.start, mix.phone)
   const canvasW = (wide ? cl : ch) * ug
   const canvasH = (wide ? ch : cl) * ug
 
@@ -565,19 +642,51 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env, phone = false) {
   }
   const Lk = s === 1 ? L : lay(env, s)
   const Ld: Layout = { ...L, sticker: Lk.sticker, welcome: Lk.welcome }
-  const { m, S } = L
-  const fr = L.frame
-  const lg = L.logo
   const { pre, lc, V } = drop
-  const F: P = [lc[0], lc[1] + lift * V]
-  const c0 = canvasH / V
-  const pre1 = usual.pre
-  const { hx, hy } = L.sticker
+  return { canvasW, canvasH, L, Ld, s, pre, pre1: usual.pre, F: [lc[0], lc[1] + lift * V], c0: canvasH / V, cG: canvasH / Vg, meiTop: meiTop(L), nRest: noorRest(L), kRest: kofiAt(L, peel).rest }
+}
 
-  // Mei brings "Welcome to tldraw" in from outside the tile once it has become the canvas, timed so her click
-  // as she steps off it lands just before the zoom's latest start: the click sets it off. She holds it by its
-  // right end (where the arrow points, her left frame).
-  const who = crew(env)
+/**
+ * The making's places and sizes mid-switch (Env.between): each end's (Rest) as laid out there at rest, on its own
+ * frame, placed in this W x H one (each round its middle) and a share `k` of the way from `a` to `b`. Worked out on
+ * the shape between, whatever that frame picked flipped half-way: where Mei, Noor and Kofi rest (by the screen's edge,
+ * the style panel, their logo), and the drop's zoom, which fit their logo to the tile's width while the tile widened
+ * with the box, so the logo swelled by a quarter before shrinking back (9:16 to 4:3, 3.9 s).
+ */
+function restBetween(a: Rest, b: Rest, W: number, H: number, k: number): Rest {
+  const at = (p: P, q: P): P => [lerp(p[0] + (W - a.L.W) / 2, q[0] + (W - b.L.W) / 2, k), lerp(p[1] + (H - a.L.H) / 2, q[1] + (H - b.L.H) / 2, k)]
+  const L = betweenLayouts(a.L, b.L, W, H, k)
+  // The tile the shape the box has now, as big as a share of the way between its two ends' (by area), so it never
+  // shrinks to a square's on the way.
+  const area = lerp(a.canvasW * a.canvasH, b.canvasW * b.canvasH, k)
+  return {
+    canvasW: Math.sqrt((area * W) / H),
+    canvasH: Math.sqrt((area * H) / W),
+    L,
+    Ld: betweenLayouts(a.Ld, b.Ld, W, H, k),
+    s: lerp(a.s, b.s, k),
+    pre: at(a.pre, b.pre),
+    pre1: at(a.pre1, b.pre1),
+    F: at(a.F, b.F),
+    // Their logo in the tile a share of the way between its width there at each end.
+    c0: lerp(a.L.lw * a.c0, b.L.lw * b.c0, k) / L.lw,
+    cG: lerp(a.cG, b.cG, k),
+    meiTop: at(a.meiTop, b.meiTop),
+    nRest: at(a.nRest, b.nRest),
+    kRest: at(a.kRest, b.kRest),
+  }
+}
+
+/**
+ * Mei brings "Welcome to tldraw" in from outside the tile once it has become the canvas, on a making laid out as `R`
+ * (`land`: across, 1, or upright, 0, or a share of each mid-switch), timed so her click as she steps off it lands just
+ * before the zoom's latest start: the click sets it off (ZOOM). She holds it by its right end (where the arrow points,
+ * her left frame).
+ */
+function meiBring(R: Rest, land: number) {
+  const { canvasW, canvasH, c0, L, Ld, pre, F } = R
+  const { m, S } = L
+  const lg = L.logo
   const seen = canvasW / (2 * c0) // half the tile's width, on the canvas
   const seenH = canvasH / (2 * c0) // and half its height
   const meiHeld: P = [0.38 * Ld.sticker.w, 0.25 * Ld.sticker.h]
@@ -587,7 +696,8 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env, phone = false) {
   // sticker in her hand, tilted and lifted, is outside the tile. It slides in across the edge.
   const meiIn = ((held: P): P => {
     const dropAt: P = [pre[0] + held[0], pre[1] + held[1]]
-    const toward: P = canvasH > canvasW ? [F[0] + seen, F[1] + seenH] : [F[0] + seen, pre[1] + 0.35 * seenH]
+    // Mid-switch to or from 9:16, a share of the way between the two (it flipped where the tile passed square).
+    const toward: P = [F[0] + seen, mixed(F[1] + seenH, pre[1] + 0.35 * seenH, land)]
     const d: P = [toward[0] - dropAt[0], toward[1] - dropAt[1]]
     // The pointer this far past an edge puts the sticker's near side (its centre is the pointer less `held`) a gap past it.
     const reach: P = [held[0] + Ld.sticker.hx * 1.04 + 6 * S, held[1] + Ld.sticker.hy * 1.04 + 6 * S]
@@ -597,13 +707,73 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env, phone = false) {
   })(meiHeld)
   // She steps off to the left, under the logo, level with the sticker, clear of it: that's where she'll start
   // the frame from, once it's full screen.
-  const sw = L.sticker.w
   const meiRest: P = [Math.min(lg.x + 0.1 * lg.w, pre[0] - Ld.sticker.hx - L.tag.w - 0.01 * m), pre[1]]
   const bring = (t: number) => bringSticker(Ld, { from: 'outside', enter: meiIn, t, to: pre, held: meiHeld, rest: meiRest })
   const dry = bring(0)
   const T_MEI = Math.max(LEGS[3] + 520, ZOOM_BY - 50 - dry.deselect)
   const st = bring(T_MEI)
-  const ZOOM = st.deselect + 50
+  return { meiIn, meiRest, T_MEI, st, ZOOM: st.deselect + 50 }
+}
+
+/** `phone`: on 9:16, tldraw.com as on a phone (phone.ts), and on 21:9 and 2:3 the grid a little bigger (making.ts
+ * STAGE; the making on 2:3, FILL). Recommended asks for both; Canvas in canvas, dropped, keeps the desktop's and the
+ * short side's size. */
+export function plan(ctx: Ctx, W: number, H: number, env: Env, phone = false) {
+  const C: P = [W / 2, H / 2]
+  const wide = W >= H
+  const ratio = Math.max(W, H) / Math.min(W, H)
+  const mix = mixOf(W, H, env, phone)
+  const turn = 1 - mix.land
+  // The grid's 1080p pixel (unitOf), or bigger on the phone (PHONE_GRID): `ug` the five's (the canvas tile, the zoom),
+  // `ug0` the start's, to the 3 x 2 (gridAt eases from one to the other). Mid-switch to or from 9:16 (Env.between), each
+  // a share of the way between its two ends', each on its own frame (making.ts atEnds): worked out on the shape between,
+  // the phone's 2x grew with the box and the grid swelled to near twice its size before shrinking back (her note, 8 Dec).
+  const u = atEnds(W, H, env, phone, (w, h) => unitOf(w, h, phone))
+  const ug = atEnds(W, H, env, phone, (w, h, _, onPhone) => unitOf(w, h, phone) * (onPhone ? PHONE_GRID.five : 1))
+  const ug0 = atEnds(W, H, env, phone, (w, h, _, onPhone) => unitOf(w, h, phone) * (onPhone ? PHONE_GRID.start : 1))
+  const b = env.between
+  // Her plan for this shape; mid-switch, each tile a share of the way between its place in each end's plan (9:16's
+  // turned a quarter), so the columns glide into rows.
+  const ST = b ? blend(endStates(W, H, b.from), endStates(W, H, b.to), b.k) : statesFor(ratio, wide)
+  // The making's places and sizes (restOf): mid-switch to or from 9:16 each end's, as laid out there at rest on its
+  // own frame, and a share of the way between (restBetween), so nothing either end picks flips half-way.
+  const restAt = (e: BetweenEnd) => restOf(ctx, ...endSize(W, H, e), { ...env, between: undefined }, phone)
+  const RA = b ? restAt(b.from) : null
+  const RB = b ? restAt(b.to) : null
+  const R = b && RA && RB ? restBetween(RA, RB, W, H, b.k) : restOf(ctx, W, H, env, phone)
+  const { canvasW, canvasH, L, Ld, s, pre, pre1, F, c0 } = R
+  // Mid-switch the canvas tile's last place in the plan is the tile there (restBetween).
+  if (b) {
+    const last = ST.partner.length - 1
+    ST.partner[last] = { ...ST.partner[last], w: canvasW / ug, h: canvasH / ug }
+  }
+  const peel = peelOf(env)
+  const { m, S } = L
+  const fr = L.frame
+
+  // Mei brings "Welcome to tldraw" in (meiBring). Mid-switch to or from 9:16 the zoom starts a share of the way between
+  // when it starts at each end, as there at rest (about 100 ms apart on 16:9 and 9:16): worked out on the layout
+  // between, it started up to 27 ms early, and mid-switch the zoom had gone further than at either end (4.6 s).
+  const who = crew(env)
+  const { meiIn, meiRest, T_MEI, st, ZOOM: zoom } = meiBring(R, mix.land)
+  // Mid-switch, each end's plan, grid, canvas tile and zoom as there at rest (wordmark fits their logo to each end's
+  // tile; draw places the other tiles a share of the way between where they are at each end).
+  const endOf = (e: BetweenEnd, Re: Rest) => {
+    const f = endFrame(W, H, e)
+    const unit = unitOf(f.w, f.h, phone)
+    const five = phone && e.phone
+    return {
+      ST: statesFor(f.r, e.land),
+      ug: unit * (five ? PHONE_GRID.five : 1),
+      ug0: unit * (five ? PHONE_GRID.start : 1),
+      W: f.w,
+      canvasW: Re.canvasW,
+      ZOOM: meiBring(Re, e.land ? 1 : 0).ZOOM,
+    }
+  }
+  const ends = b && RA && RB ? { from: endOf(b.from, RA), to: endOf(b.to, RB), k: b.k } : undefined
+  const ZOOM = ends ? lerp(ends.from.ZOOM, ends.to.ZOOM, ends.k) : zoom
+  const sw = L.sticker.w
 
   // The people once it's full screen.
   const T0 = ZOOM + 150 // the first one sets off as the zoom starts
@@ -614,14 +784,8 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env, phone = false) {
   // once it's made.
   const corner: P = [fr.x, fr.y + fr.h]
   const a = arrive(L, meiRest, corner, T0)
-  // Mei rests just off the frame's top-right corner (her right frame), unless she and her name tag would
-  // go under tldraw's style panel (a phone has none) or off the screen (1:1 and 9:16): then just inside the corner.
-  const panel: Box = { x: W - (8 + STYLE_PANEL_W) * L.uf, y: 88 * L.uf, w: (8 + STYLE_PANEL_W) * L.uf, h: STYLE_PANEL_H * L.uf }
-  const out: P = [fr.x + fr.w + 6 * S, fr.y + 6 * S]
-  const clear = 0.01 * m
-  const hits = !L.phone && out[0] + L.tag.w + clear > panel.x && out[1] < panel.y + panel.h + clear
-  const atTop: P = hits || out[0] + L.tag.w > W - 0.02 * m ? [fr.x + fr.w - 6 * S - L.tag.w, fr.y + 6 * S] : out
-  const frame = makeFrame(L, a.moves[0].t1 + SETTLE + 40, atTop, 'bottom-left')
+  // Mei rests just off the frame's top-right corner, or just inside it (meiTop).
+  const frame = makeFrame(L, a.moves[0].t1 + SETTLE + 40, R.meiTop, 'bottom-left')
   const mei = person(1, meiIn, T_MEI, st, a, frame)
 
   // Noor: in from the right to her grip on the sticker (right of its middle, low), so her pointer lets
@@ -632,7 +796,7 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env, phone = false) {
   const grip: P = [pre1[0] + held[0], pre1[1] + held[1]]
   const nIn = outside(L, 'right', mixed(0.62, 0.72, mix.land))
   const na = arrive(L, nIn, grip, T0 + 250)
-  const nRest: P = to[0] + hx + L.tag.w < W - 0.02 * m ? [to[0] + hx, to[1] + hy] : L.rests.sticker
+  const nRest = R.nRest
   // She grabs it as soon as the frame Mei is drawing has it wholly inside (her note, 7 Dec: her red
   // selection where tldraw's blue "it will go in" outline used to come, and the move straight after,
   // not once the frame is let go): her pointer is over the frame as she picks it up, so it's on the
@@ -649,27 +813,12 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env, phone = false) {
   const mv = moveSticker(L, { from: pre1, to, held, t: Math.max(grab, na.moves[0].t1 + SETTLE), rest: nRest })
   const noor = person(2, nIn, T0 + 250, na, mv)
 
-  // Kofi: the scribble, as wide as the welcome and turned the other way, inside the frame's top left:
-  // centred in the band between the frame's top and the logo's, and as far in from the frame's left as
-  // from its top. Smaller only if that band is too tight for it. He holds it left of its middle, so he
-  // lets go inside the frame (it becomes the frame's), and rests just off its lower-left corner.
-  const sx = baked(SCRIBBLE, L.u, peel)
-  const ar = cutH(sx) / cutW(sx)
-  const rot = -TILT
-  const reach = (w: number) => ({ x: (w / 2) * Math.cos(rot) + ((w * ar) / 2) * Math.abs(Math.sin(rot)), y: (w / 2) * Math.abs(Math.sin(rot)) + ((w * ar) / 2) * Math.cos(rot) })
-  const band = lg.y - fr.y
-  const gapMin = 0.012 * m
-  const w2 = Math.min(sw, (sw * (band - 2 * gapMin)) / (2 * reach(sw).y))
-  const r2 = reach(w2)
-  const gap = (band - 2 * r2.y) / 2
-  const sc: P = [fr.x + gap + r2.x, fr.y + gap + r2.y]
+  // Kofi: the scribble in the frame's top left (kofiAt). He holds it left of its middle, so he lets go inside the
+  // frame (it becomes the frame's), and rests just off its lower-left corner, or higher where his tag would sit on
+  // their logo.
+  const { rot, w2, sc } = kofiAt(L, peel)
   const kHeld: P = [-0.3 * w2, 0.06 * w2]
-  // His rest, unless his name tag would sit on their logo (the 9:16 check, 8 Dec: at the phone's 2x cursors it
-  // covered the logo's first letter on every sample): then he stops higher up the scribble's left end, as low as the
-  // tag still clears the logo's top, never above the scribble's top.
-  const kLow = sc[1] + r2.y
-  const onLogo = sc[0] - r2.x + L.tag.w > lg.x && kLow + L.tag.h > lg.y - gapMin
-  const kRest: P = [sc[0] - r2.x, onLogo ? Math.max(sc[1] - r2.y, lg.y - gapMin - L.tag.h) : kLow]
+  const kRest = R.kRest
   const kIn = outside(L, 'left', (sc[1] + kHeld[1]) / H - 0.06)
   const kDry = carry(L, SCRIBBLE, who[0], kIn, sc, w2, rot, 0, kRest, kHeld)
   const kT = frame.release + 450 - kDry.released
@@ -729,7 +878,7 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env, phone = false) {
   const CUT = st.released
   // cG: the tile's zoom on the canvas for Google's shape (c0 there), so a film built on this one
   // (Recommended B) can size its cursors the same on every logo.
-  return { L, u, ug, ug0, m, S, C, wide, turn, ST, canvasW, canvasH, F, c0, cG: canvasH / Vg, M, makingAt, carries, who, ZOOM, CUT, peel }
+  return { L, u, ug, ug0, m, S, C, wide, turn, ST, ends, canvasW, canvasH, F, c0, cG: R.cG, M, makingAt, carries, who, ZOOM, CUT, peel }
 }
 
 export type Plan = ReturnType<typeof plan>
@@ -747,7 +896,7 @@ export const pushAt = (ms: number, zoom: number) => 1 + PUSH * clamp(ms / zoom)
  * loves, is as it was; so are every reflow's places and sizes once it has landed.
  */
 const CREEP_REFLOWS = [1, 2]
-export function creepAt(G: Plan, ms: number): number {
+export function creepAt(G: Pick<Plan, 'ZOOM'>, ms: number): number {
   if (ms >= G.ZOOM) return 1
   const share = (PUSH * (G.ZOOM - LEGS[3])) / G.ZOOM
   let k = 1
@@ -765,11 +914,11 @@ export function creepAt(G: Plan, ms: number): number {
 
 /** The grid's size at `ms`, against the five's (`ug`): the start's until the last reflow, then the five's, on that
  * reflow's spring (the partner's, which leads it). 1 off the phone. */
-export function gridAt(G: Plan, ms: number): number {
+export function gridAt(G: Pick<Plan, 'ug' | 'ug0'>, ms: number): number {
   return lerp(G.ug0 / G.ug, 1, spring(ms - LEGS[3], LEG_RESPONSE[3], LEG_BOUNCE))
 }
 
-export function tileBox(G: Plan, t: St, P: number, Z: number): Box & { r: number } {
+export function tileBox(G: Pick<Plan, 'ug' | 'C'>, t: St, P: number, Z: number): Box & { r: number } {
   const { ug, C } = G
   const w = t.w * ug * P * Z
   const h = t.h * ug * P * Z
@@ -911,7 +1060,11 @@ function wordmark(ctx: Ctx, G: Plan, env: Env, b: Box & { r: number }, ms: numbe
   if (!env.logo) return
   const { L } = G
   const r = L.lw / L.lh
-  const fw = Math.min(0.72 * b.w, 0.36 * b.h * r)
+  const fitIn = (w: number, h: number) => Math.min(0.72 * w, 0.36 * h * r)
+  // Mid-switch to or from 9:16, a share of the way between its width in each end's tile as there at rest (the drift and
+  // the creep alike in both): fit to the tile between, it swelled by up to a quarter as that tile went through square.
+  const sides = G.ends
+  const fw = sides ? lerp(endFit(sides.from, ms, fitIn), endFit(sides.to, ms, fitIn), sides.k) : fitIn(b.w, b.h)
   const fit: Box = { x: b.x + b.w / 2 - fw / 2, y: b.y + b.h / 2 - fw / r / 2 + opticalShift(env.logo, fw / r), w: fw, h: fw / r }
   const mw = L.lw * cT
   const mh = L.lh * cT
@@ -927,6 +1080,13 @@ function wordmark(ctx: Ctx, G: Plan, env: Env, b: Box & { r: number }, ms: numbe
   ctx.clip()
   ctx.drawImage(logoOne(env.logo, L.lw, L.lh, light ? BLACK : WHITE, env.draft), g.x, g.y, g.w, g.h)
   ctx.restore()
+}
+
+/** Their wordmark's width at one end of a switch (Plan.ends), in its tile there at `ms`, as `fitIn` fits it. */
+function endFit(e: NonNullable<Plan['ends']>['from'], ms: number, fitIn: (w: number, h: number) => number): number {
+  const t = tileAt(e.ST.partner, 'partner', ms)
+  const grid = lerp(e.ug0 / e.ug, 1, spring(ms - LEGS[3], LEG_RESPONSE[3], LEG_BOUNCE))
+  return fitIn(t.w, t.h) * e.ug * grid * pushAt(ms, e.ZOOM) * creepAt(e, ms)
 }
 
 /** Before the cut: Mei and the sticker in her hand, over their colour, seen as the canvas will be. */
@@ -981,11 +1141,12 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
     // The camera on the grid: geometric, so the zoom's speed reads even; the canvas tile ends as the screen.
     const Zf = W / (P4 * G.canvasW)
     const Z = Math.pow(Zf, s)
-    // Every tile at `at` (the mark with the close's last overshoot), before the zoom: now, and a moment ago for the bend.
-    const tilesAt = (at: number) => {
+    // Every tile at `at` in the plan `ST` on a frame `w` wide (the mark with the close's last overshoot onto one `T`
+    // wide), before the zoom: now, and a moment ago for the bend.
+    const tilesAt = (at: number, ST = G.ST, mark = T, w = W) => {
       const t: Record<Id, St> = {} as Record<Id, St>
-      for (const id of Object.keys(G.ST) as Id[]) t[id] = tileAt(G.ST[id], id, at)
-      const k = Math.pow(T / W, spring(at + crossing(RC), RC) - 1)
+      for (const id of Object.keys(ST) as Id[]) t[id] = tileAt(ST[id], id, at)
+      const k = Math.pow(mark / w, spring(at + crossing(RC), RC) - 1)
       t.mark = { ...t.mark, w: t.mark.w * k, h: t.mark.h * k, r: t.mark.r * k }
       return t
     }
@@ -993,7 +1154,27 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
     const lag = s === 0 ? (tweak(env, TWEAKS, 'bend') / 100) * BEND_LAG : 0
     const t0 = lag > 0 ? tilesAt(ms - BEND_DT) : null
     const P0 = pushAt(ms - BEND_DT, ZOOM) * gridAt(G, ms - BEND_DT) * creepAt(G, ms - BEND_DT)
+    // Mid-switch to or from 9:16 (Plan.ends), every tile but the canvas a share of the way between its box at each end,
+    // each end as there at rest: its plan, its grid, its zoom. Laid out on the shape between instead, places, grid and
+    // zoom each a share of the way, they multiplied up past both: from 16:9 to 9:16 during the zoom (4.6 s), the tiles
+    // up to a seventh bigger mid-way than at either end. The canvas tile stays the shape between's: it ends as the screen.
+    const sides = G.ends
+    const endBoxes = (e: NonNullable<Plan['ends']>['from']) => {
+      const at = (when: number, Z: number) => {
+        const te = tilesAt(when, e.ST, 106 * e.ug0, e.W)
+        const P = pushAt(when, e.ZOOM) * gridAt(e, when) * creepAt(e, when)
+        return (id: Id) => tileBox({ ug: e.ug, C }, te[id], P, Z)
+      }
+      const Ze = Math.pow(e.W / (pushAt(e.ZOOM, e.ZOOM) * e.canvasW), spring(ms - e.ZOOM, OPEN))
+      return { now: at(ms, Ze), before: lag > 0 ? at(ms - BEND_DT, 1) : null }
+    }
+    const between = sides ? { a: endBoxes(sides.from), b: endBoxes(sides.to), k: sides.k } : null
     const box = (id: Id): Box & { r: number; bow?: Bow } => {
+      if (between && id !== 'partner') {
+        const { a, b, k } = between
+        const now = blend(a.now(id), b.now(id), k)
+        return a.before && b.before ? { ...now, bow: bowOf(blend(a.before(id), b.before(id), k), now, lag) } : now
+      }
       const b = tileBox(G, t[id], P, Z)
       return t0 ? { ...b, bow: bowOf(tileBox(G, t0[id], P0, 1), b, lag) } : b
     }

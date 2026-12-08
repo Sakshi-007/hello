@@ -93,9 +93,22 @@ export interface Env {
 
 /** A size switch between two layouts (Env.between). */
 export interface Between {
-  from: { land: boolean; phone: boolean }
-  to: { land: boolean; phone: boolean }
+  from: BetweenEnd
+  to: BetweenEnd
   k: number
+}
+
+/**
+ * One end of a switch: how it lays out, and its frame against the one drawn now (`w` and `h`: its width and height as
+ * shares of W and H). Each end's sizes come from its own frame (her note, 8 Dec, on 8504805: laid out at the shape
+ * between, the 9:16 end's sizes grew with the box, so mid-switch everything swelled past both ends and shrank back),
+ * so every part is a share of the way between its two sizes.
+ */
+export interface BetweenEnd {
+  land: boolean
+  phone: boolean
+  w: number
+  h: number
 }
 
 /** A lab slider: a number a direction reads from env.tweaks, so Sakshi can tune it live. */
@@ -1018,15 +1031,16 @@ export function takeCursorsDrawn(): Map<string, [number, number]> {
 
 /**
  * The screen name tags stay on (her pick, 8 Dec: the phone's cursors at 2×, every tag kept on the screen), its right
- * and bottom edges in the canvas's own pixels, or null: tags sit where tldraw puts them. Set by `keepTagsOn` while a
- * phone film draws its people.
+ * and bottom edges in the canvas's own pixels, and how much they're kept on (`k`), or null: tags sit where tldraw puts
+ * them. Set by `keepTagsOn` while a phone film draws its people.
  */
-let tagRoom: { r: number; b: number } | null = null
-/** Run `f` with name tags kept on the w x h screen at the context's current transform (`cursor`). */
-export function keepTagsOn(ctx: Ctx, w: number, h: number, f: () => void) {
+let tagRoom: { r: number; b: number; k: number } | null = null
+/** Run `f` with name tags kept on the w x h screen at the context's current transform (`cursor`); `k` of the way, mid-
+ * switch to or from 9:16 (the phone's share), so a tag the desktop leaves cut by the edge glides to its place there. */
+export function keepTagsOn(ctx: Ctx, w: number, h: number, f: () => void, k = 1) {
   const was = tagRoom
   const c = ctx.getTransform().transformPoint({ x: w, y: h })
-  tagRoom = { r: c.x, b: c.y }
+  tagRoom = { r: c.x, b: c.y, k }
   try {
     f()
   } finally {
@@ -1040,9 +1054,10 @@ const TAG_EDGE = 4
  * Where a name tag w x h goes from the cursor's tip, in its units: tldraw's place, +13,+16, unless the screen's edge
  * (tagRoom) would cut it. At the right edge it slides left, as far as it must and never past the tip, dropping a
  * little as it goes under the arrow so the two never touch; at the bottom it rises (it's right of the arrow there).
- * `k` (0 to 1) is how much of that it does.
+ * `lifted` (0 to 1) is how much of that it does as the cursor's lift lets it, times the screen's own share (keepTagsOn).
  */
-function tagPlace(ctx: Ctx, w: number, h: number, k: number): [number, number] {
+function tagPlace(ctx: Ctx, w: number, h: number, lifted: number): [number, number] {
+  const k = tagRoom ? lifted * tagRoom.k : 0
   if (!tagRoom || k <= 0) return [13, 16]
   const edge = ctx.getTransform().inverse().transformPoint({ x: tagRoom.r, y: tagRoom.b })
   const left = clamp(13 + w - (edge.x - TAG_EDGE), 0, 13 + w) * k
