@@ -48,7 +48,7 @@ export function Sheet({
           onOpenAutoFocus={onOpenAutoFocus}
           // Centred by its margins (fixed, inset 0, margin auto), as tall as what's in it, but never past the window
           // (24 clear above and below): a short window or 200 % zoom scrolls the sheet's middle (C2 finding 3).
-          className="export-dialog fixed inset-0 z-50 m-auto flex h-fit max-h-[calc(100dvh-48px)] flex-col rounded-[9px] bg-background shadow-[0_8px_32px_rgba(0,0,0,0.16)] focus-visible:outline-hidden"
+          className="export-dialog fixed inset-0 z-50 m-auto flex h-fit max-h-[calc(100dvh-48px)] flex-col rounded-[9px] bg-background shadow-dialog focus-visible:outline-hidden"
           style={{ width }}
           {...contentProps}
         >

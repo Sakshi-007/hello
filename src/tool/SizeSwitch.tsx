@@ -203,7 +203,7 @@ export function SizeSwitch({
               align="start"
               sideOffset={4}
               collisionPadding={8}
-              className="z-50 flex w-40 flex-col rounded bg-popover p-1 text-popover-foreground shadow-[0_1px_3px_rgba(0,0,0,0.06),0_8px_24px_rgba(0,0,0,0.1)] focus-visible:outline-hidden"
+              className="z-50 flex w-40 flex-col rounded bg-popover p-1 text-popover-foreground shadow-popover focus-visible:outline-hidden"
               onPointerDownCapture={() => (byPointer.current = true)}
               onKeyDownCapture={() => (byPointer.current = false)}
               onCloseAutoFocus={(e) => {

@@ -110,7 +110,7 @@ export function StickerDock({
           value={it.id}
           aria-label={it.name}
           className={cn(
-            'grid h-10 place-items-center rounded-[9px] transition-shadow duration-150 focus-visible:outline-hidden hover:shadow-[inset_0_0_0_2px_rgb(10_10_10/0.2)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-[state=on]:shadow-[inset_0_0_0_2px_var(--foreground)]',
+            'grid h-10 place-items-center rounded-[9px] transition-shadow duration-150 focus-visible:outline-hidden hover:shadow-tile-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-[state=on]:shadow-[inset_0_0_0_2px_var(--foreground)]',
             word ? 'w-16' : 'w-10',
           )}
           style={{ background: slot.tile }}

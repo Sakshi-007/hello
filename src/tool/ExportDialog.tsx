@@ -153,7 +153,7 @@ export function ExportDialog({
             back.current?.focus()
           }}
           // Centred by its margins (fixed, inset 0, margin auto), at its size from LAYOUT.
-          className="export-dialog fixed inset-0 z-50 m-auto flex flex-col rounded-[9px] bg-background shadow-[0_8px_32px_rgba(0,0,0,0.16)] focus-visible:outline-hidden"
+          className="export-dialog fixed inset-0 z-50 m-auto flex flex-col rounded-[9px] bg-background shadow-dialog focus-visible:outline-hidden"
           style={{ width: size.w, height: size.h }}
         >
           <Body
@@ -562,7 +562,7 @@ function LivePreview({
     <div className="relative mx-4 grid shrink-0 place-items-center overflow-hidden rounded bg-[#d9d9d9]" style={{ height: boxH }}>
       <canvas ref={canvas} className="block" style={{ width: cssW, height: cssH }} />
 
-      <div className="absolute bottom-3 left-1/2 flex h-8 -translate-x-1/2 items-center rounded-full bg-background pr-3 pl-1 shadow-[0_8px_24px_rgba(0,0,0,0.1),0_1px_3px_rgba(0,0,0,0.06)]">
+      <div className="absolute bottom-3 left-1/2 flex h-8 -translate-x-1/2 items-center rounded-full bg-background pr-3 pl-1 shadow-popover">
         <button
           type="button"
           aria-label={moving ? 'Pause' : 'Play'}

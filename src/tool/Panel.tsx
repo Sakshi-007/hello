@@ -887,7 +887,7 @@ function StickerSlots({
                         key={it.id}
                         value={it.id}
                         aria-label={it.name}
-                        className="grid h-16 place-items-center rounded transition-shadow duration-150 focus-visible:outline-hidden hover:shadow-[inset_0_0_0_2px_rgb(10_10_10/0.2)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-[state=on]:shadow-[inset_0_0_0_2px_var(--foreground)]"
+                        className="grid h-16 place-items-center rounded transition-shadow duration-150 focus-visible:outline-hidden hover:shadow-tile-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-[state=on]:shadow-[inset_0_0_0_2px_var(--foreground)]"
                         style={{ background: word ? 'var(--field)' : slot.tile }}
                       >
                         <ShelfSticker

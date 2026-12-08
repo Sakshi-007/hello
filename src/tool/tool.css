@@ -52,6 +52,12 @@
   --text-title: 15px;
   --text-title--line-height: 20px;
 
+  /* Shadows written once (C2 finding 11): a menu or anything floating over a picture (the export preview's player);
+     a sheet over the page; a tile under the pointer, a 2 px ink edge at 20 % inside it. */
+  --shadow-popover: 0 1px 3px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.1);
+  --shadow-dialog: 0 8px 32px rgba(0, 0, 0, 0.16);
+  --shadow-tile-hover: inset 0 0 0 2px rgb(10 10 10 / 0.2);
+
   /* Spacing is Tailwind's own 4 px step (p-1 = 4, p-2 = 8, p-3 = 12, p-4 = 16, p-6 = 24). */
 }
 
