@@ -9,8 +9,8 @@ import { useReducedMotion } from './home-parts'
 
 /**
  * Home's first run (her pick, 8 Dec: option 1 of 410:1164, every situation in 415:1164): while there are no videos,
- * Home is what the tool makes. Recommended sits big (960, the whole frame) with a sample logo in it. Under it one line
- * says what it is, one says how, and one button starts it: New video. From the first video on, Home is the grid (her
+ * Home is what the tool makes. Recommended sits big (960, the whole frame) with a sample logo in it. Under it her copy
+ * (her pick of 8 Dec, cleaned up from her line on 415:1169) says what it is and how, and one button starts it: New video. From the first video on, Home is the grid (her
  * call, 8 Dec: no smaller film kept on).
  *
  * The film is a thumbnail that plays only under the pointer (her note on 418:1168), as Home's cards do: the still is
@@ -21,9 +21,9 @@ export function FirstRun({ paused, fontsReady, onNew }: { paused: boolean; fonts
   return (
     <div className="flex flex-col items-center pt-10 pb-12">
       <WelcomeFilm paused={paused} fontsReady={fontsReady} />
-      <h1 className="mt-8 text-[15px] leading-5 font-semibold">A partner video, made from their logo</h1>
+      <h1 className="mt-8 text-[15px] leading-5 font-semibold">A video for every partner</h1>
       <p className="mt-1.5 text-[13px] leading-[18px] text-muted-foreground">
-        Creating a vid for sm is as simple as dropping in their logo and exporting.
+        Making one is as simple as dropping in their logo and exporting.
       </p>
       <Button className="mt-6 px-6" onClick={onNew}>
         New video
