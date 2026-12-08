@@ -3,8 +3,9 @@ import { CROP } from '../tool/FilmLoop'
 import { FILM_WORDS, GROUP_WORDS, SHEET_WORDS, type TABS } from './words'
 
 /**
- * The rail's cards (V3; rails of 216:1165, 216:1206, 216:1268, 228:1213), tab by tab and group by group, in the
- * Figma's order. A card is a film (its loop, drawn by the films' own code) or a sheet (a picture of its top).
+ * The rail's cards (V3; rails of 216:1165, 216:1206, 216:1268, 228:1213), tab by tab and group by group: Selected in
+ * the Figma's order, Behind the scenes' groups in hers (8 Dec): What's next, Not chosen, Made on the way. A card is a
+ * film (its loop, drawn by the films' own code) or a sheet (a picture of its top).
  * One card is picked at a time across both tabs, and its id is what the page remembers.
  */
 
@@ -29,7 +30,10 @@ export type Card =
       kind: 'sheet'
       id: SheetId
       name: string
-      /** A still of the sheet's top, 560 × 316 (made for V3's 280 × 158 cards; rail A shows it at 288 × 162). */
+      /**
+       * The card's picture, shown at 288 × 162 (rail A): for the sticker sheet a still of its top, 560 × 316 (made for
+       * V3's 280 × 158 cards); for the art direction the first napkin photo, cropped, 576 × 324.
+       */
       picture: string
     }
 
@@ -71,6 +75,15 @@ export const RAIL: Record<Tab, CardGroup[]> = {
   ],
   behind: [
     {
+      id: 'whats-next',
+      header: GROUP_WORDS.whatsNext,
+      // The sheet's first napkin sketch (08-napkin, Marcus Jones, credited on the sheet), her pick (7 Dec) over V5's
+      // capture of the sheet's top, which was mostly its heading. Cropped from the Cosmos original (1080 × 1341) to a
+      // 16:9 band round the sketch (y 453 to 1061), saved at 576 × 324 (2x the picture), WebP 90. Before V5 it was the
+      // Figma's still, an open-licence napkin sketch, gone with the open-licence set. Her vision doesn't change it.
+      cards: [sheetCard('art-direction', '/videos/cards/art-direction.webp')],
+    },
+    {
       id: 'not-chosen',
       header: GROUP_WORDS.notChosen,
       // The whole frame, as the Figma's pictures for these three are (whole 1920 × 1080 frames). Each rests on its
@@ -93,15 +106,6 @@ export const RAIL: Record<Tab, CardGroup[]> = {
       // the card needs no baking. Capture it again if the sheet changes.
       cards: [sheetCard('sticker-sheet', '/videos/cards/sticker-sheet.webp')],
     },
-    {
-      id: 'whats-next',
-      header: GROUP_WORDS.whatsNext,
-      // The sheet's first napkin sketch (08-napkin, Marcus Jones, credited on the sheet), her pick (7 Dec) over V5's
-      // capture of the sheet's top, which was mostly its heading. Cropped from the Cosmos original (1080 × 1341) to a
-      // 16:9 band round the sketch (y 453 to 1061), saved at 576 × 324 (2x the picture), WebP 90. Before V5 it was the
-      // Figma's still, an open-licence napkin sketch, gone with the open-licence set. Her vision doesn't change it.
-      cards: [sheetCard('art-direction', '/videos/cards/art-direction.webp')],
-    },
   ],
 }
 
@@ -112,6 +116,11 @@ const ALL: [Tab, Card][] = (Object.keys(RAIL) as Tab[]).flatMap((tab) =>
 /** The card with this id, or nothing. */
 export function cardOf(id: string): Card | undefined {
   return ALL.find(([, c]) => c.id === id)?.[1]
+}
+
+/** Which group a card is in. */
+export function groupOf(id: string): string | undefined {
+  return (Object.values(RAIL) as CardGroup[][]).flat().find((g) => g.cards.some((c) => c.id === id))?.id
 }
 
 /** Which tab a card is in. */

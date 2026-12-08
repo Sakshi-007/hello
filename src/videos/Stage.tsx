@@ -3,6 +3,8 @@ import { filmSeconds, type Film } from '../lib/films'
 import { renderFrame, type Scene } from '../lib/render'
 import { getFormat } from '../lib/types'
 import { SegmentedControl } from '../tool/designme'
+import { reducedMotion } from '../tool/glide'
+import { getFontsVersion } from '../tool/middle-cut'
 import { PILL_H, PILL_W, Player } from '../tool/Player'
 import { StageLine } from './StageLine'
 import type { FilmWords } from './words'
@@ -55,7 +57,7 @@ const FIXED_H = SWITCH_H + GAP + GAP + PILL_H + TEXT_GAP + TEXT_H
 /** Dev only: `?t=2.2` opens the film paused at 2.2 s, to set beside the Figma's stills (2.2 s). */
 const START_AT = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('t')) || null : null
 
-const stillMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+const stillMotion = reducedMotion
 
 export function Stage({
   film,
@@ -96,6 +98,15 @@ export function Stage({
   live.current.seconds = seconds
   live.current.playing = playing
 
+  // Play or pause, at once for the loop too, so a pause stops on the frame it was asked on, not the next one (as the
+  // editor's, Preview.tsx changePlaying).
+  const changePlaying = (on: boolean) => {
+    live.current.playing = on
+    setPlaying(on)
+  }
+  // Whether the press on the film was a finger's: a finger plays and pauses on the tap, not the press (below).
+  const tapped = useRef(false)
+
   // A new film starts from its beginning, or with reduced motion paused on its still (not the first one: it may open
   // at ?t=).
   const firstFilm = useRef(film.id)
@@ -105,7 +116,7 @@ export function Stage({
     const at = openAt()
     live.current.time = at
     setTime(at)
-    if (stillMotion()) setPlaying(false)
+    if (stillMotion()) changePlaying(false)
   }, [film.id])
 
   useLayoutEffect(() => {
@@ -165,13 +176,21 @@ export function Stage({
     let raf = 0
     let last = performance.now()
     let lastReported = -1
+    // What the last frame was drawn from. A still film (paused, or with reduced motion) isn't drawn again every frame:
+    // only when one of these changes (the fonts and the pixel ratio too, as FilmLoop's still is).
+    let drawn: unknown[] = []
     const tick = (now: number) => {
       const dt = (now - last) / 1000
       last = now
       if (live.current.playing && !live.current.scrubbing) {
         live.current.time = (live.current.time + dt) % live.current.seconds
       }
-      draw()
+      const { scene, film, format, time } = live.current
+      const of = [scene, film, format, time, getFontsVersion(), window.devicePixelRatio]
+      if (of.some((v, i) => v !== drawn[i])) {
+        draw()
+        drawn = of
+      }
       const tenth = Math.floor(live.current.time * 10)
       if (tenth !== lastReported) {
         lastReported = tenth
@@ -187,12 +206,12 @@ export function Stage({
   useEffect(() => {
     // Space plays and pauses, except where Space means something already: typing in a field, or pressing a focused
     // button (the pause button presses itself; a tab or a card picks itself).
+    const plays = (target: HTMLElement) => !(/INPUT|TEXTAREA|SELECT|BUTTON/.test(target.tagName) || target.isContentEditable)
     const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement
       if (e.code !== 'Space' || e.metaKey || e.ctrlKey || e.altKey) return
-      if (/INPUT|TEXTAREA|SELECT|BUTTON/.test(target.tagName) || target.isContentEditable) return
+      if (!plays(e.target as HTMLElement)) return
       e.preventDefault()
-      if (!e.repeat) setPlaying((p) => !p)
+      if (!e.repeat) changePlaying(!live.current.playing)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -215,6 +234,20 @@ export function Stage({
             marginTop: GAP + filmTop,
             marginBottom: boxH - cssH - filmTop + GAP,
           }}
+          // A click anywhere on the film plays and pauses it, as the editor's does (main's N7, her call, 7 Dec, late
+          // night; here at her ask, 7 Dec night): a left press, on the press, so a pause stops on the frame pressed,
+          // and no pointer change over the film, as there. A finger plays and pauses on the tap instead: a press is
+          // also how a swipe starts, and a swipe on the film scrolls the stage on a short window.
+          onPointerDown={(e) => {
+            tapped.current = e.pointerType === 'touch'
+            if (e.button !== 0 || tapped.current) return
+            changePlaying(!live.current.playing)
+          }}
+          onClick={() => {
+            if (!tapped.current) return
+            tapped.current = false
+            changePlaying(!live.current.playing)
+          }}
         >
           <canvas
             ref={canvasRef}
@@ -231,7 +264,7 @@ export function Stage({
             seconds={seconds}
             time={time}
             playing={playing}
-            onPlayingChange={setPlaying}
+            onPlayingChange={changePlaying}
             onSeek={(t) => {
               live.current.time = t
               setTime(t)
@@ -247,7 +280,7 @@ export function Stage({
         <div className="self-center" style={{ marginTop: TEXT_GAP, width: pillW, minHeight: TEXT_H }}>
           <h2 className="text-base leading-6 font-semibold">{words.title}</h2>
           <p className="mt-1 leading-5">{words.text}</p>
-          {words.stoppedAt && <StageLine title={words.title} stoppedAt={words.stoppedAt} />}
+          {words.stoppedAt && <StageLine title={words.title} stoppedAt={words.stoppedAt} width={pillW} />}
         </div>
       </div>
     </div>

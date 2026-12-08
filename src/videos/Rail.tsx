@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { cn } from 'cn'
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { CardFace, CardGroup } from '@/components/ui/card-pick'
 import { ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { Scene } from '../lib/render'
 import { SegmentedControl } from '../tool/designme'
 import { FilmLoop } from '../tool/FilmLoop'
 import { Star } from '../tool/icons'
-import { RAIL, type Card, type Tab } from './cards'
+import { groupOf, RAIL, tabOf, type Card, type Tab } from './cards'
 import { TABS } from './words'
 
 /** A card's picture: rail A's 288 × 162 (280:1477). */
@@ -36,10 +36,17 @@ const CARD = 'w-[288px] text-[14px]/5'
  * picked one sits on a blue sheet (CardGroup), and a card under the pointer rises (CardFace), both her idea (7 Dec), in place
  * of the ink bar the picked card had. A film's picture is its loop (FilmLoop), resting on a still
  * and playing only under the pointer (her note on the Style cards, 7 Dec). Selected has one group with no header (24
- * above it); Behind the scenes has three, each under V3's 48 px header, a hairline between them.
+ * above it).
  *
- * Each tab's cards are one ToggleGroup, so the arrow keys move through all of them, group to group, and Tab leaves
- * the list. One card is picked across both tabs (`picked`): on the other tab, none shows as picked.
+ * Behind the scenes' three groups are an accordion (her call, 8 Dec: they have headings, and on a laptop the list ran
+ * past the window's edge, hiding the Art direction card), in her order: What's next, Not chosen, Made on the way. It's
+ * the editor's own (the panel's groups, components/ui/accordion.tsx): 48 px headers with their chevrons, a hairline
+ * between, one open at a time, shadcn's opening; 8 from a header to its first card, 24 under the last. It opens on the
+ * picked card's group, else What's next, and keeps what was open when the tab changes.
+ *
+ * Each group's cards are a ToggleGroup, so the arrow keys move through them and Tab goes on to the next header. One
+ * card is picked across both tabs (`picked`): where it isn't shown (the other tab, or a shut group), none is. A pick
+ * arriving from the other tab brings the sheet in from that tab's side; from another group, it lands in place.
  */
 export function Rail({
   tab,
@@ -57,6 +64,43 @@ export function Rail({
 }) {
   // Kept here, not on the page, so a pointer moving over the cards never re-renders the stage.
   const [hovered, setHovered] = useState<string | null>(null)
+  // Behind the scenes' open group.
+  const [open, setOpen] = useState(() => (tabOf(picked) === 'behind' ? groupOf(picked) : RAIL.behind[0].id))
+  // The pick before this one, for the sheet's way in: from the other tab, it slides in from that side.
+  const [pick, setPick] = useState({ now: picked, before: picked })
+  if (pick.now !== picked) setPick({ now: picked, before: pick.now })
+  const enterFrom = (side: Tab) =>
+    tabOf(pick.before) === side ? undefined : side === 'selected' ? ('right' as const) : ('left' as const)
+
+  const cards = (list: Card[], label?: string) => (
+    <CardGroup
+      orientation="vertical"
+      value={picked}
+      onValueChange={(v) => v && onPick(v)}
+      aria-label={label}
+      enterFrom={enterFrom(tab)}
+      // Its own track is off: rail A's cards sit on none.
+      className="w-full flex-col items-stretch gap-4 rounded-none bg-transparent p-0"
+    >
+      {list.map((card) => (
+        <ToggleGroupItem
+          key={card.id}
+          value={card.id}
+          aria-label={card.name}
+          data-card={card.id}
+          className={CARD}
+          // A hover: a touch has none, so a tap only picks.
+          onPointerEnter={(e) => e.pointerType !== 'touch' && setHovered(card.id)}
+          onPointerLeave={() => setHovered((h) => (h === card.id ? null : h))}
+        >
+          <CardFace>
+            <Picture card={card} sceneOf={sceneOf} playing={hovered === card.id} />
+            <NameBar card={card} />
+          </CardFace>
+        </ToggleGroupItem>
+      ))}
+    </CardGroup>
+  )
 
   return (
     <aside className="flex w-80 shrink-0 flex-col bg-background" aria-label="Videos">
@@ -78,49 +122,23 @@ export function Rail({
         id="vid-rail-panel"
         role="tabpanel"
         aria-labelledby={`vid-rail-${tab}`}
-        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
+        // contain: scrolling past the list's end stops there, and doesn't bounce the page.
+        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain"
       >
-        <CardGroup
-          // The tab's cards as one group, so the arrows move through every card. Its own track is off: rail A's cards
-          // sit on none. A new tab is a new list: the sheet starts in place.
-          key={tab}
-          orientation="vertical"
-          value={picked}
-          onValueChange={(v) => v && onPick(v)}
-          aria-label={TABS[tab]}
-          enterFrom={tab === 'selected' ? 'right' : 'left'}
-          className="w-full flex-col items-stretch gap-0 rounded-none bg-transparent p-0"
-        >
-          {RAIL[tab].map((group, i) => (
-            <div
-              key={group.id}
-              role={group.header ? 'group' : undefined}
-              aria-label={group.header}
-              className={cn('px-4 pb-6', i > 0 && 'border-t', !group.header && 'pt-6')}
-            >
-              {group.header && <div className="flex h-12 items-center text-sm font-semibold">{group.header}</div>}
-              <div className="flex flex-col gap-4">
-                {group.cards.map((card) => (
-                  <ToggleGroupItem
-                    key={card.id}
-                    value={card.id}
-                    aria-label={card.name}
-                    data-card={card.id}
-                    className={CARD}
-                    // A hover: a touch has none, so a tap only picks.
-                    onPointerEnter={(e) => e.pointerType !== 'touch' && setHovered(card.id)}
-                    onPointerLeave={() => setHovered((h) => (h === card.id ? null : h))}
-                  >
-                    <CardFace>
-                      <Picture card={card} sceneOf={sceneOf} playing={hovered === card.id} />
-                      <NameBar card={card} />
-                    </CardFace>
-                  </ToggleGroupItem>
-                ))}
-              </div>
-            </div>
-          ))}
-        </CardGroup>
+        {tab === 'selected' ? (
+          // A new tab is a new list (each remounts): the sheet starts in place.
+          <div className="px-4 py-6">{cards(RAIL.selected[0].cards, TABS.selected)}</div>
+        ) : (
+          <Accordion type="single" collapsible value={open} onValueChange={setOpen}>
+            {RAIL.behind.map((group) => (
+              <AccordionItem key={group.id} value={group.id}>
+                <AccordionTrigger>{group.header}</AccordionTrigger>
+                {/* The group is named by its header (the content is a region labelled by it). */}
+                <AccordionContent>{cards(group.cards)}</AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
+        )}
       </div>
     </aside>
   )

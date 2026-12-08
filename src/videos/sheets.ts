@@ -1,4 +1,4 @@
-import { cursor, type Ctx } from '../lab/kit'
+import { cursor, shuffle, type Ctx } from '../lab/kit'
 import { loadFonts } from '../lib/fonts'
 import { drawSticker, loadTextures, type Baked, type Light, type Pose } from '../stickers/bake'
 import { colours, design, DESIGNS, icon, ICONS, typeOf, type DesignId, type IconId, type Look } from '../stickers/designs'
@@ -28,7 +28,7 @@ export type SheetMaterial = keyof typeof STICKER_WORDS.materials
 /** What the switch can show: one of the four materials, or the materials not chosen. */
 export type SheetView = SheetMaterial | 'others'
 
-export const lookOf = (material: SheetMaterial): Look => ({ face: 'shantell', material })
+const lookOf = (material: SheetMaterial): Look => ({ face: 'shantell', material })
 
 /** A sticker, baked, holding the code that draws it: the lab's, or the frozen copy's for a material taken out of it. */
 export interface SheetSticker {
@@ -102,14 +102,8 @@ function frozenBake(s: Sticker, text: string, material: Exclude<Unchosen, 'shiny
 
 /** A small seeded random, so the pick is the same on every visit. */
 function shuffled<T>(list: T[], seed: number): T[] {
-  const out = [...list]
   let x = seed
-  const next = () => ((x = Math.imul(x ^ (x >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0) / 4294967296
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(next() * (i + 1))
-    ;[out[i], out[j]] = [out[j], out[i]]
-  }
-  return out
+  return shuffle(list, () => ((x = Math.imul(x ^ (x >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0) / 4294967296)
 }
 
 /**
@@ -188,23 +182,36 @@ export function sheetFor(view: SheetView, urgent = false): Promise<SheetGroup[]>
   }
   const job: Job = { sheet: null!, urgent }
   job.sheet = (async () => {
-    // A sticker baked before its font or the paper's scans arrive stays wrong (the frozen copy keeps its own scans).
-    await Promise.all([loadFonts(), loadTextures(), view === 'others' ? frozen.loadTextures() : null])
-    const groups = plan(view)
-    const queue = groups.flatMap((g) => g.bakes)
-    const baked: SheetSticker[] = []
-    while (baked.length < queue.length) {
-      const slot = await (job.urgent ? frame() : idle())
-      // At least one each time; more while the time lasts.
-      do baked.push(queue[baked.length]())
-      while (baked.length < queue.length && slot.timeRemaining() > 4)
+    try {
+      // A sticker baked before its font or the paper's scans arrive stays wrong (the frozen copy keeps its own scans).
+      await Promise.all([loadFonts(), loadTextures(), view === 'others' ? frozen.loadTextures() : null])
+      const groups = plan(view)
+      const queue = groups.flatMap((g) => g.bakes)
+      const baked: SheetSticker[] = []
+      while (baked.length < queue.length) {
+        const slot = await (job.urgent ? frame() : idle())
+        // At least one each time; more while the time lasts.
+        do baked.push(queue[baked.length]())
+        while (baked.length < queue.length && slot.timeRemaining() > 4)
+      }
+      let at = 0
+      const sheet = groups.map((g) => ({ id: g.id, name: g.name, stickers: baked.slice(at, (at += g.bakes.length)) }))
+      done.set(view, sheet)
+      return sheet
+    } finally {
+      // Done or failed, the job goes: a failure isn't kept, so the next ask bakes it again.
+      jobs.delete(view)
     }
-    let at = 0
-    const sheet = groups.map((g) => ({ id: g.id, name: g.name, stickers: baked.slice(at, (at += g.bakes.length)) }))
-    done.set(view, sheet)
-    jobs.delete(view)
-    return sheet
   })()
   jobs.set(view, job)
   return job.sheet
+}
+
+/**
+ * No one is waiting for this view any more (another material was picked): its bake goes back to the page's quiet
+ * moments, so passing through the materials bakes only the one on screen in every frame.
+ */
+export function unhurried(view: SheetView) {
+  const running = jobs.get(view)
+  if (running) running.urgent = false
 }
