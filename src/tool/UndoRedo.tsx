@@ -1,12 +1,12 @@
 import { useEffect, useState, type SVGProps } from 'react'
 import { Tip } from './designme'
-import './undo-redo.css'
 
 /**
  * Undo and Redo (N13): two buttons and the keys, ⌘Z and ⇧⌘Z (Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y off a Mac). The history is
  * src/lib/history.ts.
  *
- * Not drawn in the Figma: built in three places, and her pick (8 Dec) is the top bar, right of the video's name.
+ * Not drawn in the Figma: built in three places, and her pick (8 Dec) was the top bar, right of the video's name. Her
+ * second note (8 Dec): with Zoom, in the stage's top right corner, where they never move (stage-tools.css).
  * Closed here (her system, as N14 did): nothing to undo greys the button to 30%, with no hover, and its tooltip says
  * so ("Nothing to undo"), as the "+" says "All sizes added"; the shortcut shows in the tooltip, as Pause's does.
  * In a text field ⌘Z stays the field's own (it takes back typing); the video's history is everywhere else. Nothing
@@ -105,7 +105,7 @@ export function UndoRedo({
       >
         <button
           type="button"
-          className="ur-button"
+          className="st-button"
           aria-label={label}
           aria-disabled={!on || undefined}
           onClick={() => (which === 'undo' ? undo() : redo())}
@@ -117,7 +117,7 @@ export function UndoRedo({
   }
 
   return (
-    <div className="undo-redo" role="group" aria-label="History">
+    <div role="group" aria-label="History">
       {button('undo')}
       {button('redo')}
       <span className="sr-only" aria-live="polite">
