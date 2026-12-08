@@ -45,8 +45,8 @@ decisions and she wants them done):
 | N14 | More sizes: a "+" beside the ratio switch · **built, checked** (the export dialog's part waits for `export` in main) | M–L |
 | N10 | ~~Home and New video, and the first run~~ **moved to the `export` session**, after its N21 | M–L |
 | N13 | Undo and Redo (her call: "very important") · **built, beside the video's name (her pick)** | M |
-| N24 | Zoom: a "+" and "−" right of the player; the video glides on zoom and on a size switch (her ask, Tue 8 Dec) · **next** | M |
-| N23 | Export lists the video's sizes, not a fixed four (her note, Tue 8 Dec) · **after N24, before the checks** | S–M |
+| N24 | Zoom: a "+" and "−" right of the player; the video glides on zoom and on a size switch (her ask, Tue 8 Dec) · **built; her pick of fade or reflow to come** | M |
+| N23 | Export lists the video's sizes, not a fixed four (her note, Tue 8 Dec) · **next, before the checks** | S–M |
 | C1 | Code check | M |
 | C2 | UI check | M |
 | C3 | Motion check | M |
@@ -718,6 +718,17 @@ first); then N9a on.
   sizes added".
 - **My calls:** kept for next time (`hello.zoom`), being the screen's, not the video's; no keys, since ⌘+ and ⌘−
   stay the browser's own zoom (people read with it); the player narrows on a narrow stage so the pair still fits.
+- **Built** (Tue 8 Dec, Hello `08d862c`): `tool/Zoom.tsx` + `zoom.css`, `Minus` in icons.tsx (after Plus: the
+  export merge's icons.tsx conflict is still "keep both"); Preview: ZOOM_STOPS, scaleOf, `useStageGlide` (the box's
+  w, h and boxH glide; `glideRef` tells the frame loop a switch is under way), the Player wrapped in a relative div
+  with the pair. **Two morphs for a size switch, for her to pick** (`?morph=fade|reflow`, kept in `hello.morph`):
+  fade (default) draws both layouts at their landed sizes into `fadeLayers`, the one covering more under, the other
+  over at its alpha, the old one's outside part fading to the film's ground (read off the under layer's left edge);
+  reflow draws the film at each shape between with the logo's Size lerped (a shape between has no Size of its own),
+  and its layout flips part way. Once she picks, the other goes (MORPH, storedMorph, `fadeLayers` or the reflow
+  lines). Checked: see the commit; stills sakshi-assets `hello/tool-n24/`. Test scripts: job tmp n24/ (go.sh with
+  saved.part prepended: zoom.mjs geometry, slow.mjs a tenth of the speed via an init script on performance.now and
+  rAF, which needs Page.enable; perf3.mjs frame times; sizes.mjs three windows).
 
 **N14 · More sizes: a "+" beside the ratio switch (M–L)** · 228:1164, rows 2–3
 - **Dropped from this list by mistake:** the list was made from the design polish's handoff only, and this round
