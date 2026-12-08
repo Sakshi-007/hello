@@ -30,7 +30,6 @@ npm run build
 | `/` | Home: your videos, and a new one |
 | `/p/:id` | The editor |
 | `/videos` | The two films, and Behind the scenes |
-| `/stickers` | The sticker lab |
 
 Videos are kept in your browser (IndexedDB). Export runs in the browser too (WebCodecs and `mp4-muxer`).
 

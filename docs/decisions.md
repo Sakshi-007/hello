@@ -31,7 +31,7 @@ The one liberty I took is the multiplayer cursors.
 
 ### 3. Every frame drawn by hand before it moved (motion, 6 to 7 Dec)
 
-**Problem.** My first round in the lab was 31 variants in one evening, and none of them held up: nearly every frame
+**Problem.** My first round in the lab (in dev) was 31 variants in one evening, and none of them held up: nearly every frame
 was the logo in the middle with an effect round it.
 **What I found.** Variety wasn't the problem. Composition was: what's on screen at each moment, and why.
 **What I did.** I drew every frame of both final films by hand in Figma before they were animated, then built them
@@ -71,7 +71,7 @@ and building together before the polish. That's where "a canvas people build on 
 every post has two viewers. One asks "who else trusts tldraw?", and the logo answers. The other asks "is this well
 made?", and the craft of the motion answers. The direction I kept: sharp, human, but not soft.
 
-**D2. Spend the time on the interactions and the films** (5 Dec)
+**D2. Ready with zero edits, changeable only where it adds value** (5 Dec)
 It ships with zero edits and leaves room to change only what adds value.
 
 **D3. The tool is for sales and marketing, not designers** (5 Dec)
@@ -325,6 +325,19 @@ accessibility and real files, each with its findings fixed or decided. The list 
 - Minimum and maximum logo boxes per ratio (D22).
 - An extra sticker for Lite (D39).
 - A click sound (D42).
-- An agent using the tool through an MCP server: an idea, parked.
-- Greys for a multi-colour logo: each of its colours a different grey, so its parts stay apart when the film draws it
-  in one colour. Today every logo is one black; greys would change Google in both films. An engineering next step.
+- An agent using the tool through an MCP server (What's next).
+- Greys for a multi-colour logo (What's next).
+
+## What's next
+
+**An MCP agent.** Give an agent the cursor names, the use case and a link to the logo, and it builds the video. The
+tool already has every input it needs, so making a welcome video could be fully automated.
+
+**Multicolour logos.** Today every logo becomes one solid colour, which flattens logos like Mastercard's, where the
+colours are the logo. Next I'd build a greyscale method that keeps the tonal separation between colours. I didn't
+have time to build it.
+
+**The art-directed angle** (D24). People have always found a canvas for their work: a cave wall held a story, a
+chalkboard a proof, a city wall a voice. tldraw brings that range to software, and each new customer is one more
+example. I researched canvases through history, in seven groups from walls and stone to things made to vanish; the
+research and a first set of pictures are on the films page.

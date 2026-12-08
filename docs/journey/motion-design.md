@@ -38,7 +38,7 @@ films: a canvas people build on together (top five, 1).
 
 **Solution.** I started all the motion work in a lab (D9): one page with every direction playing at every ratio, with
 sliders for the numbers that matter, so I could tune timing myself and see it moving. In it I explored 14 films and 35
-versions of them, all still playable at `/lab`. The tool came later, drawn by the same code.
+versions of them, all still playable at `/lab` in dev. The tool came later, drawn by the same code.
 
 ## 3. Wide, then deep (5 Dec)
 
@@ -94,7 +94,8 @@ Alongside, I took my own ideas one at a time on their own branch (`ideas`).
 
 **Problem.** Stickers had to feel real and belong to tldraw, with no branding borrowed from anywhere.
 
-**Research.** About 25 kinds of sticker material. Ten were made and lit from both sides.
+**Research.** About 25 kinds of sticker material. Ten were made and lit from both sides in a sticker lab, my space
+for exploring them (`/stickers`, in dev).
 
 **Solution.**
 - Real material, drawn in code: a die-cut that follows the ink, a shadow cast from one light, paper with tooth and
@@ -103,6 +104,8 @@ Alongside, I took my own ideas one at a time on their own branch (`ideas`).
   scribble.
 - Most materials were too playful or too colourful for tldraw. Digital, Paper, Aluminium and Foil are the four in the
   tool (D23).
+
+The curated set is the Sticker sheet on the films page, under Behind the scenes.
 
 ## 7. Snap open, and the key frames (6 Dec)
 
@@ -185,10 +188,7 @@ scenes, each with why, and a line showing how far it got.
 
 ## 13. What I'd do next
 
-The art-directed angle (D24). People have always found a canvas for their work: a cave wall held a story, a
-chalkboard a proof, a city wall a voice. tldraw brings that range to software, and each new customer is one more
-example. I researched canvases through history, in seven groups from walls and stone to things made to vanish; the
-research and a first set of pictures are on the films page.
+The art-directed angle, with the other next steps, is in [What's next](../decisions.md#whats-next).
 
 ## What I took from it
 

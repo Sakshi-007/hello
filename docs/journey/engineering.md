@@ -6,7 +6,7 @@ my solution. The raw numbers are in [AGENTS.md](../../AGENTS.md); the other jour
 
 ## 1. One renderer for everything
 
-**Problem.** A film plays in four places: the lab, the tool's preview, its exports and the films page. Four copies
+**Problem.** A film plays in four places: the lab (in dev), the tool's preview, its exports and the films page. Four copies
 would drift, and a fix in one would miss the others.
 
 **Solution.** One piece of film code, called by all four (D29). A film is a function of time: give it a moment and a
@@ -70,7 +70,7 @@ settings into one font file, so no browser can drop them (D32).
 
 ## 8. Scoped styles
 
-**Problem.** The tool's new interface couldn't be allowed to change the lab, the sticker lab or the older pages.
+**Problem.** The tool's new interface couldn't be allowed to change the lab, the sticker lab (both in dev) or the older pages.
 
 **Solution.** The tool's styles are scoped to the tool alone, and the older pages' styles sit below them. Every change
 to them was checked on the other pages, element by element (D33).
