@@ -49,7 +49,7 @@ decisions and she wants them done):
 | N23 | Export lists the video's sizes, not a fixed four (her note, Tue 8 Dec) · **built** (aeb3a65) | S–M |
 | N25 | Full screen: the film alone, as big as the screen holds it (her ask, Tue 8 Dec) · **built** | S |
 | C1 | Code check · **done** (c0d22bc, 89fab4a): seven bugs fixed, /simplify's cleanups in, nothing else seen changes | M |
-| C2 | UI check · **parts one and two done**: every drawn state matches its Figma frame; better-interface report in `docs/checks/c2-interface-review.md` (5 HIGH); **the seven invisible fixes done** (1, 3, 4, 7, 8, 10, 11); **2 done** (ring #5c5c5c, hers); **5 done** (the pill at the scroll edge, hers); **6 done** (the first-run film's pause, a button on hover, hers); **9 done** (the export error says "Couldn’t make it. Try again.", D40); next: break-ui | M |
+| C2 | UI check · **parts one and two done**: every drawn state matches its Figma frame; better-interface report in `docs/checks/c2-interface-review.md` (5 HIGH); **the seven invisible fixes done** (1, 3, 4, 7, 8, 10, 11); **2 done** (ring #5c5c5c, hers); **5 done** (the pill at the scroll edge, hers); **6 done** (the first-run film's pause, a button on hover, hers); **9 done** (the export error says "Couldn’t make it. Try again.", D40); **part three done**: break-ui report in `docs/checks/c2-break-ui.md` (10 breaks, 3 Broken, all at 200 % zoom or rare data; 3 decisions), switch at `/?data=worst`; next: her fixes | M |
 | C3 | Motion check | M |
 | C4 | Accessibility check | S–M |
 | C5 | Real files check: her "Before sending" list | M |
