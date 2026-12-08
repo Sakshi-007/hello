@@ -1,5 +1,6 @@
-import { useId } from 'react'
-import { Link } from 'react-router-dom'
+import { useId, type MouseEvent } from 'react'
+import { flushSync } from 'react-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import './switch-badge.css'
 
 /**
@@ -30,13 +31,33 @@ const SIDES = {
 
 const TIP_TEXT = 'Only here for this take-home: it switches between its two parts'
 
+
 /** `on`: the part the badge sits on. It leads to the other one. */
 export function SwitchBadge({ on }: { on: keyof typeof SIDES }) {
   const side = SIDES[on]
   const tipId = useId()
+  const navigate = useNavigate()
+
+  // The way across is a heavy blur (her ask, 8 Dec): the page blurs away and the other part blurs in, through the
+  // browser's view transition (switch-badge.css), marked on <html> so only this way across blurs. Started here, not by
+  // the Link's own viewTransition, which only works under a data router (main.tsx has the plain BrowserRouter). A
+  // click with a modifier (a new tab) or a browser without view transitions just goes.
+  const go = (e: MouseEvent, to: string) => {
+    if (!document.startViewTransition || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+    e.preventDefault()
+    const root = document.documentElement
+    root.classList.add('switching')
+    const t = document.startViewTransition(() => flushSync(() => navigate(to)))
+    t.finished.finally(() => root.classList.remove('switching'))
+  }
   return (
     <div className="switch-badge">
-      <Link to={side.to} className="switch-badge-sticker" aria-describedby={tipId}>
+      <Link
+        to={side.to}
+        className="switch-badge-sticker"
+        aria-describedby={tipId}
+        onClick={(e) => go(e, side.to)}
+      >
         {side.icon === 'play' ? <PlayIcon /> : <PencilIcon />}
         <span className="switch-badge-more">
           <span className="switch-badge-words">
