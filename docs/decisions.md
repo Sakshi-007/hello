@@ -17,7 +17,8 @@ the implementation and building together before the polish.
 **What I did.** Every film shows people making something together on tldraw's own canvas around the customer's logo:
 someone draws a frame round it, someone sticks "Welcome to tldraw" on it. That making is one shared piece of both
 films (D15).
-**Trade-off.** **[To finish: your pick of the two options in chat.]**
+**Trade-off.** The logo shares the screen with people, a frame and stickers, so each film is busier than a plain logo
+reveal. To keep it readable in 8 seconds, each film keeps to one main move at a time (D19).
 
 ### 2. Only what tldraw really has, read from its source (motion and engineering, 5 Dec)
 
