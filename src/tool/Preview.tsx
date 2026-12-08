@@ -441,8 +441,7 @@ export function Preview({
   const cssW = full ? Math.floor(format.width * fullScale) : shown.w
   const cssH = full ? Math.floor(format.height * fullScale) : shown.h
   // In, it plays (you go there to watch it), from where it is, as Play does. The focus leaves the button (full screen
-  // hides it), so Space plays and pauses rather than pressing it; it comes back there on the way out. Not while an
-  // export holds the film.
+  // hides it) for the exit button in there (C4); it comes back on the way out. Not while an export holds the film.
   const focusBack = useRef<HTMLElement | null>(null)
   const toggleFull = () => {
     const el = filmRef.current
@@ -814,6 +813,13 @@ export function Preview({
         if (slot) spots.current.get(slot)?.focus()
         return
       }
+      // Full screen, Tab stays on the exit button, the only thing in it to reach (C4): the page behind is still in
+      // the tab order, drawn under the film.
+      if (e.key === 'Tab' && document.fullscreenElement) {
+        e.preventDefault()
+        document.fullscreenElement.querySelector<HTMLElement>('.fs-tools button')?.focus({ preventScroll: true })
+        return
+      }
       if (e.metaKey || e.ctrlKey || e.altKey) return
       // F, full screen in and out (as in a video player), from anywhere but a field or a menu.
       if (e.code === 'KeyF' && !e.shiftKey) {
@@ -824,7 +830,9 @@ export function Preview({
         return
       }
       if (e.code !== 'Space') return
-      if (/INPUT|TEXTAREA|SELECT|BUTTON/.test(target.tagName) || target.isContentEditable) return
+      // Full screen's exit button has the focus there (C4), but Space still plays and pauses, as it does in there.
+      const inFull = !!document.fullscreenElement?.contains(target)
+      if (!inFull && (/INPUT|TEXTAREA|SELECT|BUTTON/.test(target.tagName) || target.isContentEditable)) return
       // A menu's item (the "+" menu, N14): Space picks it.
       if (target.closest('[role="menu"]')) return
       e.preventDefault()
