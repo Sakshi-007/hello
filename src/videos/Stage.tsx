@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import { filmSeconds, type Film } from '../lib/films'
 import { ratioOf, sizeForFrame } from '../lib/logo-size'
 import { isPhone } from '../lab/phone'
-import type { Between, BetweenEnd } from '../lab/kit'
+import type { Between } from '../lab/kit'
 import { envFor, renderFrame, type Scene } from '../lib/render'
 import { getFormat, type Format } from '../lib/types'
 import { SegmentedControl, Tip } from '../tool/designme'
@@ -97,9 +97,8 @@ interface SizeGlide {
   fromLogoW?: number
   /** The logo's width at both ends, measured once, and again only if the film or its scene changes mid-switch. */
   ends?: { of: unknown[]; from: number | null; to: number | null }
-  /** A switch between two layouts (below): the film laid out `k0` to `k1` of the way from `from` to `to`, with the box;
-   * each end's box (as `from` and `to` above, CSS pixels), the frame its sizes come from. */
-  between?: { from: Kind; to: Kind; fromBox: FilmRect; toBox: FilmRect; k0: number; k1: number }
+  /** A switch between two layouts (below): the film laid out `k0` to `k1` of the way from `from` to `to`, with the box. */
+  between?: Omit<Between, 'k'> & { k0: number; k1: number }
 }
 
 /**
@@ -136,7 +135,7 @@ function useSizeGlide(to: FilmRect, key: string, sourceId: string, format: Forma
       else glide.current = null
     }
     // Caught mid-way, it carries on from what was shown.
-    const between = betweenOf(g, was.format, format, from, to)
+    const between = betweenOf(g, was.format, format, t0)
     glide.current = { from, to, t0, fromFormat: was.format, fromLogoW: g?.logoW, between, raf: requestAnimationFrame(step) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [to.w, to.h, key, sourceId])
@@ -168,40 +167,27 @@ let scratch: HTMLCanvasElement | undefined
  */
 
 /** The layout a film picks for a size, by the films' own rules: across or upright, and the phone on 9:16. */
-type Kind = Pick<BetweenEnd, 'land' | 'phone'>
-const kindOf = (f: Format): Kind => ({ land: f.width >= f.height, phone: isPhone(f.width, f.height) })
-const sameKind = (a: Kind, b: Kind) => a.land === b.land && a.phone === b.phone
+const kindOf = (f: Format) => ({ land: f.width >= f.height, phone: isPhone(f.width, f.height) })
+const sameKind = (a: Between['from'], b: Between['from']) => a.land === b.land && a.phone === b.phone
 
-/**
- * How far a switch's box has come from its `from` to its `to`, `box` the one on screen (the larger change says): the
- * film is drawn that far, so it moves with the box. Not by the clock: the box is set by React after the frame that
- * worked it out is drawn, a frame behind it, and a film drawn by the clock ran a frame ahead of its box, nearly a
- * fifth of the way on the first one (her recording, 8 Dec: things spreading past the box's edges as it set off).
- */
-function glidedTo(g: Pick<SizeGlide, 'from' | 'to'>, box: FilmRect): number {
-  const dw = g.to.w - g.from.w
-  const dh = g.to.h - g.from.h
-  const p = Math.abs(dw) >= Math.abs(dh) ? (box.w - g.from.w) / dw : (box.h - g.from.h) / dh
-  return Number.isFinite(p) ? Math.min(1, Math.max(0, p)) : 1
-}
+/** How far the box has glided, `ms` into a switch, on the Size's curve. */
+const glidedAt = (ms: number) => glideEase(Math.min(1, Math.max(0, ms / SIZE_GLIDE_MS)))
 
-/** The share of the way a switch's film is laid out, its box `p` of the way there, from its `from` layout to its `to`. */
-const shareAt = (b: NonNullable<SizeGlide['between']>, p: number) => b.k0 + (b.k1 - b.k0) * p
+/** The share of the way a switch's film is laid out, `now`, from its `from` layout to its `to`. */
+const shareAt = (b: NonNullable<SizeGlide['between']>, t0: number, now: number) => b.k0 + (b.k1 - b.k0) * glidedAt(now - t0)
 
-/** The between a switch from `fromFormat` (shown as `fromBox`) to `format` (`toBox`) makes: none when both lay out
- * alike. Caught mid-way through another, it carries on from the share that one had reached at the box it sets off
- * from, toward whichever end it now goes to, that end's box now the new one's. A switch that set off mid-way through a
- * glide among the sizes that lay out alike starts from the box shown, so its first frame is the one on screen. */
-function betweenOf(g: SizeGlide | null, fromFormat: Format, format: Format, fromBox: FilmRect, toBox: FilmRect): SizeGlide['between'] {
+/** The between a switch from `fromFormat` to `format` makes: none when both lay out alike. Caught mid-way through
+ * another, it carries on from the share that one had reached, toward whichever end it now goes to. */
+function betweenOf(g: SizeGlide | null, fromFormat: Format, format: Format, now: number): SizeGlide['between'] {
   const to = kindOf(format)
   const was = g?.between
   if (g && was) {
-    const k = shareAt(was, glidedTo(g, fromBox))
-    if (sameKind(to, was.to)) return { ...was, toBox, k0: k, k1: 1 }
-    if (sameKind(to, was.from)) return { ...was, fromBox: toBox, k0: k, k1: 0 }
+    const k = shareAt(was, g.t0, now)
+    if (sameKind(to, was.to)) return { ...was, k0: k, k1: 1 }
+    if (sameKind(to, was.from)) return { ...was, k0: k, k1: 0 }
   }
   const from = kindOf(fromFormat)
-  return sameKind(from, to) ? undefined : { from, to, fromBox, toBox, k0: 0, k1: 1 }
+  return sameKind(from, to) ? undefined : { from, to, k0: 0, k1: 1 }
 }
 
 /** What the stage plays: a film, drawn by the films' code for the page's logo, or a saved video (cards.ts). */
@@ -330,7 +316,7 @@ export function Stage({
   // The pill, and the text under it, on the pill's edges.
   const pillW = Math.min(PILL_W, wideW)
 
-  const draw = () => {
+  const draw = (now = performance.now()) => {
     const canvas = canvasRef.current
     const css = filmCss.current
     if (!canvas || !css.w || !css.h) return
@@ -342,8 +328,30 @@ export function Stage({
     // A size switch, gliding: the film drawn quick (Env.draft) at each shape between, as the editor's stage does, the
     // logo's on-screen width gliding straight from the old size's to the new one's. Left to the film, a shape between
     // lays the logo out at its own share, which dips as it passes square. To or from 9:16, laid out between (above).
-    // All of it as far as the box on screen has come (glidedTo).
     const shaping = g !== null && g.fromFormat.id !== format.id
+    let liveSize: number | undefined
+    let between: Between | undefined
+    if (shaping) {
+      const p = glidedAt(now - g.t0)
+      if (g.between) between = { from: g.between.from, to: g.between.to, k: shareAt(g.between, g.t0, now) }
+      const a = sizeForFrame(scene.settings.logoSizes, g.fromFormat.width, g.fromFormat.height)
+      const b = sizeForFrame(scene.settings.logoSizes, format.width, format.height)
+      liveSize = a + (b - a) * p
+      const cssWidth = (r: FilmRect, size: number, laid?: Between) => {
+        const w = logoWidthOf(film, scene, r.w * 2, r.h * 2, size, laid)
+        return w === null ? null : w / 2
+      }
+      const of = [a, b, scene, film]
+      if (!g.ends || of.some((v, i) => v !== g.ends!.of[i])) {
+        g.ends = { of, from: g.fromLogoW ?? cssWidth(g.from, a), to: cssWidth(g.to, b) }
+      }
+      const { from, to } = g.ends
+      const here = cssWidth(css, liveSize, between)
+      if (from !== null && to !== null && here) {
+        g.logoW = from + (to - from) * p
+        liveSize *= g.logoW / here
+      }
+    }
     // Drawn at display size, as the editor and the lab do (never bigger than the export): the films size everything
     // from the frame's short side, so this is the exported frame, smaller. Mid-glide, the picture takes the shape of
     // the box the page shows, so it's never squeezed into another.
@@ -357,38 +365,6 @@ export function Stage({
         const r = ratioOf(pw, ph)
         if (!r || ends.includes(r)) break
         ph++
-      }
-    }
-    let liveSize: number | undefined
-    let between: Between | undefined
-    if (shaping) {
-      const p = glidedTo(g, css)
-      if (g.between) {
-        // Each end's frame against the one drawn now: each end's sizes come from its own (lab/kit.ts BetweenEnd). Both
-        // go from the page's pixels to the canvas's by one scale (pw / css.w), so a shape nudged a pixel or two taller
-        // (above) leaves each end its own shape: by the box's height, the 9:16 end of a switch from 16:9 came out 0.9%
-        // too tall there, wasn't 9:16, and was drawn for that frame as a desktop's.
-        const scale = pw / css.w
-        const end = (kind: Kind, box: FilmRect): BetweenEnd => ({ ...kind, w: box.w / css.w, h: (box.h * scale) / ph })
-        between = { from: end(g.between.from, g.between.fromBox), to: end(g.between.to, g.between.toBox), k: shareAt(g.between, p) }
-      }
-      const a = sizeForFrame(scene.settings.logoSizes, g.fromFormat.width, g.fromFormat.height)
-      const b = sizeForFrame(scene.settings.logoSizes, format.width, format.height)
-      liveSize = a + (b - a) * p
-      const cssWidth = (r: FilmRect, size: number, laid?: Between) => {
-        const w = logoWidthOf(film, scene, r.w * 2, r.h * 2, size, laid)
-        return w === null ? null : w / 2
-      }
-      const of = [a, b, scene, film]
-      if (!g.ends || of.some((v, i) => v !== g.ends!.of[i])) {
-        g.ends = { of, from: g.fromLogoW ?? cssWidth(g.from, a), to: cssWidth(g.to, b) }
-      }
-      const { from, to } = g.ends
-      // Measured on the frame drawn (its shape, nudged or not) where it's laid out between.
-      const here = cssWidth(g.between ? { w: css.w, h: (css.w * ph) / pw } : css, liveSize, between)
-      if (from !== null && to !== null && here) {
-        g.logoW = from + (to - from) * p
-        liveSize *= g.logoW / here
       }
     }
     const drawnScene: Scene = g ? { ...scene, draft: true, ...(liveSize === undefined ? {} : { liveSize }), between } : scene
@@ -427,9 +403,10 @@ export function Stage({
         // shown and the glide too: a paused film is drawn at each shape of a size switch, and sharp again once it lands.
         const css = filmCss.current
         const of = [canvasRef.current, scene, film, format, time, getFontsVersion(), window.devicePixelRatio, css.w, css.h, glideRef.current]
-        // A switch under way is drawn every frame, the film paused or not.
+        // A switch under way is drawn every frame, the film paused or not: its layout moves on whether or not the
+        // box's whole pixels did.
         if (glideRef.current || of.some((v, i) => v !== drawn[i])) {
-          draw()
+          draw(now)
           drawn = of
         }
       }

@@ -1,6 +1,6 @@
 import { clamp, ease, hexToRgb, lerp, mixed, roundRect, scratchCanvas, TL, TOOL, tweak, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
 import { opticalShift } from '../../lib/logo'
-import { arrive, atEnds, bringSticker, drawCanvas, drawOver, layout, makeFrame, outside, person, stageOf, where, type Making } from '../making'
+import { arrive, bringSticker, drawCanvas, drawOver, layout, makeFrame, outside, person, stageOf, where, type Making } from '../making'
 import { crew } from './split'
 import { logoOne } from './split-pull'
 import { peelWelcome } from './peel'
@@ -131,10 +131,8 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const { u, S, uf } = L
   // The opening's 1080p pixel (bigger on 21:9 and 2:3: making.ts STAGE), and the mark's: that, or PHONE_MARK times
   // it on the phone (L.phone: 9:16, tldraw.com's phone interface).
-  // Mid-switch to or from 9:16 (Env.between), each a share of the way between its two ends', each on its own frame
-  // (making.ts atEnds), so the mark never swells past both.
-  const us = atEnds(W, H, env, true, (w, h) => (Math.min(w, h) / 1080) * stageOf(w, h))
-  const um = atEnds(W, H, env, true, (w, h, _, onPhone) => (Math.min(w, h) / 1080) * stageOf(w, h) * (onPhone ? PHONE_MARK : 1))
+  const us = (Math.min(W, H) / 1080) * stageOf(W, H)
+  const um = us * mixed(1, PHONE_MARK, L.phoneMix)
   // The plate holds their logo at Kp of its size on the canvas: K, or more where the opening is bigger than the
   // making (21:9); the open zooms the canvas from Kp to 1.
   const Kp = (K * us) / u
