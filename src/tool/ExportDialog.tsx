@@ -5,10 +5,10 @@ import { cn } from 'cn'
 import { downloadBlob, exportVideo, fileNameFor } from '../lib/export'
 import { filmOf, filmSeconds } from '../lib/films'
 import { renderFrame, type Scene } from '../lib/render'
+import { shownSize } from '../lib/sizes'
 import { FPS, getFormat } from '../lib/types'
 import { Tip } from './designme'
 import { getFontsVersion } from './middle-cut'
-import { previewSize } from './Preview'
 import { Close, Download, Pause, Play, Reset, Tick } from './icons'
 
 /**
@@ -193,7 +193,7 @@ function Body({
   boxW: number
   boxH: number
 }) {
-  const [onScreen, setOnScreen] = useState(() => previewSize(previewFormat))
+  const [onScreen, setOnScreen] = useState(() => shownSize(previewFormat, undefined))
   const [jobs, setJobs] = useState<Record<string, Job>>({})
   // What a screen reader hears as each size starts, is made, or fails (the percent is each Download's description).
   const [said, setSaid] = useState('')

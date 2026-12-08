@@ -194,7 +194,9 @@ export async function prepareLogo(blob: Blob): Promise<PreparedLogo> {
     optical: opticalOf(trimmed),
     ink: inkOf(trimmed),
     vector: svg,
-    onBox: onBoxOf(trimmed),
+    // Whether it's a white logo needs all its ink, so it's read here from the pixels already in hand; onBoxOf reads
+    // only the edge.
+    onBox: onBoxOf(trimmed, allWhiteOf(data, width, minX, minY, maxX, maxY)),
   }
 }
 
@@ -204,6 +206,25 @@ const ONE_WHITE_FROM = 215
 const ONE_WHITE_OVER = 30
 /** A logo whose ink is at least this share white is a white logo: the films draw its whole shape as ink. */
 const ONE_ALL_WHITE = 0.9
+
+/** How much of a pixel logoOne turns clear: 0 for ink, 1 for white. */
+function oneWhite(d: Uint8ClampedArray, i: number): number {
+  return Math.min(1, Math.max(0, (Math.min(d[i], d[i + 1], d[i + 2]) - ONE_WHITE_FROM) / ONE_WHITE_OVER))
+}
+
+/** logoOne takes the logo for a white one (ONE_ALL_WHITE), measured over the trimmed box x0..x1, y0..y1 of `d`. */
+function allWhiteOf(d: Uint8ClampedArray, width: number, x0: number, y0: number, x1: number, y1: number): boolean {
+  let ink = 0
+  let lightInk = 0
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const i = (y * width + x) * 4
+      ink += d[i + 3]
+      lightInk += d[i + 3] * oneWhite(d, i)
+    }
+  }
+  return lightInk > ink * ONE_ALL_WHITE
+}
 
 /**
  * The films will draw the logo's box (N8): most of its outer edge comes out at least half solid in logoOne, which
@@ -215,33 +236,24 @@ const ONE_ALL_WHITE = 0.9
  * background removal left in. That one turns clear in the films, unless the logo in it is so small that 90% of the
  * ink is white: then logoOne takes it for a white logo, made for dark backgrounds, and draws the whole box solid.
  */
-function onBoxOf(c: HTMLCanvasElement): boolean {
+function onBoxOf(c: HTMLCanvasElement, allWhite: boolean): boolean {
   const { width: w, height: h } = c
   if (w < 3 || h < 3) return false
-  const d = c.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, w, h).data
-  const white = (i: number) =>
-    Math.min(1, Math.max(0, (Math.min(d[i], d[i + 1], d[i + 2]) - ONE_WHITE_FROM) / ONE_WHITE_OVER))
-  let ink = 0
-  let lightInk = 0
-  for (let i = 0; i < d.length; i += 4) {
-    ink += d[i + 3]
-    lightInk += d[i + 3] * white(i)
-  }
-  const allWhite = lightInk > ink * ONE_ALL_WHITE
+  // Only the edge is looked at, so only the edge is read back: four strips a pixel wide, not the whole logo.
+  const ctx = c.getContext('2d')!
+  const strips = [
+    ctx.getImageData(0, 0, w, 1).data,
+    ctx.getImageData(0, h - 1, w, 1).data,
+    ctx.getImageData(0, 1, 1, h - 2).data,
+    ctx.getImageData(w - 1, 1, 1, h - 2).data,
+  ]
   let solid = 0
   let all = 0
-  const look = (x: number, y: number) => {
-    const i = (y * w + x) * 4
-    all++
-    if ((allWhite ? d[i + 3] : d[i + 3] * (1 - white(i))) >= 128) solid++
-  }
-  for (let x = 0; x < w; x++) {
-    look(x, 0)
-    look(x, h - 1)
-  }
-  for (let y = 1; y < h - 1; y++) {
-    look(0, y)
-    look(w - 1, y)
+  for (const d of strips) {
+    for (let i = 0; i < d.length; i += 4) {
+      all++
+      if ((allWhite ? d[i + 3] : d[i + 3] * (1 - oneWhite(d, i))) >= 128) solid++
+    }
   }
   return solid >= all * 0.75
 }

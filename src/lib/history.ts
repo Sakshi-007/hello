@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getFormat, type Settings } from './types'
-import { sizesOf } from './sizes'
+import { shownSize, sizesOf } from './sizes'
 import type { PreparedLogo } from './logo'
 
 /**
@@ -70,7 +70,7 @@ function withView(to: Moment, now: Moment): Moment {
     const ratios = new Set(
       [...Object.keys(a), ...Object.keys(b)].filter((r) => a[r as keyof typeof a] !== b[r as keyof typeof b]),
     )
-    const shown = sizes.includes(previewFormat) ? previewFormat : sizes[0]
+    const shown = shownSize(previewFormat, sizes)
     if (!ratios.has(getFormat(shown).ratio)) previewFormat = sizes.find((s) => ratios.has(getFormat(s).ratio)) ?? shown
   }
   // A moment with no logo (the stored one couldn't be opened) never takes away the one in now.
@@ -126,6 +126,8 @@ export function useHistory({
       last.current.keys === run &&
       at - last.current.at < MERGE_MS &&
       keys.every((k) => RUNS.has(k))
+    // Undo and Redo only look different when one turns on or off: the editor is drawn again for that alone.
+    const flips = !past.current.length || future.current.length > 0
     if (!joins) {
       past.current.push(base.current)
       if (past.current.length > DEPTH) past.current.shift()
@@ -133,7 +135,7 @@ export function useHistory({
     future.current = []
     base.current = now
     last.current = { keys: run, at }
-    redraw((n) => n + 1)
+    if (flips) redraw((n) => n + 1)
   }, [now, hold])
 
   const go = useCallback(

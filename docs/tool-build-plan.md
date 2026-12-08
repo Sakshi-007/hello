@@ -47,7 +47,7 @@ decisions and she wants them done):
 | N13 | Undo and Redo (her call: "very important") · **built, beside the video's name (her pick)** | M |
 | N24 | Zoom; the video glides on zoom and on a size switch (her ask, Tue 8 Dec) · **built; her second note in: Undo, Redo and Zoom in the stage's top right, the fade gone** | M |
 | N23 | Export lists the video's sizes, not a fixed four (her note, Tue 8 Dec) · **next, before the checks** | S–M |
-| C1 | Code check | M |
+| C1 | Code check · **done** (c0d22bc, 89fab4a): seven bugs fixed, /simplify's cleanups in, nothing else seen changes | M |
 | C2 | UI check | M |
 | C3 | Motion check | M |
 | C4 | Accessibility check | S–M |
@@ -541,6 +541,18 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
 checks, and each is run with the skills
 - **C1 · Code:** `/code-review` on everything since N1, then `/simplify`; typecheck, `npm run build`, `/lab` and
   `/stickers` unchanged.
+  - **Done, Tue 8 Dec.** The review (high) found eight: N23 itself (left for N23), and seven fixed in c0d22bc: Undo
+    of a replaced logo now always puts its file back in storage (the moment carries it); a sample that can't be
+    downloaded says so (new wording, N8's pattern: "“replit.svg” couldn’t be loaded. Check the connection and try
+    again."); the latest logo asked for wins when two load at once; key nudges within a second are one step; ⌘Z works
+    straight after a Size change; a new video's first logo isn't a step. /simplify's cleanups in 89fab4a (one
+    ease-out and reduced-motion list in glide.ts, the size rules once in sizes.ts, the Style cards' stills not drawn
+    again every render, less work per glide frame). Checked: 18 headless tests, and stills against the pre-C1 commit
+    served side by side (identical but for the Recommended card's 14 px note no longer changing when Cursors opens).
+  - **For C3:** the stage's frame loop restarts on every frame of a glide (its deps are cssW, cssH), so a playing
+    film runs slow through a size switch. Fixing it changes timing, so it's C3's.
+  - **When `export` merges:** one import clash in Panel.tsx: keep main's `EASE_OUT` in the glide import and
+    export's `ExportButton` from './ExportDialog'.
 - **C2 · UI:** every state side by side with its Figma frame at 1440 × 900; `better-interface` (one ranked report);
   `break-ui` with worst-case data (long names, empty fields, every sticker on every shelf, very wide and very tall
   logos).

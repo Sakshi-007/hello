@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { cubicBezier, reducedMotion as reduced } from './glide'
+import { EASE_OUT as EASE, easeOut as ease, reducedMotion as reduced } from './glide'
 
 /**
  * N12: the player's timeline marks ("Timeline marks on the editor's player · Sakshi's four picks", 307:1600). One
@@ -56,9 +56,6 @@ export const PRESS_SLOP = 3
 
 const IN_MS = 150
 const OUT_MS = 120
-/** The tool's ease-out (tool.css), for the window's fade and the dot's own loop. */
-const EASE = 'cubic-bezier(0.2, 0, 0, 1)'
-const ease = cubicBezier(0.2, 0, 0, 1)
 
 // ── The dot ──
 // One path of six curves, so the 6 dot morphs point by point into the 8 one from wherever it is (it can turn
