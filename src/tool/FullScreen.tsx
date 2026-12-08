@@ -66,6 +66,7 @@ export function FullScreenButton({ off = false, onClick }: { off?: boolean; onCl
           type="button"
           className="st-button"
           aria-label="Full screen"
+          aria-keyshortcuts="F"
           aria-disabled={off || undefined}
           onClick={() => !off && onClick()}
         >
