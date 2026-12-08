@@ -42,7 +42,7 @@ decisions and she wants them done):
 | N22 | Every grey word on a grey field in `--field-label` (#5c5c5c), not #737373 (4.24:1 on #f2f2f2) · **built** | S |
 | N9c | Stickers on the film: badges, the docked shelf (Recommended's; Lite's + spot went with N9b) · **built** | M |
 | N21 | ~~Export: one dialog, the video playing in it, a Download per size~~ **moved to the `export` session** (`Coding/Hello-export`) | M–L |
-| N14 | More sizes: a "+" beside the ratio switch | M–L |
+| N14 | More sizes: a "+" beside the ratio switch · **built, checked** (the export dialog's part waits for `export` in main) | M–L |
 | N10 | ~~Home and New video, and the first run~~ **moved to the `export` session**, after its N21 | M–L |
 | N13 | If there's time: Undo (ask her first) | S |
 | C1 | Code check | M |
@@ -700,6 +700,22 @@ first); then N9a on.
 - What it touches: the sizes are per video (Settings), the films must hold at 4:5, 2:3 and 21:9 (layouts, safe
   area, slots, the zoom of N6), each new ratio needs its Size range (`logo-size.ts` draws any other shape at 100%
   today), and the Export sheet's list grows (it's a fixed four). Check all three new shapes in both films first.
+- **Built** (Tue 8 Dec, Hello `6e26093`): `lib/sizes.ts` (ALL_SIZES, START_SIZES, sizesOf, sizesLeft, shownSize,
+  addSize, removeSize), `Settings.sizes`, FORMATS `tall` 2:3 1080 × 1620 and `cinema` 21:9 2520 × 1080, RATIOS
+  seven (each its own Size; SAFE_AREA has only the four), `tool/SizeSwitch.tsx` + `size-switch.css` on the stage
+  (Preview), Editor passes sizes/onAddSize/onRemoveSize. Both films checked at the three shapes first: they hold.
+  Live geometry = S3b (track 408–712, "+" at 720, menu 4 under, 160 × 116).
+- **Checked** (Tue 8 Dec, Hello `c104753`): side by side with S1–S6 at 1440 × 900, every state matches S3b (S1, S2,
+  S4, S5 are drawn with the older content-wide sizes; S3b's 60 wins). Tooltips ~12% narrower than Figma's: the
+  tool-wide font swap, not N14's. Frame by frame (CSS and timers slowed 20x), two bugs, both fixed: taking away the
+  size shown when it was last left the knob up to 20 px past the track's end under the "+" (now the knob takes the
+  shrink's 180 ms whenever the size going is at or left of the shown one); a size added by a click came in with a
+  focus ring S2 doesn't draw (now a click leaves the focus alone; from the keys it still goes to the new size).
+  Scripts: job tmp n14/ (go.sh states.mjs | motion.mjs | motion2.mjs | focus.mjs <out>; scripts/an.py reads the
+  frame logs).
+- **After `export` is merged into main, inkwell does it** (her call, Tue 8 Dec: the export session is done; no message to it). Its dialog replaces ExportSheet: list `sizesOf(settings.sizes)` instead of its fixed
+  four, each size's word from ALL_SIZES `use`, and pass `settings.sizes` to `previewSize(previewFormat, sizes)`.
+  Editor's logoStretch call can then pass the video's sizes too (render.ts already adds them).
 
 **N15 · "Calm" becomes "Lite" (S)**
 - The Videos page locked "Lite (was Calm)" on 7 Dec; its notes say the tool's Style card still says Calm and that

@@ -8,6 +8,7 @@ import { loadFonts } from '../lib/fonts'
 import { tldrawUse } from '../lab/brands'
 import { crew } from '../lab/directions/split'
 import { filmOf } from '../lib/films'
+import { addSize, removeSize, sizesOf } from '../lib/sizes'
 import {
   isAcceptedFile,
   LogoFileError,
@@ -235,7 +236,7 @@ export function Editor() {
     return (stretchWas.current = logoStretch(scene, EXPORT_SIZES.map((s) => s.id)))
     // Only what moves the logo: not every setting (a cursor's name doesn't).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [logo, settings?.film, settings?.logoSizes, settings?.frameName, name, logoName, sizing])
+  }, [logo, settings?.film, settings?.logoSizes, settings?.frameName, settings?.sizes, name, logoName, sizing])
 
   if (notFound) {
     return (
@@ -259,7 +260,7 @@ export function Editor() {
   // and colours.
   const ownCrew = crew({ ...envFor(scene, filmOf(settings.film).variant), names: undefined, colours: undefined })
   // Size edits the ratio the stage shows (T7): switching the stage's size switches which one the slider moves.
-  const ratio = previewRatio(settings.previewFormat)
+  const ratio = previewRatio(settings.previewFormat, settings.sizes)
   // The Logo group's one amber note, the most telling first (N8): the box the films will draw, then blur, then T8's.
   const logoNote: LogoNote | null = !logo
     ? null
@@ -293,6 +294,9 @@ export function Editor() {
             scene={scene}
             previewFormat={settings.previewFormat}
             onPreviewFormat={(id) => update('previewFormat', id)}
+            sizes={sizesOf(settings.sizes)}
+            onAddSize={(size) => setSettings((s) => s && addSize(s, size))}
+            onRemoveSize={(size) => setSettings((s) => s && removeSize(s, size))}
             onDropFile={handleFile}
             handle={preview}
             editing={editing}
