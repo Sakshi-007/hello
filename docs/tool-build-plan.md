@@ -49,7 +49,7 @@ decisions and she wants them done):
 | N23 | Export lists the video's sizes, not a fixed four (her note, Tue 8 Dec) · **built** (aeb3a65) | S–M |
 | N25 | Full screen: the film alone, as big as the screen holds it (her ask, Tue 8 Dec) · **built** | S |
 | C1 | Code check · **done** (c0d22bc, 89fab4a): seven bugs fixed, /simplify's cleanups in, nothing else seen changes | M |
-| C2 | UI check | M |
+| C2 | UI check · **part one done**: every drawn state matches its Figma frame; better-interface and break-ui next | M |
 | C3 | Motion check | M |
 | C4 | Accessibility check | S–M |
 | C5 | Real files check: her "Before sending" list | M |
@@ -557,6 +557,13 @@ checks, and each is run with the skills
 - **C2 · UI:** every state side by side with its Figma frame at 1440 × 900; `better-interface` (one ranked report);
   `break-ui` with worst-case data (long names, empty fields, every sticker on every shelf, very wide and very tall
   logos).
+  - **Part one done, Tue 8 Dec:** every state the Figma draws, beside the live tool at 1440 × 900 (headless, Figma
+    left): the panel (280:1374, 280:1174, 280:1508, 280:1258, 347:1174, 347:1299, 188:1143, 188:1559), the export
+    dialog (382:1176, 382:1418, 382:1648), the stickers on the film (347:1363, 353:1169), Home and New video
+    (415:1164's 418:1168 to 418:1200), the editor whole. Nothing differs but her own later calls (Lite, Use case,
+    Style's blue selection, "Recommended · 16:9", Replace's sample menu, a taken colour faded, one Export button,
+    the 1.45× dialog, Home's top bar on the left, the light still behind the sheet) and the known font stand-in.
+    Stills in sakshi-assets `hello/tool-c2/`. Left: `better-interface` and `break-ui`.
 - **C3 · Motion:** every motion against its handoff's numbers (durations, curves; 60 fps while held);
   `improve-animations` and `fixing-motion-performance`; reduced motion everywhere.
 - **C4 · Accessibility:** `better-accessibility`: keyboard and focus, screen-reader names, reduced motion, zoom.
