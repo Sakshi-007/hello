@@ -17,7 +17,7 @@ import { More, PlusLarge, Search } from '../tool/icons'
 import { ToolScope } from '../tool/ToolScope'
 import { FirstRun } from './FirstRun'
 import { InkLogo, Sheet, SheetFooter, Spinner, TldrawMark, useReducedMotion, type InkFit } from './home-parts'
-import { NewVideoDialog, warmSamples } from './NewVideoDialog'
+import { NAME_MAX, NewVideoDialog, warmSamples } from './NewVideoDialog'
 
 /**
  * Home (N10; Figma 204:1164 to 204:1371): where marketing opens their old videos and starts a new one. A 56 top bar
@@ -324,17 +324,20 @@ function CardMenu({ name, onRename, onDelete }: { name: string; onRename: () => 
  */
 function RenameField({ name, onDone }: { name: string; onDone: (name: string | null) => void }) {
   const done = useRef(false)
+  const [length, setLength] = useState(name.length)
   const finish = (value: string | null) => {
     if (done.current) return
     done.current = true
     onDone(value?.trim() || null)
   }
   return (
-    <div className="pr-9">
+    <div className="relative pr-9">
       <Input
         aria-label="Video name"
+        aria-description={`${length} of ${NAME_MAX} characters`}
         defaultValue={name}
-        maxLength={80}
+        maxLength={NAME_MAX}
+        onChange={(e) => setLength(e.currentTarget.value.length)}
         autoFocus
         onFocus={(e) => e.currentTarget.select()}
         onKeyDown={(e) => {
@@ -344,6 +347,14 @@ function RenameField({ name, onDone }: { name: string; onDone: (name: string | n
         onBlur={(e) => finish(e.currentTarget.value)}
         className="font-semibold"
       />
+      {/* Its counter, under it at its right end (C2 break-ui, finding 10; her pick C): there's no label line to put it
+          on, as New video has. It sits in the gap under the card, so nothing moves while it's there. */}
+      <span
+        aria-hidden="true"
+        className="absolute top-full right-9 mt-1 text-xs text-muted-foreground tabular-nums"
+      >
+        {length} / {NAME_MAX}
+      </span>
     </div>
   )
 }

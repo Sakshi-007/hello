@@ -76,6 +76,9 @@ export function warmSamples(): () => void {
   }
 }
 
+/** The longest a video's name can be (Rename's too, Dashboard.tsx). */
+export const NAME_MAX = 80
+
 /** The sheet's width (A, her "a little wider": 480), and the logo tile in it: the editor's, 112 tall, 448 across. */
 const WIDTH = 480
 const TILE_W = WIDTH - 32
@@ -257,14 +260,20 @@ function Body() {
       {/* When the window is shorter than the sheet, this middle scrolls; the title and Create video stay put. */}
       <div className="flex min-h-0 flex-col gap-6 overflow-y-auto overscroll-contain px-4 pt-2 pb-6">
         <div className="flex flex-col gap-2">
-          <label htmlFor="new-video-name" className="flex h-4 items-center text-xs text-muted-foreground">
-            Name
-          </label>
+          {/* Its counter, as the panel's text fields have theirs ("21 / 28"), on the label's line: a name stops at 80,
+              and a pasted longer one was cut with no sign (C2 break-ui, finding 10; her pick C, 8 Dec). */}
+          <div className="flex h-4 items-center justify-between text-xs text-muted-foreground">
+            <label htmlFor="new-video-name">Name</label>
+            <span aria-hidden="true" className="tabular-nums">
+              {name.length} / {NAME_MAX}
+            </span>
+          </div>
           <Input
             id="new-video-name"
             placeholder="Acme"
             autoComplete="off"
-            maxLength={80}
+            maxLength={NAME_MAX}
+            aria-description={`${name.length} of ${NAME_MAX} characters`}
             value={name}
             onChange={(e) => setName(e.target.value)}
             aria-invalid={nameMissing || undefined}
