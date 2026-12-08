@@ -85,19 +85,30 @@ export type ExportLayout = { scale: number; height: number }
 export const LAYOUT: ExportLayout = { scale: 1.45, height: 3 / 4 }
 const BASE_W = 528
 const EDGE = 24
+/**
+ * The narrowest the preview gets for the window's height: the player pill (319 across) with 16 to spare on each
+ * side. Narrower, its "30 fps" was cut at the dialog's edge (C2 break-ui, finding 1). Only the window's width can
+ * make it narrower than this.
+ */
+const MIN_BOX_W = 352
 
-/** The dialog and its preview, for a video with this many sizes (a 40 row each). */
+/**
+ * The dialog and its preview, for a video with this many sizes (a 40 row each). When even the smallest preview and
+ * every row don't fit the window's height (seven sizes at 200 % zoom), the dialog stops at the window less 24 all
+ * round, and under its header the preview and the rows scroll (C2 break-ui, finding 1; before, its top and its last
+ * row were off the screen).
+ */
 function dialogSize(layout: ExportLayout, rows: number) {
   const chromeH = 48 + 8 + rows * 40 + 8
-  // Shrunk to fit the window, keeping its shape.
-  const fits = Math.min(
-    (window.innerWidth - 2 * EDGE - 32) / BASE_W,
-    (window.innerHeight - 2 * EDGE - chromeH) / (BASE_W * layout.height),
-  )
-  const scale = Math.max(0.5, Math.min(layout.scale, fits))
+  const maxW = window.innerWidth - 2 * EDGE
+  const maxH = window.innerHeight - 2 * EDGE
+  // Shrunk to fit the window, keeping its shape; past the smallest, the height scrolls instead.
+  const fitsW = (maxW - 32) / BASE_W
+  const fitsH = (maxH - chromeH) / (BASE_W * layout.height)
+  const scale = Math.max(0.5, Math.min(fitsW, layout.scale, Math.max(MIN_BOX_W / BASE_W, fitsH)))
   const boxW = Math.round(BASE_W * scale)
   const boxH = Math.round(boxW * layout.height)
-  return { scale, boxW, boxH, w: boxW + 32, h: boxH + chromeH }
+  return { scale, boxW, boxH, w: boxW + 32, h: Math.min(boxH + chromeH, maxH) }
 }
 
 
@@ -280,48 +291,51 @@ function Body({
         </Dialog.Close>
       </div>
 
-      <LivePreview scene={made} formatId={onScreen} making={making} boxW={boxW} boxH={boxH} />
+      {/* Under the header, all of it: it scrolls only when the window is too short for it (dialogSize). */}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2">
+        <LivePreview scene={made} formatId={onScreen} making={making} boxW={boxW} boxH={boxH} />
 
-      <div className="relative mx-2 mt-2">
-        <div role="radiogroup" aria-label="Size on screen" className="flex flex-col">
-          {sizes.map((id, i) => {
-            const f = getFormat(id)
-            const on = id === onScreen
-            return (
-              <button
+        <div className="relative mx-2 mt-2">
+          <div role="radiogroup" aria-label="Size on screen" className="flex flex-col">
+            {sizes.map((id, i) => {
+              const f = getFormat(id)
+              const on = id === onScreen
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  tabIndex={on ? 0 : -1}
+                  onClick={() => setOnScreen(id)}
+                  onKeyDown={(e) => onRowKey(e, i)}
+                  className={cn(
+                    'flex h-10 items-center rounded px-2 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+                    on && 'bg-field',
+                  )}
+                >
+                  <span className="w-12 shrink-0 text-sm">{f.ratio}</span>
+                  {/* On the grey row, the grey words are --field-label (N22): #737373 is 4.24:1 on #f2f2f2. */}
+                  <span className={cn('text-xs', on ? 'text-field-label' : 'text-muted-foreground')}>
+                    {f.width} × {f.height} · {sizeDef(id)?.use}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+
+          {/* Each Download beside its row, not inside it (a radio can't hold a button): over the row's end. */}
+          <div className="pointer-events-none absolute inset-0 flex flex-col">
+            {sizes.map((id) => (
+              <SizeDownload
                 key={id}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                tabIndex={on ? 0 : -1}
-                onClick={() => setOnScreen(id)}
-                onKeyDown={(e) => onRowKey(e, i)}
-                className={cn(
-                  'flex h-10 items-center rounded px-2 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
-                  on && 'bg-field',
-                )}
-              >
-                <span className="w-12 shrink-0 text-sm">{f.ratio}</span>
-                {/* On the grey row, the grey words are --field-label (N22): #737373 is 4.24:1 on #f2f2f2. */}
-                <span className={cn('text-xs', on ? 'text-field-label' : 'text-muted-foreground')}>
-                  {f.width} × {f.height} · {sizeDef(id)?.use}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-
-        {/* Each Download beside its row, not inside it (a radio can't hold a button): over the row's end. */}
-        <div className="pointer-events-none absolute inset-0 flex flex-col">
-          {sizes.map((id) => (
-            <SizeDownload
-              key={id}
-              ratio={getFormat(id).ratio}
-              job={jobs[id]}
-              grey={id === onScreen}
-              onPress={() => press(id)}
-            />
-          ))}
+                ratio={getFormat(id).ratio}
+                job={jobs[id]}
+                grey={id === onScreen}
+                onPress={() => press(id)}
+              />
+            ))}
+          </div>
         </div>
       </div>
 
