@@ -120,6 +120,19 @@ export function logoStretch(scene: Scene, formatIds: readonly string[]): number 
 let scratch: HTMLCanvasElement | undefined
 
 /**
+ * How wide the film has the logo at its slot in a W × H frame, at the scene's Size (its liveSize, or the ratio's own),
+ * in the frame's pixels; null when there's no logo or the film doesn't say. For the stage's size switch (N24), which
+ * glides the logo's width from one size's to the other's.
+ */
+export function logoWidthAt(scene: Scene, W: number, H: number): number | null {
+  const film = filmOf(scene.settings.film)
+  if (!scene.logo || !film.direction.logoBox) return null
+  scratch ??= document.createElement('canvas')
+  const at = film.direction.logoBox(scratch.getContext('2d')!, W, H, envAt(scene, W, H))
+  return at ? at.box.w : null
+}
+
+/**
  * What the preview draws over the frame while the logo is being edited (an export never does):
  * - `handles` (T7): tldraw's own selection (its blue box, white corner squares, at the film's interface scale) round
  *   their logo where the film has it at the logo's slot.

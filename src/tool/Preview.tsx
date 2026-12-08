@@ -1,7 +1,7 @@
-import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
+import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { filmOf, filmSeconds } from '../lib/films'
 import { SAFE_AREA_ON, sizeForFrame, type Ratio } from '../lib/logo-size'
-import { drawLogoGuides, renderFrame, type Scene } from '../lib/render'
+import { drawLogoGuides, logoWidthAt, renderFrame, type Scene } from '../lib/render'
 import { slotOf } from '../lib/slots'
 import { getFormat, type Format } from '../lib/types'
 import { ALL_SIZES, shownSize } from '../lib/sizes'
@@ -17,6 +17,7 @@ import { cubicBezier, glideEase, reducedMotion } from './glide'
 import { PILL_H, PILL_W, Player } from './Player'
 import type { Mark } from './Marks'
 import { Zoom } from './Zoom'
+import './stage-tools.css'
 
 /**
  * The editor's stage ("Final final handoff", 188:2117): the grey that fills the window left of the panel, with the
@@ -32,9 +33,12 @@ import { Zoom } from './Zoom'
  *   middle of that box with more room above and below.
  * - the player is 530 wide whatever the size (so it doesn't jump either), and narrows only when the stage is
  *   narrower than that and the film's margins.
- * - N24, her ask: a "+" and "−" right of the player zoom the film up from there, never down. At the most, the film
- *   meets the stage's sides, or the switch and the player come within 24 of its top and bottom, whichever is first.
- *   A zoom step and a size switch glide; a window resized lands at once.
+ * - N24, her ask: Zoom in and Zoom out scale the film up from there, never down. At the most, the film meets the
+ *   stage's sides, or the switch and the player come within 24 of its top and bottom, whichever is first. A zoom step
+ *   and a size switch glide; a window resized lands at once.
+ * - Undo, Redo, Zoom out and Zoom in sit together in the stage's top right corner, 24 in (her second note on N24), so
+ *   they never move under the pointer. Where the switch would reach them (a narrow stage, zoomed all the way in), the
+ *   switch stops 24 under them instead.
  */
 
 /**
@@ -67,28 +71,16 @@ const EDGE = GAP
 const STAGE_GLIDE_MS = 360
 
 /*
- * How a size switch moves the film (N24), two ways for her to watch (`?morph=fade` or `reflow` on a video's address,
- * kept for next time):
- *   fade · each layout at its own landed size, centred in the box as it moves, one dissolving into the other: nothing
- *     inside jumps. The default.
- *   reflow · the film drawn at each shape between, as a canvas resized: it scales smoothly, but its layout flips from
- *     one to the other part way (16:9's three tiles across become 9:16's two near square).
+ * How a size switch moves the film (N24): drawn at each shape between, as a browser window resized, one picture all
+ * the way. Its layout changes part way (16:9's three tiles across become 9:16's two near square). There was a fade too,
+ * each layout at its landed size dissolving into the other: her note (8 Dec) found it showed everything twice on the
+ * way (two frames, two logos, two sets of cursors), so it went (Hello 08d862c has it).
  */
-type Morph = 'fade' | 'reflow'
-const MORPH_KEY = 'hello.morph'
-function storedMorph(): Morph {
-  try {
-    const asked = new URLSearchParams(location.search).get('morph')
-    if (asked === 'fade' || asked === 'reflow') localStorage.setItem(MORPH_KEY, asked)
-    return localStorage.getItem(MORPH_KEY) === 'reflow' ? 'reflow' : 'fade'
-  } catch {
-    return 'fade'
-  }
-}
-const MORPH = storedMorph()
-
-/** The two layouts' own canvases, for the fade. */
-const fadeLayers = typeof document === 'undefined' ? null : [document.createElement('canvas'), document.createElement('canvas')]
+/** The tools' corner (stage-tools.css): two pairs of 32 squares, 4 apart in a pair and 8 between. */
+const TOOLS_W = 4 * 32 + 2 * 4 + 8
+const TOOLS_H = 32
+/** The size switch's track: 60 a size and 2 in at each end, centred; its "+" hangs 8 off its right (size-switch.css). */
+const switchRight = (stageW: number, sizes: number) => stageW / 2 + (sizes * 60 + 4) / 2 + 8 + 32
 
 function storedZoom(): number {
   try {
@@ -110,11 +102,14 @@ interface StageRect {
 interface StageGlide {
   from: StageRect
   to: StageRect
-  /** Where the size it's leaving had landed (or was landing, if this glide caught another): the fade's old layout. */
-  fromLanded: StageRect
   t0: number
+  /** The size the film set off from. A zoom caught mid-switch keeps the switch's: the film is still a shape between. */
   fromFormat: Format
   raf: number
+  /** Mid-switch, the logo's on-screen width (CSS pixels) as last drawn. */
+  logoW?: number
+  /** A switch caught mid-way: the logo's width carries on from where that one had it. */
+  fromLogoW?: number
 }
 
 /**
@@ -153,8 +148,9 @@ function useStageGlide(to: StageRect, key: string, format: Format) {
       if (k < 1 && glide.current) glide.current.raf = requestAnimationFrame(step)
       else glide.current = null
     }
-    // A switch caught mid-glide leaves from the size it was heading to: near enough, for a third of a second.
-    glide.current = { from, to, fromLanded: g ? g.to : from, t0, fromFormat: was.format, raf: requestAnimationFrame(step) }
+    // Caught mid-way (her ask, 8 Dec: nothing stuck), it carries on from what was shown, whatever caught it.
+    const fromFormat = g && format.id === was.format.id ? g.fromFormat : was.format
+    glide.current = { from, to, t0, fromFormat, fromLogoW: g?.logoW, raf: requestAnimationFrame(step) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [to.w, to.h, to.boxH, key])
   useEffect(() => () => cancelAnimationFrame(glide.current?.raf ?? 0), [])
@@ -255,6 +251,7 @@ const onCursorSlot = (l: { liftAt: number | null; playing: boolean; time: number
 
 export function Preview({
   scene,
+  undoRedo,
   previewFormat,
   onPreviewFormat,
   sizes,
@@ -274,6 +271,8 @@ export function Preview({
   onStickerPick,
 }: {
   scene: Scene
+  /** Undo and Redo (the editor's history), put with Zoom in the stage's top right corner. */
+  undoRedo?: ReactNode
   /** A format id; one the switch doesn't have shows as its first. */
   previewFormat: string
   onPreviewFormat: (id: string) => void
@@ -411,7 +410,9 @@ export function Preview({
       // Not kept, then; it still zooms.
     }
   }
-  const roomH = Math.max(0, box.h - EDGE * 2 - SWITCH_H - PILL_H - GAP * 2)
+  // The tools' corner takes the top EDGE too where the switch would reach it: the switch then stops a gap under it.
+  const toolsRow = switchRight(box.w, sizes.length) + GAP > box.w - EDGE - TOOLS_W ? TOOLS_H + GAP : 0
+  const roomH = Math.max(0, box.h - EDGE * 2 - toolsRow - SWITCH_H - PILL_H - GAP * 2)
   const scaleOf = (f: { width: number; height: number }) => {
     const least = fitOf(f)
     const most = Math.max(least, Math.min(box.w / f.width, roomH / f.height))
@@ -429,12 +430,18 @@ export function Preview({
   )
   const cssW = shown.w
   const cssH = shown.h
+  // The film's size as the page shows it (React's last commit), for the frame loop. Its own copy of cssW can lag a
+  // frame behind the page mid-glide, and mid-switch that drew the picture into a box of another shape (measured 8 Dec,
+  // as painted: a frame squeezed now and then, and nine frames up to 16% off with Zoom pressed mid-switch).
+  const filmCss = useRef({ w: cssW, h: cssH })
+  useLayoutEffect(() => {
+    filmCss.current = { w: cssW, h: cssH }
+  }, [cssW, cssH])
   const boxH = shown.boxH
   const filmTop = Math.floor((boxH - cssH) / 2)
   const groupH = SWITCH_H + GAP + boxH + GAP + PILL_H
-  // The zoom's pair hangs off the player's right (8, then 68): on a narrow stage the player narrows so it still fits.
-  const pillW = Math.min(PILL_W, Math.floor(box.w - insetX * 2), Math.floor(box.w - 2 * (8 + 68 + 16)))
-  const top = Math.max(0, Math.floor((box.h - groupH) / 2))
+  const pillW = Math.min(PILL_W, Math.floor(box.w - insetX * 2))
+  const top = Math.max(0, Math.floor((box.h - groupH) / 2), Math.min(EDGE + toolsRow, Math.floor(box.h - EDGE - groupH)))
 
   // The logo's Size glides to the stop picked (N2), as the Size field's fill does: from wherever it is now, so a new
   // stop mid-glide carries on from there, as a CSS transition would. Another ratio or film lands at once.
@@ -511,7 +518,7 @@ export function Preview({
   // answer; the badges show unless a shelf is open or a sticker is arriving. Out of React: they follow the film.
   const placeSpots = (drawn: Map<string, SlotDrawn>, zoomed: boolean, pw: number) => {
     const l = live.current
-    const k = cssW / pw
+    const k = filmCss.current.w / pw
     const onGrid =
       !l.playing && !l.scrubbing && !l.frozen && !zoomed && l.stickersAt !== null && l.time >= l.stickersAt - 1e-3
     const badges = onGrid && !l.openSticker && Object.keys(swapRef.current.on).length === 0 && !popLab.slot
@@ -600,7 +607,7 @@ export function Preview({
   /** The view onto the frame's name: how close, and the point that stays put (the picture's pixels, unzoomed). */
   const viewFor = (b: FrameBase, pw: number, ph: number): View => {
     // Twelve pixels of the film's tldraw are 12 CSS pixels on the stage, and the longest name fits.
-    let z = 1 / (b.ui * (cssW / pw))
+    let z = 1 / (b.ui * (filmCss.current.w / pw))
     z = Math.min(z, (0.8 * pw) / ((NAME_MAX_EM * 12 + 12) * b.ui))
     z = Math.max(NAME_ZOOM_MIN, Math.min(NAME_ZOOM_MAX, z))
     // The name's box at NAME_AT in the view, the view kept inside the picture.
@@ -626,7 +633,8 @@ export function Preview({
 
   const draw = (now = performance.now()) => {
     const canvas = canvasRef.current
-    if (!canvas || !cssW || !cssH) return
+    const css = filmCss.current
+    if (!canvas || !css.w || !css.h) return
     const { format, time, seconds, grid } = live.current
     // Mid-glide, the logo between two stops: drawn quick (Env.draft), as while the field is held, so no frame waits on
     // a bake; it bakes exactly once it lands.
@@ -636,10 +644,29 @@ export function Preview({
     const shaping = stage !== null && stage.fromFormat.id !== format.id
     const shapeP = stage ? glideEase(Math.min(1, (now - stage.t0) / STAGE_GLIDE_MS)) : 1
     const logoSizes = live.current.scene.settings.logoSizes
-    const shapeSize = shaping
-      ? sizeForFrame(logoSizes, stage.fromFormat.width, stage.fromFormat.height) +
-        (sizeForFrame(logoSizes, format.width, format.height) - sizeForFrame(logoSizes, stage.fromFormat.width, stage.fromFormat.height)) * shapeP
-      : undefined
+    let shapeSize: number | undefined
+    if (shaping) {
+      // The logo's on-screen width glides straight from the old size's to the new one's. Left to the film, a shape
+      // between lays the logo out at its own share, which can be well under both ends' (the films size it from half
+      // the screen's width once it's wider than tall, so 4:5 to 21:9 dropped to about two thirds as it passed square,
+      // her Roam at 8 s): so the Size between is scaled to the width wanted.
+      const a = sizeForFrame(logoSizes, stage.fromFormat.width, stage.fromFormat.height)
+      const b = sizeForFrame(logoSizes, format.width, format.height)
+      shapeSize = a + (b - a) * shapeP
+      // Laid out quick (draft): laying the stickers out sharp at every shape between took about 100 ms a frame.
+      const base = live.current.scene
+      const cssWidth = (r: { w: number; h: number }, size: number) => {
+        const w = logoWidthAt({ ...base, liveSize: size, draft: true }, r.w * 2, r.h * 2)
+        return w === null ? null : w / 2
+      }
+      const from = stage.fromLogoW ?? cssWidth(stage.from, a)
+      const to = cssWidth(stage.to, b)
+      const here = cssWidth(css, shapeSize)
+      if (from !== null && to !== null && here) {
+        stage.logoW = from + (to - from) * shapeP
+        shapeSize *= stage.logoW / here
+      }
+    }
     const liveSize = sizeNow(now) ?? shapeSize
     const { lift } = live.current
     const stickerDim = dimNow(now)
@@ -655,8 +682,9 @@ export function Preview({
     // Drawn at display size, as the lab does (never bigger than the export): the films size
     // everything from the frame's short side, so this is the exported frame, smaller.
     const dpr = Math.min(2, window.devicePixelRatio || 1)
-    const pw = Math.min(shaping ? Math.max(format.width, stage.fromFormat.width) : format.width, Math.round(cssW * dpr))
-    const ph = shaping ? Math.round((pw * cssH) / cssW) : Math.round((pw * format.height) / format.width)
+    // Mid-glide, the picture takes the shape of the box the page shows, so it's never squeezed into another.
+    const pw = Math.min(shaping ? Math.max(format.width, stage.fromFormat.width) : format.width, Math.round(css.w * dpr))
+    const ph = stage ? Math.round((pw * css.h) / css.w) : Math.round((pw * format.height) / format.width)
     if (canvas.width !== pw || canvas.height !== ph) {
       canvas.width = pw
       canvas.height = ph
@@ -667,45 +695,7 @@ export function Preview({
     takeFrameDrawn()
     takeCursorsDrawn()
     takeSlotsDrawn()
-    const fading = shaping && MORPH === 'fade' && fadeLayers !== null
-    if (fading) {
-      // Each layout at its landed size (canvas pixels), its own Size, drawn quick. The one that covers more of the
-      // moving box goes under at full strength, the other over it, fading; anything neither covers (a few pixels, on
-      // some switches zoomed) takes the film's own ground, read off the under layer's left edge.
-      const k = pw / cssW
-      const layer = (c: HTMLCanvasElement, f: Format, w: number, h: number) => {
-        const W = Math.max(1, Math.round(w * k))
-        const H = Math.max(1, Math.round(h * k))
-        if (c.width !== W || c.height !== H) {
-          c.width = W
-          c.height = H
-        }
-        const x = c.getContext('2d')!
-        x.setTransform(1, 0, 0, 1, 0, 0)
-        renderFrame(x, W, H, time / seconds, { ...scene, liveSize: sizeForFrame(logoSizes, f.width, f.height), draft: true })
-        return c
-      }
-      const was = layer(fadeLayers[0], stage.fromFormat, stage.fromLanded.w, stage.fromLanded.h)
-      const next = layer(fadeLayers[1], format, stage.to.w, stage.to.h)
-      const area = (c: HTMLCanvasElement) => Math.min(c.width, pw) * Math.min(c.height, ph)
-      const [under, over, overAlpha] = area(was) > area(next) ? [was, next, shapeP] : [next, was, 1 - shapeP]
-      const ground = under.getContext('2d')!.getImageData(0, Math.floor(under.height / 2), 1, 1).data
-      ctx.fillStyle = `rgb(${ground[0]}, ${ground[1]}, ${ground[2]})`
-      ctx.fillRect(0, 0, pw, ph)
-      ctx.drawImage(under, Math.round((pw - under.width) / 2), Math.round((ph - under.height) / 2))
-      const ox = Math.round((pw - over.width) / 2)
-      const oy = Math.round((ph - over.height) / 2)
-      ctx.globalAlpha = overAlpha
-      ctx.drawImage(over, ox, oy)
-      // The old layout under, where the new one doesn't reach: it fades to the ground with the rest of it.
-      if (under === was) {
-        ctx.beginPath()
-        ctx.rect(0, 0, pw, ph)
-        ctx.rect(ox, oy, over.width, over.height)
-        ctx.fill('evenodd')
-      }
-      ctx.globalAlpha = 1
-    } else if (n.s === 1) renderFrame(ctx, pw, ph, time / seconds, scene)
+    if (n.s === 1) renderFrame(ctx, pw, ph, time / seconds, scene)
     else {
       // Bigger and cropped: crisp at any zoom. Moving, it's drawn quick (as mid-glide). Landed, the logo bakes once at
       // this size, sharp; the stickers stay on their nearest bake (baking them this big took seconds, measured).
@@ -718,9 +708,9 @@ export function Preview({
     // The named cursors' tags as the stage last saw them, unzoomed (for a cursor's name zoom).
     const tags = takeCursorsDrawn()
     live.current.cursorsAt = new Map([...tags].map(([c, p]) => [c, [p[0] / n.s + n.o[0], p[1] / n.s + n.o[1]]]))
-    placeSpots(takeSlotsDrawn(), n.s !== 1 || fading, pw)
+    placeSpots(takeSlotsDrawn(), n.s !== 1, pw)
     const handles = onSlot(live.current)
-    if (!fading && (handles || grid > 0)) drawLogoGuides(ctx, pw, ph, scene, { handles, grid: easeGrid(grid) })
+    if (handles || grid > 0) drawLogoGuides(ctx, pw, ph, scene, { handles, grid: easeGrid(grid) })
     // The track fills every frame, not only when the time's tenth changes, so it moves smoothly.
     if (playedRef.current) playedRef.current.style.transform = `scaleX(${time / seconds})`
   }
@@ -864,33 +854,35 @@ export function Preview({
           )}
         </div>
 
-        <div className="relative">
-          <Player
-            seconds={seconds}
-            time={time}
-            playing={playing}
-            onPlayingChange={changePlaying}
-            onSeek={(t) => {
-              live.current.time = t
-              setTime(t)
-            }}
-            onScrubbing={(on) => {
-              live.current.scrubbing = on
-            }}
-            playedRef={playedRef}
-            width={pillW}
-            marks={marks}
-            openGroup={openGroup}
-            onMark={onMark}
-          />
-          <Zoom
-            canIn={zoom < ZOOM_STOPS.length - 1}
-            canOut={zoom > 0}
-            off={frozen}
-            onIn={() => setZoom(Math.min(ZOOM_STOPS.length - 1, zoom + 1))}
-            onOut={() => setZoom(Math.max(0, zoom - 1))}
-          />
-        </div>
+        <Player
+          seconds={seconds}
+          time={time}
+          playing={playing}
+          onPlayingChange={changePlaying}
+          onSeek={(t) => {
+            live.current.time = t
+            setTime(t)
+          }}
+          onScrubbing={(on) => {
+            live.current.scrubbing = on
+          }}
+          playedRef={playedRef}
+          width={pillW}
+          marks={marks}
+          openGroup={openGroup}
+          onMark={onMark}
+        />
+      </div>
+
+      <div className="stage-tools">
+        {undoRedo}
+        <Zoom
+          canIn={zoom < ZOOM_STOPS.length - 1}
+          canOut={zoom > 0}
+          off={frozen}
+          onIn={() => setZoom(Math.min(ZOOM_STOPS.length - 1, zoom + 1))}
+          onOut={() => setZoom(Math.max(0, zoom - 1))}
+        />
       </div>
 
     </div>
