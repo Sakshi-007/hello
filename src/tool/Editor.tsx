@@ -8,6 +8,8 @@ import { loadFonts } from '../lib/fonts'
 import { tldrawUse } from '../lab/brands'
 import { crew } from '../lab/directions/split'
 import { filmOf } from '../lib/films'
+import { useHistory, type Moment } from '../lib/history'
+import { UndoRedo, undoPlace } from './UndoRedo'
 import { addSize, removeSize, sizesOf } from '../lib/sizes'
 import {
   isAcceptedFile,
@@ -202,6 +204,24 @@ export function Editor() {
     setSettings((s) => (s ? { ...s, [key]: value } : s))
   }, [])
 
+  // ── Undo and Redo (N13) ──
+  // Every change to the video is a step (src/lib/history.ts); a Size drag is one, taken when it's let go.
+  const [place] = useState(undoPlace)
+  const moment = useMemo<Moment | null>(() => (settings ? { settings, logo, logoName } : null), [settings, logo, logoName])
+  const history = useHistory({
+    id,
+    now: moment,
+    hold: sizing,
+    apply: useCallback((m: Moment, from: Moment) => {
+      setSettings(m.settings)
+      if (m.logo === from.logo) return
+      setLogo(m.logo)
+      setLogoName(m.logoName)
+      setLogoVersion((v) => v + 1)
+      setLogoError(null)
+    }, []),
+  })
+
   const handleFile = useCallback(
     async (file: File) => {
       if (!id) return
@@ -288,6 +308,13 @@ export function Editor() {
             </Button>
             <h1 className="truncate text-[15px] leading-5 font-medium">{name.trim() || 'Untitled'}</h1>
           </div>
+          <UndoRedo
+            place={place}
+            canUndo={history.canUndo}
+            canRedo={history.canRedo}
+            onUndo={history.undo}
+            onRedo={history.redo}
+          />
         </header>
         <div className="flex min-h-0 flex-1">
           <Preview
