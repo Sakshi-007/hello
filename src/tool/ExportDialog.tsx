@@ -1,7 +1,6 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useReducer, useRef, useState, type KeyboardEvent } from 'react'
 import { Dialog } from 'radix-ui'
 import { Button } from '@/components/ui/button'
-import { Slider } from '@/components/ui/slider'
 import { cn } from 'cn'
 import { downloadBlob, exportVideo, fileNameFor } from '../lib/export'
 import { filmOf, filmSeconds } from '../lib/films'
@@ -83,16 +82,17 @@ export function ExportButton({ onExport, blocked }: { onExport: () => void; bloc
  * height and width for every size). The handoff's preview is 528 × 297 (16:9); `scale` multiplies its width, and
  * `height` is the preview's height over its width (16:9 is 0.5625; more makes the tall sizes taller). Everything else
  * follows from the preview: the dialog is 16 wider on each side, its header 48 above, the four 40 rows 8 below it and
- * 8 under them. The type and the rows' height stay the tool's own. Never bigger than the window, less 24 all round.
+ * 8 under them. The type and the rows' height stay the tool's own. Never bigger than the window, less 24 all round:
+ * a smaller window shrinks it, keeping its shape.
  *
- * Tuned live in the lab (ExportLab, dev only); her pick becomes LAYOUT_DEFAULT.
+ * Her pick, tuned live in a lab (8 Dec): 1.45× and 4:3, "bigger, most height/width optimised": the dialog 798 × 799,
+ * the preview 766 × 575, so 9:16 is 323 × 575 and 16:9 766 × 431.
  */
 export type ExportLayout = { scale: number; height: number }
-export const LAYOUT_DEFAULT: ExportLayout = { scale: 1.2, height: 9 / 16 }
+export const LAYOUT: ExportLayout = { scale: 1.45, height: 3 / 4 }
 const BASE_W = 528
 const CHROME_H = 48 + 8 + EXPORT_SIZES.length * 40 + 8
 const EDGE = 24
-const LAYOUT_KEY = 'hello.exportLayout'
 
 function sizesOf(layout: ExportLayout) {
   // Shrunk to fit the window, keeping its shape.
@@ -106,15 +106,6 @@ function sizesOf(layout: ExportLayout) {
   return { scale, boxW, boxH, w: boxW + 32, h: boxH + CHROME_H }
 }
 
-function storedLayout(): ExportLayout {
-  if (!import.meta.env.DEV) return LAYOUT_DEFAULT
-  try {
-    const l = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null')
-    return typeof l?.scale === 'number' && typeof l?.height === 'number' ? l : LAYOUT_DEFAULT
-  } catch {
-    return LAYOUT_DEFAULT
-  }
-}
 
 type Job =
   | { status: 'waiting' }
@@ -138,8 +129,14 @@ export function ExportDialog({
   previewFormat: string
 }) {
   const content = useRef<HTMLDivElement>(null)
-  const [layout, setLayout] = useState(storedLayout)
-  const size = sizesOf(layout)
+  // Sized again when the window is.
+  const [, resized] = useReducer((n: number) => n + 1, 0)
+  useEffect(() => {
+    if (!open) return
+    window.addEventListener('resize', resized)
+    return () => window.removeEventListener('resize', resized)
+  }, [open])
+  const size = sizesOf(LAYOUT)
   // What had the focus when it opened (the panel's Export): it gets it back when the dialog closes. Radix gives it
   // back only to a Dialog.Trigger, and the button isn't one (it lives in the panel, the dialog in the editor).
   const back = useRef<HTMLElement | null>(null)
@@ -161,8 +158,7 @@ export function ExportDialog({
             e.preventDefault()
             back.current?.focus()
           }}
-          // Centred by its margins, not a transform: the lab inside it is fixed to the window, not to the dialog, so its
-          // sliders stay put while the dialog grows under them.
+          // Centred by its margins (fixed, inset 0, margin auto), at its size from LAYOUT.
           className="export-dialog fixed inset-0 z-50 m-auto flex flex-col rounded-[9px] bg-background shadow-[0_8px_32px_rgba(0,0,0,0.16)] outline-none"
           style={{ width: size.w, height: size.h }}
         >
@@ -174,16 +170,6 @@ export function ExportDialog({
             boxW={size.boxW}
             boxH={size.boxH}
           />
-          {import.meta.env.DEV && (
-            <ExportLab
-              layout={layout}
-              shown={size}
-              onLayout={(l) => {
-                setLayout(l)
-                localStorage.setItem(LAYOUT_KEY, JSON.stringify(l))
-              }}
-            />
-          )}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -481,8 +467,8 @@ function LivePreview({
   scene: Scene
   formatId: string
   making: boolean
-  /** The preview (382:1357; 528 × 297 in the handoff, ExportLayout's now): the stage's grey, each size inside it at its
-   * true shape. */
+  /** The preview (382:1357; 528 × 297 in the handoff, LAYOUT's now): the stage's grey, each size inside it at its true
+   * shape. */
   boxW: number
   boxH: number
 }) {
@@ -645,90 +631,6 @@ function LivePreview({
         </div>
         <span className="ml-3 text-xs font-medium whitespace-nowrap text-muted-foreground">{FPS} fps</span>
       </div>
-    </div>
-  )
-}
-
-/**
- * Dev only: the dialog's size, tuned live (her ask, 7 Dec, late night). A small panel at the window's top left, over
- * the blur, while the dialog is open: Scale (the whole dialog) and Height (the preview's, for the tall sizes). The
- * rows in the dialog still switch the size on screen, so each can be seen at the size being tried. Kept between
- * reloads; "Copy numbers" gives what becomes LAYOUT_DEFAULT. It sits inside the dialog's content, so using it neither
- * closes the dialog nor loses the focus trap.
- */
-function ExportLab({
-  layout,
-  shown,
-  onLayout,
-}: {
-  layout: ExportLayout
-  shown: ReturnType<typeof sizesOf>
-  onLayout: (l: ExportLayout) => void
-}) {
-  const [copied, setCopied] = useState(false)
-  const change = (l: ExportLayout) => {
-    onLayout(l)
-    setCopied(false)
-  }
-  const ratioOf = (h: number) => (Math.abs(h - 9 / 16) < 0.002 ? '16:9' : Math.abs(h - 3 / 4) < 0.002 ? '4:3' : `${(h * 100).toFixed(0)}%`)
-  const clamped = shown.scale < layout.scale - 0.001
-  const fits = EXPORT_SIZES.map((s) => {
-    const f = getFormat(s.id)
-    const k = Math.min(shown.boxW / f.width, shown.boxH / f.height)
-    return `${f.ratio} ${Math.round(f.width * k)} × ${Math.round(f.height * k)}`
-  })
-  const numbers = `scale ${layout.scale.toFixed(2)}×, height ${ratioOf(layout.height)} (${layout.height.toFixed(4)}): dialog ${shown.w} × ${shown.h}, preview ${shown.boxW} × ${shown.boxH}`
-  return (
-    <div className="fixed top-4 left-4 flex w-72 flex-col gap-3 rounded bg-background p-4 text-sm shadow-[0_4px_24px_rgba(0,0,0,0.12)]">
-      <p className="font-medium">Export dialog · lab</p>
-      <LabRow label="Scale" value={`${layout.scale.toFixed(2)}×${clamped ? ` (fits: ${shown.scale.toFixed(2)}×)` : ''}`}>
-        <Slider
-          aria-label="Scale"
-          min={1}
-          max={1.6}
-          step={0.01}
-          value={[layout.scale]}
-          onValueChange={([v]) => change({ ...layout, scale: v })}
-        />
-      </LabRow>
-      <LabRow label="Height" value={`${ratioOf(layout.height)} · ${shown.boxH} px`}>
-        <Slider
-          aria-label="Height"
-          min={9 / 16}
-          max={3 / 4}
-          step={0.0125}
-          value={[layout.height]}
-          onValueChange={([v]) => change({ ...layout, height: Math.abs(v - 9 / 16) < 0.006 ? 9 / 16 : v })}
-        />
-      </LabRow>
-      <div className="flex gap-2">
-        <Button variant="quiet" onClick={() => change(LAYOUT_DEFAULT)}>
-          Reset
-        </Button>
-        <Button
-          variant="quiet"
-          onClick={() => void navigator.clipboard.writeText(numbers).then(() => setCopied(true))}
-        >
-          {copied ? 'Copied' : 'Copy numbers'}
-        </Button>
-      </div>
-      <p className="text-xs text-muted-foreground tabular-nums">
-        Dialog {shown.w} × {shown.h} · preview {shown.boxW} × {shown.boxH}
-        <br />
-        {fits.join(' · ')}
-      </p>
-    </div>
-  )
-}
-
-function LabRow({ label, value, children }: { label: string; value: string; children: ReactNode }) {
-  return (
-    <div>
-      <div className="flex justify-between">
-        <span>{label}</span>
-        <span className="text-muted-foreground tabular-nums">{value}</span>
-      </div>
-      {children}
     </div>
   )
 }
