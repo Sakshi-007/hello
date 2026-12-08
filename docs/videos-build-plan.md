@@ -158,7 +158,8 @@ From "Art Direction Polish" (her tracking page for this side), "Plan, next steps
 and "tldraw take-home". The videos side is called **Project Hello** (her name; the tab title on `/videos`).
 
 Hers to give:
-- **The Google Drive link** for "here" in the desktop-only message (`DESKTOP_ONLY.href` in words.ts).
+- **The Google Drive link** for "here" in the desktop-only message (`DESKTOP_ONLY.href` in words.ts). It comes last
+  (her word, 7 Dec night): the films get polished first, then exported. She'll bring it; don't ask.
 - ~~**Under the fold:** on a laptop-height window the text and the stage line sit below the window's edge.~~
   **Answered (7 Dec, night):** don't shrink the film; move the whole column up and halve the stage line's space.
   Built `db8e420`: the column starts 40 from the top (the sticker sheet's switch), the stage line 20 under the text;
@@ -180,13 +181,144 @@ Hers to give:
 - **The lab, the stickers page and the tool:** load clean; the branch's changes to shared code add only optional
   arguments that default to the old behaviour. Typecheck and build pass.
 
+**Merged into main (7 Dec, night, her yes):** main merged into stickers first (`0366a2b`, its one conflict in the
+shared `src/lib/render.ts` resolved there: both the page's `film` argument and main's Cursors lift kept), then
+stickers into main with no conflict (`395a3b7`, a merge commit). Main's tree is stickers' tree; /videos, /, /lab and
+/stickers load clean on main's dev server. Main's push to `private` is the main session's (inkwell's).
+
+**V7, the whole check pass on the Videos page (7 Dec, late night; her ask: "you take care of the video part", every
+check here, so that once it's done she only has the films to think about; the films' polish is inkwell's, her call).**
+Main merged in first (`36b17a1`, tool files only). Run in headless Chrome (the extension wasn't connected) from the
+page's own code, at 1x:
+- **Browser:** /videos, /lab, / and /stickers load with no errors and no sideways scroll. The only 404 is
+  `favicon.ico`: the site has none (whole site, not the page's).
+- **Every logo on every film:** 18 logos × 5 films × 4 ratios, at each film's two logo moments (found by drawing each
+  film with and without a logo, 60 points a loop) plus the openings (the colour block, at 0.33 of the loop): every
+  logo draws, none clipped. For the films' polish (inkwell's): in Recommended's 9:16 the colour tile is tall and
+  narrow, so wide logos (Walter P Moore, BlackRock) come out small.
+- **Code review** (13 findings, checked one by one) and **hygiene** (reuse, simplification, efficiency, altitude).
+  Fixed, none visible at the sizes she designed: the stage line takes the pill's width (on a laptop's 625 tall
+  window it stuck out 47 past the pill); a logo that fails to load sends the switcher back to the logo on screen
+  (it named a logo the film wasn't showing, and couldn't be picked again); a sticker sheet bake that fails isn't kept,
+  and passing through the materials bakes only the one on screen in every frame; dragged stickers stay where they
+  were left after a visit to a film (as the sheet's comment promised); the sheet measures before its first paint (no
+  bare frame); Space clicks only where it plays or presses (it clicked on the sheets, where it only scrolls); a paused
+  film isn't redrawn every frame (0 draws in 2 s, was about 120); the art direction's widest pairs shrink to fit a
+  1024 window (512 in a 426 sheet ran past it); a hidden h1 (Project Hello) and h2 (Sticker sheet) for screen
+  readers; the logo button says it opens a dialog, as it does. Hygiene: kit's TAU, clamp, makeCanvas and shuffle (the
+  same order), the shared reduced-motion check, one copy of the drag state, the stickers' order kept between frames,
+  the stage line memoised, Space's rule handed from the stage to the click sound (`listenForSpace`).
+- **Motion, on the production build:** 60 fps throughout (film, hover, ratio, logo menu, tabs, sheet slide, sticker
+  sweep and drag, art direction scroll). One hitch left, below.
+- **Keyboard, reduced motion, small windows:** as V6 (the pause button's ring is on its icon); 1024 × 640,
+  1280 × 720, 1366 × 625 and 1440 × 900 fit with nothing cut.
+
+Hers to decide (V7):
+- **The first click freezes the page** for about 0.4 s in a browser that hasn't played sound yet (420 ms measured in
+  a real Chrome window, 1 ms after): `new AudioContext()` opens the audio device on the main thread. Claude's
+  suggestion: play the click through an audio element, her tuned sound rendered once offline (the press then blocks
+  0.1 ms, the sound starts 3 ms after it). Making the context at load instead moves the freeze into loading (1.1 s).
+- **iPads in landscape** (1133–1366 wide) get the full page, not her desktop-only message; touch can't hover the
+  cards or drag the stickers. Suggestion: show the message to any device without a fine pointer that hovers.
+- Left as they are (would change behaviour): the 18 prepared logos and every baked material are kept for the visit
+  (so a pick swaps in at once); the background warm-up's timing (shared logo code).
+
+Her answers (V7, 7 Dec night):
+- **No click sound on the page** (not worth its first-press freeze): `useClickSound` and `listenForSpace` come off the Videos
+  page, so the first-click freeze goes with it. Then, her word: the code and files go too (`click-sound.ts`,
+  `ClickTuner.tsx`, the parked `TuneStart.tsx`, `public/sounds/uisfx/`); nothing else used them. They reach main
+  with the next merge of `stickers` into it.
+- **iPads keep the full page**, no desktop-only message. The rail's hover only plays a card's preview and lifts it;
+  a tap picks, so touch loses nothing.
+- **Stickers drag by touch** ("they should be able to"). The drag was pointer events already, but the browser took a
+  finger as a scroll and cancelled it (measured: one `pointercancel`, the sticker moved 17 of 43 px). Now a touch
+  that lands on a sticker isn't a scroll (a plain non-passive `touchstart`), one between stickers still scrolls the
+  sheet, and only the first finger drags. Checked in headless Chrome as an iPad held sideways (1180 × 820, touch
+  only): a 50 × 25 px finger drag moves the sticker 43 × 25 (its cell's edge stops the rest), no scroll, no cancel;
+  a swipe between stickers scrolls 130 px and leaves them where they are.
+
+**The editor's play and pause, on the page's player** (her ask, 7 Dec night: "main has a few play/pause interactions
+for the video player"). The player is the editor's own (`src/tool/Player.tsx`), so its button already came with it,
+and Space was here since V1. What main added in the stage, not the player, comes here too (main's N7): a left press
+anywhere on the film plays and pauses it, on the press, so a pause stops on the frame pressed, with no pointer change
+over the film; and a pause reaches the drawing loop at once (`changePlaying`), so the button and Space also stop on the
+frame asked, not the next. The marks on the track (N12) are the editor's panel groups and stay there. Ours: a finger
+plays and pauses on the tap, not the press, since a swipe on the film scrolls the stage on a short window. Checked in
+headless Chrome: a click pauses with the frame unchanged 0.6 s later and plays on the next; a right press does
+nothing; Space and the button still toggle; a finger tap toggles, and a swipe up from the film scrolls the stage
+(68 px) with the film still playing.
+
+**The skills review** (7 Dec night, her OK: "okay go on"). Report only; nothing built until she picks. `better-interface`
+(all six domains) and `gestures` ran on `/videos`; `review-animations` is hers to start (`/review-animations`). Judged
+against her Figma frames, this plan and `taste/tldraw/`: whatever would change those is listed apart, not proposed.
+Clear: keyboard (every stop named, focus visible, in four views), headings and landmarks, the faces loaded for every
+weight used, tabular figures on the time, reduced motion on every move, no `transition: all` or stray `will-change`.
+Found, most important first:
+1. High. Behind the scenes' list hints at nothing past its bottom edge at 1920 × 1080, 1728 × 1117, 1280 × 800 and
+   1180 × 820 (an iPad held sideways): the edge lands in a gap between groups, a hairline only, and macOS hides the
+   scrollbar, so the Art direction card (and at the last two, the Sticker sheet) goes unseen. Suggestion: a faint fade
+   at the rail's bottom while more is below.
+2. High. The Others note (`text-muted-foreground`, #737373, on the stage's #d9d9d9) is 3.36:1, under 4.5:1.
+3. High. The art direction's images note (`text-white/50` on #444) is 3.81:1; at 60%, as the credits, 4.71:1.
+4. High. If the opening logo fails to load, the stage shows "The Google sample could not be loaded." and no way on.
+5. High (by the rules). The sticker drag has no keyboard path (WCAG 2.1.1); nothing else depends on it.
+6. Medium. The sweep's 10 s loop has no pause on screen (2.2.2); reduced motion stops it.
+7. Medium. 64 of the 85 photos take their pair's caption as their alt, so it's heard three times.
+8. Low. The rail's list has no `overscroll-behavior: contain`.
+9. Low. The photos on #444 have no faint edge (1 px white at 10%, inset).
+Gestures: the drag is 1:1, re-renders nothing, the lift retargets mid-way, no momentum (right for placing); one option,
+resistance near the cell's edge instead of a hard stop, still inside the cell.
+Apart, as they'd change her design: the stage line's unreached names (#8c8c8c, 2.38:1, 307:2042); main's shared grey
+labels on the controls (4.24:1, tldraw's look); film texts and art direction paragraphs past 75 characters a line (her
+widths); 200% zoom on a laptop shows the desktop-only message (her call).
+
+Her picks (8 Dec), built after merging main in (`a0e1f53`, no conflict):
+1. **An accordion for Behind the scenes** (her idea: the groups have headings), in her order: What's next, Not chosen,
+   Made on the way. The editor's own (`components/ui/accordion.tsx`: 48 headers, chevrons, hairlines, one open at a
+   time, shadcn's opening, 8 to the first card); each group's cards their own ToggleGroup, so Tab reaches every header.
+   Opens on the picked card's group, else What's next. Measured at 1440 × 820: all three headers and the Art direction
+   card show on arrival; with Not chosen open (731 tall) Made on the way's header sits under the edge until it's shut.
+   With reduced motion, a group opens at once (videos.css; the editor's accordion has no rule of its own).
+2. **The Others note in ink** (was 3.36:1).
+3. **The images' note at white 60%** (4.71:1).
+4. **An empty state with Reload** (`LoadFailed`, VideosPage.tsx): the desktop message's layout, Claude's words in
+   `LOAD_FAILED` (words.ts), hers to change; the editor's main button reloads the page. Rarer than the review said:
+   Google's logo is inlined in the page's code, so only the fonts or the logo's drawing failing reaches it.
+5. **Not doing: moving stickers by keyboard.** Her call: the sheet is a playground, not part of the submission.
+6. **Not doing: a pause for the sweep.** Small, and reduced motion stops it; another material has no sweep.
+7. **Fixed:** a photo with no note of its own has an empty alt; its pair's caption names it (64 of 84).
+8. **Fixed:** the rail's list has `overscroll-behavior: contain`.
+9. **Not doing: an edge on the photos.** Her call: dark edges melting into the sheet is "a feature, not a bug".
+
+And from the "apart" list:
+- **The stage line's unreached names** go to #5f5f5f, the lightest grey at 4.5:1 on the stage (4.52:1; was #8c8c8c).
+- **Under 75 characters a line on the art direction:** her second and third paragraphs are one (her ask, "so it reads
+  like one paragraph, and then ending with one line"), and the words' column is 500 wide (was 640, about 95 a line):
+  her paragraphs now run 75 or fewer. Her closing line no longer fits one line at that width: it splits in two even
+  halves (`text-wrap: balance`) rather than leave "on their own." alone. The note shares the column.
+- **The film texts under each film stay as they are** (her no, 8 Dec), about 90 a line at the pill's 530.
+- **Grey words on grey fields, everywhere** (her call, 8 Dec: "keep it consistent"): #737373 on #f2f2f2 is 4.24:1;
+  they take main's `--field-label` #5c5c5c (5.97:1), made for this. The page's own part done here: the word "Logo"
+  on the logo button (its chevron keeps the lighter grey, as the tool's chevrons: an icon needs 3:1). The shared
+  parts are the tool's (inkwell's), to be done on main and merged in: the switches' unpicked names (designme.css,
+  so the ratios, the rail's tabs and the sticker sheet's materials), the toggles' grey names and the cards' name bars
+  (toggle.tsx, so the tool's Style cards and this rail's card names), the player's film length (Player.tsx) and the
+  fields' placeholders (input.tsx).
+- **200% zoom, answered (8 Dec, her pick of the common practice):** the message is decided by the device, not the
+  window. A computer (any mouse or trackpad, `any-pointer: fine`) always gets the page; under 1024 wide, or zoomed in,
+  the page keeps 1024 and scrolls sideways (its own wrapper's scroll, so nothing scrolls down). Touch-only devices get
+  the page from 1024 wide (an iPad held sideways) and her message under it. Checked in headless Chrome: a laptop at
+  200% (720 × 450) gets the page, 1024 wide, scrolling sideways; 1440 × 820 and 1024 × 640 don't scroll; a phone
+  (390 × 844) and an iPad upright (820 × 1180) get the message; an iPad sideways (1180 × 820) gets the page.
+
 Claude's, before the merge (V6):
 - **The checks** as listed in V6, plus her hand-in checklist's logo cases on the page's switcher: a colour logo on
   white, very wide and very tall marks, long names (Walter P Moore). Roam isn't in the samples (her call, 6 Dec).
 - **Her deadline:** due Tuesday 8 Dec, end of day; she aims to be deployed by Tuesday afternoon. So V6 and the merge
   into main (her yes) land by Tuesday morning.
 
-At deploy (shared with the tool; ask her who does it):
+At deploy (**inkwell's**, her call 7 Dec night: the Vercel connection and `vercel.json` are done from main; this
+session stays off it):
 - **`/videos` must open from a direct link.** The repo has no `vercel.json`; a Vite single-page app on Vercel needs a
   rewrite of every path to `index.html`, or `/videos` (and `/lab`, `/stickers`) 404 when opened directly. The same
   file can add an `X-Robots-Tag: noindex` header on `/videos` for crawlers that don't run JS.

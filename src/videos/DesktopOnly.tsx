@@ -3,20 +3,26 @@ import { ToolScope } from '../tool/ToolScope'
 import { DESKTOP_ONLY } from './words'
 
 /**
- * The Videos page is for desktop only (her answer to question 4, 7 Dec): under a desktop window it shows her message
- * instead, and nothing of the page runs (no films drawing behind it). Her words, in words.ts: the first sentence as a
- * title, the rest as its text, in the page's own type (a film's title over its text: Semibold 16 on 24, Regular 13
- * on 20), centred on the stage's grey. "here" links to her Google Drive of videos once she shares it.
+ * The Videos page is for desktop only (her answer to question 4, 7 Dec): on a phone it shows her message instead, and
+ * nothing of the page runs (no films drawing behind it). Her words, in words.ts: the first sentence as a title, the
+ * rest as its text, in the page's own type (a film's title over its text: Semibold 16 on 24, Regular 13 on 20),
+ * centred on the stage's grey. "here" links to her Google Drive of videos once she shares it.
  *
- * Desktop starts at 1024 wide (Claude's call: under it are tablets and phones; at 1024 the stage is 704 wide and the
- * page still holds together).
+ * Who gets the message is decided by the device, not the window (her call, 8 Dec: the skills review found 200% zoom on
+ * a laptop showed it, since a 1440 window zoomed in is 720 wide to the page):
+ * - A computer, anything with a mouse or a trackpad, always gets the page. A window under 1024 wide, or a zoomed-in
+ *   one, keeps the page at 1024 and scrolls sideways (VideosPage.tsx): cramped, but everything works.
+ * - A touch-only device gets the page from 1024 wide (an iPad held sideways: her call, 7 Dec) and the message under
+ *   it (a phone, an iPad held upright).
+ *
+ * 1024 (Claude's call, 7 Dec): the stage is 704 wide there and the page still holds together.
  */
 
-export const DESKTOP_MIN_W = 1024
+export const PAGE_MIN_W = 1024
 
-const QUERY = `(min-width: ${DESKTOP_MIN_W}px)`
+const QUERY = `(min-width: ${PAGE_MIN_W}px), (any-pointer: fine)`
 
-/** Whether the window is desktop-wide, kept up to date as it's resized. */
+/** Whether the page shows (not her message): kept up to date as the window is resized or a mouse comes and goes. */
 export function useDesktop(): boolean {
   return useSyncExternalStore(
     (onChange) => {

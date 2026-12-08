@@ -1,0 +1,36 @@
+/*
+  Undo and Redo (N13), in the top bar right of the video's name (her pick, 8 Dec). Each button is 32 square with a 16
+  icon, as the "+" and the back chevron, on white like the back chevron, the hover grey showing under them.
+*/
+
+.undo-redo {
+  display: flex;
+  gap: 4px;
+  margin-left: 16px;
+}
+
+.undo-redo .ur-button {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius);
+  color: var(--foreground);
+  outline: none;
+  transition: background-color 150ms ease;
+}
+.undo-redo .ur-button:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+.undo-redo .ur-button:not([aria-disabled='true']):active {
+  background: var(--field-focus);
+}
+@media (hover: hover) and (pointer: fine) {
+  .undo-redo .ur-button:not([aria-disabled='true']):hover {
+    background: var(--field);
+  }
+}
+/* Nothing to undo (or redo): the icon at 30%, no hover; its tooltip still says why. */
+.undo-redo .ur-button[aria-disabled='true'] svg {
+  opacity: 0.3;
+}

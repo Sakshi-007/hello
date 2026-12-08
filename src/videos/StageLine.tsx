@@ -1,4 +1,4 @@
-import { PILL_W } from '../tool/Player'
+import { memo } from 'react'
 
 /**
  * The BTS stage line (V5b; the design session's handoff to this session, 307:2042): under a dropped film's text on
@@ -13,35 +13,50 @@ import { PILL_W } from '../tool/Player'
  *
  * Shared with the handoff's other option (307:2099): five stages, the same for every film; the line spans the pill's
  * 530, the points at 0, 132.5, 265, 397.5 and 530; names Regular 12 on 16 in the page's font, Idea left-aligned to
- * its point, Polish right-aligned, the rest centred; the stages reached and the line ink #0a0a0a, the rest grey
- * #8c8c8c; the tag in ink, white Inter 12, padding 3 / 6, radius 6, "Dropped here", its left edge on the stop. All
+ * its point, Polish right-aligned, the rest centred; the stages reached and the line ink #0a0a0a, the rest grey; the
+ * tag in ink, white Inter 12, padding 3 / 6, radius 6, "Dropped here", its left edge on the stop. All
  * names Regular (a bold stop read as "you are here"). Not interactive: no pointer, hover or focus; screen readers get
  * one sentence in its place.
  *
- * Measured from the tag's top (the Figma's y 274).
+ * Measured from the tag's top (the Figma's y 274). Its width is the pill's: 530, or less on a short window, where the
+ * pill and the text narrow with the film (Stage.tsx pillW), so the line always spans the pill.
  */
 
 /** Her stage names (7 Dec, Notion "Art Direction Polish"), replacing the handoff's Direction, Building and Refining. */
-export const STAGES = ['Idea', 'Sketch', 'Blocking', 'Timing', 'Polish'] as const
+const STAGES = ['Idea', 'Sketch', 'Blocking', 'Timing', 'Polish'] as const
 export type StageName = (typeof STAGES)[number]
 
 const INK = '#0a0a0a'
-const GREY = '#8c8c8c'
+/**
+ * The stages not reached: the lightest grey that still reads, 4.52:1 on the stage's #d9d9d9 (her ask, 8 Dec: "still a
+ * little light but matches accessibility"). The handoff's #8c8c8c was 2.38:1, under the 4.5:1 that 12 px type needs.
+ */
+const GREY = '#5f5f5f'
 const TAG_H = 22
 /** The hairline's top, under the tag and its 6 px tick. */
 const LINE_Y = TAG_H + 6
 /** The names' top: 8 under the hairline. */
 const NAMES_Y = LINE_Y + 1 + 8
-const point = (i: number) => (i * PILL_W) / (STAGES.length - 1)
+const point = (i: number, width: number) => (i * width) / (STAGES.length - 1)
 
-export function StageLine({ title, stoppedAt }: { title: string; stoppedAt: StageName }) {
+/** Memo: the stage re-renders ten times a second while a film plays (its clock); the line only when its props change. */
+export const StageLine = memo(function StageLine({
+  title,
+  stoppedAt,
+  width,
+}: {
+  title: string
+  stoppedAt: StageName
+  /** The pill's width, which the line spans. */
+  width: number
+}) {
   const stop = STAGES.indexOf(stoppedAt)
-  const end = Math.round(point(stop))
+  const end = Math.round(point(stop, width))
   // The tick on the stop sits on the hairline's last pixel (the Figma's tick at 264 for a line ending at 265).
   const onStop = Math.max(0, end - 1)
 
   return (
-    <div className="relative mt-5" style={{ width: PILL_W, height: NAMES_Y + 16 }}>
+    <div className="relative mt-5" style={{ width, height: NAMES_Y + 16 }}>
       <p className="sr-only">
         {title} got as far as {stoppedAt}.
       </p>
@@ -58,7 +73,7 @@ export function StageLine({ title, stoppedAt }: { title: string; stoppedAt: Stag
           <span
             key={s}
             className="absolute w-px"
-            style={{ left: i === stop ? onStop : Math.floor(point(i)), top: TAG_H, height: 6, background: INK }}
+            style={{ left: i === stop ? onStop : Math.floor(point(i, width)), top: TAG_H, height: 6, background: INK }}
           />
         ))}
 
@@ -73,7 +88,7 @@ export function StageLine({ title, stoppedAt }: { title: string; stoppedAt: Stag
                 ? { left: 0 }
                 : i === STAGES.length - 1
                   ? { right: 0 }
-                  : { left: point(i), transform: 'translateX(-50%)' }),
+                  : { left: point(i, width), transform: 'translateX(-50%)' }),
             }}
           >
             {s}
@@ -82,4 +97,4 @@ export function StageLine({ title, stoppedAt }: { title: string; stoppedAt: Stag
       </div>
     </div>
   )
-}
+})

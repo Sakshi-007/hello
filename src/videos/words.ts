@@ -78,11 +78,13 @@ export const SHEET_WORDS = {
 export const ART_WORDS = {
   label: 'What’s next',
   heading: 'An art-directed cut',
-  /** Her four paragraphs, as written. */
+  /**
+   * Her words, as written, in three paragraphs: her second and third are one since 8 Dec ("so it reads like one
+   * paragraph, and then ending with one line").
+   */
   body: [
     'People have always found a canvas for their work. A cave wall held a story. A chalkboard held a proof. A city wall held a voice.',
-    'The canvas was never for one thing. tldraw brings that range to software. The same canvas sits under Google Stitch, Canary’s floor plans and Padlet’s classrooms.',
-    'Every new customer is one more example of that. This cut would tell each announcement as part of that longer story: a new kind of work, finding its canvas.',
+    'The canvas was never for one thing. tldraw brings that range to software. The same canvas sits under Google Stitch, Canary’s floor plans and Padlet’s classrooms. Every new customer is one more example of that. This cut would tell each announcement as part of that longer story: a new kind of work, finding its canvas.',
     'It didn’t make this round. I put my time into two styles marketing can run on their own.',
   ],
   /** The images' note: the Cosmos section's own (79:51), as the stand-in's spoke of the open-licence set. */
@@ -153,6 +155,15 @@ export const DESKTOP_ONLY = {
   text: 'Please visit it from a desktop. In the meantime you can see some video examples',
   link: 'here',
   href: '',
+}
+
+/**
+ * The stage when the film can't be made ready (VideosPage.tsx LoadFailed): Claude's words (8 Dec), hers to change.
+ */
+export const LOAD_FAILED = {
+  title: 'The video couldn’t load.',
+  text: 'Something went wrong while getting it ready. Reloading the page usually fixes it.',
+  button: 'Reload',
 }
 
 /** The videos side's name, in the browser tab (her name, 7 Dec: "call it project hello"). */
