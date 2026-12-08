@@ -193,6 +193,15 @@ export function Tip({ label, kbd, open: forced, off, side = 'top', children }: {
   useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => { if (forced) open(target.current, true); else if (!over.current) close(); }, [forced]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (off) close(); }, [off]);
+  // Esc puts a showing tip away, without moving the pointer or the focus (WCAG 1.4.13; C4). Whatever else Esc does there
+  // (a sheet, a shelf) still happens.
+  const showing = !!at;
+  useEffect(() => {
+    if (!showing) return;
+    const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showing]); // eslint-disable-line react-hooks/exhaustive-deps
   // a new label can change the width, so place it again
   useIsoLayoutEffect(() => { setAt(a => a && { ...a, x: 0, y: 0 }); }, [label, kbd]);
   // place it above the target, or below when there is no room (side="bottom" tries below first, for a target with a
