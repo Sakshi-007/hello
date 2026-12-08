@@ -94,6 +94,7 @@ The seven invisible fixes are in `main`, one commit each, checked with the same 
 | 2 | `8468f06` | `--ring` #a3a3a3 → #5c5c5c (`--field-label`'s grey), hers (B), picked live with a dev-only switch (`5151464`, removed in `8468f06`) | 6.69 white / 5.97 field / 4.74 stage. Tab through editor, export, Home: every ring computes rgb(92, 92, 92) |
 | 3 | `f5f68b4` | The Sheet caps at the window less 48; the New video form's middle scrolls (the whole middle, not only the samples), title and Create video stay | 1440 × 900 unchanged (649 tall); 720 × 450: sheet 24–426, Create video 378–414, End reaches the last sample |
 | 4 | `2265fd5` | "or paste one" in `text-field-label` | 5.97:1 (5.46 hovered, 5.36 a file held over) |
+| 5 | `c2354f2` | A pill 12 px over Export's line while there's more below, naming the group wholly under the edge ("Cursors") or "More"; a click scrolls to the end. Hers, of four shown live (fade, shadow, rail, pill: `cd41db4`). Pointer only: no Tab stop, `aria-hidden` | 720 × 450: shows at the top (54 px under), goes at the end; word holds through a scroll; 0 Tab stops; never at 1440 × 900 |
 | 7 | `a052e82` | `.stage-tools` first in the stage (z-index 1 keeps it painted on top); Play out of the Time slider, before it, in the same place | Tab: top bar → Undo, Redo, Zoom, Full screen → sizes → stickers → Play → Time → panel. Play's box unchanged |
 | 8 | `394bc3a` | The search's `role="status"` line always mounted, filled when nothing matches | Present and empty before a search; filled for "zzz"; empty again for "goo" |
 | 10 | `588242c` | `text-sm` for 13 on 18 ×3; new `--text-title` (15 on 20) for the three names. Not `--text-base`: the Videos page uses it as 16. Marks' tag left: it copies tldraw's own 12 px Inter | Six runs compute as before |
@@ -102,5 +103,5 @@ The seven invisible fixes are in `main`, one commit each, checked with the same 
 Left out on purpose: `src/videos` (the Videos page, the stickers session's files), the old prototype's `styles.css`,
 `/stickers`. Typecheck and build pass; `/lab`, `/stickers` and `/videos` load with no console errors.
 
-Fix 2, the ring's colour, is hers: #5c5c5c (8 Dec). Still hers: 5 (a cue at the panel's scroll edge), 6 (a pause on
-the first-run film), 9 (the export error's words).
+Fix 2, the ring's colour, is hers: #5c5c5c (8 Dec). Fix 5, the scroll edge's cue, is hers: the pill (8 Dec). Still hers: 6 (a pause on the first-run
+film), 9 (the export error's words).
