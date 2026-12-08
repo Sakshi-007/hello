@@ -82,6 +82,18 @@ Ranked, most severe first. Fixed ones say their commit; open ones are hers to ca
   The other way: the tool's ring (#5c5c5c, 2 px) round a focused field. A field takes `:focus-visible` on a click too,
   so pointer users would see it as well.
 
+## Her calls (Tue 8 Dec)
+
+All four as picked. To build next session, one commit each:
+
+- **A, yes:** full screen puts the focus on the exit button; Tab stays on it; the button stays shown while it has the
+  keyboard's focus (the 2 s fade only when it hasn't). Out: the focus back where it was, as now.
+- **B, yes:** F works only while the focus is on the stage (film, player, size switch, the tools above it) or on
+  nothing (the page, the video's name); not in the panel, a field, a menu or a dialog.
+- **C, yes:** the tab says "project hello" on Home and "Replit · project hello" in the editor (the video's name,
+  "Untitled" if none). `/videos` keeps its own.
+- **D, yes:** left as it is.
+
 ## Reduced motion: gaps for C3 (none fixed here)
 
 Measured with `prefers-reduced-motion: reduce` emulated in Chrome.
