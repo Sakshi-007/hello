@@ -20,7 +20,7 @@ const PIC_H = 162
  * 3 px corners, so the picture meets the bar square and only the card's corners round.
  *
  * The picked card's blue sheet and the lift under the pointer (her idea, 7 Dec; her values from the card lab, 7 Dec
- * night, the lab was 5c20245) are card-pick.tsx's, CardGroup and CardFace, shared with the tool's Style cards, so
+ * night, the lab was 960777b) are card-pick.tsx's, CardGroup and CardFace, shared with the tool's Style cards, so
  * the values live there only. The rail's own part: when the pick was on the other tab, the sheet comes in from that
  * tab's side (on Selected from the right, Behind the scenes' side; on Behind the scenes from the left); when it was in
  * another group of Behind the scenes, from that group's side, above or below (her note, 8 Dec: "it should slide from

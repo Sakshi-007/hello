@@ -9,7 +9,7 @@ import { TL_WATERMARK, type TlIcon } from './tldraw-ui'
  * pixel, is the film's width over 630 once tldraw fills the screen. Her phone's own status bar, its black browser bar
  * and its gesture bar are left out (her words: "don't include anything regarding the phone"), and so is an address
  * bar (her call, 7 Dec night: "it's just a creative decision... I need it to be minimal"): tldraw's own top row is the
- * screen's top. A light one, the desktop films', was drawn in 04e0999 (phoneBar), if it's ever wanted back. Left out
+ * screen's top. A light one, the desktop films', was drawn in e5ce6d3 (phoneBar), if it's ever wanted back. Left out
  * too, her call: "Back to content" (tldraw only shows it once you've scrolled away from your shapes). Share, not
  * "Sign in to share", as on the desktop films.
  */

@@ -6,7 +6,7 @@ import { memo } from 'react'
  * It reads "got this far, then dropped", not "step 3, go to the next".
  *
  * Her pick, G, "a bracket over the way it went, with the tag" (7 Dec, after seeing G and L side by side on
- * the page, L at 8dedf25): a 1 px hairline from Idea to the stop, a 1 × 6 tick up from it at each stage reached,
+ * the page, L at 5008728): a 1 px hairline from Idea to the stop, a 1 × 6 tick up from it at each stage reached,
  * tldraw's name tag on the last tick, the names 8 under the hairline. With "a ton of space" above it (her words, 7
  * Dec: it stuck to the text at the handoff's 8): 40, then halved to 20 the same night ("this is a bit too much right
  * now… half-ish"): still clear of the text, and closer than the pill is to the title (32), so it reads as the text's.

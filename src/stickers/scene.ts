@@ -4,7 +4,7 @@
  *
  * Round 2: the sheet is the only view. The canvas view (her Replit screenshot with
  * the stickers popping up around the logo) is gone for now, since composition isn't
- * what this round is about. It lives in commit 79d8cf7 if it's wanted again.
+ * what this round is about. It lives in commit 6b693e4 if it's wanted again.
  */
 import { bake, bakeSteps, drawSticker, hits, type Baked, type Light, type Pose } from './bake'
 import { colours, design, DESIGNS, icon, ICONS, typeOf, type DesignId, type IconId, type Look } from './designs'

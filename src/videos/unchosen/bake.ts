@@ -1,6 +1,6 @@
 /*
- * Frozen copy (Videos page, Behind the scenes): src/stickers/bake.ts as it was in 7dd6b13 (6 Dec 2026), before her
- * pick took these materials out of the sticker lab (30b18f2). Only the imports changed, and the two types the lab's
+ * Frozen copy (Videos page, Behind the scenes): src/stickers/bake.ts as it was in 5c7873b (6 Dec 2026), before her
+ * pick took these materials out of the sticker lab (f6751e9). Only the imports changed, and the two types the lab's
  * designs.ts held then are written out here. It bakes the materials she tried and didn't choose, so the page can show
  * them lit live; it isn't kept up to date. The sticker code in use is src/stickers/.
  */
@@ -19,9 +19,9 @@ import { hash2, isLightPlay, lightFrom, lightPlay, vnoise, type LightPlay, type 
 import paperUrl from '../../stickers/textures/paper-001.jpg'
 import smudgesUrl from '../../stickers/textures/smudges-003.jpg'
 
-/** designs.ts's Material, as it was in 7dd6b13. */
+/** designs.ts's Material, as it was in 5c7873b. */
 export type Material = 'digital' | 'paper' | 'shiny' | LightPlay
-/** designs.ts's Art, as it was in 7dd6b13: a second picture, for a lenticular sticker to change to when tilted. */
+/** designs.ts's Art, as it was in 5c7873b: a second picture, for a lenticular sticker to change to when tilted. */
 export type Art = DesignArt & { drawB?(ctx: Ctx): void }
 
 const TAU = Math.PI * 2

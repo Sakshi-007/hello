@@ -1,7 +1,7 @@
 /**
  * tldraw's real interface for the ideas: its toolbar (with the quick-actions tray),
  * its style panel and its "Made with tldraw" badge, drawn from tldraw's own icons
- * (`../lab/tldraw-ui.ts`). Copied as is from the main session's kit (Hello `98c2567`,
+ * (`../lab/tldraw-ui.ts`). Copied as is from the main session's kit (Hello `bb32db3`,
  * src/lab/kit.ts), the same pieces Sakshi put on the ideas board, so the ideas don't
  * touch the lab's kit. Measured from tldraw 5.7.0; `u` is the interface's scale
  * (1 = tldraw at 100%).

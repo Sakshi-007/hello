@@ -49,9 +49,9 @@ import { pullItIn } from './split-pull'
  *     Mac split view    windows, a black gap with a handle between them.
  *
  * Removed at Sakshi's request, all in the history: "Makes their logo" (5 Dec; a
- * collaborator traced the logo in ink at an inhuman speed, Hello 091c5cd), "Hands it
+ * collaborator traced the logo in ink at an inhuman speed, Hello 558e639), "Hands it
  * across" (5 Dec; the ink sketch carried over the line: Pull it in does that job
- * better), and four Pull it in endings (6 Dec, live in e351732): typed, sticker, sticky
+ * better), and four Pull it in endings (6 Dec, live in 472ee7e): typed, sticker, sticky
  * note (confusing) and paper (split-paper.ts, which didn't work).
  *
  * Everything on our side is tldraw's own vocabulary at tldraw's values, shared

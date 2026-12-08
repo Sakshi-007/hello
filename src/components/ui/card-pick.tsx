@@ -5,7 +5,7 @@ import { reducedMotion } from "@/tool/glide"
 
 /*
   The picked card and the card under the pointer, one look for every row of cards: the Videos rail's (her idea, 7 Dec;
-  her values from the card lab, 7 Dec night, 027640b) and, since 7 Dec late night, the tool's Style cards too, where
+  her values from the card lab, 7 Dec night, d872e94) and, since 7 Dec late night, the tool's Style cards too, where
   the sheet takes over from the picked card's ink name bar. Both draw their cards with these, so the values live here
   only.
 

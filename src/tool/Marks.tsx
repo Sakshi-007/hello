@@ -26,7 +26,7 @@ import { EASE_OUT as EASE, easeOut as ease, reducedMotion as reduced } from './g
  * Each mark answers over a 19 px column (her call, up from 16; marks sit 22.5 px apart at the closest).
  *
  * The other three looks (O, Q, R) and the switch between them came out with her pick; they're in the history
- * (`fcc3499`).
+ * (`2c915fd`).
  *
  * Coordinates below are the track's (514 × 40, y down from its top), x from the mark's own moment.
  */

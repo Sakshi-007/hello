@@ -1,6 +1,6 @@
 /*
- * Frozen copy (Videos page, Behind the scenes): src/stickers/materials.ts as it was in 7dd6b13 (6 Dec 2026), before
- * her pick took these materials out of the sticker lab (30b18f2). Only the import's path changed. It isn't kept up to
+ * Frozen copy (Videos page, Behind the scenes): src/stickers/materials.ts as it was in 5c7873b (6 Dec 2026), before
+ * her pick took these materials out of the sticker lab (f6751e9). Only the import's path changed. It isn't kept up to
  * date: the sticker code in use is src/stickers/.
  */
 /**

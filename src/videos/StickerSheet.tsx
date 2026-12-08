@@ -33,7 +33,7 @@ import { SHEET_WORDS, STICKER_WORDS } from './words'
  *
  * Her ask after that (7 Dec): every sticker can be dragged about, "but not outside the grids", each in its own cell
  * (her words after: "not allowed to go outside of their own grids"). Picked up as in the sticker lab's first canvas
- * (79d8cf7): it lifts (its shadow grows) and grows 3.5%, comes to the front, and settles flat where it's let go. It
+ * (6b693e4): it lifts (its shadow grows) and grows 3.5%, comes to the front, and settles flat where it's let go. It
  * stays whole inside its own cell, held or not, so it never crosses a hairline. Where it was put is kept while the
  * page is open, across the four materials (the same stickers in another material); Others keeps its own.
  */
@@ -59,7 +59,7 @@ const HEAD_H = 48
 const CELL_RATIO = 340 / 480
 /** The least room round a sticker in its cell, in the sheet's own pixels (20 at 880). */
 const ROOM = 44
-/** Picking a sticker up, as the sticker lab's first canvas did (79d8cf7): it eases up and down in about 70 ms, and
+/** Picking a sticker up, as the sticker lab's first canvas did (6b693e4): it eases up and down in about 70 ms, and
  * grows 3.5% while it's held. */
 const LIFT_S = 0.07
 const LIFT_GROW = 0.035

@@ -4,7 +4,7 @@
  * hello/stickers/materials-research.md); after seeing them still, then moving, she
  * kept two: brushed aluminium and foil. The other eight (holographic, prismatic,
  * cracked ice, glitter, pixie dust, mirror, reflective, lenticular) are in commit
- * 7dd6b13 if they're ever wanted again. Both are drawn here in code, from noise: no
+ * 5c7873b if they're ever wanted again. Both are drawn here in code, from noise: no
  * scans.
  *
  * Brushed aluminium is a surface under the print: where the sticker has no ink, or

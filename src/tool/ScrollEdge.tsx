@@ -4,7 +4,7 @@ import { ChevronDown } from './icons'
 
 /**
  * A pill at the panel's bottom edge while there's more under it (C2 finding 5, her pick of four, 8 Dec: fade, shadow,
- * rail, pill; the other three are in `cd41db4`). At 200 % zoom, or in a short window, Cursors sits wholly under the
+ * rail, pill; the other three are in `41e62ab`). At 200 % zoom, or in a short window, Cursors sits wholly under the
  * edge, the Stickers row ends right on Export's line so the list looks complete, and macOS hides the scrollbar.
  *
  * The pill names the first group whose header is wholly under the edge ("Cursors"); while a header is coming up

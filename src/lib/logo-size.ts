@@ -31,7 +31,7 @@ export const LOGO_SIZE: Record<Ratio, { min: number; max: number; start: number 
  * The safe area (N18, below) is PARKED (her call, 7 Dec, night: "park it for now"): the min and max boxes confused
  * more than they helped, as Size kept moving where the logo had stopped. Her fallback: 100% is the recommended size
  * (her pick C, making.ts logoSize), and Size makes it bigger or smaller from there; only the frame's room stops it, as
- * before N18. `true` brings the boxes, the stops and the editor's grid back as they were (Hello 470ba78).
+ * before N18. `true` brings the boxes, the stops and the editor's grid back as they were (Hello 304784f).
  */
 export const SAFE_AREA_ON = false
 

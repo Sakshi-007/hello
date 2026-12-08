@@ -24,7 +24,7 @@ import { crew, type Layout } from './split'
  * (her note), the logo centred in it. The welcomer drags a "Welcome to tldraw" sticker out
  * of the toolbar's image button (her liberty: real tldraw opens a file picker there) onto
  * its bottom-right corner. The other welcomes she tried (typed, sticky note, the sticker
- * alone) were dropped on 6 Dec; cfae391 still has their code.
+ * alone) were dropped on 6 Dec; f107296 still has their code.
  *
  * Every hand moves the way people move a mouse (../hand.ts): a quick stroke that falls a
  * little short, then a small correction; timed by Fitts's law, slower when dragging; a

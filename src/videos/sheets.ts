@@ -20,7 +20,7 @@ import { STICKER_WORDS } from './words'
  *
  * Her next ask (7 Dec): a fifth choice, Others, for the materials she tried and didn't choose, each under its name with
  * four stickers picked at random. Shiny is still in the sticker lab, so it's baked by the lab's code; the eight she
- * took out of it (30b18f2) are baked by a frozen copy of the code as it was before (unchosen/), the only place they
+ * took out of it (f6751e9) are baked by a frozen copy of the code as it was before (unchosen/), the only place they
  * still exist.
  */
 
@@ -79,7 +79,7 @@ const UNCHOSEN = Object.keys(STICKER_WORDS.others.materials) as Unchosen[]
 
 /**
  * In the frozen copy's code, as scene.ts `bakeFor` did it then: the same colours, type and seeds, lit from the top left.
- * Lenticular holds a second picture for the crossed cursors, as the lab drew it then (designs.ts, 7dd6b13): the two
+ * Lenticular holds a second picture for the crossed cursors, as the lab drew it then (designs.ts, 5c7873b): the two
  * have swapped places.
  */
 function frozenBake(s: Sticker, text: string, material: Exclude<Unchosen, 'shiny'>): SheetSticker {

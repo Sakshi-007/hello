@@ -69,7 +69,7 @@ const STAGE_GLIDE_MS = 360
  * How a size switch moves the film (N24): drawn at each shape between, as a browser window resized, one picture all
  * the way. Its layout changes part way (16:9's three tiles across become 9:16's two near square). There was a fade too,
  * each layout at its landed size dissolving into the other: her note (8 Dec) found it showed everything twice on the
- * way (two frames, two logos, two sets of cursors), so it went (Hello 08d862c has it).
+ * way (two frames, two logos, two sets of cursors), so it went (Hello 473d67f has it).
  */
 /** The browser lets the film go full screen: its button is in the tools' corner. */
 const FULL_SCREEN = canFullScreen()
