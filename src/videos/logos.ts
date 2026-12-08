@@ -56,12 +56,12 @@ export function inkTile(fileName: string): Promise<InkTile> {
   return p
 }
 
-/** Every tile, one at a time when the page is idle, so they're there when the menu first opens. */
-export function warmInks(): () => void {
+/** Every tile (or these), one at a time when the page is idle, so they're there when the menu first opens. */
+export function warmInks(fileNames: string[] = SAMPLE_LOGOS.map((s) => s.fileName)): () => void {
   let stopped = false
   const idle =
     window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 50) as unknown as number)
-  const queue = SAMPLE_LOGOS.map((s) => s.fileName)
+  const queue = [...fileNames]
   const next = () => {
     const fileName = queue.shift()
     if (stopped || !fileName) return

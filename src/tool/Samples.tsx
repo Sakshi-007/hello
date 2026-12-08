@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Popover } from 'radix-ui'
 import { SAMPLE_LOGOS, type SampleLogo } from '../lib/samples'
-import { INK_BOX, inkTile, type InkTile } from '../videos/logos'
+import { SampleInk } from '../videos/SampleInk'
 import { Upload } from './icons'
 
 /**
@@ -137,36 +137,9 @@ function SampleList({ picked, onPick }: { picked: string | null; onPick: (s: Sam
           style={{ height: TILE_H }}
           className="grid shrink-0 place-items-center rounded-[3px] focus-visible:outline-hidden transition-colors duration-100 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-selected:bg-field-focus"
         >
-          <InkLogo fileName={s.fileName} name={s.name} />
+          <SampleInk fileName={s.fileName} name={s.name} />
         </button>
       ))}
     </div>
-  )
-}
-
-/** One sample in ink, fitted in 76 × 24 (centred as the eye sees it); its name until it's drawn (or if it fails). */
-function InkLogo({ fileName, name }: { fileName: string; name: string }) {
-  const [tile, setTile] = useState<InkTile | null>(null)
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    let alive = true
-    inkTile(fileName).then(
-      (t) => alive && setTile(t),
-      () => alive && setFailed(true),
-    )
-    return () => {
-      alive = false
-    }
-  }, [fileName])
-
-  if (failed) return <span className="text-xs text-muted-foreground">{name}</span>
-  if (!tile) return <span style={{ width: INK_BOX.w, height: INK_BOX.h }} />
-  return (
-    <img
-      src={tile.url}
-      alt=""
-      draggable={false}
-      style={{ width: tile.w, height: tile.h, transform: tile.dy ? `translateY(${tile.dy}px)` : undefined }}
-    />
   )
 }

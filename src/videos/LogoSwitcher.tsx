@@ -1,9 +1,9 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Popover } from 'radix-ui'
 import { SAMPLE_LOGOS } from '../lib/samples'
 import { Tip } from '../tool/designme'
 import { ChevronDown } from '../tool/icons'
-import { INK_BOX, inkTile, type InkTile } from './logos'
+import { SampleInk } from './SampleInk'
 import { LOGO_WORDS } from './words'
 
 /**
@@ -134,39 +134,12 @@ export function LogoSwitcher({
                 }}
                 className="grid h-14 place-items-center rounded-[3px] outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-selected:bg-field-focus"
               >
-                <InkLogo fileName={s.fileName} name={s.name} />
+                <SampleInk fileName={s.fileName} name={s.name} />
               </button>
             ))}
           </div>
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
-  )
-}
-
-/** One sample in ink, fitted in 76 × 24 and centred as the eye sees it; its name until it's drawn (or if it fails). */
-function InkLogo({ fileName, name }: { fileName: string; name: string }) {
-  const [tile, setTile] = useState<InkTile | null>(null)
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    let alive = true
-    inkTile(fileName).then(
-      (t) => alive && setTile(t),
-      () => alive && setFailed(true),
-    )
-    return () => {
-      alive = false
-    }
-  }, [fileName])
-
-  if (failed) return <span className="text-xs text-muted-foreground">{name}</span>
-  if (!tile) return <span style={{ width: INK_BOX.w, height: INK_BOX.h }} />
-  return (
-    <img
-      src={tile.url}
-      alt=""
-      draggable={false}
-      style={{ width: tile.w, height: tile.h, transform: tile.dy ? `translateY(${tile.dy}px)` : undefined }}
-    />
   )
 }

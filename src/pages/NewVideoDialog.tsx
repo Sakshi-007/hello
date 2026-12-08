@@ -17,12 +17,13 @@ import { logoStretch } from '../lib/render'
 import { loadSampleLogo, SAMPLE_LOGOS, sampleCustomer, type SampleLogo } from '../lib/samples'
 import { sizesOf } from '../lib/sizes'
 import { DEFAULT_SETTINGS } from '../lib/types'
-import { inkTile } from '../videos/logos'
+import { warmInks } from '../videos/logos'
+import { SampleInk } from '../videos/SampleInk'
 import { Tip } from '../tool/designme'
 import { MiddleCut } from '../tool/MiddleCut'
 import { LOGO_NOTES, type LogoNote } from '../tool/Panel'
 import { Alert as AlertIcon, Upload, UploadLarge } from '../tool/icons'
-import { InkLogo, SampleInk, Sheet, SheetFooter, Spinner, type InkFit } from './home-parts'
+import { InkLogo, Sheet, SheetFooter, Spinner, type InkFit } from './home-parts'
 
 /**
  * New video (N10, redone as option A, her pick): the sheet Home's New video card opens, made only of
@@ -60,20 +61,7 @@ const COLUMNS = 4
 
 /** Each sample's tile, drawn one at a time while Home is idle, so they're all there when New video opens. */
 export function warmSamples(): () => void {
-  let stopped = false
-  const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 50))
-  const queue = SAMPLES.map((s) => s.fileName)
-  const next = () => {
-    const fileName = queue.shift()
-    if (stopped || !fileName) return
-    inkTile(fileName)
-      .catch(() => {})
-      .finally(() => idle(next))
-  }
-  idle(next)
-  return () => {
-    stopped = true
-  }
+  return warmInks(SAMPLES.map((s) => s.fileName))
 }
 
 /** The longest a video's name can be (Rename's too, Dashboard.tsx). */

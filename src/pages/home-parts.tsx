@@ -3,7 +3,6 @@ import { Dialog } from 'radix-ui'
 import { fitLogo } from '../lab/kit'
 import { logoOne } from '../lab/directions/split-pull'
 import { opticalShift, type PreparedLogo } from '../lib/logo'
-import { INK_BOX, inkTile, type InkTile } from '../videos/logos'
 import { Close } from '../tool/icons'
 import { focusHeading } from '../lib/utils'
 
@@ -145,36 +144,6 @@ export function InkLogo({ logo, width, height, fit }: { logo: PreparedLogo; widt
     ctx.drawImage(logoOne(logo, w * dpr, h * dpr, '#000000'), (width - w) / 2, (height - h) / 2 + opticalShift(logo, h), w, h)
   }, [logo, width, height, fit.scale, fit.maxW, fit.maxH])
   return <canvas ref={ref} aria-hidden="true" className="absolute inset-0 block" style={{ width, height }} />
-}
-
-/**
- * A sample logo in ink, fitted in 76 × 24 and centred as the eye sees it: the Videos page's switcher tiles and the
- * editor's sample menu draw them the same way (videos/logos.ts, inkTile). Its name until it's drawn, or if it fails.
- */
-export function SampleInk({ fileName, name }: { fileName: string; name: string }) {
-  const [tile, setTile] = useState<InkTile | null>(null)
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    let alive = true
-    inkTile(fileName).then(
-      (t) => alive && setTile(t),
-      () => alive && setFailed(true),
-    )
-    return () => {
-      alive = false
-    }
-  }, [fileName])
-
-  if (failed) return <span className="text-xs text-muted-foreground">{name}</span>
-  if (!tile) return <span style={{ width: INK_BOX.w, height: INK_BOX.h }} />
-  return (
-    <img
-      src={tile.url}
-      alt=""
-      draggable={false}
-      style={{ width: tile.w, height: tile.h, transform: tile.dy ? `translateY(${tile.dy}px)` : undefined }}
-    />
-  )
 }
 
 /** The viewer asked for reduced motion (and keeps up if they change it). */
