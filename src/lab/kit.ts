@@ -82,6 +82,20 @@ export interface Env {
   colours?: string[]
   /** The lab's sliders for this direction, by tweak id (missing = the tweak's default). */
   tweaks?: Record<string, number>
+  /**
+   * A size switch under way between two layouts (the Videos page's stage, to or from 9:16): the frame is laid out a
+   * share of each, `k` of the way from `from` to `to` (making.ts layout and mixOf), so every part glides with the box
+   * and only what one end has and the other hasn't (tldraw's top bar, toolbar, style panel) fades. `land`: laid out
+   * across, as a frame W >= H is; `phone`: tldraw's phone interface, as 9:16 is. Only a stage sets it; exports never.
+   */
+  between?: Between
+}
+
+/** A size switch between two layouts (Env.between). */
+export interface Between {
+  from: { land: boolean; phone: boolean }
+  to: { land: boolean; phone: boolean }
+  k: number
 }
 
 /** A lab slider: a number a direction reads from env.tweaks, so Sakshi can tune it live. */
@@ -149,6 +163,25 @@ export const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 /** Progress of `p` through the window [a, b], clamped to 0 – 1. */
 export const seg = (p: number, a: number, b: number) => clamp((p - a) / (b - a))
 export const smooth = (t: number) => t * t * (3 - 2 * t)
+
+/** `a` to `b`, `t` of the way, and exactly `a` at 0 and `b` at 1 (at rest a film draws as it always did). */
+export const mixed = (a: number, b: number, t: number) => (t <= 0 ? a : t >= 1 ? b : lerp(a, b, t))
+
+/** `a` to `b`, `k` of the way: every number between, the rest (a flag, a name, a drawing) the nearer end's. */
+export function blend<T>(a: T, b: T, k: number): T {
+  if (k <= 0) return a
+  if (k >= 1) return b
+  if (typeof a === 'number' && typeof b === 'number') return (a + (b - a) * k) as T
+  if (Array.isArray(a) && Array.isArray(b) && a.length === b.length) return a.map((v, i) => blend(v, b[i], k)) as T
+  if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && Object.getPrototypeOf(a) === Object.prototype) {
+    const x = a as Record<string, unknown>
+    const y = b as Record<string, unknown>
+    const out: Record<string, unknown> = {}
+    for (const key of new Set([...Object.keys(x), ...Object.keys(y)])) out[key] = key in x && key in y ? blend(x[key], y[key], k) : (k < 0.5 ? x : y)[key]
+    return out as T
+  }
+  return k < 0.5 ? a : b
+}
 
 export const ease = {
   inOut: (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),

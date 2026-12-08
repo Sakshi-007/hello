@@ -1,4 +1,5 @@
 import {
+  blend,
   clamp,
   cursor,
   drawInk,
@@ -97,8 +98,16 @@ export interface Layout {
 }
 
 export function layout(W: number, H: number, env: Env): Layout {
+  // Mid-switch between across and upright (Env.between, the Videos page's to or from 9:16): every place and size a
+  // share of each, so tldraw's interface doesn't double in size as the frame turns upright. The split itself (`land`)
+  // is the nearer end's.
+  const b = env.between
+  if (b && b.from.land !== b.to.land) return blend(layoutAs(W, H, env, b.from.land), layoutAs(W, H, env, b.to.land), b.k)
+  return layoutAs(W, H, env, W >= H)
+}
+
+function layoutAs(W: number, H: number, env: Env, land: boolean): Layout {
   const u = Math.min(W, H) / 1080
-  const land = W >= H
   const theirs: Box = land ? { x: 0, y: 0, w: W / 2, h: H } : { x: 0, y: 0, w: W, h: H / 2 }
   const ours: Box = land ? { x: W / 2, y: 0, w: W / 2, h: H } : { x: 0, y: H / 2, w: W, h: H / 2 }
   const S = Math.min((land ? 1.7 : 2) * u, (ours.w * 0.88) / SCENE_UNITS)
