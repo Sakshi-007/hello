@@ -31,7 +31,8 @@
   /* designme's knob: the same slide as every switch in the tool */
   transition: left 0.42s var(--dm-ease, var(--ss-ease));
 }
-/* A size going out left of the picked one: the knob moves with the picked size, at the same pace. */
+/* A size going out left of the picked one, or the picked one itself: the knob moves at the shrink's pace, so it
+   never hangs past the track's end. */
 .size-switch .ss-knob[data-move='with'] {
   transition: left var(--ss-out) var(--ss-ease);
 }

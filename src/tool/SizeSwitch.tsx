@@ -48,13 +48,16 @@ export function SizeSwitch({
   const [menuOpen, setMenuOpen] = useState(false)
   // Sizes on their way out, where they were, so they can shrink away in place.
   const [going, setGoing] = useState<{ id: string; at: number }[]>([])
-  // A size just added, which grows in; one just taken away left of the picked one, so the knob moves with it.
+  // A size just added, which grows in; one just taken away at or left of the picked one, so the knob moves with it.
   const [coming, setComing] = useState<string | null>(null)
   const [knobWith, setKnobWith] = useState(false)
   // What a screen reader hears after a change.
   const [said, setSaid] = useState('')
   // Where the focus goes once the menu has shut, or after a size went: the size picked now.
   const focusNext = useRef<string | null>(null)
+  // Whether the menu was last used with the pointer: a size picked by a click leaves the focus alone, as the × does.
+  // Moved by script after the menu, Chrome counts the focus as the keys' and rings the new size, which S2 doesn't draw.
+  const byPointer = useRef(false)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
   const later = (ms: number, f: () => void) => timers.current.push(setTimeout(f, ms))
@@ -84,7 +87,9 @@ export function SizeSwitch({
     if (at < 0 || !removable) return
     const shownAt = sizes.indexOf(value)
     // The picked one stays picked and moves left with the sizes after the one going: the knob keeps pace with it.
-    setKnobWith(value !== id && at < shownAt)
+    // The picked one going: the knob takes the shrink's pace too. On the switch's slower slide it hung past the
+    // track's end, under the "+", while the last size shrank away (seen frame by frame, Tue 8 Dec).
+    setKnobWith(at <= shownAt)
     setGoing((g) => [...g.filter((x) => x.id !== id), { id, at }])
     later(OUT_MS, () => {
       setGoing((g) => g.filter((x) => x.id !== id))
@@ -201,13 +206,16 @@ export function SizeSwitch({
               sideOffset={4}
               collisionPadding={8}
               className="z-50 flex w-40 flex-col rounded bg-popover p-1 text-popover-foreground shadow-[0_1px_3px_rgba(0,0,0,0.06),0_8px_24px_rgba(0,0,0,0.1)] outline-none"
+              onPointerDownCapture={() => (byPointer.current = true)}
+              onKeyDownCapture={() => (byPointer.current = false)}
               onCloseAutoFocus={(e) => {
-                // A size was added: the focus goes to it, on the switch, not back to the "+".
+                // A size was added from the keys: the focus goes to it, on the switch, not back to the "+".
+                // By a click: nowhere, so no ring and no "More sizes" tooltip.
                 const id = focusNext.current
                 if (!id) return
                 e.preventDefault()
                 focusNext.current = null
-                focusSize(id)
+                if (!byPointer.current) focusSize(id)
               }}
             >
               {left.map((s) => (
