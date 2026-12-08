@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { DropdownMenu } from 'radix-ui'
 import { shownAfterRemove, sizesLeft } from '../lib/sizes'
 import { getFormat } from '../lib/types'
@@ -21,11 +21,36 @@ import './size-switch.css'
  * to its new width instead of jumping; the "+" takes the sizes' hover grey (#e6e6e6, its open state's) and names
  * itself in a tooltip, as the tool's other icon-only buttons do. From the keyboard: the arrows pick (a radio group),
  * Delete or Backspace takes the focused size away, and the "+" opens its menu with Enter, Space or the down arrow.
+ *
+ * A stage too narrow for it (six or seven sizes, at 200 % zoom or in a window under about 820 across: C2 break-ui,
+ * finding 2, her pick A): every size narrows alike, down to 48, so all of them and the "+" stay on the stage, as
+ * macOS's segmented controls narrow. 48 is the least where, under the pointer, the widest name ("16:9", 22) and the ×
+ * still sit apart; the × comes in from the right as the size narrows. Still too wide at 48 (seven sizes, 200 % on a
+ * 1440 screen), the switch moves left of centre just enough to keep the "+" on the stage. At 1440 × 900 nothing
+ * changes.
  */
 
-/** A size's width, and the track's inset. */
+/** A size's width, the least it narrows to, and the track's inset. */
 const SEG_W = 60
+const SEG_MIN = 48
 const INSET = 2
+/** The "+" and its gap (size-switch.css), and the least room kept between the switch and the stage's sides. */
+const MORE_W = 8 + 32
+const SIDE = 12
+
+/**
+ * Each size's width and how far left of centre the switch moves, for this many sizes on a stage this wide. Centred,
+ * the track's half and the "+" must fit in the stage's half.
+ */
+function fitSwitch(count: number, stageW: number): { segW: number; shift: number } {
+  const centred = Math.floor((stageW - 2 * (MORE_W + SIDE) - 2 * INSET) / count)
+  if (centred >= SEG_MIN) return { segW: Math.min(SEG_W, centred), shift: 0 }
+  const segW = Math.max(SEG_MIN, Math.floor((stageW - MORE_W - 2 * SIDE - 2 * INSET) / count))
+  const half = (count * segW + 2 * INSET) / 2
+  const over = half + MORE_W - (stageW / 2 - SIDE)
+  // Never past the stage's left side.
+  return { segW, shift: Math.max(0, Math.min(over, stageW / 2 - half - SIDE)) }
+}
 /** How long a size takes to go (size-switch.css --ss-out), and a little over, before it leaves the page. */
 const OUT_MS = 200
 
@@ -45,7 +70,20 @@ export function SizeSwitch({
   onRemove: (id: string) => void
 }) {
   const trackRef = useRef<HTMLDivElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
   const [menuOpen, setMenuOpen] = useState(false)
+  // The stage's width, which the switch fits (fitSwitch).
+  const [stageW, setStageW] = useState(Infinity)
+  useLayoutEffect(() => {
+    const stage = rootRef.current?.parentElement
+    if (!stage) return
+    // Measured before the first paint too, so the knob doesn't slide from a 60's place.
+    setStageW(stage.clientWidth)
+    const ro = new ResizeObserver(() => setStageW(stage.clientWidth))
+    ro.observe(stage)
+    return () => ro.disconnect()
+  }, [])
+  const { segW, shift } = fitSwitch(sizes.length, stageW)
   // Sizes on their way out, where they were, so they can shrink away in place.
   const [going, setGoing] = useState<{ id: string; at: number }[]>([])
   // A size just added, which grows in; one just taken away at or left of the picked one, so the knob moves with it.
@@ -131,7 +169,7 @@ export function SizeSwitch({
       <span
         className="ss-knob"
         data-move={knobWith ? 'with' : undefined}
-        style={{ left: INSET + knobAt * SEG_W }}
+        style={{ left: INSET + knobAt * segW }}
         aria-hidden="true"
       />
       {drawn.map(({ id, out }) => {
@@ -188,7 +226,11 @@ export function SizeSwitch({
   )
 
   return (
-    <div className="size-switch relative">
+    <div
+      ref={rootRef}
+      className="size-switch relative"
+      style={{ '--ss-w': `${segW}px`, transform: shift ? `translateX(${-shift}px)` : undefined } as CSSProperties}
+    >
       {removable ? track : <Tip label="Keep at least one size">{track}</Tip>}
       {full ? (
         <Tip label="All sizes added">{more}</Tip>

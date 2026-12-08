@@ -93,12 +93,13 @@
   transition: transform 150ms ease;
 }
 
-/* Its ×: 14, 7 down, its left edge 34 in (232:1359). The hit is a little wider than the mark. */
+/* Its ×: 14, 7 down, its left edge 34 in (232:1359). The hit is a little wider than the mark. A narrowed size (C2
+   break-ui, finding 2) brings it in by half what it lost, so at 48 it's 4.5 from the right and 3.6 from "16:9". */
 .size-switch .ss-remove {
   position: absolute;
   z-index: 2;
   top: 0;
-  left: 31px;
+  left: calc(var(--ss-w) / 2 + 1px);
   width: 22px;
   height: 28px;
   display: grid;
