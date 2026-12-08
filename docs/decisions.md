@@ -133,8 +133,8 @@ Others tab.
 
 **D24. The art-directed cut waits** (7 Dec)
 People have always found a canvas for their work: a cave wall, a chalkboard, a napkin. This cut would tell each
-announcement as part of that longer story. It didn't make this round: I put my time into two styles marketing can run
-on their own. It's on the films page under What's next.
+announcement as part of that longer story. It's the first thing I'd build next: every customer launch would add to
+one story, and the teams tldraw sells to would see their own work in it. It's on the films page under What's next.
 
 ## The tool
 
