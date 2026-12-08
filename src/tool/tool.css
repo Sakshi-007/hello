@@ -151,7 +151,7 @@
     --size-fill: #e3e3e3; /* the Size field's fill, as far as the size goes */
     --size-fill-hover: #dddddd;
     --size-fill-held: #d6d6d6;
-    /* Under 80% (lib/logo-size.ts SIZE_LOW): a light red, clean rather than greyed (her ask: light but not dull; the
+    /* Out of the logo's happy zone (lib/render.ts logoZone): a light red, clean rather than greyed (her ask: light but not dull; the
        greyed #efdddd read dull), and the field's edge bright red. The label keeps 4.5:1 on all three fills. */
     --size-fill-low: #ffdcdc;
     --size-fill-low-hover: #ffd3d3;

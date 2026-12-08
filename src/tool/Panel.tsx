@@ -17,7 +17,8 @@ import { FILMS, filmOf } from '../lib/films'
 import { ACCEPTED_TYPES, opticalShift, type PreparedLogo } from '../lib/logo'
 import { loadSampleLogo, type SampleLogo } from '../lib/samples'
 import { warmInks } from '../videos/logos'
-import { LOGO_SIZE, LOGO_SIZE_STEP, SIZE_LOW, sizeRange, type Ratio } from '../lib/logo-size'
+import { LOGO_SIZE, LOGO_SIZE_STEP, sizeRange, type Ratio } from '../lib/logo-size'
+import type { LogoZone } from '../lib/render'
 import type { Scene } from '../lib/render'
 import { CURSOR_NAME_MAX } from '../lib/types'
 import { FRAME_NAME_MAX, STICKER_STYLES, stickerStyleOf, type StickerStyle } from '../lib/sticker-style'
@@ -1020,6 +1021,7 @@ export function Panel({
   onLogoFile,
   sizeRatio,
   logoSize,
+  logoZone,
   onLogoSize,
   onLogoSizeHeld,
   onLogoSizeDrag,
@@ -1065,6 +1067,8 @@ export function Panel({
   sizeRatio: Ratio
   /** That ratio's size, a share of the film's own (1 = 100%). */
   logoSize: number
+  /** The logo's happy zone in that ratio (render.ts logoZone): out of it the Size field turns red. Null: no logo. */
+  logoZone: LogoZone | null
   /** A new size, and how long it glides there (ms): quick while held, longer for a key pressed once (N2). */
   onLogoSize: (size: number, glideMs: number) => void
   /** The Size slider is held (dragged, or an arrow key held down) or let go: the films draw quick frames meanwhile. */
@@ -1234,6 +1238,7 @@ export function Panel({
               <SizeRow
                 ratio={sizeRatio}
                 size={logoSize}
+                zone={logoZone}
                 onSize={onLogoSize}
                 onHeld={onLogoSizeHeld}
                 onDrag={onLogoSizeDrag}
@@ -1346,13 +1351,14 @@ export function Panel({
 const MOVE_KEYS = /^(Arrow(Left|Right|Up|Down)|Page(Up|Down)|Home|End)$/
 /** Page Up/Down, and Shift with an arrow, move this many stops (Radix's own jump, 10, would cross the whole field). */
 const BIG_MOVE = 3
-/** The Size field's red coming in or going as the size crosses SIZE_LOW (her ask: a smooth change; 240 ms read as
+/** The Size field's red coming in or going as the size leaves or comes back into its zone (her ask: a smooth change; 240 ms read as
  * instant to her), the fill and the edge together. */
 const LOW_FADE = '450ms cubic-bezier(0.4, 0, 0.2, 1)'
 
 function SizeRow({
   ratio,
   size,
+  zone,
   onSize,
   onHeld,
   onDrag,
@@ -1364,6 +1370,7 @@ function SizeRow({
 }: {
   ratio: Ratio
   size: number
+  zone: LogoZone | null
   onSize: (size: number, glideMs: number) => void
   onHeld: (held: boolean) => void
   onDrag: (size: number | null) => void
@@ -1387,7 +1394,9 @@ function SizeRow({
   const stop = onStop(shown)
   const f = (shown - min) / (max - min)
   const recommended = Math.abs(stop - LOGO_SIZE[ratio].start) < 1e-6
-  const low = stop < SIZE_LOW - 1e-6
+  // Out of the logo's happy zone (her rule, 8 Dec, late night: render.ts logoZone): too small for its lines, or its
+  // frame too near the screen's edge. Red either way.
+  const low = !!zone && (stop < zone.min - 1e-6 || stop > zone.max + 1e-6)
   const thumb = useRef<HTMLSpanElement>(null)
   // How the next change was made: a held key glides quick, a key pressed once takes its time.
   const quick = useRef(true)
@@ -1462,7 +1471,7 @@ function SizeRow({
           className="absolute inset-0 origin-left bg-size-fill group-hover/size:bg-size-fill-hover group-data-held/size:bg-size-fill-held group-data-disabled/size:bg-size-fill"
           style={{ transform: `scaleX(${f})`, transition: glide }}
         />
-        {/* Under 80% (SIZE_LOW), a light red over it (her ask, 8 Dec, late night: not recommended, still allowed; light,
+        {/* Out of its zone, a light red over it (her ask, 8 Dec, late night: not recommended, still allowed; light,
             "not dull"): it fades in and out as the size crosses the line, its own rest, hover and held at once. */}
         <span
           aria-hidden
@@ -1480,7 +1489,7 @@ function SizeRow({
         {/* The edge, 2 × 16 ink, centred on the fill's end; at 50% and 130% it stays whole inside the field, against
             its side (her call, 7 Dec: "a black line stuck to the left edge"; the Figma drew none at 50%). */}
         <span aria-hidden className="absolute inset-0" style={{ transform: `translateX(${f * 100}%)`, transition: glide }}>
-          {/* Under 80%, bright red, with the fill (her ask). */}
+          {/* Out of its zone, bright red, with the fill (her ask). */}
           <span
             className={`absolute top-2.5 -left-px h-4 w-0.5 rounded-[1px] ${low ? 'bg-size-edge-low' : 'bg-foreground'}`}
             style={{ transform: `translateX(${f <= 0 ? 1 : f >= 1 ? -1 : 0}px)`, transition: `${glide}, background-color ${LOW_FADE}` }}

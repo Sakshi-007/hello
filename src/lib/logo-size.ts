@@ -38,11 +38,19 @@ export const LOGO_SIZE: Record<Ratio, { min: number; max: number; start: number 
 export const LOGO_SCALE: Partial<Record<Ratio, number>> = { '1:1': 1.69 }
 
 /**
- * Her happy zone (8 Dec, late night): about 80% to 110%. Under `SIZE_LOW` (70% and less; 80% stays grey) the Size
- * field's fill fades to a subtle red, so people know she doesn't recommend it but can still do it. Hers to move (it
- * was 70% at first, the same night).
+ * Her happy zone (8 Dec, late night): each logo's, in each ratio, worked out from the logo (render.ts logoZone). Out
+ * of it the Size field's fill turns a subtle red, so people know she doesn't recommend it but can still do it.
+ * - Its least: the smallest stop whose lines are at least `STROKE_LEAST` of the screen's short side thick, and never
+ *   under `ZONE_FLOOR`. Fitted on her eye: Canary 90% and Honeycomb 90% in 16:9 (80% too small), Walter P Moore 100%
+ *   in 16:9 (90% too small), Google 70% in 1:1 (60% too small). Every size she found fine has lines of at least 1.02%,
+ *   every one too small at most 0.98%.
+ * - Its most: the biggest stop whose frame stays inside the line halfway between T8's dashed grid (the frame's room)
+ *   and the screen's edge, on every side (her rule: BlackRock on 1:1 at 100% runs a little past the grid, fine; at
+ *   110% its frame almost touches the edge).
  */
-export const SIZE_LOW = 0.8
+export const STROKE_LEAST = 0.01
+/** The least never goes under this: 80% (70% is too small in 16:9 and 9:16, her eye); 70% in 1:1 (Google). */
+export const ZONE_FLOOR: Partial<Record<Ratio, number>> & { default: number } = { default: 0.8, '1:1': 0.7 }
 
 /**
  * The safe area (N18, below) is PARKED (her call, 7 Dec, night: "park it for now"): the min and max boxes confused

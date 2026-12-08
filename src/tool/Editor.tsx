@@ -22,7 +22,7 @@ import {
   type LogoProblem,
   type PreparedLogo,
 } from '../lib/logo'
-import { envFor, logoStretch, type Scene } from '../lib/render'
+import { envFor, logoStretch, logoZone, type Scene } from '../lib/render'
 import { customerOf } from '../lib/samples'
 import { useFocusHeadingOnce } from '../lib/utils'
 import { LOGO_SIZE, sizeChanged, sizeOf, withSize } from '../lib/logo-size'
@@ -406,6 +406,7 @@ export function Editor() {
             onLogoFile={handleFile}
             sizeRatio={ratio}
             logoSize={sizeOf(settings.logoSizes, ratio)}
+            logoZone={logoZone(scene, ratio)}
             onLogoSize={setLogoSize}
             onLogoSizeHeld={holdSize}
             onLogoSizeDrag={setSizeDrag}

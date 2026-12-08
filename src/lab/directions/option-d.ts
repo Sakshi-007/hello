@@ -1084,6 +1084,6 @@ export const optionD: Direction = {
   logoBox: (ctx, W, H, env) => {
     if (!env.logo) return null
     const { L } = plan(ctx, W, H, env, true)
-    return { box: L.logo, ui: L.uf, safe: L.safe }
+    return { box: L.logo, ui: L.uf, safe: L.safe, frame: L.frame }
   },
 }

@@ -23,6 +23,12 @@ export interface PreparedLogo {
   optical: number
   /** How much of its box its ink covers, 0 to 1 (see inkOf): a thin, airy logo is low, a heavy one high. */
   ink: number
+  /**
+   * How thick its lines are, as a share of its height (see strokeOf): Walter P Moore's, Honeycomb's and Canary's are
+   * the thinnest of the samples, BlackRock's the thickest. Its happy zone's least size comes from it (render.ts
+   * logoZone). Missing on a logo made without prepareLogo (the films' stand-ins): those have no least but the floor.
+   */
+  stroke?: number
   /** An SVG: drawn at MAX_RASTER, so it's sharp at any size. A PNG is only as sharp as its own pixels (N8). */
   vector: boolean
   /** It fills a box the films will draw too, in the logo's one colour (N8, onBoxOf): coloured, or white left in. */
@@ -223,6 +229,7 @@ export async function prepareLogo(blob: Blob): Promise<PreparedLogo> {
     backgroundRemoved,
     optical: opticalOf(trimmed),
     ink: inkOf(trimmed),
+    stroke: strokeOf(trimmed),
     vector: svg,
     // Whether it's a white logo needs all its ink, so it's read here from the pixels already in hand; onBoxOf reads
     // only the edge.
@@ -454,6 +461,30 @@ function inkOf(image: HTMLCanvasElement): number {
   let t = 0
   for (let i = 3; i < data.length; i += 4) t += data[i]
   return t / 255 / (c.width * c.height)
+}
+
+/**
+ * How thick a logo's lines are, as a share of its height: twice its ink's area over its outline's length (a line's
+ * area is its length times its width; its outline runs both sides). The outline is counted along the pixels' edges,
+ * which a curve's staircase makes longer than it is: 4/π takes that back. Read on its ink (alpha over half) at its own
+ * size, up to 2048 on its long side. Her happy zone (8 Dec, late night): her eye put Walter P Moore, Honeycomb and
+ * Canary as the ones that look small, the three with the thinnest lines of the 18 samples; ink (inkOf) didn't sort them.
+ */
+function strokeOf(image: HTMLCanvasElement): number {
+  const { width: w, height: h } = image
+  const { data } = image.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, w, h)
+  const on = (x: number, y: number) => data[(y * w + x) * 4 + 3] > 127
+  let area = 0
+  let edges = 0
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const a = on(x, y)
+      if (a) area++
+      if (x + 1 < w && a !== on(x + 1, y)) edges++
+      if (y + 1 < h && a !== on(x, y + 1)) edges++
+    }
+  }
+  return edges ? (((2 * area) / edges) * (4 / Math.PI)) / h : 0
 }
 
 /* ---------------------------------------------------------------- optical centring */

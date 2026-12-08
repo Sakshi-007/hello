@@ -1,12 +1,12 @@
-import { hash, setCursorLift, type CursorLift, type Env, type SafeArea } from '../lab/kit'
+import { hash, setCursorLift, type CursorLift, type Direction, type Env, type SafeArea } from '../lab/kit'
 import { CURSOR_COLOURS } from '../lab/directions/notes'
 import { selectionBox } from '../lab/tl-shapes'
 import { filmOf, FILMS, type Film } from './films'
-import { LOGO_SCALE, ratioOf, sizeForFrame } from './logo-size'
+import { LOGO_SCALE, LOGO_SIZE_STEP, ratioOf, sizeForFrame, sizeRange, STROKE_LEAST, ZONE_FLOOR, type Ratio } from './logo-size'
 import { sizesOf } from './sizes'
 import type { PreparedLogo } from './logo'
 import { stickerStyleOf } from './sticker-style'
-import { getFormat, type Settings } from './types'
+import { FORMATS, getFormat, type Settings } from './types'
 
 /** Everything a frame is made from. */
 export interface Scene {
@@ -96,10 +96,136 @@ export function renderFrame(
  * every export each draw their own ratio's. `film` as in renderFrame: the scene's own unless one is passed, so a film
  * the tool doesn't offer keeps its own variant. */
 function envAt(scene: Scene, W: number, H: number, film: Film = filmOf(scene.settings.film)): Env {
-  // The tool's two films draw its 100% bigger than their own in some ratios (LOGO_SCALE: 1:1, her call, 8 Dec).
+  // The tool's two films draw its 100% bigger than their own in some ratios (LOGO_SCALE: 1:1 and 4:3, her calls,
+  // 8 Dec), and a logo whose least is over 100% there bigger again (logoZone's shift).
   const ratio = ratioOf(W, H)
-  const scale = FILMS.includes(film) && ratio ? (LOGO_SCALE[ratio] ?? 1) : 1
+  const scale = FILMS.includes(film) && ratio ? (LOGO_SCALE[ratio] ?? 1) * logoShift(scene, ratio, film) : 1
   return { ...envFor(scene, film.variant), logoSize: scale * (scene.liveSize ?? sizeForFrame(scene.settings.logoSizes, W, H)) }
+}
+
+/** A logo's happy zone in one ratio (her rule, 8 Dec, late night; lib/logo-size.ts STROKE_LEAST): the Size stops it's
+ * at its best between, and how much bigger than the ratio's own 100% the logo is drawn (1 for most). */
+export interface LogoZone {
+  /** Its least: the smallest stop whose lines are thick enough (never under ZONE_FLOOR). Over the slider's top when
+   * even that is too thin. */
+  min: number
+  /** Its most: the biggest stop whose frame keeps off the screen's edge. Under the slider's bottom when none does. */
+  max: number
+  /** Her rule: where its least was over 100%, that least became its 100%, if its frame still fits there. */
+  shift: number
+}
+
+/**
+ * Each logo's zones and shifts, by what its layout reads of it (its shape, ink, lines and optical middle: Home's
+ * shrunk copy shares the full one's) and the film, look and ratio. A film lays a logo out the same every time.
+ */
+const ZONES = new Map<string, LogoZone>()
+const SHIFTS = new Map<string, number>()
+/** The least is looked for up to this far past 100% (the slider stops at 130%). */
+const ZONE_SEARCH = 2
+
+/** One logo, one film, one look, one ratio: the film's layout at any scale, and the two tests on it. */
+function zoneProbe(scene: Scene, ratio: Ratio, film: Film) {
+  const logo = scene.logo
+  if (!logo || !FILMS.includes(film) || !film.direction.logoBox) return null
+  const format = FORMATS.find((f) => f.ratio === ratio)
+  if (!format) return null
+  const key = [logo.width / logo.height, logo.ink, logo.stroke, logo.optical, film.id, film.variant, ratio, scene.settings.stickerStyle, JSON.stringify(scene.settings.stickerPicks ?? null)].join('|')
+  const { width: W, height: H } = format
+  scratch ??= document.createElement('canvas')
+  const ctx = scratch.getContext('2d')!
+  // Laid out quick (draft, the stickers too, new sticker sizes later): the same boxes, without baking the stickers'
+  // art each time (Recommended's took 60 ms a layout; measured, 0 of 252 zones change).
+  const env = envFor({ ...scene, draft: true, stickersDraft: true, stickersLater: true, liveSize: undefined, stickerSwaps: undefined, stickerDim: undefined }, film.variant)
+  const seen = new Map<number, ReturnType<NonNullable<Direction['logoBox']>>>()
+  const at = (scale: number) => {
+    if (!seen.has(scale)) seen.set(scale, film.direction.logoBox!(ctx, W, H, { ...env, logoSize: scale }))
+    return seen.get(scale)!
+  }
+  // Its lines at least STROKE_LEAST of the screen's short side.
+  const thick = (scale: number) => {
+    const a = at(scale)
+    return !a || !logo.stroke || (logo.stroke * a.box.h) / Math.min(W, H) >= STROKE_LEAST - 1e-9
+  }
+  // Its frame inside the line halfway between the dashed grid (the frame's room) and the screen's edge, every side.
+  const fits = (scale: number) => {
+    const a = at(scale)
+    if (!a?.frame || !a.safe) return true
+    const { frame: f, safe: g } = a
+    return (
+      f.x >= g.x / 2 - 0.5 &&
+      f.x + f.w <= W - (W - g.x - g.w) / 2 + 0.5 &&
+      f.y >= g.y / 2 - 0.5 &&
+      f.y + f.h <= H - (H - g.y - g.h) / 2 + 0.5
+    )
+  }
+  return { key, thick, fits, k0: LOGO_SCALE[ratio] ?? 1 }
+}
+
+/** The stops from `from` to `to`, in the Size field's steps. */
+function stopsOf(from: number, to: number): number[] {
+  const out: number[] = []
+  for (let k = Math.round(from / LOGO_SIZE_STEP); k * LOGO_SIZE_STEP <= to + 1e-9; k++) out.push(Math.round(k * LOGO_SIZE_STEP * 100) / 100)
+  return out
+}
+
+/** The first of `list` that passes, for a test that, once passed, passes for all after it (by halves); null if none. */
+function firstPassing(list: number[], test: (v: number) => boolean): number | null {
+  let lo = 0
+  let hi = list.length
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    if (test(list[mid])) hi = mid
+    else lo = mid + 1
+  }
+  return lo < list.length ? list[lo] : null
+}
+
+/**
+ * How much bigger than the ratio's own 100% the logo is drawn (her rule, 8 Dec, late night): 1, unless its lines are
+ * too thin there (render.ts logoZone's least over 100%, Walter P Moore on 1:1), when its least becomes its 100%, only
+ * that logo's; if its frame wouldn't fit there, the biggest stop under it that fits. One layout for most logos.
+ */
+export function logoShift(scene: Scene, ratio: Ratio, film: Film = filmOf(scene.settings.film)): number {
+  const p = zoneProbe(scene, ratio, film)
+  if (!p) return 1
+  const known = SHIFTS.get(p.key)
+  if (known !== undefined) return known
+  let shift = 1
+  if (!p.thick(p.k0)) {
+    const least = firstPassing(stopsOf(1, ZONE_SEARCH), (s) => p.thick(p.k0 * s)) ?? ZONE_SEARCH
+    const fit = stopsOf(1, least).filter((s) => p.fits(p.k0 * s)).pop()
+    shift = fit ?? 1
+  }
+  SHIFTS.set(p.key, shift)
+  return shift
+}
+
+/**
+ * The logo's happy zone in a ratio, in the tool's two films (LOGO_SCALE's), at the ratio's own export size (16:9 at
+ * 1920 × 1080), so it's the same at every preview size, as Size's stops (lib/logo-size.ts STROKE_LEAST):
+ * - its least, the smallest stop whose lines are at least STROKE_LEAST of the screen's short side (never under
+ *   ZONE_FLOOR);
+ * - its most, the biggest whose frame stays inside the line halfway between the dashed grid and the screen's edge.
+ * Read at the logo's own 100% (after logoShift). Null for no logo, a film the tool doesn't offer, or one that doesn't
+ * say where its logo is.
+ */
+export function logoZone(scene: Scene, ratio: Ratio, film: Film = filmOf(scene.settings.film)): LogoZone | null {
+  const p = zoneProbe(scene, ratio, film)
+  if (!p) return null
+  const known = ZONES.get(p.key)
+  if (known) return known
+  const shift = logoShift(scene, ratio, film)
+  const k = p.k0 * shift
+  const { min: lo, max: hi } = sizeRange(ratio)
+  const floor = ZONE_FLOOR[ratio] ?? ZONE_FLOOR.default
+  const min = firstPassing(stopsOf(floor, ZONE_SEARCH), (s) => p.thick(k * s)) ?? ZONE_SEARCH + LOGO_SIZE_STEP
+  // The most: the stop before the first that doesn't fit (from the top down: fits, once failed, fails for all bigger).
+  const down = stopsOf(lo, hi).reverse()
+  const max = firstPassing(down, (s) => p.fits(k * s)) ?? lo - LOGO_SIZE_STEP
+  const zone = { min, max, shift }
+  ZONES.set(p.key, zone)
+  return zone
 }
 
 /**

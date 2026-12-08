@@ -130,9 +130,10 @@ export interface Direction {
   draw(ctx: Ctx, W: number, H: number, p: number, env: Env): void
   /**
    * Where their logo is on the screen W x H at its slot (lib/slots.ts), and tldraw's interface scale there: the
-   * tool draws the logo's handles on it while its Size is being changed (T7). Films without one show none.
+   * tool draws the logo's handles on it while its Size is being changed (T7). Films without one show none. `frame`,
+   * the frame round it: the tool's happy zone keeps it off the screen's edge (render.ts logoZone).
    */
-  logoBox?: (ctx: Ctx, W: number, H: number, env: Env) => { box: Box; ui: number; safe?: SafeArea } | null
+  logoBox?: (ctx: Ctx, W: number, H: number, env: Env) => { box: Box; ui: number; safe?: SafeArea; frame?: Box } | null
 }
 
 /**
