@@ -110,4 +110,4 @@ hover (8 Dec). Fix 9, the export error's words, are hers (D40) (8 Dec). All elev
 
 Seen while checking 9, not yet fixed: the red words (`--destructive` #d63943) are 4.64:1 on white but 4.15:1 on
 the grey row of the size on screen (#f2f2f2), under 4.5:1 for 12 px. The grey words on that row had the same
-problem and moved to `--field-label` (N22).
+problem and moved to `--field-label` (N22). Her call (8 Dec): it stays as it is.
