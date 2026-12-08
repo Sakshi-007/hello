@@ -1,8 +1,8 @@
 import { hash, setCursorLift, type CursorLift, type Env, type SafeArea } from '../lab/kit'
 import { CURSOR_COLOURS } from '../lab/directions/notes'
 import { selectionBox } from '../lab/tl-shapes'
-import { filmOf, type Film } from './films'
-import { sizeForFrame } from './logo-size'
+import { filmOf, FILMS, type Film } from './films'
+import { LOGO_SCALE, ratioOf, sizeForFrame } from './logo-size'
 import { sizesOf } from './sizes'
 import type { PreparedLogo } from './logo'
 import { stickerStyleOf } from './sticker-style'
@@ -96,7 +96,10 @@ export function renderFrame(
  * every export each draw their own ratio's. `film` as in renderFrame: the scene's own unless one is passed, so a film
  * the tool doesn't offer keeps its own variant. */
 function envAt(scene: Scene, W: number, H: number, film: Film = filmOf(scene.settings.film)): Env {
-  return { ...envFor(scene, film.variant), logoSize: scene.liveSize ?? sizeForFrame(scene.settings.logoSizes, W, H) }
+  // The tool's two films draw its 100% bigger than their own in some ratios (LOGO_SCALE: 1:1, her call, 8 Dec).
+  const ratio = ratioOf(W, H)
+  const scale = FILMS.includes(film) && ratio ? (LOGO_SCALE[ratio] ?? 1) : 1
+  return { ...envFor(scene, film.variant), logoSize: scale * (scene.liveSize ?? sizeForFrame(scene.settings.logoSizes, W, H)) }
 }
 
 /**

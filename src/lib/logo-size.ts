@@ -28,6 +28,14 @@ export const LOGO_SIZE: Record<Ratio, { min: number; max: number; start: number 
 }
 
 /**
+ * How big the tool's 100% is in a ratio, as a share of the film's own size (making.ts logoSize, her pick C); 1 where
+ * not given. Her call (8 Dec, late night), for Recommended and Lite in 1:1: 100% was too small, so the logo is as big
+ * at 100% as it was at 130%, and Size still goes to 130% from there ("so that I have the option to make it bigger").
+ * Only the tool's two films (lib/films.ts FILMS) take it; the lab and the behind-the-scenes films keep their own.
+ */
+export const LOGO_SCALE: Partial<Record<Ratio, number>> = { '1:1': 1.3 }
+
+/**
  * Her happy zone (8 Dec, late night): about 80% to 110%. Under `SIZE_LOW` (70% and less; 80% stays grey) the Size
  * field's fill fades to a subtle red, so people know she doesn't recommend it but can still do it. Hers to move (it
  * was 70% at first, the same night).
