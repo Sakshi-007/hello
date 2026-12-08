@@ -17,6 +17,7 @@ import { cubicBezier, easeOut, glideEase, reducedMotion } from './glide'
 import { PILL_H, PILL_W, Player } from './Player'
 import type { Mark } from './Marks'
 import { Zoom } from './Zoom'
+import { canFullScreen, ExitFullScreen, FullScreenButton, useFullScreen } from './FullScreen'
 import './stage-tools.css'
 
 /**
@@ -39,6 +40,8 @@ import './stage-tools.css'
  * - Undo, Redo, Zoom out and Zoom in sit together in the stage's top right corner, 24 in (her second note on N24), so
  *   they never move under the pointer. Where the switch would reach them (a narrow stage, zoomed all the way in), the
  *   switch stops 24 under them instead.
+ * - Full screen (her ask, 8 Dec) is the corner's last button: the film's own box goes full screen (FullScreen.tsx), so
+ *   it's the same canvas and clock, drawn as big as the screen holds the size shown.
  */
 
 /** The ratio the stage shows, which the Size row edits (T7). */
@@ -67,8 +70,10 @@ const STAGE_GLIDE_MS = 360
  * each layout at its landed size dissolving into the other: her note (8 Dec) found it showed everything twice on the
  * way (two frames, two logos, two sets of cursors), so it went (Hello 08d862c has it).
  */
-/** The tools' corner (stage-tools.css): two pairs of 32 squares, 4 apart in a pair and 8 between. */
-const TOOLS_W = 4 * 32 + 2 * 4 + 8
+/** The browser lets the film go full screen: its button is in the tools' corner. */
+const FULL_SCREEN = canFullScreen()
+/** The tools' corner (stage-tools.css): two pairs of 32 squares, 4 apart in a pair and 8 between, and Full screen 8 on. */
+const TOOLS_W = 4 * 32 + 2 * 4 + 8 + (FULL_SCREEN ? 8 + 32 : 0)
 const TOOLS_H = 32
 /** The size switch's track: 60 a size and 2 in at each end, centred; its "+" hangs 8 off its right (size-switch.css). */
 const switchRight = (stageW: number, sizes: number) => stageW / 2 + (sizes * 60 + 4) / 2 + 8 + 32
@@ -429,8 +434,42 @@ export function Preview({
     `${sizeId} ${zoom}`,
     format,
   )
-  const cssW = shown.w
-  const cssH = shown.h
+  // Full screen, the film is as big as the screen holds it, at once (the browser's own move covers the change).
+  const filmRef = useRef<HTMLDivElement>(null)
+  const full = useFullScreen(filmRef)
+  const fullScale = full ? Math.min(full.w / format.width, full.h / format.height) : 0
+  const cssW = full ? Math.floor(format.width * fullScale) : shown.w
+  const cssH = full ? Math.floor(format.height * fullScale) : shown.h
+  // In, it plays (you go there to watch it), from where it is, as Play does. The focus leaves the button (full screen
+  // hides it), so Space plays and pauses rather than pressing it; it comes back there on the way out. Not while an
+  // export holds the film.
+  const focusBack = useRef<HTMLElement | null>(null)
+  const toggleFull = () => {
+    const el = filmRef.current
+    if (!el || live.current.frozen) return
+    if (document.fullscreenElement) return void document.exitFullscreen().catch(() => {})
+    const was = document.activeElement
+    focusBack.current = was instanceof HTMLElement && was !== document.body ? was : null
+    focusBack.current?.blur()
+    el.requestFullscreen()
+      .then(() => changePlaying(true))
+      .catch(() => {})
+  }
+  const toggleFullRef = useRef(toggleFull)
+  toggleFullRef.current = toggleFull
+  const wasFull = useRef(false)
+  useEffect(() => {
+    if (full) wasFull.current = true
+    else if (wasFull.current) {
+      wasFull.current = false
+      if (focusBack.current?.isConnected) focusBack.current.focus({ preventScroll: true })
+      focusBack.current = null
+    }
+  }, [full])
+  // An export opened over it (its dialog is drawn outside the film): out first.
+  useEffect(() => {
+    if (frozen && document.fullscreenElement) document.exitFullscreen().catch(() => {})
+  }, [frozen])
   // The film's size as the page shows it (React's last commit), for the frame loop. Its own copy of cssW can lag a
   // frame behind the page mid-glide, and mid-switch that drew the picture into a box of another shape (measured 8 Dec,
   // as painted: a frame squeezed now and then, and nine frames up to 16% off with Zoom pressed mid-switch).
@@ -771,7 +810,16 @@ export function Preview({
         if (slot) spots.current.get(slot)?.focus()
         return
       }
-      if (e.code !== 'Space' || e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      // F, full screen in and out (as in a video player), from anywhere but a field or a menu.
+      if (e.code === 'KeyF' && !e.shiftKey) {
+        if (/INPUT|TEXTAREA|SELECT/.test(target.tagName) || target.isContentEditable) return
+        if (target.closest('[role="menu"], [role="dialog"]')) return
+        e.preventDefault()
+        if (!e.repeat) toggleFullRef.current()
+        return
+      }
+      if (e.code !== 'Space') return
       if (/INPUT|TEXTAREA|SELECT|BUTTON/.test(target.tagName) || target.isContentEditable) return
       // A menu's item (the "+" menu, N14): Space picks it.
       if (target.closest('[role="menu"]')) return
@@ -802,8 +850,9 @@ export function Preview({
         <SizeSwitch sizes={sizes} value={sizeId} onValueChange={onPreviewFormat} onAdd={onAddSize} onRemove={onRemoveSize} />
 
         <div
+          ref={filmRef}
           data-editing={editing ?? undefined}
-          className={`relative self-start shadow-[0_2px_4px_rgba(0,0,0,0.06),0_24px_48px_-12px_rgba(0,0,0,0.28)] ${dragOver ? 'outline-2 outline-offset-4 outline-foreground' : ''}`}
+          className={`stage-film relative self-start shadow-[0_2px_4px_rgba(0,0,0,0.06),0_24px_48px_-12px_rgba(0,0,0,0.28)] ${dragOver ? 'outline-2 outline-offset-4 outline-foreground' : ''}`}
           // Centred on a whole pixel, so the film is never drawn half a pixel off (blurred).
           style={{
             width: cssW,
@@ -828,7 +877,9 @@ export function Preview({
           }}
         >
           <canvas ref={canvasRef} className="block" style={{ width: cssW, height: cssH }} />
-          {filmSlots.length > 0 && (
+          {full && <ExitFullScreen onClick={toggleFull} />}
+          {/* Full screen is the video as it exports: nothing to pick on it. */}
+          {!full && filmSlots.length > 0 && (
             <StickerSpots
               slots={filmSlots}
               picks={scene.settings.stickerPicks}
@@ -839,7 +890,7 @@ export function Preview({
               onSpot={(slot, el) => (el ? spots.current.set(slot, el) : spots.current.delete(slot))}
             />
           )}
-          {dockSlot && (
+          {!full && dockSlot && (
             <StickerDock
               id={dockId}
               slot={dockSlot}
@@ -848,7 +899,7 @@ export function Preview({
               onPick={(slot, item) => onStickerPick?.(slot, item)}
             />
           )}
-          {!logo && (
+          {!full && !logo && (
             <div className="absolute inset-0 grid place-items-center">
               <p className="rounded bg-background px-3 py-2 text-center">
                 Drop a logo here
@@ -887,6 +938,7 @@ export function Preview({
           onIn={() => setZoom(Math.min(ZOOM_STOPS.length - 1, zoom + 1))}
           onOut={() => setZoom(Math.max(0, zoom - 1))}
         />
+        {FULL_SCREEN && <FullScreenButton off={frozen} onClick={toggleFull} />}
       </div>
 
     </div>
