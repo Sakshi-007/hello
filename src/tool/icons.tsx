@@ -79,5 +79,7 @@ export const Play = icon(16, 1, ['M4 2L13.3333 8L4 14V2Z'])
 export const Swap = icon(20, 1.5, ['M6 8H14L11.5 5.5M14 12H6L8.5 14.5'])
 /** More sizes (N14, 232:1191): the "+" beside the size switch. 16, stroke 1, #404040. */
 export const Plus = icon(16, 1, ['M8 3.33333V12.6667M3.33333 8H12.6667'])
+
+export const Minus = icon(16, 1, ['M3.33333 8H12.6667'])
 /** Takes a size off the switch (N14, 232:1359): the × a size shows under the pointer. 14, stroke 1, #404040. */
 export const Remove = icon(14, 1, ['M4 4L10 10M10 4L4 10'])

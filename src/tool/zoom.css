@@ -1,0 +1,39 @@
+/*
+  Zoom (N24, Zoom.tsx): two 32 squares, 4 apart, 8 right of the player and centred on its 56, in the size switch's
+  "+" grey (size-switch.css .ss-more), so the player stays centred as the switch's track does.
+*/
+
+.zoom {
+  position: absolute;
+  top: 12px;
+  left: calc(100% + 8px);
+  display: flex;
+  gap: 4px;
+}
+
+.zoom .zoom-button {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--quiet);
+  outline: none;
+  transition: background-color 150ms ease;
+}
+.zoom .zoom-button:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+.zoom .zoom-button:not([aria-disabled='true']):active {
+  background: var(--field-focus);
+}
+@media (hover: hover) and (pointer: fine) {
+  .zoom .zoom-button:not([aria-disabled='true']):hover {
+    background: var(--field-focus);
+  }
+}
+/* At an end: the icon at 30%, no hover; its tooltip still says why. */
+.zoom .zoom-button[aria-disabled='true'] svg {
+  opacity: 0.3;
+}
