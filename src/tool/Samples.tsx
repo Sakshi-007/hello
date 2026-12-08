@@ -48,6 +48,8 @@ export function SampleMenu({
       <Popover.Trigger asChild>{children}</Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
+          // A dialog by Radix's role, so it needs a name: what it's for (C4).
+          aria-label="Replace logo"
           side="bottom"
           align="start"
           sideOffset={4}
