@@ -39,6 +39,7 @@ import { EASE_OUT, GLIDE_EASE, GLIDE_HELD_MS, GLIDE_MS, reducedMotion } from './
 import { ExportButton, type ExportBlocked } from './ExportDialog'
 import { MiddleCut } from './MiddleCut'
 import { SampleMenu } from './Samples'
+import { ScrollEdge } from './ScrollEdge'
 import { Alert as AlertIcon, ChevronDown, ChevronUp, Download, Reset, Star, Upload } from './icons'
 
 /**
@@ -1119,6 +1120,7 @@ export function Panel({
   // at once (N6) and typing renames it: opening it means editing it (her ask, 7 Dec, late night). The caret goes at
   // the end of the name. Once the field is in, after the commit that opened it.
   const aside = useRef<HTMLElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (openGroup !== 'frame-name') return
     const raf = requestAnimationFrame(() => {
@@ -1133,159 +1135,163 @@ export function Panel({
   }, [openedAt])
   return (
     <aside ref={aside} className="relative flex w-80 shrink-0 flex-col bg-background" aria-label="Video settings">
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <StyleGroup scene={scene} onFilm={onFilm} />
-        <Accordion type="single" collapsible value={openGroup} onValueChange={openTo}>
-          {/* No Reset on the header (N2): Size has its own, beside it. The logo itself has nothing to set back. A stored
-              logo that can't be opened any more isn't named (N8): there's no logo in. */}
-          <Group onEdit={onEdit} id="logo" name="Logo" value={(logo && logoName) || undefined}>
-            <input
-              ref={fileInput}
-              type="file"
-              accept={ACCEPTED_TYPES}
-              hidden
-              onChange={(e) => {
-                const file = e.target.files?.[0]
-                if (file) onLogoFile(file)
-                e.target.value = ''
-              }}
-            />
-            <div className="flex flex-col gap-2">
-              {/* The file as a preview tile (the design polish, 280:1174, 280:1508): tile, name and Replace are one
-                  button, one tab stop. A click anywhere on it opens the menu under it (N18, her pick of three ways): an
-                  upload, then the samples. Replace stays in view, for touch and the keyboard. Hover anywhere: the tile
-                  and Replace darken; the logo doesn't change. */}
-              <SampleMenu
-                open={sampleMenu}
-                onOpenChange={setSampleMenu}
-                onUpload={() => {
-                  setSampleMenu(false)
-                  fileInput.current?.click()
+      {/* The scroller, and its edge's cue over its last rows, above Export's line (C2 finding 5). */}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
+          <StyleGroup scene={scene} onFilm={onFilm} />
+          <Accordion type="single" collapsible value={openGroup} onValueChange={openTo}>
+            {/* No Reset on the header (N2): Size has its own, beside it. The logo itself has nothing to set back. A stored
+                logo that can't be opened any more isn't named (N8): there's no logo in. */}
+            <Group onEdit={onEdit} id="logo" name="Logo" value={(logo && logoName) || undefined}>
+              <input
+                ref={fileInput}
+                type="file"
+                accept={ACCEPTED_TYPES}
+                hidden
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  if (file) onLogoFile(file)
+                  e.target.value = ''
                 }}
-                picked={pickedSample}
-                onPick={pickSample}
-              >
-              <button
-                type="button"
-                aria-label="Replace logo, or try a sample"
-                className="group/file flex flex-col gap-2 rounded text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              >
-                <span className="relative block h-28 w-full overflow-hidden rounded bg-field transition-colors group-hover/file:bg-field-hover">
-                  {logo && <LogoThumb logo={logo} />}
-                </span>
-                <span className="flex h-6 w-full items-center justify-between gap-3">
-                  <MiddleCut text={(logo && logoName) || 'No logo yet'} className="w-40 text-xs text-muted-foreground" />
-                  <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-quiet transition-colors group-hover/file:text-foreground">
-                    <Upload />
-                    Replace
-                    <ChevronDown className="-mr-1 size-3.5" />
-                  </span>
-                </span>
-              </button>
-              </SampleMenu>
-              {/* N8: the file that couldn't be used, in the panel's red line, said as it comes (role alert); the logo
-                  already in stays, with its own note (if any) under it. */}
-              {logoError && (
-                <p role="alert" className="text-xs text-destructive">
-                  {logoError}
-                </p>
-              )}
-              {/* What the video will do with the logo that's in: T8's box taken away, the Figma's amber note
-                  (188:1509), and N8's two more in the same look. Held back while a red line shows: one thing at a
-                  time, as before. */}
-              {logoNote && !logoError && (
-                <Alert>
-                  <AlertIcon />
-                  <AlertDescription>{LOGO_NOTES[logoNote]}</AlertDescription>
-                </Alert>
-              )}
-            </div>
-            <SizeRow
-              ratio={sizeRatio}
-              size={logoSize}
-              onSize={onLogoSize}
-              onHeld={onLogoSizeHeld}
-              held={logoSizeHeld}
-              glideMs={logoSizeGlide}
-              changed={logoChanged}
-              onReset={onLogoReset}
-              disabled={!logo}
-            />
-          </Group>
-          <Group
-            onEdit={onEdit}
-            id="frame-name"
-            name="Use case"
-            value={frameName.trim() || frameNameShown}
-            changed={frameName !== ''}
-            onReset={() => onFrameName('')}
-          >
-            {/* Her names (7 Dec): the group is the use case, the field asks what they're building. */}
-            <TextField
-              label="What they’re building"
-              name="Use case"
-              max={FRAME_NAME_MAX}
-              value={frameName}
-              fallback={frameNameShown}
-              onChange={onFrameName}
-              film="frame-name"
-            />
-          </Group>
-          <Group
-            onEdit={onEdit}
-            id="stickers"
-            name="Stickers"
-            value={stickerStyleOf(stickerStyle).label}
-            changed={stickerStyle !== STICKER_STYLES[0].id || picksChanged(filmId, stickerPicks)}
-            onReset={() => {
-              // N9a: the style, and this film's slots back on their starts; an open row shuts.
-              onStickerStyle(STICKER_STYLES[0].id)
-              onStickerPicks(picksReset(filmId, stickerPicks))
-              onOpenSticker(null)
-            }}
-          >
-            <Field label="Sticker style">
-              <StickerStyles value={stickerStyle} onChange={onStickerStyle} />
-            </Field>
-            {/* N9a: the Sticker text field went; words come only as ready-made stickers, on the grey tile's shelf.
-                Opening a row, or picking, is an edit: the film goes to the grid at rest (2.0 s) and stays. */}
-            {slots.length > 0 && (
-              <StickerSlots
-                slots={slots}
-                picks={stickerPicks}
-                onPick={(slot, item) => {
-                  onStickerPicks({ ...stickerPicks, [slot]: item })
-                  onEdit('stickers')
-                }}
-                open={openSticker}
-                onOpen={(slot) => {
-                  onOpenSticker(slot)
-                  if (slot) onEdit('stickers')
-                }}
-                material={stickerStyleOf(stickerStyle).material}
               />
-            )}
-          </Group>
-          <Group
-            onEdit={onEdit}
-            id="cursors"
-            name="Cursors"
-            value={cursorCrew.map((who, i) => cursorNames[i]?.trim() || who.name).join(', ')}
-            changed={cursorNames.some((n) => n !== '') || cursorColours.some((c) => c !== '')}
-            onReset={() => {
-              onCursorNames(cursorCrew.map(() => ''))
-              onCursorColours(cursorCrew.map(() => ''))
-            }}
-          >
-            <CursorNames
-              typed={cursorNames}
-              colours={cursorColours}
-              own={cursorCrew}
-              onChange={onCursorNames}
-              onColours={onCursorColours}
-            />
-          </Group>
-        </Accordion>
+              <div className="flex flex-col gap-2">
+                {/* The file as a preview tile (the design polish, 280:1174, 280:1508): tile, name and Replace are one
+                    button, one tab stop. A click anywhere on it opens the menu under it (N18, her pick of three ways): an
+                    upload, then the samples. Replace stays in view, for touch and the keyboard. Hover anywhere: the tile
+                    and Replace darken; the logo doesn't change. */}
+                <SampleMenu
+                  open={sampleMenu}
+                  onOpenChange={setSampleMenu}
+                  onUpload={() => {
+                    setSampleMenu(false)
+                    fileInput.current?.click()
+                  }}
+                  picked={pickedSample}
+                  onPick={pickSample}
+                >
+                <button
+                  type="button"
+                  aria-label="Replace logo, or try a sample"
+                  className="group/file flex flex-col gap-2 rounded text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                >
+                  <span className="relative block h-28 w-full overflow-hidden rounded bg-field transition-colors group-hover/file:bg-field-hover">
+                    {logo && <LogoThumb logo={logo} />}
+                  </span>
+                  <span className="flex h-6 w-full items-center justify-between gap-3">
+                    <MiddleCut text={(logo && logoName) || 'No logo yet'} className="w-40 text-xs text-muted-foreground" />
+                    <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-quiet transition-colors group-hover/file:text-foreground">
+                      <Upload />
+                      Replace
+                      <ChevronDown className="-mr-1 size-3.5" />
+                    </span>
+                  </span>
+                </button>
+                </SampleMenu>
+                {/* N8: the file that couldn't be used, in the panel's red line, said as it comes (role alert); the logo
+                    already in stays, with its own note (if any) under it. */}
+                {logoError && (
+                  <p role="alert" className="text-xs text-destructive">
+                    {logoError}
+                  </p>
+                )}
+                {/* What the video will do with the logo that's in: T8's box taken away, the Figma's amber note
+                    (188:1509), and N8's two more in the same look. Held back while a red line shows: one thing at a
+                    time, as before. */}
+                {logoNote && !logoError && (
+                  <Alert>
+                    <AlertIcon />
+                    <AlertDescription>{LOGO_NOTES[logoNote]}</AlertDescription>
+                  </Alert>
+                )}
+              </div>
+              <SizeRow
+                ratio={sizeRatio}
+                size={logoSize}
+                onSize={onLogoSize}
+                onHeld={onLogoSizeHeld}
+                held={logoSizeHeld}
+                glideMs={logoSizeGlide}
+                changed={logoChanged}
+                onReset={onLogoReset}
+                disabled={!logo}
+              />
+            </Group>
+            <Group
+              onEdit={onEdit}
+              id="frame-name"
+              name="Use case"
+              value={frameName.trim() || frameNameShown}
+              changed={frameName !== ''}
+              onReset={() => onFrameName('')}
+            >
+              {/* Her names (7 Dec): the group is the use case, the field asks what they're building. */}
+              <TextField
+                label="What they’re building"
+                name="Use case"
+                max={FRAME_NAME_MAX}
+                value={frameName}
+                fallback={frameNameShown}
+                onChange={onFrameName}
+                film="frame-name"
+              />
+            </Group>
+            <Group
+              onEdit={onEdit}
+              id="stickers"
+              name="Stickers"
+              value={stickerStyleOf(stickerStyle).label}
+              changed={stickerStyle !== STICKER_STYLES[0].id || picksChanged(filmId, stickerPicks)}
+              onReset={() => {
+                // N9a: the style, and this film's slots back on their starts; an open row shuts.
+                onStickerStyle(STICKER_STYLES[0].id)
+                onStickerPicks(picksReset(filmId, stickerPicks))
+                onOpenSticker(null)
+              }}
+            >
+              <Field label="Sticker style">
+                <StickerStyles value={stickerStyle} onChange={onStickerStyle} />
+              </Field>
+              {/* N9a: the Sticker text field went; words come only as ready-made stickers, on the grey tile's shelf.
+                  Opening a row, or picking, is an edit: the film goes to the grid at rest (2.0 s) and stays. */}
+              {slots.length > 0 && (
+                <StickerSlots
+                  slots={slots}
+                  picks={stickerPicks}
+                  onPick={(slot, item) => {
+                    onStickerPicks({ ...stickerPicks, [slot]: item })
+                    onEdit('stickers')
+                  }}
+                  open={openSticker}
+                  onOpen={(slot) => {
+                    onOpenSticker(slot)
+                    if (slot) onEdit('stickers')
+                  }}
+                  material={stickerStyleOf(stickerStyle).material}
+                />
+              )}
+            </Group>
+            <Group
+              onEdit={onEdit}
+              id="cursors"
+              name="Cursors"
+              value={cursorCrew.map((who, i) => cursorNames[i]?.trim() || who.name).join(', ')}
+              changed={cursorNames.some((n) => n !== '') || cursorColours.some((c) => c !== '')}
+              onReset={() => {
+                onCursorNames(cursorCrew.map(() => ''))
+                onCursorColours(cursorCrew.map(() => ''))
+              }}
+            >
+              <CursorNames
+                typed={cursorNames}
+                colours={cursorColours}
+                own={cursorCrew}
+                onChange={onCursorNames}
+                onColours={onCursorColours}
+              />
+            </Group>
+          </Accordion>
+        </div>
+        <ScrollEdge scroller={scroller} />
       </div>
       <ExportButton onExport={onExport} blocked={exportBlocked} />
     </aside>
