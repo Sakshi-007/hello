@@ -307,7 +307,8 @@
    - The whole page behind it blurs (12 px) under the ink at 32% (her ask, 7 Dec, late night: every sheet's backdrop
      blurs, darker than 20%), and just fades in and out with the dialog: no sweep (her call).
    - The dialog comes in over 150 ms on the tool's curve, from 96% and clear, and goes over 150 ms too, to 98% (her
-     call, 8 Dec: 150 both ways; it was 200 in). New video's and Delete's sheets share it.
+     call, 8 Dec: 150 both ways; it was 200 in), both on the tool's ease-out: an exit that eases in seems to wait a
+     beat after Esc (C3 finding 6, her call, 8 Dec). New video's and Delete's sheets share it.
    - The ring arriving and the tick taking its place (.export-pop): in from 60% and clear, 160 ms. */
 .export-scrim {
   -webkit-backdrop-filter: blur(12px);
@@ -317,7 +318,7 @@
   animation: export-in 150ms cubic-bezier(0.2, 0, 0, 1);
 }
 .export-dialog[data-state='closed'] {
-  animation: export-out 150ms cubic-bezier(0.4, 0, 1, 1);
+  animation: export-out 150ms cubic-bezier(0.2, 0, 0, 1);
 }
 .export-scrim[data-state='open'] {
   animation: export-fade-in 150ms linear;
