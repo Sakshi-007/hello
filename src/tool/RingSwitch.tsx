@@ -118,7 +118,9 @@ export function RingSwitch() {
         ))}
       </div>
       <p className="text-muted-foreground">
-        {now.hex} · {now.on} : 1 on panel · field · stage
+        {now.hex}: {now.on} : 1
+        <br />
+        on panel · field · stage (3 : 1 needed)
         <br />
         Tab to a control, then ⌥R to flip
       </p>
