@@ -46,7 +46,7 @@ import { Alert as AlertIcon, ChevronDown, ChevronUp, Download, Reset, Star, Uplo
  * groups that open one at a time (Logo, Use case, Stickers, Cursors), scrolling; Export pinned under them.
  *
  * T3 builds its frame, T5 its groups (Group, below), T6 Style's looping cards. What's inside each group comes in its
- * own task (plan, docs/tool-build-plan.md): Logo T7–T8, Frame name T9, Stickers T10 (T11 adds the extra sticker),
+ * own task (plan, docs/tool-build-plan.md): Logo T7–T8, Frame name T9, Stickers T10 and N9a (its slots),
  * Cursors N3 (their names) and N4 (their colours), the Export sheet N5.
  */
 
@@ -731,7 +731,7 @@ function StickerStyles({ value, onChange }: { value: StickerStyle; onChange: (v:
 const SHELF_PAD_W = 57
 const SHELF_PAD_H = 56
 
-function ShelfSticker({
+export function ShelfSticker({
   item,
   material,
   w,
@@ -1079,7 +1079,7 @@ export function Panel({
 }) {
   const fileInput = useRef<HTMLInputElement>(null)
   const [exportOpen, setExportOpen] = useState(false)
-  // The picked film's stickers that can change (N9a): Recommended's three; Lite's extra sticker comes in N9b.
+  // The picked film's stickers that can change (N9a): Recommended's three. Lite has none (its extra sticker was dropped).
   const filmId = filmOf(scene.settings.film).id
   const slots = slotsOf(filmId)
   // N18: the samples (Samples.tsx), in a menu the file's button opens (her pick). A picked one shows as picked at

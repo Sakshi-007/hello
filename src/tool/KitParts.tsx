@@ -3,7 +3,6 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
 import { Slider } from '@/components/ui/slider'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -179,15 +178,6 @@ function PanelStickers() {
             <Field label="Sticker text" note={`${text.length} / 16`}>
               {/* Shown focused (the darker fill) without taking the page's focus. */}
               <Input value={text} maxLength={16} onChange={(e) => setText(e.target.value)} aria-label="Sticker text" className="bg-field-focus" />
-            </Field>
-            <Field label="Extra sticker">
-              <Collapsible>
-                <CollapsibleTrigger className="flex h-12 w-full items-center justify-between rounded bg-field px-3 text-sm text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                  None
-                  <ChevronDown />
-                </CollapsibleTrigger>
-                <CollapsibleContent className="pt-2 text-xs text-muted-foreground">The picker opens here (T11).</CollapsibleContent>
-              </Collapsible>
             </Field>
           </AccordionContent>
         </AccordionItem>

@@ -9,8 +9,9 @@
  * grid shows where that edge is while the slider is dragged.
  */
 
-/** The four ratios the editor previews and exports (the size switch, and T13's export sizes). */
-export const RATIOS = ['16:9', '1:1', '9:16', '4:3'] as const
+/** The ratios the editor previews and exports: the four a video starts with, then the three N14's "+" adds
+ * (lib/sizes.ts). Each keeps its own Size. */
+export const RATIOS = ['16:9', '1:1', '9:16', '4:3', '4:5', '2:3', '21:9'] as const
 export type Ratio = (typeof RATIOS)[number]
 
 /** Each ratio's range and the size it starts at. Her answer (7 Dec): 50% to 130% for now, maybe 70% to 130%; she'll
@@ -20,6 +21,10 @@ export const LOGO_SIZE: Record<Ratio, { min: number; max: number; start: number 
   '1:1': { min: 0.5, max: 1.3, start: 1 },
   '9:16': { min: 0.5, max: 1.3, start: 1 },
   '4:3': { min: 0.5, max: 1.3, start: 1 },
+  // N14's three take the same range as the others (both films checked at each, 8 Dec: they lay out as at the four).
+  '4:5': { min: 0.5, max: 1.3, start: 1 },
+  '2:3': { min: 0.5, max: 1.3, start: 1 },
+  '21:9': { min: 0.5, max: 1.3, start: 1 },
 }
 
 /**
@@ -47,7 +52,8 @@ export const SAFE_AREA_ON = false
  * A logo too big for `max` at 100% comes out smaller (none of the 18 samples now), one too small for `min` bigger; Size
  * moves it from there and stops at either line.
  */
-export const SAFE_AREA: Record<Ratio, { min: { w: number; h: number }; max: { w: number; h: number } }> = {
+// Only the first four were measured (N14's three came after it was parked): a ratio not here has no boxes.
+export const SAFE_AREA: Partial<Record<Ratio, { min: { w: number; h: number }; max: { w: number; h: number } }>> = {
   '16:9': { min: { w: 0.15, h: 0.089 }, max: { w: 0.74, h: 0.4 } },
   '1:1': { min: { w: 0.15, h: 0.05 }, max: { w: 0.55, h: 0.4 } },
   '9:16': { min: { w: 0.15, h: 0.028 }, max: { w: 0.74, h: 0.2 } },
@@ -74,7 +80,7 @@ export function sizeRange(ratio: Ratio): { min: number; max: number } {
   return TRY ?? LOGO_SIZE[ratio]
 }
 
-/** The ratio a frame W × H is drawn at, if it's one of the four (within half a percent: 1280 × 720 is 16:9 too). */
+/** The ratio a frame W × H is drawn at, if it's one of the seven (within half a percent: 1280 × 720 is 16:9 too). */
 export function ratioOf(W: number, H: number): Ratio | null {
   const r = W / H
   const near = (a: number, b: number) => Math.abs(r / (a / b) - 1) < 0.005
@@ -82,6 +88,9 @@ export function ratioOf(W: number, H: number): Ratio | null {
   if (near(1, 1)) return '1:1'
   if (near(9, 16)) return '9:16'
   if (near(4, 3)) return '4:3'
+  if (near(4, 5)) return '4:5'
+  if (near(2, 3)) return '2:3'
+  if (near(21, 9)) return '21:9'
   return null
 }
 
@@ -97,7 +106,7 @@ export function sizeOf(sizes: LogoSizes | undefined, ratio: Ratio): number {
   return Math.round(Math.min(max, Math.max(min, stop)) * 100) / 100
 }
 
-/** The size a frame W × H draws the logo at: its ratio's, or the film's own (1) for any other shape (4:5, 1.91:1). */
+/** The size a frame W × H draws the logo at: its ratio's, or the film's own (1) for any other shape (1.91:1). */
 export function sizeForFrame(sizes: LogoSizes | undefined, W: number, H: number): number {
   const ratio = ratioOf(W, H)
   return ratio ? sizeOf(sizes, ratio) : 1

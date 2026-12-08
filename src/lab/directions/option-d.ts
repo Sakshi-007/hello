@@ -195,7 +195,7 @@ const SETTLE_IN = bezier(0.2, 0.8, 0.3, 1)
 /**
  * Pop + Press, how a new sticker arrives (the handoff §5, the mix of M2 and M3; Figma 353:1182), at `ms` since the
  * pick, scaled about its middle: 0–120 the old one to 0.8× and out; at 120 the new one appears lifted, 1.2×, 6 px up on
- * a 960 film, a shadow under it (0 10 9, black 28%); 120–160 it fades in; 160–310 it presses to 0.95×, flat; 310–460
+ * a 960 film, a soft shadow under it (POP_SHADOW); 120–160 it fades in; 160–310 it presses to 0.95×, flat; 310–460
  * it settles to 1×. None picked: the old one only shrinks away, 140 ms. Reduced motion: a 120 ms cross-fade.
  */
 export const POP_MS = 460
@@ -238,8 +238,11 @@ function slotSized(G: Plan, slot: string, it: ShelfItem, tileW: number) {
   return { x, w: w * Math.min(1, most / w, most / (w / ar)) }
 }
 
-/** The lifted shadow's caster against the sticker's cut: the Figma's sticker box over the cut in it (58 / 40.5, 353:1182). */
-const SHADOW_BOX = 58 / 40.5
+/** The lifted shadow, on a 960 film, and its caster's size against the sticker's cut. Her numbers, set by eye on the
+ * stage (7 Dec, late night: the handoff's 0 10 9 at 28%, cast by the Figma's 58 / 40.5 box, was too harsh on the
+ * yellow tile): 0 10 29, black 8%, cast by 1.23× the cut. Dev: the shadow tuner (`?shadow`, src/tool/ShadowTuner.tsx)
+ * still changes these live. */
+export const POP_SHADOW = { alpha: 0.08, y: 10, blur: 29, box: 1.23 }
 /** How far off the canvas the caster is drawn, in the canvas's pixels. */
 const FAR = 100000
 
@@ -253,8 +256,8 @@ function slotSticker(ctx: Ctx, G: Plan, slot: string, cx: number, cy: number, ti
     if (a <= 0) return
     const { x, w } = slotSized(G, slot, it, tileW)
     if (shadow > 0) {
-      // The lifted shadow (0 10 9, black 28%, on a 960 film), in the canvas's own pixels. Cast, as in the Figma, by
-      // the sticker's whole box (SHADOW_BOX × its cut), not the cut alone: the sticker is drawn that big far off the
+      // The lifted shadow (POP_SHADOW, on a 960 film), in the canvas's own pixels. Cast, as in the Figma, by
+      // the sticker's whole box (POP_SHADOW.box × its cut), not the cut alone: the sticker is drawn that big far off the
       // canvas, and only its shadow lands here.
       const m = ctx.getTransform()
       const px = 2 * G.u * Math.hypot(m.a, m.b)
@@ -262,11 +265,11 @@ function slotSticker(ctx: Ctx, G: Plan, slot: string, cx: number, cy: number, ti
       const o = far.transformPoint({ x: 0, y: 0 })
       const f = far.transformPoint({ x: FAR, y: 0 })
       ctx.save()
-      ctx.shadowColor = `rgba(0,0,0,${0.28 * shadow})`
+      ctx.shadowColor = `rgba(0,0,0,${POP_SHADOW.alpha * shadow})`
       ctx.shadowOffsetX = FAR
-      ctx.shadowOffsetY = 10 * px * shadow
-      ctx.shadowBlur = 9 * px
-      placeSticker(ctx, x, cx - (f.x - o.x), cy - up - (f.y - o.y), w * k * SHADOW_BOX, 0, 0, G.u, a)
+      ctx.shadowOffsetY = POP_SHADOW.y * px * shadow
+      ctx.shadowBlur = POP_SHADOW.blur * px
+      placeSticker(ctx, x, cx - (f.x - o.x), cy - up - (f.y - o.y), w * k * POP_SHADOW.box, 0, 0, G.u, a)
       ctx.restore()
     }
     placeSticker(ctx, x, cx, cy - up, w * k, 0, 0, G.u, a)
@@ -297,6 +300,38 @@ function dimOthers(ctx: Ctx, G: Plan, boxes: Record<Id, Box & { r: number }>) {
     ctx.fill()
   }
   ctx.restore()
+}
+
+/** Where a slot's sticker sits (N9c): its cut's box, centre and size, in the canvas's own pixels. */
+export interface SlotDrawn {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+const slotsDrawn = new Map<string, SlotDrawn>()
+
+/** The slots drawn since the last call, by slot id: the stage asks once a frame, and puts each sticker's badge and
+ * the spot that answers a click where the film drew it. One entry a slot, so a film no one asks (an export) keeps
+ * no more than three. */
+export function takeSlotsDrawn(): Map<string, SlotDrawn> {
+  const out = new Map(slotsDrawn)
+  slotsDrawn.clear()
+  return out
+}
+
+/** Notes where each slot's sticker is, as it sits once it has arrived (its pick, in the middle of its tile). */
+function noteSlots(ctx: Ctx, G: Plan, boxes: Partial<Record<Id, Box>>) {
+  const m = ctx.getTransform()
+  const k = Math.hypot(m.a, m.b)
+  for (const [id, b] of Object.entries(boxes) as [Id, Box][]) {
+    const s = slotById(id)
+    const pick = s ? pickOf(s, G.peel.picks) : null
+    if (!pick) continue
+    const { x, w } = slotSized(G, id, pick, b.w)
+    const c = m.transformPoint({ x: b.x + b.w / 2, y: b.y + b.h / 2 })
+    slotsDrawn.set(id, { x: c.x, y: c.y, w: w * k, h: ((w * cutH(x)) / cutW(x)) * k })
+  }
 }
 
 /* ---------------------------------------------------------------- the grid */
@@ -825,6 +860,8 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
     }
     // A slot open in the tool (N9a): the other tiles dim, the partner's and the mark's too.
     if (G.peel.dim && s === 0) dimOthers(ctx, G, { mark: box('mark'), partner: pb, select: box('select'), build: box('build'), hand: box('hand') })
+    // Where the stickers that can change are, for the stage's badges (N9c): before the zoom, while the grid is a grid.
+    if (s === 0) noteSlots(ctx, G, { select: box('select'), build: box('build'), hand: box('hand') })
 
     // The interface comes in on the window's edges over the zoom's second half; the toolbar comes up as it lands.
     if (s > 0) {

@@ -8,6 +8,9 @@ import { loadFonts } from '../lib/fonts'
 import { tldrawUse } from '../lab/brands'
 import { crew } from '../lab/directions/split'
 import { filmOf } from '../lib/films'
+import { useHistory, type Moment } from '../lib/history'
+import { UndoRedo, undoPlace } from './UndoRedo'
+import { addSize, removeSize, sizesOf } from '../lib/sizes'
 import {
   isAcceptedFile,
   LogoFileError,
@@ -30,6 +33,7 @@ import { ExportProgress } from './ExportProgress'
 import { EXPORT_SIZES } from './ExportSheet'
 import { ChevronLeft } from './icons'
 import { Panel, type LogoNote } from './Panel'
+import { ShadowTuner, shadowTunerShown } from './ShadowTuner'
 import { Preview, previewRatio, type PreviewHandle } from './Preview'
 import { ToolScope } from './ToolScope'
 
@@ -104,6 +108,14 @@ export function Editor() {
     if (openGroup !== 'stickers') setStickerRow(null)
   }, [openGroup])
   useEffect(() => setStickerRow(null), [filmId])
+  // N9c: a row opened from a sticker on the film docks its shelf there too (her live page: from the panel, it doesn't).
+  const [stickerDocked, setStickerDocked] = useState(false)
+  // Dev: the Pop + Press shadow tuner (`?shadow`), to set the lifted shadow by eye.
+  const [shadowTuner, setShadowTuner] = useState(shadowTunerShown)
+  const openStickerRow = (slot: string | null, fromFilm: boolean) => {
+    setStickerRow(slot)
+    setStickerDocked(fromFilm)
+  }
   const jumpTo = (film: string | null, group: string | null) => {
     const slot = film && group ? slotOf(film, group) : undefined
     if (slot) preview.current?.jump(slot.at)
@@ -192,6 +204,24 @@ export function Editor() {
     setSettings((s) => (s ? { ...s, [key]: value } : s))
   }, [])
 
+  // ── Undo and Redo (N13) ──
+  // Every change to the video is a step (src/lib/history.ts); a Size drag is one, taken when it's let go.
+  const [place] = useState(undoPlace)
+  const moment = useMemo<Moment | null>(() => (settings ? { settings, logo, logoName } : null), [settings, logo, logoName])
+  const history = useHistory({
+    id,
+    now: moment,
+    hold: sizing,
+    apply: useCallback((m: Moment, from: Moment) => {
+      setSettings(m.settings)
+      if (m.logo === from.logo) return
+      setLogo(m.logo)
+      setLogoName(m.logoName)
+      setLogoVersion((v) => v + 1)
+      setLogoError(null)
+    }, []),
+  })
+
   const handleFile = useCallback(
     async (file: File) => {
       if (!id) return
@@ -226,7 +256,7 @@ export function Editor() {
     return (stretchWas.current = logoStretch(scene, EXPORT_SIZES.map((s) => s.id)))
     // Only what moves the logo: not every setting (a cursor's name doesn't).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [logo, settings?.film, settings?.logoSizes, settings?.frameName, name, logoName, sizing])
+  }, [logo, settings?.film, settings?.logoSizes, settings?.frameName, settings?.sizes, name, logoName, sizing])
 
   if (notFound) {
     return (
@@ -250,7 +280,7 @@ export function Editor() {
   // and colours.
   const ownCrew = crew({ ...envFor(scene, filmOf(settings.film).variant), names: undefined, colours: undefined })
   // Size edits the ratio the stage shows (T7): switching the stage's size switches which one the slider moves.
-  const ratio = previewRatio(settings.previewFormat)
+  const ratio = previewRatio(settings.previewFormat, settings.sizes)
   // The Logo group's one amber note, the most telling first (N8): the box the films will draw, then blur, then T8's.
   const logoNote: LogoNote | null = !logo
     ? null
@@ -278,12 +308,22 @@ export function Editor() {
             </Button>
             <h1 className="truncate text-[15px] leading-5 font-medium">{name.trim() || 'Untitled'}</h1>
           </div>
+          <UndoRedo
+            place={place}
+            canUndo={history.canUndo}
+            canRedo={history.canRedo}
+            onUndo={history.undo}
+            onRedo={history.redo}
+          />
         </header>
         <div className="flex min-h-0 flex-1">
           <Preview
             scene={scene}
             previewFormat={settings.previewFormat}
             onPreviewFormat={(id) => update('previewFormat', id)}
+            sizes={sizesOf(settings.sizes)}
+            onAddSize={(size) => setSettings((s) => s && addSize(s, size))}
+            onRemoveSize={(size) => setSettings((s) => s && removeSize(s, size))}
             onDropFile={handleFile}
             handle={preview}
             editing={editing}
@@ -292,15 +332,34 @@ export function Editor() {
             onPlay={() => {
               setEditing(null)
               if (held) holdSize(false)
+              // Play shuts a shelf docked on the film, and its row with it (N9c).
+              if (stickerDocked && openSticker) setStickerRow(null)
             }}
             openGroup={openGroup}
             openSticker={openSticker}
+            stickerDocked={stickerDocked && openSticker !== null}
+            onStickerOpen={(slot) => {
+              // A sticker on the film (N9c): Stickers opens with its row, the film holds at the stickers' moment, and
+              // its shelf docks. null: the docked shelf shuts (a click on the film, Esc, the same sticker again).
+              if (!slot) return setStickerRow(null)
+              setOpenGroup('stickers')
+              openStickerRow(slot, true)
+              edit('stickers')
+            }}
+            onStickerPick={(slot, item) => update('stickerPicks', { ...settings.stickerPicks, [slot]: item })}
             onMark={(group) => {
               // As the panel opens it: the group opens, the film jumps to its slot and pauses.
               setOpenGroup(group)
               edit(group)
             }}
           />
+          {shadowTuner && (
+            <ShadowTuner
+              picks={settings.stickerPicks}
+              onShow={() => jumpTo(filmId, 'stickers')}
+              onClose={() => setShadowTuner(false)}
+            />
+          )}
           <Panel
             onFilm={(id) => update('film', id)}
             logo={logo}
@@ -325,7 +384,7 @@ export function Editor() {
             stickerPicks={settings.stickerPicks}
             onStickerPicks={(v) => update('stickerPicks', v)}
             openSticker={openSticker}
-            onOpenSticker={setStickerRow}
+            onOpenSticker={(slot) => openStickerRow(slot, false)}
             scene={scene}
             cursorNames={settings.cursorNames}
             cursorCrew={ownCrew}

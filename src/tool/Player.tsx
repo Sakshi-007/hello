@@ -171,7 +171,7 @@ export function Player({
           </button>
         </Tip>
 
-        <p className="pointer-events-none absolute top-[11px] left-11 font-medium whitespace-nowrap text-muted-foreground tabular-nums">
+        <p className="pointer-events-none absolute top-[11px] left-11 font-medium whitespace-nowrap text-field-label tabular-nums">
           <span className="text-foreground">{time.toFixed(1)}</span> / {seconds.toFixed(1)} s
         </p>
       </div>

@@ -1,14 +1,18 @@
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
+import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import { filmOf, filmSeconds } from '../lib/films'
 import { SAFE_AREA_ON, sizeForFrame, type Ratio } from '../lib/logo-size'
 import { drawLogoGuides, renderFrame, type Scene } from '../lib/render'
 import { slotOf } from '../lib/slots'
 import { getFormat } from '../lib/types'
-import { SegmentedControl } from './designme'
+import { ALL_SIZES, shownSize } from '../lib/sizes'
+import { SizeSwitch } from './SizeSwitch'
 import { frameNameEditing, takeFrameDrawn, type FrameDrawn } from '../lab/tl-shapes'
 import { takeCursorsDrawn, type Env } from '../lab/kit'
-import { POP_MS } from '../lab/directions/option-d'
-import { pickOf, slotsOf, type StickerPicks } from '../lib/sticker-slots'
+import { POP_MS, takeSlotsDrawn, type SlotDrawn } from '../lab/directions/option-d'
+import { pickOf, slotById, slotsOf, type StickerPicks } from '../lib/sticker-slots'
+import { stickerStyleOf } from '../lib/sticker-style'
+import { SPOT_PAD, StickerDock, StickerSpots } from './StickerSpots'
+import { popLab } from './pop-lab'
 import { cubicBezier, glideEase, reducedMotion } from './glide'
 import { PILL_H, PILL_W, Player } from './Player'
 import type { Mark } from './Marks'
@@ -29,22 +33,18 @@ import type { Mark } from './Marks'
  *   narrower than that and the film's margins.
  */
 
-/** The size switch's four, in the Figma's order, and the export size each one previews. */
-const SIZES = [
-  { value: 'landscape', label: '16:9' },
-  { value: 'square', label: '1:1' },
-  { value: 'vertical', label: '9:16' },
-  { value: 'classic', label: '4:3' },
-]
-
-/** The size switch's value for a video's preview size: one it doesn't offer (an older video's 4:5) shows as 16:9. */
-export function previewSize(previewFormat: string): string {
-  return SIZES.some((s) => s.value === previewFormat) ? previewFormat : 'landscape'
+/**
+ * The size the stage shows for a video's preview size: the one picked if the video has it (N14: its sizes, the
+ * switch's, lib/sizes.ts), else its first. Without its sizes, the four it starts with (an older video's 4:5 shows
+ * as 16:9).
+ */
+export function previewSize(previewFormat: string, sizes?: readonly string[]): string {
+  return shownSize(previewFormat, sizes)
 }
 
 /** The ratio the stage shows, which the Size row edits (T7). */
-export function previewRatio(previewFormat: string): Ratio {
-  return getFormat(previewSize(previewFormat)).ratio as Ratio
+export function previewRatio(previewFormat: string, sizes?: readonly string[]): Ratio {
+  return getFormat(previewSize(previewFormat, sizes)).ratio as Ratio
 }
 
 const SWITCH_H = 32
@@ -56,7 +56,7 @@ export interface PreviewHandle {
   jump: (seconds: number) => void
 }
 
-/** The panel's four groups that have a mark on the track (N12), by the names the panel shows. The extra sticker has none. */
+/** The panel's four groups that have a mark on the track (N12), by the names the panel shows. */
 const MARKED: [id: string, name: string][] = [
   ['logo', 'Logo'],
   ['frame-name', 'Use case'],
@@ -146,6 +146,9 @@ export function Preview({
   scene,
   previewFormat,
   onPreviewFormat,
+  sizes,
+  onAddSize,
+  onRemoveSize,
   frozen = false,
   onDropFile,
   handle,
@@ -155,11 +158,19 @@ export function Preview({
   openGroup = '',
   onMark,
   openSticker = null,
+  stickerDocked = false,
+  onStickerOpen,
+  onStickerPick,
 }: {
   scene: Scene
-  /** A format id; one the switch doesn't offer (an older video's 4:5) shows as 16:9. */
+  /** A format id; one the switch doesn't have shows as its first. */
   previewFormat: string
   onPreviewFormat: (id: string) => void
+  /** The video's sizes, the switch's (N14), in its order. */
+  sizes: string[]
+  /** The "+" menu added one, or a size's × took it away. */
+  onAddSize: (id: string) => void
+  onRemoveSize: (id: string) => void
   /** Stop drawing (while exporting: the export draws the same film, and they'd share its scratch canvases). */
   frozen?: boolean
   onDropFile: (file: File) => void
@@ -181,8 +192,14 @@ export function Preview({
   onMark?: (id: string) => void
   /** The sticker slot whose row is open in Stickers, or null (N9a): paused on its moment, the other tiles dim. */
   openSticker?: string | null
+  /** That row was opened from the film (N9c): its shelf docks on the film too. */
+  stickerDocked?: boolean
+  /** A sticker on the film was clicked (its slot), or its docked shelf shut (null): Esc, a click on the film. */
+  onStickerOpen?: (slot: string | null) => void
+  /** A pick on the docked shelf. */
+  onStickerPick?: (slot: string, item: string) => void
 }) {
-  const sizeId = previewSize(previewFormat)
+  const sizeId = previewSize(previewFormat, sizes)
   const format = getFormat(sizeId)
   const logo = scene.logo
   const seconds = filmSeconds(filmOf(scene.settings.film))
@@ -199,19 +216,34 @@ export function Preview({
   })
 
   // Latest values for the animation loop without restarting it.
-  const live = useRef({ scene, format, seconds, time: START_AT ?? 0, playing: START_AT === null, frozen, scrubbing: false, handlesAt: null as number | null, grid: 0, glideMs, naming: null as Naming | null, cursorsAt: new Map<string, [number, number]>(), liftAt: null as number | null, lift: 0, dimAt: null as number | null, openSticker })
+  const live = useRef({ scene, format, seconds, time: START_AT ?? 0, playing: START_AT === null, frozen, scrubbing: false, handlesAt: null as number | null, grid: 0, glideMs, naming: null as Naming | null, cursorsAt: new Map<string, [number, number]>(), liftAt: null as number | null, lift: 0, dimAt: null as number | null, openSticker, stickersAt: null as number | null, docked: false })
   live.current.scene = scene
   live.current.glideMs = glideMs
   live.current.handlesAt = editing === 'logo' ? (slotOf(scene.settings.film, 'logo')?.at ?? null) : null
   live.current.liftAt = editing === 'cursors' ? (slotOf(scene.settings.film, 'cursors')?.at ?? null) : null
   live.current.dimAt = openSticker ? (slotOf(scene.settings.film, 'stickers')?.at ?? null) : null
   live.current.openSticker = openSticker
+  // The film's stickers that can change (N9c): from their moment until the zoom, paused, they answer on the film.
+  const filmSlots = slotsOf(filmOf(scene.settings.film).id)
+  const stickersAt = filmSlots.length ? (slotOf(scene.settings.film, 'stickers')?.at ?? null) : null
+  live.current.stickersAt = stickersAt
   live.current.format = format
   live.current.seconds = seconds
   live.current.playing = playing
   live.current.frozen = frozen
   const onPlayRef = useRef(onPlay)
   onPlayRef.current = onPlay
+  const onStickerOpenRef = useRef(onStickerOpen)
+  onStickerOpenRef.current = onStickerOpen
+
+  // The open sticker's shelf docks on the film while it's paused on the stickers' moment (a scrub away hides it).
+  const dockSlot =
+    stickerDocked && openSticker && !playing && stickersAt !== null && Math.abs(time - stickersAt) < 1e-3
+      ? (slotById(openSticker) ?? null)
+      : null
+  live.current.docked = dockSlot !== null
+  const dockId = useId()
+  const spots = useRef(new Map<string, HTMLButtonElement>())
 
   const changePlaying = (on: boolean) => {
     // At once for the loop too, so a pause stops on the frame it was asked on, not the next one.
@@ -259,7 +291,8 @@ export function Preview({
   const fitOf = (f: { width: number; height: number }) => Math.min(availW / f.width, availH / f.height)
   const cssW = Math.round(format.width * fitOf(format))
   const cssH = Math.round(format.height * fitOf(format))
-  const boxH = Math.max(...SIZES.map(({ value }) => Math.round(getFormat(value).height * fitOf(getFormat(value)))))
+  // Over all seven sizes, not only the video's: adding or taking one away never moves the film's box either.
+  const boxH = Math.max(...ALL_SIZES.map(({ id }) => Math.round(getFormat(id).height * fitOf(getFormat(id)))))
   const filmTop = Math.floor((boxH - cssH) / 2)
   const groupH = SWITCH_H + GAP + boxH + GAP + PILL_H
   const pillW = Math.min(PILL_W, Math.floor(box.w - insetX * 2))
@@ -326,7 +359,35 @@ export function Preview({
       if (ms >= POP_MS) delete sw.on[slot]
       else (out ??= {})[slot] = { from: x.from, ms: Math.max(0, ms) }
     }
+    // Dev: the shadow tuner's pop, played through or held still (pop-lab.ts).
+    if (import.meta.env.DEV && popLab.slot) {
+      const ms = popLab.hold ?? (now - popLab.t0) / popLab.slow
+      if (ms < POP_MS) (out ??= {})[popLab.slot] = { from: popLab.from, ms: Math.max(0, ms) }
+      else popLab.slot = null
+    }
     return out
+  }
+
+  // ── Stickers on the film (N9c): each sticker's spot and badge where the film drew it ──
+  // Paused on the grid (from the stickers' moment until the zoom; not mid-scrub, not zoomed onto a name), the spots
+  // answer; the badges show unless a shelf is open or a sticker is arriving. Out of React: they follow the film.
+  const placeSpots = (drawn: Map<string, SlotDrawn>, zoomed: boolean, pw: number) => {
+    const l = live.current
+    const k = cssW / pw
+    const onGrid =
+      !l.playing && !l.scrubbing && !l.frozen && !zoomed && l.stickersAt !== null && l.time >= l.stickersAt - 1e-3
+    const badges = onGrid && !l.openSticker && Object.keys(swapRef.current.on).length === 0 && !popLab.slot
+    for (const [slot, el] of spots.current) {
+      const d = onGrid ? drawn.get(slot) : undefined
+      if (el.hidden !== !d) el.hidden = !d
+      if (!d) continue
+      el.style.left = `${(d.x - d.w / 2) * k - SPOT_PAD}px`
+      el.style.top = `${(d.y - d.h / 2) * k - SPOT_PAD}px`
+      el.style.width = `${d.w * k + 2 * SPOT_PAD}px`
+      el.style.height = `${d.h * k + 2 * SPOT_PAD}px`
+      const badge = el.firstElementChild as HTMLElement | null
+      if (badge && badge.hidden !== !badges) badge.hidden = !badges
+    }
   }
 
   // ── The Use case zoom (N6), and a cursor's name ──
@@ -456,6 +517,7 @@ export function Preview({
     const n = nameView(now, pw, ph)
     takeFrameDrawn()
     takeCursorsDrawn()
+    takeSlotsDrawn()
     if (n.s === 1) renderFrame(ctx, pw, ph, time / seconds, scene)
     else {
       // Bigger and cropped: crisp at any zoom. Moving, it's drawn quick (as mid-glide). Landed, the logo bakes once at
@@ -469,6 +531,7 @@ export function Preview({
     // The named cursors' tags as the stage last saw them, unzoomed (for a cursor's name zoom).
     const tags = takeCursorsDrawn()
     live.current.cursorsAt = new Map([...tags].map(([c, p]) => [c, [p[0] / n.s + n.o[0], p[1] / n.s + n.o[1]]]))
+    placeSpots(takeSlotsDrawn(), n.s !== 1, pw)
     const handles = onSlot(live.current)
     if (handles || grid > 0) drawLogoGuides(ctx, pw, ph, scene, { handles, grid: easeGrid(grid) })
     // The track fills every frame, not only when the time's tenth changes, so it moves smoothly.
@@ -519,8 +582,18 @@ export function Preview({
     // focused button (the pause button presses itself; a group's header opens).
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement
+      // Esc shuts the docked shelf (N9c), focus back on its sticker. Not from the panel: its rows have their own Esc.
+      if (e.key === 'Escape' && live.current.docked && !target.closest('aside')) {
+        const slot = live.current.openSticker
+        e.preventDefault()
+        onStickerOpenRef.current?.(null)
+        if (slot) spots.current.get(slot)?.focus()
+        return
+      }
       if (e.code !== 'Space' || e.metaKey || e.ctrlKey || e.altKey) return
       if (/INPUT|TEXTAREA|SELECT|BUTTON/.test(target.tagName) || target.isContentEditable) return
+      // A menu's item (the "+" menu, N14): Space picks it.
+      if (target.closest('[role="menu"]')) return
       e.preventDefault()
       if (!e.repeat) changePlaying(!live.current.playing)
     }
@@ -545,7 +618,7 @@ export function Preview({
       }}
     >
       <div className="flex flex-col items-center gap-6" style={{ paddingTop: top }}>
-        <SegmentedControl as="radio" label="Preview size" options={SIZES} value={sizeId} onValueChange={onPreviewFormat} />
+        <SizeSwitch sizes={sizes} value={sizeId} onValueChange={onPreviewFormat} onAdd={onAddSize} onRemove={onRemoveSize} />
 
         <div
           data-editing={editing ?? undefined}
@@ -564,11 +637,36 @@ export function Preview({
           // name being edited does in tldraw; the next one plays. Not while an export holds the film.
           onPointerDown={(e) => {
             if (e.button !== 0 || live.current.frozen) return
+            // A sticker's shelf docked (N9c): the click only shuts it, as a click out of a name being typed does.
+            if (!live.current.playing && live.current.docked) {
+              onStickerOpenRef.current?.(null)
+              return
+            }
             if (!live.current.playing && live.current.naming?.to === 1) return
             changePlaying(!live.current.playing)
           }}
         >
           <canvas ref={canvasRef} className="block" style={{ width: cssW, height: cssH }} />
+          {filmSlots.length > 0 && (
+            <StickerSpots
+              slots={filmSlots}
+              picks={scene.settings.stickerPicks}
+              open={openSticker}
+              docked={dockSlot !== null}
+              dockId={dockId}
+              onOpen={(slot) => onStickerOpen?.(slot)}
+              onSpot={(slot, el) => (el ? spots.current.set(slot, el) : spots.current.delete(slot))}
+            />
+          )}
+          {dockSlot && (
+            <StickerDock
+              id={dockId}
+              slot={dockSlot}
+              picks={scene.settings.stickerPicks}
+              material={stickerStyleOf(scene.settings.stickerStyle).material}
+              onPick={(slot, item) => onStickerPick?.(slot, item)}
+            />
+          )}
           {!logo && (
             <div className="absolute inset-0 grid place-items-center">
               <p className="rounded bg-background px-3 py-2 text-center">

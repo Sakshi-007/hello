@@ -11,7 +11,7 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
       type={type}
       data-slot="input"
       className={cn(
-        "h-9 w-full min-w-0 rounded bg-field px-3 text-sm text-foreground caret-foreground transition-colors outline-none placeholder:text-muted-foreground focus:bg-field-focus disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
+        "h-9 w-full min-w-0 rounded bg-field px-3 text-sm text-foreground caret-foreground transition-colors outline-none placeholder:text-field-label focus:bg-field-focus disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
         className
       )}
       {...props}
