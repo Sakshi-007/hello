@@ -8,7 +8,6 @@ import { DEFAULT_SETTINGS } from '../lib/types'
 import { useReducedMotion } from './home-parts'
 import { EASE_OUT } from '../tool/glide'
 import { Pause, Play } from '../tool/icons'
-import { PauseSwitch, usePauseSwitch } from './PauseSwitch'
 
 /**
  * Home's first run (her pick, 8 Dec: option 1 of 410:1164, every situation in 415:1164): while there are no videos,
@@ -23,7 +22,9 @@ import { PauseSwitch, usePauseSwitch } from './PauseSwitch'
  *
  * It can be paused (C2 finding 6: anything that moves for over 5 s needs a way to stop it), by her editor's rule
  * (D41): a click anywhere on the film pauses it on the frame pressed, and plays it again; Tab lands on the film, and
- * Space or Enter does the same. What shows that it can is hers to pick (PauseSwitch.tsx, `?pause`).
+ * Space or Enter does the same. What shows that it can (her pick of four, 8 Dec: Hover, over nothing, always, or a
+ * flash in the middle): a small round Pause button in the corner while the pointer's on the film, while it has the
+ * focus, and for as long as it's paused, when it says Play.
  */
 export function FirstRun({ paused, fontsReady, onNew }: { paused: boolean; fontsReady: boolean; onNew: () => void }) {
   return (
@@ -96,13 +97,10 @@ function load(sample: SampleLogo): Promise<Loaded | null> {
 function WelcomeFilm({ paused, fontsReady }: { paused: boolean; fontsReady: boolean }) {
   const stillRef = useRef<HTMLCanvasElement>(null)
   const liveRef = useRef<HTMLCanvasElement>(null)
-  const flashRef = useRef<HTMLSpanElement>(null)
   const reduced = useReducedMotion()
-  const { cue } = usePauseSwitch()
   const [first, setFirst] = useState<Loaded | null>(null)
   // Her pause (D41): a click on the film, or Space or Enter on it.
   const [held, setHeld] = useState(false)
-  const [flashed, setFlashed] = useState<'pause' | 'play'>('pause')
   // It plays, except when it's been paused, behind the sheet, and with reduced motion.
   const playing = !held && !paused && !reduced
   const live = useRef({ playing, sheet: paused })
@@ -113,20 +111,6 @@ function WelcomeFilm({ paused, fontsReady }: { paused: boolean; fontsReady: bool
     // At once for the loop too, so a pause stops on the frame it was asked on, as the editor's does.
     live.current.playing = !hold && !paused && !reduced
     setHeld(hold)
-    if (cue !== 'flash') return
-    // Flash: what was just done shows in the middle, grows in from three quarters (no overshoot) and fades.
-    setFlashed(hold ? 'pause' : 'play')
-    const el = flashRef.current
-    el?.getAnimations().forEach((a) => a.cancel())
-    el?.animate(
-      [
-        { opacity: 0, transform: 'scale(0.75)', easing: EASE_OUT },
-        { opacity: 1, transform: 'scale(1)', offset: 0.3 },
-        { opacity: 1, transform: 'scale(1)', offset: 0.55, easing: 'ease-in' },
-        { opacity: 0, transform: 'scale(1)' },
-      ],
-      { duration: 800 },
-    )
   }
 
   useEffect(() => {
@@ -214,10 +198,7 @@ function WelcomeFilm({ paused, fontsReady }: { paused: boolean; fontsReady: bool
     }
   }, [first, fontsReady, reduced])
 
-  // The corner button (Hover, Always): Pause while it plays, Play while it's paused; the two swap in place. 12 in
-  // from the right and 32 up, clear of the film's own "Made with tldraw" (3 to 19 up, 3 to 51 in, at 960).
-  const corner = cue === 'hover' || cue === 'always'
-  const cornerShown = cue === 'always' || held
+  // The corner button: Pause while it plays, Play while it's paused; the two swap in place.
   const swap = (on: boolean) => ({
     opacity: on ? 1 : 0,
     scale: on ? '1' : '0.75',
@@ -252,29 +233,19 @@ function WelcomeFilm({ paused, fontsReady }: { paused: boolean; fontsReady: bool
           onPointerDown={(e) => e.button === 0 && toggle()}
           onClick={(e) => e.detail === 0 && toggle()}
         >
-          {corner && (
-            <span
-              aria-hidden
-              data-shown={cornerShown || undefined}
-              className="absolute right-3 bottom-8 grid size-8 scale-75 place-items-center rounded-full bg-background text-foreground opacity-0 shadow-popover group-hover/film:scale-100 group-hover/film:opacity-100 group-has-focus-visible/film:scale-100 group-has-focus-visible/film:opacity-100 data-shown:scale-100 data-shown:opacity-100"
-              style={{ transition: `opacity 200ms ${EASE_OUT}, scale 200ms ${EASE_OUT}` }}
-            >
-              <Pause className="col-start-1 row-start-1" style={swap(!held)} />
-              <Play className="col-start-1 row-start-1" style={swap(held)} />
-            </span>
-          )}
-          {cue === 'flash' && (
-            <span
-              ref={flashRef}
-              aria-hidden
-              className="absolute top-1/2 left-1/2 -mt-7 -ml-7 grid size-14 place-items-center rounded-full bg-background text-foreground opacity-0 shadow-popover"
-            >
-              {flashed === 'pause' ? <Pause width={24} height={24} /> : <Play width={24} height={24} />}
-            </span>
-          )}
+          {/* 32 in from the right and 32 up, the same both ways (her note, 8 Dec), and clear of the film's own "Made
+              with tldraw" (3 to 19 up, 3 to 51 in, at 960). */}
+          <span
+            aria-hidden
+            data-shown={held || undefined}
+            className="absolute right-8 bottom-8 grid size-8 scale-75 place-items-center rounded-full bg-background text-foreground opacity-0 shadow-popover group-hover/film:scale-100 group-hover/film:opacity-100 group-has-focus-visible/film:scale-100 group-has-focus-visible/film:opacity-100 data-shown:scale-100 data-shown:opacity-100"
+            style={{ transition: `opacity 200ms ${EASE_OUT}, scale 200ms ${EASE_OUT}` }}
+          >
+            <Pause className="col-start-1 row-start-1" style={swap(!held)} />
+            <Play className="col-start-1 row-start-1" style={swap(held)} />
+          </span>
         </button>
       )}
-      <PauseSwitch />
     </div>
   )
 }
