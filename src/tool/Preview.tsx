@@ -4,7 +4,8 @@ import { SAFE_AREA_ON, sizeForFrame, type Ratio } from '../lib/logo-size'
 import { drawLogoGuides, renderFrame, type Scene } from '../lib/render'
 import { slotOf } from '../lib/slots'
 import { getFormat } from '../lib/types'
-import { SegmentedControl } from './designme'
+import { ALL_SIZES, shownSize } from '../lib/sizes'
+import { SizeSwitch } from './SizeSwitch'
 import { frameNameEditing, takeFrameDrawn, type FrameDrawn } from '../lab/tl-shapes'
 import { takeCursorsDrawn, type Env } from '../lab/kit'
 import { POP_MS, takeSlotsDrawn, type SlotDrawn } from '../lab/directions/option-d'
@@ -32,22 +33,18 @@ import type { Mark } from './Marks'
  *   narrower than that and the film's margins.
  */
 
-/** The size switch's four, in the Figma's order, and the export size each one previews. */
-const SIZES = [
-  { value: 'landscape', label: '16:9' },
-  { value: 'square', label: '1:1' },
-  { value: 'vertical', label: '9:16' },
-  { value: 'classic', label: '4:3' },
-]
-
-/** The size switch's value for a video's preview size: one it doesn't offer (an older video's 4:5) shows as 16:9. */
-export function previewSize(previewFormat: string): string {
-  return SIZES.some((s) => s.value === previewFormat) ? previewFormat : 'landscape'
+/**
+ * The size the stage shows for a video's preview size: the one picked if the video has it (N14: its sizes, the
+ * switch's, lib/sizes.ts), else its first. Without its sizes, the four it starts with (an older video's 4:5 shows
+ * as 16:9).
+ */
+export function previewSize(previewFormat: string, sizes?: readonly string[]): string {
+  return shownSize(previewFormat, sizes)
 }
 
 /** The ratio the stage shows, which the Size row edits (T7). */
-export function previewRatio(previewFormat: string): Ratio {
-  return getFormat(previewSize(previewFormat)).ratio as Ratio
+export function previewRatio(previewFormat: string, sizes?: readonly string[]): Ratio {
+  return getFormat(previewSize(previewFormat, sizes)).ratio as Ratio
 }
 
 const SWITCH_H = 32
@@ -149,6 +146,9 @@ export function Preview({
   scene,
   previewFormat,
   onPreviewFormat,
+  sizes,
+  onAddSize,
+  onRemoveSize,
   frozen = false,
   onDropFile,
   handle,
@@ -163,9 +163,14 @@ export function Preview({
   onStickerPick,
 }: {
   scene: Scene
-  /** A format id; one the switch doesn't offer (an older video's 4:5) shows as 16:9. */
+  /** A format id; one the switch doesn't have shows as its first. */
   previewFormat: string
   onPreviewFormat: (id: string) => void
+  /** The video's sizes, the switch's (N14), in its order. */
+  sizes: string[]
+  /** The "+" menu added one, or a size's × took it away. */
+  onAddSize: (id: string) => void
+  onRemoveSize: (id: string) => void
   /** Stop drawing (while exporting: the export draws the same film, and they'd share its scratch canvases). */
   frozen?: boolean
   onDropFile: (file: File) => void
@@ -194,7 +199,7 @@ export function Preview({
   /** A pick on the docked shelf. */
   onStickerPick?: (slot: string, item: string) => void
 }) {
-  const sizeId = previewSize(previewFormat)
+  const sizeId = previewSize(previewFormat, sizes)
   const format = getFormat(sizeId)
   const logo = scene.logo
   const seconds = filmSeconds(filmOf(scene.settings.film))
@@ -286,7 +291,8 @@ export function Preview({
   const fitOf = (f: { width: number; height: number }) => Math.min(availW / f.width, availH / f.height)
   const cssW = Math.round(format.width * fitOf(format))
   const cssH = Math.round(format.height * fitOf(format))
-  const boxH = Math.max(...SIZES.map(({ value }) => Math.round(getFormat(value).height * fitOf(getFormat(value)))))
+  // Over all seven sizes, not only the video's: adding or taking one away never moves the film's box either.
+  const boxH = Math.max(...ALL_SIZES.map(({ id }) => Math.round(getFormat(id).height * fitOf(getFormat(id)))))
   const filmTop = Math.floor((boxH - cssH) / 2)
   const groupH = SWITCH_H + GAP + boxH + GAP + PILL_H
   const pillW = Math.min(PILL_W, Math.floor(box.w - insetX * 2))
@@ -586,6 +592,8 @@ export function Preview({
       }
       if (e.code !== 'Space' || e.metaKey || e.ctrlKey || e.altKey) return
       if (/INPUT|TEXTAREA|SELECT|BUTTON/.test(target.tagName) || target.isContentEditable) return
+      // A menu's item (the "+" menu, N14): Space picks it.
+      if (target.closest('[role="menu"]')) return
       e.preventDefault()
       if (!e.repeat) changePlaying(!live.current.playing)
     }
@@ -610,7 +618,7 @@ export function Preview({
       }}
     >
       <div className="flex flex-col items-center gap-6" style={{ paddingTop: top }}>
-        <SegmentedControl as="radio" label="Preview size" options={SIZES} value={sizeId} onValueChange={onPreviewFormat} />
+        <SizeSwitch sizes={sizes} value={sizeId} onValueChange={onPreviewFormat} onAdd={onAddSize} onRemove={onRemoveSize} />
 
         <div
           data-editing={editing ?? undefined}
