@@ -706,7 +706,7 @@ first); then N9a on.
   (Preview), Editor passes sizes/onAddSize/onRemoveSize. Both films checked at the three shapes first: they hold.
   Live geometry = S3b (track 408–712, "+" at 720, menu 4 under, 160 × 116). **Left:** side by side with every S frame
   at 1440 × 900, and the grow/shrink motion frame by frame (job tmp n14/: go.sh states.mjs <out>).
-- **For the export session** (its dialog replaces ExportSheet): list `sizesOf(settings.sizes)` instead of its fixed
+- **After `export` is merged into main, inkwell does it** (her call, Tue 8 Dec: the export session is done; no message to it). Its dialog replaces ExportSheet: list `sizesOf(settings.sizes)` instead of its fixed
   four, each size's word from ALL_SIZES `use`, and pass `settings.sizes` to `previewSize(previewFormat, sizes)`.
   Editor's logoStretch call can then pass the video's sizes too (render.ts already adds them).
 
