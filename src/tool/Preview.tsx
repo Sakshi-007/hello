@@ -13,7 +13,7 @@ import { pickOf, slotById, slotsOf, type StickerPicks } from '../lib/sticker-slo
 import { stickerStyleOf } from '../lib/sticker-style'
 import { SPOT_PAD, StickerDock, StickerSpots } from './StickerSpots'
 import { popLab } from './pop-lab'
-import { cubicBezier, glideEase, reducedMotion } from './glide'
+import { cubicBezier, easeOut, glideEase, reducedMotion } from './glide'
 import { PILL_H, PILL_W, Player } from './Player'
 import type { Mark } from './Marks'
 import { Zoom } from './Zoom'
@@ -41,18 +41,9 @@ import './stage-tools.css'
  *   switch stops 24 under them instead.
  */
 
-/**
- * The size the stage shows for a video's preview size: the one picked if the video has it (N14: its sizes, the
- * switch's, lib/sizes.ts), else its first. Without its sizes, the four it starts with (an older video's 4:5 shows
- * as 16:9).
- */
-export function previewSize(previewFormat: string, sizes?: readonly string[]): string {
-  return shownSize(previewFormat, sizes)
-}
-
 /** The ratio the stage shows, which the Size row edits (T7). */
 export function previewRatio(previewFormat: string, sizes?: readonly string[]): Ratio {
-  return getFormat(previewSize(previewFormat, sizes)).ratio as Ratio
+  return getFormat(shownSize(previewFormat, sizes)).ratio as Ratio
 }
 
 const SWITCH_H = 32
@@ -110,6 +101,11 @@ interface StageGlide {
   logoW?: number
   /** A switch caught mid-way: the logo's width carries on from where that one had it. */
   fromLogoW?: number
+  /**
+   * The logo's width at both ends, measured once (a layout each) and again only if what it's measured from changes
+   * mid-switch: the Sizes at the ends, the scene's settings, logo and name.
+   */
+  ends?: { of: unknown[]; from: number | null; to: number | null }
 }
 
 /**
@@ -216,9 +212,13 @@ const CURSOR_ZOOM = 1.5
 /** From one name to another while in, ms: as long as going in. */
 const NAME_PAN_MS = NAME_IN_MS
 
+/** Paused on this moment of the film (a group's slot); null = no moment, so never. */
+const pausedOn = (at: number | null, playing: boolean, time: number) =>
+  at !== null && !playing && Math.abs(time - at) < 1e-3
+
 /** Paused on the logo's slot while the logo is being edited: where its handles (and the grid) belong. */
 const onSlot = (l: { handlesAt: number | null; playing: boolean; time: number }) =>
-  l.handlesAt !== null && !l.playing && Math.abs(l.time - l.handlesAt) < 1e-3
+  pausedOn(l.handlesAt, l.playing, l.time)
 
 /*
  * The Cursors look (her note, 7 Dec, late night): every slot has something on the film that answers its group (the
@@ -231,8 +231,8 @@ const onSlot = (l: { handlesAt: number | null; playing: boolean; time: number })
 /** In, and back out a little quicker, ms. */
 const LIFT_IN_MS = 380
 const LIFT_OUT_MS = 260
-/** Grows out with a long settle, nothing overshooting. */
-const liftEase = cubicBezier(0.2, 0, 0, 1)
+/** Grows out with a long settle, nothing overshooting: the tool's ease-out. */
+const liftEase = easeOut
 /*
  * A sticker row open in Stickers (N9a, the handoff §3 and §6): paused on the stickers' slot (2.0 s), every other tile
  * goes under black at 60%, 200 ms with CSS's `ease`, and back out the same way. Another row opened while dimmed, the
@@ -242,11 +242,11 @@ const DIM_MS = 200
 const dimEase = cubicBezier(0.25, 0.1, 0.25, 1)
 /** Paused on the stickers' slot with a sticker row open. */
 const onStickerSlot = (l: { dimAt: number | null; playing: boolean; time: number }) =>
-  l.dimAt !== null && !l.playing && Math.abs(l.time - l.dimAt) < 1e-3
+  pausedOn(l.dimAt, l.playing, l.time)
 
 /** Paused on the cursors' slot while Cursors is being edited. */
 const onCursorSlot = (l: { liftAt: number | null; playing: boolean; time: number }) =>
-  l.liftAt !== null && !l.playing && Math.abs(l.time - l.liftAt) < 1e-3
+  pausedOn(l.liftAt, l.playing, l.time)
 
 
 export function Preview({
@@ -309,7 +309,8 @@ export function Preview({
   /** A pick on the docked shelf. */
   onStickerPick?: (slot: string, item: string) => void
 }) {
-  const sizeId = previewSize(previewFormat, sizes)
+  // The one picked if the video has it (N14), else its first (an older video's 4:5 shows as 16:9).
+  const sizeId = shownSize(previewFormat, sizes)
   const format = getFormat(sizeId)
   const logo = scene.logo
   const seconds = filmSeconds(filmOf(scene.settings.film))
@@ -348,7 +349,7 @@ export function Preview({
 
   // The open sticker's shelf docks on the film while it's paused on the stickers' moment (a scrub away hides it).
   const dockSlot =
-    stickerDocked && openSticker && !playing && stickersAt !== null && Math.abs(time - stickersAt) < 1e-3
+    stickerDocked && openSticker && pausedOn(stickersAt, playing, time)
       ? (slotById(openSticker) ?? null)
       : null
   live.current.docked = dockSlot !== null
@@ -659,8 +660,11 @@ export function Preview({
         const w = logoWidthAt({ ...base, liveSize: size, draft: true }, r.w * 2, r.h * 2)
         return w === null ? null : w / 2
       }
-      const from = stage.fromLogoW ?? cssWidth(stage.from, a)
-      const to = cssWidth(stage.to, b)
+      const of = [a, b, base.settings, base.logo, base.name]
+      if (!stage.ends || of.some((v, i) => v !== stage.ends!.of[i])) {
+        stage.ends = { of, from: stage.fromLogoW ?? cssWidth(stage.from, a), to: cssWidth(stage.to, b) }
+      }
+      const { from, to } = stage.ends
       const here = cssWidth(css, shapeSize)
       if (from !== null && to !== null && here) {
         stage.logoW = from + (to - from) * shapeP

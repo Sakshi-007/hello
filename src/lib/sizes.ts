@@ -62,20 +62,26 @@ export function addSize(s: Settings, id: string): Settings {
 }
 
 /**
- * A size taken away with its ×: never the last one (S6). It leaves Export too. If it was the one shown, the stage
- * shows the one to its left, or the new first one (her notes, not drawn). Its Size (logoSizes) is kept, so adding it
- * back brings it back as it was.
+ * The size shown once `id` is taken away from `on`: the one shown stays, unless it's the one going; then the one to
+ * its left, or the new first one (her notes, not drawn). The switch says it ("4:5 removed. 1:1 shown.") from this too.
+ */
+export function shownAfterRemove(on: readonly string[], shown: string, id: string): string {
+  if (shown !== id) return shown
+  const rest = on.filter((x) => x !== id)
+  return rest[Math.max(0, on.indexOf(id) - 1)]
+}
+
+/**
+ * A size taken away with its ×: never the last one (S6). It leaves Export too. Its Size (logoSizes) is kept, so
+ * adding it back brings it back as it was.
  */
 export function removeSize(s: Settings, id: string): Settings {
   const on = sizesOf(s.sizes)
-  const i = on.indexOf(id)
-  if (i < 0 || on.length <= 1) return s
-  const sizes = on.filter((x) => x !== id)
-  const shown = shownSize(s.previewFormat, on)
+  if (!on.includes(id) || on.length <= 1) return s
   return {
     ...s,
-    sizes,
-    previewFormat: shown === id ? sizes[Math.max(0, i - 1)] : shown,
+    sizes: on.filter((x) => x !== id),
+    previewFormat: shownAfterRemove(on, shownSize(s.previewFormat, on), id),
     formats: s.formats.filter((x) => x !== id),
   }
 }

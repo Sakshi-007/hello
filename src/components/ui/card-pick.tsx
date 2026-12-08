@@ -1,6 +1,7 @@
 import * as React from "react"
 import { cn } from "cn"
 import { ToggleGroup } from "@/components/ui/toggle-group"
+import { reducedMotion } from "@/tool/glide"
 
 /*
   The picked card and the card under the pointer, one look for every row of cards: the Videos rail's (her idea, 7 Dec;
@@ -71,7 +72,7 @@ function CardGroup({
     // In from its side, past the list's edge (whatever holds the list clips it).
     if (moving && !wasShown && enterFrom) jump(enterFrom === "right" ? l.width : -w)
     else if (!moving || !wasShown) jump(x)
-    el.style.transition = matchMedia("(prefers-reduced-motion: reduce)").matches ? "none" : SHEET_MOTION
+    el.style.transition = reducedMotion() ? "none" : SHEET_MOTION
     el.style.transform = `translate(${x}px, ${y}px)`
     el.style.opacity = "1"
     return true

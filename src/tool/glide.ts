@@ -15,9 +15,21 @@ export const GLIDE_EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
 /** The same curve for the stage's frame loop: t (0 to 1, time) to how far along (0 to 1). */
 export const glideEase = cubicBezier(0.2, 0.8, 0.2, 1)
 
+/**
+ * The tool's ease-out (tool.css): the marks, the palette, the swatch's flood, the cursors' lift. Long settle, nothing
+ * overshooting. For CSS and the Web Animations API.
+ */
+export const EASE_OUT = 'cubic-bezier(0.2, 0, 0, 1)'
+
+/** The same curve for a frame loop. */
+export const easeOut = cubicBezier(0.2, 0, 0, 1)
+
+// One list, read many times a frame: its `matches` follows the setting live.
+const reduceQuery = typeof matchMedia !== 'undefined' ? matchMedia('(prefers-reduced-motion: reduce)') : null
+
 /** Reduced motion: no glides, the size lands at once. */
 export function reducedMotion(): boolean {
-  return typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+  return reduceQuery?.matches ?? false
 }
 
 /** CSS's cubic-bezier() as a function: x is found by Newton's method, falling back to halving. */

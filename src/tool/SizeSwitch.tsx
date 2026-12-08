@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { DropdownMenu } from 'radix-ui'
-import { sizeDef, sizesLeft } from '../lib/sizes'
+import { shownAfterRemove, sizesLeft } from '../lib/sizes'
 import { getFormat } from '../lib/types'
 import { Tip } from './designme'
 import { Plus, Remove } from './icons'
@@ -65,7 +65,7 @@ export function SizeSwitch({
   const left = sizesLeft(sizes)
   const full = left.length === 0
   const removable = sizes.length > 1
-  const ratio = (id: string) => sizeDef(id)?.ratio ?? getFormat(id).ratio
+  const ratio = (id: string) => getFormat(id).ratio
 
   // The sizes as drawn: the video's, with any going out still in their old places.
   const drawn = sizes.map((id) => ({ id, out: false }))
@@ -95,9 +95,7 @@ export function SizeSwitch({
       setGoing((g) => g.filter((x) => x.id !== id))
       setKnobWith(false)
     })
-    // The picked one going: the one to its left is picked, or the new first one (lib/sizes.ts removeSize).
-    const rest = sizes.filter((x) => x !== id)
-    const next = value === id ? rest[Math.max(0, at - 1)] : value
+    const next = shownAfterRemove(sizes, value, id)
     setSaid(`${ratio(id)} removed. ${ratio(next)} shown.`)
     onRemove(id)
     if (refocus) focusSize(next)

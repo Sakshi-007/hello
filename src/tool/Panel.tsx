@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode } from 'react'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -35,7 +35,7 @@ import type { Material } from '../stickers/designs'
 import { bakeFor, type Sticker } from '../stickers/scene'
 import { Tip } from './designme'
 import { FilmLoop } from './FilmLoop'
-import { GLIDE_EASE, GLIDE_HELD_MS, GLIDE_MS, reducedMotion } from './glide'
+import { EASE_OUT, GLIDE_EASE, GLIDE_HELD_MS, GLIDE_MS, reducedMotion } from './glide'
 import { ExportSheet, type ExportBlocked } from './ExportSheet'
 import { MiddleCut } from './MiddleCut'
 import { SampleMenu } from './Samples'
@@ -60,6 +60,16 @@ const STYLES = [
   { film: FILMS[1].id, name: 'Lite', from: 0.73, badge: false },
 ]
 
+/** The scene as it was while none of its parts changed, so what's made from it stays the same object too. */
+function useSameScene(scene: Scene): Scene {
+  const kept = useRef(scene)
+  const was = kept.current as unknown as Record<string, unknown>
+  const now = scene as unknown as Record<string, unknown>
+  const keys = Object.keys(now)
+  if (keys.length !== Object.keys(was).length || keys.some((k) => was[k] !== now[k])) kept.current = scene
+  return kept.current
+}
+
 /**
  * Style: always open, so a plain header (no chevron) over the two cards, 8 apart, no track (the design polish,
  * 280:1374). Each card shows its film with the video's own logo and names, closer in (FilmLoop), and plays it only
@@ -69,6 +79,13 @@ const STYLES = [
  */
 export function StyleGroup({ scene, onFilm }: { scene: Scene; onFilm: (id: string) => void }) {
   const [hovered, setHovered] = useState<string | null>(null)
+  // Each card's scene, the same object until something in the video changes: a card's still is drawn again only
+  // when its scene is a new one (FilmLoop), and the editor builds a new scene every render.
+  const same = useSameScene(scene)
+  const cards = useMemo(
+    () => new Map(STYLES.map((s) => [s.film, { ...same, settings: { ...same.settings, film: s.film } }])),
+    [same],
+  )
   return (
     <div className="border-b px-4 pb-6">
       <div className="flex h-12 items-center text-sm font-semibold">Style</div>
@@ -85,7 +102,7 @@ export function StyleGroup({ scene, onFilm }: { scene: Scene; onFilm: (id: strin
             >
               <CardFace>
                 <FilmLoop
-                  scene={{ ...scene, settings: { ...scene.settings, film: s.film } }}
+                  scene={cards.get(s.film)!}
                   from={s.from}
                   playing={hovered === s.film}
                 />
@@ -158,13 +175,6 @@ function Field({
   )
 }
 
-/**
- * A text the film shows, where the film's own stands in for an empty one (T9, T10, N3). `value` is as typed; empty
- * means the film shows its own (`fallback`), and the field shows that too, in ink, so it can be edited from there
- * ("imagining experiences" → "imagining better tools", the Figma's typing state). Emptied while typing, the film goes
- * back to its own and the field shows it greyed as a hint; leaving the field fills it in again. Typing the film's own
- * back counts as unchanged, so Reset goes. Returns what the field shows, and the props for its input.
- */
 /** Done typing a name the film shows (Enter, or Escape): focus goes back to the group's header, as in tldraw. */
 function doneTyping(field: HTMLElement) {
   field
@@ -173,6 +183,13 @@ function doneTyping(field: HTMLElement) {
     ?.focus()
 }
 
+/**
+ * A text the film shows, where the film's own stands in for an empty one (T9, T10, N3). `value` is as typed; empty
+ * means the film shows its own (`fallback`), and the field shows that too, in ink, so it can be edited from there
+ * ("imagining experiences" → "imagining better tools", the Figma's typing state). Emptied while typing, the film goes
+ * back to its own and the field shows it greyed as a hint; leaving the field fills it in again. Typing the film's own
+ * back counts as unchanged, so Reset goes. Returns what the field shows, and the props for its input.
+ */
 function useOwnOrTyped(value: string, fallback: string, onChange: (value: string) => void) {
   // While focused, the field holds exactly what's typed (it may be empty); otherwise it shows what the film shows.
   const [draft, setDraft] = useState<string | null>(null)
@@ -461,7 +478,7 @@ function NameField({
 
 /** How long the palette takes to open or shut: not drawn in the Figma, so the tiles' own curve, quick (Claude's). */
 const PALETTE_MS = 200
-const PALETTE_EASE = 'cubic-bezier(0.2, 0, 0, 1)'
+const PALETTE_EASE = EASE_OUT
 
 /**
  * The seven colours under a name (handoff 4): 36 tiles spread across the 288 row, 6 apart, 8 under the field. It opens
@@ -629,7 +646,7 @@ function Swatch({
     t.appendChild(circle)
     const grow = circle.animate([{ transform: 'scale(0)' }, { transform: 'scale(1)' }], {
       duration: FLOOD_MS,
-      easing: 'cubic-bezier(0.2, 0, 0, 1)',
+      easing: EASE_OUT,
       fill: 'forwards',
     })
     const land = () => {
@@ -722,15 +739,15 @@ function StickerStyles({ value, onChange }: { value: StickerStyle; onChange: (v:
   )
 }
 
+/** The room round a shelf sticker's cut, in sticker units, across and down (the Figma's renders, 347:1174). */
+const SHELF_PAD_W = 57
+const SHELF_PAD_H = 56
+
 /**
  * A shelf item's sticker on a canvas `w` × `h` (N9a): its die-cut fitted inside `fitW` × `fitH` in the middle, baked by
  * peel's renderer in the video's Sticker style, so the panel shows what the film will. The room round the box is
  * for the sticker's shadow.
  */
-/** The room round a shelf sticker's cut, in sticker units, across and down (the Figma's renders, 347:1174). */
-const SHELF_PAD_W = 57
-const SHELF_PAD_H = 56
-
 export function ShelfSticker({
   item,
   material,

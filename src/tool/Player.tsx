@@ -64,8 +64,8 @@ export function Player({
   const held = useRef(false)
   // A press that began on a mark: a click, until it moves past PRESS_SLOP.
   const pressed = useRef<{ id: string; x: number } | null>(null)
+  // The mark under the pointer: none while scrubbing (a scrub clears it, and nothing sets it while held).
   const [hover, setHover] = useState<string | null>(null)
-  const [scrubbing, setScrubbing] = useState(false)
   // The last tenth: 8.95 shows as "9.0" otherwise, and a film never reaches its own end (it loops to 0).
   const last = Math.floor(seconds * 10 - 1e-6) / 10
   const clamp = (t: number) => Math.min(last, Math.max(0, t))
@@ -76,7 +76,6 @@ export function Player({
   }
   const scrub = (el: HTMLElement, clientX: number) => {
     held.current = true
-    setScrubbing(true)
     setHover(null)
     onScrubbing(true)
     seekTo(el, clientX)
@@ -85,7 +84,6 @@ export function Player({
     pressed.current = null
     if (!held.current) return
     held.current = false
-    setScrubbing(false)
     onScrubbing(false)
   }
 
@@ -149,7 +147,7 @@ export function Player({
             seconds={seconds}
             trackW={width - 16}
             open={openGroup}
-            hover={scrubbing ? null : hover}
+            hover={hover}
             onHover={(id) => {
               // Taking the pointer (on the press) reads as leaving the mark: it stays as it was until the press ends.
               if (!held.current && !pressed.current) setHover(id)

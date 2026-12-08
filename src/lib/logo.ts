@@ -207,21 +207,21 @@ export async function prepareLogo(blob: Blob): Promise<PreparedLogo> {
 function onBoxOf(c: HTMLCanvasElement): boolean {
   const { width: w, height: h } = c
   if (w < 3 || h < 3) return false
-  const d = c.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, w, h).data
+  // Only the edge is looked at, so only the edge is read back: four strips a pixel wide, not the whole logo.
+  const ctx = c.getContext('2d')!
+  const strips = [
+    ctx.getImageData(0, 0, w, 1).data,
+    ctx.getImageData(0, h - 1, w, 1).data,
+    ctx.getImageData(0, 1, 1, h - 2).data,
+    ctx.getImageData(w - 1, 1, 1, h - 2).data,
+  ]
   let solid = 0
   let all = 0
-  const look = (x: number, y: number) => {
-    const i = (y * w + x) * 4
-    all++
-    if (d[i + 3] >= 250 && Math.min(d[i], d[i + 1], d[i + 2]) < 215) solid++
-  }
-  for (let x = 0; x < w; x++) {
-    look(x, 0)
-    look(x, h - 1)
-  }
-  for (let y = 1; y < h - 1; y++) {
-    look(0, y)
-    look(w - 1, y)
+  for (const d of strips) {
+    for (let i = 0; i < d.length; i += 4) {
+      all++
+      if (d[i + 3] >= 250 && Math.min(d[i], d[i + 1], d[i + 2]) < 215) solid++
+    }
   }
   return solid >= all * 0.75
 }
