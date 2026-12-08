@@ -35,7 +35,7 @@ export interface PreparedLogo {
  * Why a file can't be the logo: not an SVG or PNG (`type`), can't be decoded (`broken`), nothing visible in it
  * (`empty`), couldn't be stored (`save`), or the video's own stored copy can't be opened any more (`stored`).
  */
-export type LogoProblem = 'type' | 'broken' | 'empty' | 'save' | 'stored'
+export type LogoProblem = 'type' | 'broken' | 'empty' | 'save' | 'stored' | 'download'
 
 export class LogoFileError extends Error {
   constructor(readonly problem: LogoProblem) {
@@ -68,6 +68,8 @@ export function logoProblemText(problem: LogoProblem, fileName: string): string 
       return `${name} couldn’t be saved. Try again.`
     case 'stored':
       return 'This video’s logo couldn’t be opened. Choose it again.'
+    case 'download':
+      return `${name} couldn’t be loaded. Check the connection and try again.`
   }
 }
 

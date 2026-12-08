@@ -227,7 +227,8 @@ function bigSelection(ctx: Ctx, b: Box, u: number, env: Env, color = BLACK) {
 
 // Measured from her screenshot (frame 6, 1920 wide, tldraw at 1 CSS px a pixel).
 export const BROWSER = { h: 35, bg: '#f5f9f8', line: '#edf0f1', icon: '#6e6f6f', faint: '#b4b6b6' }
-const FILE = ['Hello · video ideas', 'fresh mind'] // her board's name, as in her frame
+// A generic file (her call, 7 Dec night: "tldraw / welcome"), in place of her own board's name from her frame.
+const FILE = ['tldraw', 'welcome']
 const SHARE = '#4880e6'
 
 function strokeIcon(ctx: Ctx, k: number, color: string, draw: (c: Ctx) => void) {

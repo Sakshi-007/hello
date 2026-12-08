@@ -1,10 +1,11 @@
-import { clamp, ease, hexToRgb, lerp, madeWith, roundRect, scratchCanvas, stylePanel, TL, toolbar, toolCentre, TOOL, tweak, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
+import { clamp, ease, hexToRgb, lerp, roundRect, scratchCanvas, TL, TOOL, tweak, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
 import { opticalShift } from '../../lib/logo'
-import { arrive, bringSticker, drawCanvas, drawOver, layout, makeFrame, outside, person, where, type Making } from '../making'
+import { arrive, bringSticker, drawCanvas, drawOver, layout, makeFrame, outside, person, stageOf, where, type Making } from '../making'
 import { crew } from './split'
 import { logoOne } from './split-pull'
 import { peelWelcome } from './peel'
-import { BROWSER, browserBar, crossing, drawer, semicolonPath, spring, topBar, zoomTab } from './snap'
+import { BROWSER, crossing, drawer, semicolonPath, spring } from './snap'
+import { dockHidden, dockMargin, tlChrome, tlToolbar, tlToolCentre, tlToolHalf } from '../interface'
 
 /*
  * "Selection": Sakshi's other option from Figma (her file `hello`, Frame 7's top row, 6 Dec; seven
@@ -37,7 +38,7 @@ import { BROWSER, browserBar, crossing, drawer, semicolonPath, spring, topBar, z
  *
  * Motion (her rule: always moving, smooth, morphs): the handles grow out of the mark's corners and go
  * back into them; the white turns blue in a quick ease; the square morphs into the plate on one spring
- * (size, corners, handles' corners), the semicolon giving way to the wordmark; under it all a slow
+ * (size, corners, handles' corners), the semicolon giving way to the wordmark with the close's blur swap; under it all a slow
  * push-in from the moment the mark lands to the open, so the holds never stand still. The open is
  * Snap open's spring (650 ms, bounce 0.2), geometric so its speed reads even. The close is Option D's
  * (the window down onto the mark) on her spring (775 ms), with white handles on its corners; inside it their
@@ -56,6 +57,12 @@ const HANDLE = 32
 const HANDLE_R = 6
 const PAD_X = 31
 const PAD_Y = 32
+/** On the phone (9:16), the mark and its handles are this many times her size (her note, 7 Dec night: as tiny as
+ * it was, it wanted Recommended's 2×), and so is the plate's padding (her next note: more breathing space inside the
+ * white box; BlackRock nearly touched its sides). Their logo on it is as big as before: the plate grows round it. The
+ * handles come back to her size as the mark stretches to the plate, and go out to 2× again on the close, onto the
+ * mark. */
+const PHONE_MARK = 2
 /** The wordmark on the plate, as a share of the logo on the making (hers: 408 / Google's 534). */
 const K = 408 / 534
 /** The slow push-in, from the mark's landing to the open. */
@@ -101,6 +108,12 @@ const TWEAKS: Tweak[] = [
 /** The loop, by variant: both 8 s, the brief's length, unless the making runs long (see plan). */
 const LOOP = 8000
 
+/** The swap at her tuned values (the sliders' defaults), for Recommended's close too (her polish note: copy Calm's
+ * blur values exactly): the mark all there this long before the window lands, and the blur's share of the window's
+ * short side. */
+const tuned = (id: string) => TWEAKS.find((w) => w.id === id)!.value
+export const SWAP = { markInBefore: LOOP - STAY6 - HANDLES_GO - tuned('markIn'), blur: tuned('swapBlur') / 100 }
+
 const mix = (a: string, b: string, t: number) => {
   const x = hexToRgb(a)
   const y = hexToRgb(b)
@@ -114,8 +127,15 @@ type P = [number, number]
 export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   // The making, as Snap open lays it out (her frame 5 is Snap open's main): the browser, tldraw.com's bar.
   // The welcome is peel's arrow, in the video's Sticker style (T10, her pick: the older blue badge couldn't change).
-  const L = layout(ctx, W, H, env, { dock: 1, topBar: BROWSER.h + 46, long: 0.75, ink: true, panel: true, welcome: peelWelcome(1, env.stickers) })
+  const L = layout(ctx, W, H, env, { dock: 1, topBar: BROWSER.h + 46, long: 0.75, ink: true, panel: true, phone: true, fill: true, welcome: peelWelcome(1, env.stickers) })
   const { u, S, uf } = L
+  // The opening's 1080p pixel (bigger on 21:9 and 2:3: making.ts STAGE), and the mark's: that, or PHONE_MARK times
+  // it on the phone (L.phone: 9:16, tldraw.com's phone interface).
+  const us = (Math.min(W, H) / 1080) * stageOf(W, H)
+  const um = us * (L.phone ? PHONE_MARK : 1)
+  // The plate holds their logo at Kp of its size on the canvas: K, or more where the opening is bigger than the
+  // making (21:9); the open zooms the canvas from Kp to 1.
+  const Kp = (K * us) / u
   const C: P = [W / 2, H / 2]
   const t = (id: string) => tweak(env, TWEAKS, id)
   const HIN = t('hin')
@@ -124,10 +144,11 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const OPEN = Math.max(STRETCH + 300, t('open'))
   const OPEN_R = t('openR')
 
-  // The plate: their logo at K of its size on the canvas, her padding round it (Google's size if there's no logo).
-  const lw = (env.logo ? L.lw : L.google) * K
-  const lh = (env.logo ? L.lh : L.google / 3) * K
-  const plate = { w: lw + 2 * PAD_X * u, h: lh + 2 * PAD_Y * u }
+  // The plate: their logo at K of its size on the canvas, her padding round it (Google's size if there's no logo;
+  // the padding 2× on the phone, with the mark).
+  const lw = (env.logo ? L.lw : L.google) * Kp
+  const lh = (env.logo ? L.lh : L.google / 3) * Kp
+  const plate = { w: lw + 2 * PAD_X * um, h: lh + 2 * PAD_Y * um }
   // The canvas point the plate shows at its centre: their logo's middle, as the eye sees it (her note,
   // 7 Dec: Runway "is not centred"; its box was, but its y hangs below its letters).
   const F: P = L.mid
@@ -170,10 +191,22 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   // before the close has room for both fades, nor after the landing.
   const MARK_IN = clamp(t('markIn') + LAND - (LOOP - STAY6 - HANDLES_GO), CLOSE + THEIRS_LEAD + MARK_FADE, LAND)
   const SWAP_BLUR = t('swapBlur') / 100
-  return { L, u, S, uf, C, HIN, BLUE_AT, STRETCH, OPEN, OPEN_R, DOCK_UP, plate, lw, lh, F, M, st, mei, RC, CLOSE, LAND, GO, MARK_IN, SWAP_BLUR, loop }
+  // The opening's swap (her note, 8 Dec: the close's blur at the start too): the semicolon goes and their wordmark
+  // comes as the close's mark does, timed back from the stretch's landing (its first crossing) as the close's is from
+  // its own: the wordmark all there as long before it (her "Mark fully in"), in focus as the plate lands.
+  const STRETCH_LAND = STRETCH + firstCrossing(STRETCH_R, STRETCH_B)
+  const LOGO_IN = STRETCH_LAND - (LAND - MARK_IN)
+  return { L, u, us, um, Kp, S, uf, C, HIN, BLUE_AT, STRETCH, STRETCH_LAND, LOGO_IN, OPEN, OPEN_R, DOCK_UP, plate, lw, lh, F, M, st, mei, RC, CLOSE, LAND, GO, MARK_IN, SWAP_BLUR, loop }
 }
 
 type Plan = ReturnType<typeof plan>
+
+/** When a spring (response ms, bounce) first reaches its target: snap.ts's crossing, at any bounce. */
+function firstCrossing(response: number, bounce: number): number {
+  const zeta = 1 - bounce
+  const wd = ((2 * Math.PI) / response) * Math.sqrt(1 - zeta * zeta)
+  return (Math.PI - Math.atan(Math.sqrt(1 - zeta * zeta) / zeta)) / wd
+}
 
 /** The slow push-in: from the mark's landing (end of the loop before) to the open, wrapping round the seam. */
 function pushAt(G: Plan, ms: number): number {
@@ -212,14 +245,14 @@ function handles(ctx: Ctx, b: Box, size: number, r: number, color: string, grow 
 
 /** Frames 1 to 4: the mark, its handles, the stretch to their plate (and the seam's mark, from the landing on). */
 function opening(ctx: Ctx, G: Plan, ms: number, env: Env, W: number, H: number) {
-  const { u, C } = G
+  const { us, um, C } = G
   const P = pushAt(G, ms)
   const ending = ms >= G.LAND
   const e = ending ? 0 : spring(ms - G.STRETCH, STRETCH_R, STRETCH_B)
   // From the landing on, the close's spring is still settling (its overshoot): the mark keeps its last
   // bit of motion rather than stopping dead as it lands, carried over the seam into the next loop.
   const sc = spring(ending ? ms - G.CLOSE : ms + G.loop - G.CLOSE, G.RC)
-  const T = MARK * u
+  const T = MARK * um
   const w = lerp(T, G.plate.w, e) * P * Math.pow(W / T, 1 - sc)
   const h = lerp(T, G.plate.h, e) * P * Math.pow(H / T, 1 - sc)
   const r = (8 / 106) * Math.min(w, h) * clamp(1 - e)
@@ -231,45 +264,39 @@ function opening(ctx: Ctx, G: Plan, ms: number, env: Env, W: number, H: number) 
   ctx.fillStyle = WHITE
   ctx.fill()
   ctx.clip()
-  // The semicolon gives way to their wordmark as the square stretches.
+  // The semicolon gives way to their wordmark as the square stretches: the close's swap (her note, 8 Dec: its blur
+  // wherever a logo turns into another), the semicolon blurring as it fades, the wordmark coming in a beat later fully
+  // blurred and into focus as the plate lands. A plain cross-fade showed both, readable, on top of each other. The blur
+  // is the close's share of the box's short side.
+  const B = G.SWAP_BLUR * Math.min(w, h)
+  const sw = ending ? { out: 0, goA: 1, come: 0, focus: 0 } : swapAt(ms, G.LOGO_IN, G.STRETCH_LAND)
   const g = clamp(e / 0.4)
-  if (g < 1) {
-    ctx.globalAlpha = 1 - ease.out(g)
+  if (sw.goA > 1e-3) {
+    ctx.globalAlpha = sw.goA
+    ctx.filter = sw.out > 0 ? `blur(${B * sw.out}px)` : 'none'
     ctx.fillStyle = BLACK
     ctx.fill(semicolonPath(C[0], C[1], Math.min(w, h) * 0.61 * (1 - 0.35 * g)))
+    ctx.filter = 'none'
   }
   // The wordmark grows with the plate, her padding round it all the way (a morph, not a wipe: revealed by
   // the plate's edges, it showed cut-off letters for a few frames).
-  const k = clamp((e - 0.12) / 0.4)
-  if (k > 0 && env.logo) {
-    ctx.globalAlpha = ease.out(k)
-    const fit = Math.max(0, Math.min((w - 2 * PAD_X * u * P) / G.lw, (h - 2 * PAD_Y * u * P) / G.lh))
+  if (sw.come > 0 && env.logo) {
+    ctx.globalAlpha = sw.come
+    ctx.filter = sw.focus < 1 ? `blur(${B * (1 - sw.focus)}px)` : 'none'
+    const fit = Math.max(0, Math.min((w - 2 * PAD_X * um * P) / G.lw, (h - 2 * PAD_Y * um * P) / G.lh))
     const lw = G.lw * fit
     const lh = G.lh * fit
     ctx.drawImage(logoOne(env.logo, G.L.lw, G.L.lh, BLACK, env.draft), C[0] - lw / 2, C[1] - lh / 2 + opticalShift(env.logo, lh), lw, lh)
+    ctx.filter = 'none'
   }
   ctx.restore()
 
   // The handles: out of the corners (frame 2), blue (3), sharp on the plate (4); at the end white, back in.
   const grow = ending ? 1 - ease.in(clamp((ms - G.GO) / HANDLES_GO)) : ease.out(clamp((ms - G.HIN) / HANDLES_COME))
   const blue = ending ? 0 : ease.inOut(clamp((ms - G.BLUE_AT) / BLUE_TURN))
-  handles(ctx, b, HANDLE * u * P, HANDLE_R * u * P * clamp(1 - e), mix(WHITE, BLUE, blue), grow)
-}
-
-/** tldraw.com's interface on the window's edges, at scale `k` (as Option D's). */
-function chrome(ctx: Ctx, wb: Box, k: number, alpha: number) {
-  if (alpha <= 0) return
-  ctx.save()
-  ctx.beginPath()
-  ctx.rect(wb.x, wb.y, wb.w, wb.h)
-  ctx.clip()
-  ctx.globalAlpha = alpha
-  browserBar(ctx, wb, k)
-  topBar(ctx, wb, k)
-  stylePanel(ctx, wb.x + wb.w - (8 + 148) * k, wb.y + 88 * k, k, { color: 0, fill: 3, dash: 0, size: 1 })
-  zoomTab(ctx, wb, k)
-  madeWith(ctx, wb.x + wb.w, wb.y + wb.h, k)
-  ctx.restore()
+  // On the phone they're the mark's size (2×) on the mark, and come back to hers on the plate, with the stretch.
+  const hu = lerp(um, us, e)
+  handles(ctx, b, HANDLE * hu * P, HANDLE_R * hu * P * clamp(1 - e), mix(WHITE, BLUE, blue), grow)
 }
 
 /** Draw `f` on the canvas seen through `wb`, scaled by `c` about canvas point `F` (to the window's centre). */
@@ -285,11 +312,12 @@ function onCanvas(ctx: Ctx, wb: Box, r: number, c: number, F: P, f: () => void) 
 }
 
 /** The toolbar's image button under Mei's pointer, pressed while she pulls the sticker out (Snap open's). */
-function dockState(G: Plan, ms: number, bottom: number, scale: number) {
+function dockState(G: Plan, ms: number, bottom: number) {
   const mp = where(G.mei, ms, G.S)
   if (!mp) return { hover: -1, pressed: false }
-  const tb = toolCentre(G.C[0], bottom, scale, TOOL.image)
-  const on = Math.abs(mp[0] - tb[0]) < 24 * scale && Math.abs(mp[1] - tb[1]) < 24 * scale
+  const tb = tlToolCentre(G.L, G.C[0], bottom, 1, TOOL.image)
+  const half = tlToolHalf(G.L)
+  const on = Math.abs(mp[0] - tb[0]) < half && Math.abs(mp[1] - tb[1]) < half
   return { hover: on ? TOOL.image : -1, pressed: on && ms >= G.st.press && ms < G.st.released }
 }
 
@@ -315,7 +343,7 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
     const w = pw * Math.pow(W / pw, s)
     const h = ph * Math.pow(H / ph, s)
     const wb: Box = { x: C[0] - w / 2, y: C[1] - h / 2, w, h }
-    const c0 = K * P
+    const c0 = G.Kp * P
     const c = c0 * Math.pow(1 / c0, s)
     const F: P = [lerp(G.F[0], C[0], s), lerp(G.F[1], C[1], s)]
     ctx.save()
@@ -327,11 +355,10 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
 
     // tldraw.com's interface on the window's edges over the open's second half; the toolbar comes up from
     // below the screen as the window first reaches it (Snap open's).
-    const k = uf * Math.min(wb.w / W, wb.h / H)
-    chrome(ctx, wb, k, clamp((s - 0.45) / 0.4))
+    tlChrome(ctx, L, wb, Math.min(wb.w / W, wb.h / H), clamp((s - 0.45) / 0.4))
     if (ms >= G.DOCK_UP) {
-      const bottom = lerp(H + (48 + 42 + 12) * L.ud, L.dockBottom, drawer((ms - G.DOCK_UP) / DOCK_UP_DUR))
-      toolbar(ctx, C[0], bottom, L.ud, TOOL.select, 1, false, dockState(G, ms, bottom, L.ud))
+      const bottom = lerp(H + dockHidden(L), L.dockBottom, drawer((ms - G.DOCK_UP) / DOCK_UP_DUR))
+      tlToolbar(ctx, L, C[0], bottom, 1, 1, dockState(G, ms, bottom))
     }
     onCanvas(ctx, wb, 0, c, F, () => drawOver(ctx, G.M, ms))
 
@@ -389,53 +416,74 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
   // Frame 5 to 6: the close, after the stay: the window snaps down onto the mark, geometric, square at the
   // end; the canvas shrinks with it and whitens into the mark as it lands. White handles on its corners.
   const s = spring(ms - G.CLOSE, G.RC)
-  const T = MARK * u
+  const T = MARK * G.um
   const w = W * Math.pow(T / W, s)
   const h = H * Math.pow(T / H, s)
   const wb: Box = { x: C[0] - w / 2, y: C[1] - h / 2, w, h }
   const r = (8 / 106) * Math.min(w, h) * clamp(s)
   const c = Math.max(w / W, h / H)
-  const k = uf * c
   const fade = 1 - clamp((ms - G.CLOSE) / 120)
   // Their canvas, all of it (logo, sticker, people, tldraw.com's interface), on `x`.
   const theirs = (x: Ctx) => {
     onCanvas(x, wb, r, c, C, () => drawCanvas(x, G.M, ms, env))
-    chrome(x, wb, k, fade)
+    tlChrome(x, L, wb, c, fade)
     if (fade > 0) {
       x.save()
       rr(x, wb, r)
       x.clip()
-      toolbar(x, wb.x + wb.w / 2, wb.y + wb.h - 8 * L.ud * c, (L.ud * k) / uf, TOOL.select, fade)
+      tlToolbar(x, L, wb.x + wb.w / 2, wb.y + wb.h - dockMargin(L, c), c, fade)
       x.restore()
     }
     onCanvas(x, wb, r, c, C, () => drawOver(x, G.M, ms))
   }
-  // The swap (her notes, 7 Dec: a blur, so no one can spot it; then: later, heavier, more overlap). Their
-  // canvas blurs as it fades (the blur growing with the fade), and the mark fades in a beat later, fully
-  // blurred, so while the two overlap both are soft shapes, never a readable double image. The mark is
-  // all there at MARK_IN and comes into focus until it lands. The window's edges and the handles stay
-  // sharp: only what's inside it swaps.
-  const B = G.SWAP_BLUR * Math.min(w, h)
-  const markFrom = G.MARK_IN - MARK_FADE
+  closeSwap(ctx, { W, H, wb, r, C, ms, land: G.LAND, markIn: G.MARK_IN, blur: G.SWAP_BLUR, layer: 'selection-close', theirs })
+  handles(ctx, wb, HANDLE * G.um, HANDLE_R * G.um * clamp(s), WHITE)
+}
+
+/**
+ * The swap's curves at `ms`, for what goes and what comes (her tuned close, the same at Lite's opening): what goes
+ * starts THEIRS_LEAD before what comes, blurring as it fades (`out`, 0 to 1: the blur's share of the swap's full blur;
+ * `goA` its opacity, equal-power); what comes fades in (`come`) fully blurred, all there at `markIn`, and comes into
+ * focus (`focus`, 0 to 1) as it lands at `land`.
+ */
+export function swapAt(ms: number, markIn: number, land: number) {
+  const markFrom = markIn - MARK_FADE
   const theirsFrom = markFrom - THEIRS_LEAD
   const pOut = clamp((ms - theirsFrom) / THEIRS_FADE)
-  const out = smoothA(pOut)
-  const come = Math.sin((Math.PI / 2) * clamp((ms - markFrom) / MARK_FADE))
-  const focus = ease.inOut(clamp((ms - markFrom) / (G.LAND - markFrom)))
+  return {
+    out: smoothA(pOut),
+    goA: Math.cos((Math.PI / 2) * pOut),
+    come: Math.sin((Math.PI / 2) * clamp((ms - markFrom) / MARK_FADE)),
+    focus: ease.inOut(clamp((ms - markFrom) / (land - markFrom))),
+  }
+}
+
+/**
+ * The swap inside a closing window `wb` (corners `r`) as it lands on tldraw's mark at `land` (her notes, 7 Dec: a blur,
+ * so no one can spot it; then: later, heavier, more overlap). Their canvas (`theirs`, drawn on a layer named `layer`)
+ * blurs as it fades (the blur growing with the fade), and the mark fades in a beat later, fully blurred, so while the
+ * two overlap both are soft shapes, never a readable double image. The mark is all there at `markIn` and comes into
+ * focus until it lands. The window's edges stay sharp: only what's inside it swaps. Lite's, and Recommended's since her
+ * polish note (copy Calm's blur values exactly).
+ */
+export function closeSwap(ctx: Ctx, o: { W: number; H: number; wb: Box; r: number; C: P; ms: number; land: number; markIn: number; blur: number; layer: string; theirs: (x: Ctx) => void }) {
+  const { W, H, wb, r, C, ms } = o
+  const B = o.blur * Math.min(wb.w, wb.h)
+  const { out, goA, come, focus } = swapAt(ms, o.markIn, o.land)
   ctx.save()
   rr(ctx, wb, r)
   ctx.fillStyle = mix(TL.canvas, WHITE, out)
   ctx.fill()
   ctx.clip()
-  if (out <= 0) theirs(ctx)
+  if (out <= 0) o.theirs(ctx)
   else if (out < 1) {
-    const [layer, lx] = scratchCanvas('selection-close', W, H)
-    theirs(lx)
+    const [layer, lx] = scratchCanvas(o.layer, W, H)
+    o.theirs(lx)
     const x0 = Math.max(0, Math.floor(wb.x - B))
     const y0 = Math.max(0, Math.floor(wb.y - B))
     const x1 = Math.min(W, Math.ceil(wb.x + wb.w + B))
     const y1 = Math.min(H, Math.ceil(wb.y + wb.h + B))
-    ctx.globalAlpha = Math.cos((Math.PI / 2) * pOut)
+    ctx.globalAlpha = goA
     ctx.filter = `blur(${B * out}px)`
     ctx.drawImage(layer, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0)
     ctx.filter = 'none'
@@ -444,11 +492,10 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
     ctx.globalAlpha = come
     ctx.filter = focus < 1 ? `blur(${B * (1 - focus)}px)` : 'none'
     ctx.fillStyle = BLACK
-    ctx.fill(semicolonPath(C[0], C[1], Math.min(w, h) * 0.61))
+    ctx.fill(semicolonPath(C[0], C[1], Math.min(wb.w, wb.h) * 0.61))
     ctx.filter = 'none'
   }
   ctx.restore()
-  handles(ctx, wb, HANDLE * u, HANDLE_R * u * clamp(s), WHITE)
 }
 
 const smoothA = (x: number) => x * x * (3 - 2 * x)

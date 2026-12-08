@@ -1,9 +1,10 @@
-import { clamp, cursor, lerp, STYLE_PANEL_H, STYLE_PANEL_W, toolCentre, TOOL, uiScale, type Box, type Ctx, type Env, type SafeArea } from './kit'
+import { clamp, cursor, keepTagsOn, lerp, STYLE_PANEL_H, STYLE_PANEL_W, TAG_MAX, toolCentre, TOOL, uiScale, type Box, type Ctx, type Env, type SafeArea } from './kit'
 import { aim, at, drift, minJerk, press, type AimOptions, type Move, type P } from './hand'
 import { tldrawUse } from './brands'
 import { opticalShift } from '../lib/logo'
 import { ratioOf, SAFE_AREA, SAFE_AREA_ON } from '../lib/logo-size'
 import { frameShape, hintOutline, selectionBox } from './tl-shapes'
+import { isPhone, PHONE, phoneDockHeight, phoneDockMargin, phoneToolCentre } from './phone'
 import { OUT } from './directions/notes'
 import { becoming, HOLD, logoOne, SETTLE, ST, sticker, stickerSize, theirSelection } from './directions/split-pull'
 
@@ -96,7 +97,29 @@ export type LayoutOptions = {
   /** tldraw's style panel is on the screen, top right, where the film is full screen (Option D, Selection): the
    * frame keeps clear of it. */
   panel?: boolean
+  /** On 9:16, tldraw.com as it is on a phone (phone.ts; her call, 7 Dec: the two films she kept, not the dropped
+   * ones): its interface at the phone's scale, its top row and toolbar where the phone has them, no style panel. */
+  phone?: boolean
+  /** The making a little bigger on 2:3 (FILL): the two films she kept. */
+  fill?: boolean
 }
+
+/**
+ * How much bigger the films' things are drawn than the screen's short side gives (her note, 8 Dec: "21:9 & 2:3 can
+ * be scaled up a little bit, as long as things don't get cropped"). Everything is sized by the short side, so 21:9
+ * came out as 16:9 with empty sides, and 2:3 as 1:1 with empty top and bottom. tldraw's interface never grows: it's
+ * the browser's, the size it is on that screen.
+ *
+ * STAGE, the opening on black (Recommended's tiles and the mark; Lite's mark, handles and plate): 1.2 on 21:9, 1.15
+ * on 2:3, where Recommended's grid at its tallest then fills 79% of the height.
+ * FILL, the making once tldraw fills the screen (the logo and its frame, the stickers, the cursors): 1.15 on 2:3. Not
+ * 21:9: it's as tall as 16:9 and its logo already takes the extra width, so even 1.1 put the sticker's person's
+ * name tag under the screen's bottom edge on five of the 18 samples (1.2: on most).
+ */
+export const STAGE: Partial<Record<string, number>> = { '21:9': 1.2, '2:3': 1.15 }
+export const FILL: Partial<Record<string, number>> = { '2:3': 1.15 }
+export const stageOf = (W: number, H: number) => STAGE[ratioOf(W, H) ?? ''] ?? 1
+export const fillOf = (W: number, H: number) => FILL[ratioOf(W, H) ?? ''] ?? 1
 
 export type Layout = {
   /** The screen. */
@@ -106,7 +129,12 @@ export type Layout = {
   u: number
   m: number
   land: boolean
-  /** tldraw's interface once its window is the screen, and its toolbar (`dock` times that). */
+  /** tldraw.com's phone interface (9:16, where the film asks for it), and its scale: film pixels per pixel of her
+   * phone's screenshot (phone.ts), once its window is the screen. */
+  phone: boolean
+  pk: number
+  /** tldraw's interface once its window is the screen (on the phone, its CSS pixel), and its toolbar (`dock` times
+   * that). */
   uf: number
   ud: number
   /** The toolbar's bottom edge once it has settled. */
@@ -153,15 +181,20 @@ export type Layout = {
  * toolbar's tray.
  */
 export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOptions): Layout {
-  const u = Math.min(W, H) / 1080
+  // The film's 1080p pixel (bigger on 2:3: FILL); tldraw's interface keeps the screen's own (u0).
+  const fill = o.fill ? fillOf(W, H) : 1
+  const u0 = Math.min(W, H) / 1080
+  const u = u0 * fill
   const land = W >= H
-  const uf = o.ui ?? uiScale(W, u)
+  const phone = !!o.phone && isPhone(W, H)
+  const pk = W / PHONE.w
+  const uf = phone ? pk * PHONE.css : o.ui ?? uiScale(W, u0)
   const ud = uf * o.dock
-  const m = Math.min(W, H)
-  const S = o.cursor ?? 1.4 * u // the cursors, as her frame has them
+  const m = Math.min(W, H) * fill
+  const S = o.cursor ?? 1.4 * u * (phone ? 2 : 1) // the cursors, as her frame has them; on the phone 2× (her pick, 8 Dec), their tags kept on it (kit keepTagsOn)
   const z = (land ? 0.95 : 1.2) * u
 
-  const half = land ? { w: W / 2, h: H } : { w: W, h: H / 2 }
+  const half = land ? { w: (W / 2) * fill, h: H * fill } : { w: W * fill, h: (H / 2) * fill }
   const sidesMin = 0.06 * m // the frame's side padding never goes below this; past it the logo shrinks
   const maxW = W * 0.86 - 2 * sidesMin
 
@@ -182,8 +215,9 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
   const gap = 0.025 * m // and clear the logo by this much
 
   // The frame's room: between the interface along the top (and the frame's name above the frame) and the toolbar.
-  const topUI = o.topBar * uf + 28 * uf // the interface along the top, and the frame's name above the frame
-  const trayTop = H - (8 + 48 + 42) * ud
+  // On the phone, tldraw's top row (no address bar); its toolbar and tray (phone.ts).
+  const topUI = (phone ? PHONE.top * pk : o.topBar * uf) + 28 * uf // the interface along the top, and the frame's name above the frame
+  const trayTop = phone ? H - phoneDockMargin(pk) - phoneDockHeight(pk) : H - (8 + 48 + 42) * ud
   const floor = trayTop - 16 * ud // the frame's bottom edge clears the toolbar's tray
   const pbMin = Math.max(hy + up + gap, o.below ?? 0)
   const avail = floor - topUI - 30 * u
@@ -195,7 +229,8 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
   const grow = env.logoSize ?? 1
 
   // tldraw's style panel, top right, on the films that show it (o.panel): the frame never goes under it. Its
-  // top-right corner stays left of the panel (2% clear), or the whole frame sits below it (9:16).
+  // top-right corner stays left of the panel (2% clear), or the whole frame sits below it (9:16). A phone has none.
+  const hasPanel = !!o.panel && !phone
   const px = W - (8 + STYLE_PANEL_W) * uf - 0.02 * m
   const pBottom = (88 + STYLE_PANEL_H) * uf + 0.02 * m
 
@@ -213,7 +248,7 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
     }
     const fh = pt + lh + pb
     const fy = clamp((topUI + floor) / 2 - fh / 2, topUI + 30 * u, floor - fh)
-    const widest = o.panel && fy < pBottom ? Math.min(W * 0.86, 2 * (px - W / 2)) : W * 0.86
+    const widest = hasPanel && fy < pBottom ? Math.min(W * 0.86, 2 * (px - W / 2)) : W * 0.86
     let pl = 0.169 * m
     const room = widest - lw
     if (2 * pl > room) pl = Math.max(sidesMin, room / 2)
@@ -245,7 +280,7 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
     const lw = base.w * q
     const lh = base.h * q
     const f = frameFor(lw, lh)
-    if (o.panel && !(W / 2 + lw / 2 + f.pl <= px + 0.5 || f.fy >= pBottom)) return false
+    if (hasPanel && !(W / 2 + lw / 2 + f.pl <= px + 0.5 || f.fy >= pBottom)) return false
     if (!area) return true
     const y = f.fy + f.pt + opticalShift(env.logo, lh)
     return lw <= area.w + 0.5 && y >= area.y - 0.5 && y + lh <= area.y + area.h + 0.5
@@ -299,7 +334,11 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
   // (the square's frame is narrow, so the sticker spans most of it), just under the frame's bottom-left
   // corner instead. Someone watching, by the logo's top right (her frame 5: Noor, there as tldraw opens).
   const tag = { w: 64 * S, h: 41 * S }
-  const stuck: P = [sx - sw / 2 + sw * 0.68, sy + bh / 2 + 2 * S]
+  // On the phone the sticker is at the screen's right edge, and so was its person's name tag (her note, 7 Dec night):
+  // they rest further in, so the longest tag tldraw shows (TAG_MAX, 13 right of the tip) fits inside the screen, a
+  // long typed name too; never past the sticker's left end, so they're still under it.
+  const longest = W - edge - (13 + TAG_MAX) * S
+  const stuck: P = [phone ? Math.max(sx - hx, Math.min(sx - sw / 2 + sw * 0.68, longest)) : sx - sw / 2 + sw * 0.68, sy + bh / 2 + 2 * S]
   const stL = sx - hx
   const stT = sy - hy
   let made: P = [logo.x + lw * 0.18, logo.y + lh + pb * 0.3]
@@ -308,12 +347,12 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
     made = x >= frame.x + 0.02 * m ? [Math.min(made[0], x), made[1]] : [made[0], frame.y + frame.h + 0.02 * m]
   }
   const watch: P = [W / 2 + lw * 0.28, logo.y - 42 * S]
-  const dockBottom = H - 8 * ud
+  const dockBottom = H - (phone ? phoneDockMargin(pk) : 8 * ud)
 
   // The logo's safe area; for a shape without one, where the frame may be (what frameFor keeps it inside).
-  const safe: SafeArea = area ? { ...area, least: least ?? undefined } : { x: W * 0.07, y: topUI + 30 * u, w: W * 0.86, h: floor - topUI - 30 * u, notch: o.panel ? { x: px, y: pBottom } : undefined }
+  const safe: SafeArea = area ? { ...area, least: least ?? undefined } : { x: W * 0.07, y: topUI + 30 * u, w: W * 0.86, h: floor - topUI - 30 * u, notch: hasPanel ? { x: px, y: pBottom } : undefined }
 
-  return { W, H, u, m, land, uf, ud, dockBottom, S, z, lw, lh, logo, mid, frame, safe, name, sticker: { x: sx, y: sy, w: sw, h: sh, hx, hy, bh }, rests: { frame: made, sticker: stuck, watch }, tag, welcome: st, google }
+  return { W, H, u, m, land, phone, pk, uf, ud, dockBottom, S, z, lw, lh, logo, mid, frame, safe, name, sticker: { x: sx, y: sy, w: sw, h: sh, hx, hy, bh }, rests: { frame: made, sticker: stuck, watch }, tag, welcome: st, google }
 }
 
 /* ---------------------------------------------------------------- the people and their beats */
@@ -511,7 +550,7 @@ export function bringSticker(L: Layout, o: { from: 'dock' | 'outside'; enter: P;
   let dropAt = o.t
   let grab = o.enter
   if (o.from === 'dock') {
-    const btn = toolCentre(L.W / 2, L.dockBottom, ud, TOOL.image)
+    const btn = L.phone ? phoneToolCentre(L.W / 2, L.dockBottom, L.pk, TOOL.image) : toolCentre(L.W / 2, L.dockBottom, ud, TOOL.image)
     grab = [btn[0] + 4 * ud, btn[1] + 5 * ud]
     reach = aim(o.enter, grab, o.t, { width: 40 * ud, short: 0.05, side: -0.02, bow: 0.08 })
     pressAt = reach.t1 + SETTLE
@@ -644,6 +683,13 @@ export type Making = {
   hints?: boolean
 }
 
+/** Draw `f` with the people's name tags kept on the screen, on the phone (her pick, 8 Dec: 2× cursors, no tag cut by
+ * its edge); elsewhere they sit where tldraw puts them. Before any pan, so it's the screen's own edges. */
+function onScreen(ctx: Ctx, L: Layout, f: () => void) {
+  if (L.phone) keepTagsOn(ctx, L.W, L.H, f)
+  else f()
+}
+
 /** How it's seen: through a window, and the canvas panned by `pan`. */
 export type View = { window?: Box; pan?: P }
 
@@ -701,7 +747,7 @@ export function wholly(b: Box, c: P, w: number, h: number, tilt: number): boolea
 export function drawCanvas(ctx: Ctx, M: Making, ms: number, env: Env, view: View = {}) {
   const { L } = M
   const { S, z, uf } = L
-  through(ctx, view, () => {
+  onScreen(ctx, L, () => through(ctx, view, () => {
     const fb = M.frame ? frameAt(M.frame, ms) : null
     const made = fb !== null && ms >= M.frame!.release
     const inFrame = (c: Ctx, f: () => void, child = true) => {
@@ -773,7 +819,7 @@ export function drawCanvas(ctx: Ctx, M: Making, ms: number, env: Env, view: View
     if (made && fb && ms < M.frame!.esc) selectionBox(ctx, fb.x, fb.y, fb.w, fb.h, uf)
 
     for (const p of M.people) if (inLayer(p, ms, false)) drawPlayer(ctx, p, ms, S, view.pan)
-  })
+  }))
 }
 
 /**
@@ -790,7 +836,7 @@ export function drawOver(ctx: Ctx, M: Making, ms: number, view: View = {}) {
   const anyone = M.people.some((p) => inLayer(p, ms, true) && where(p.part, ms, L.S))
   if (!holding && !anyone) return
   // In tldraw's window, like everyone else (Snap open: she comes in from the right as it reaches her).
-  through(ctx, view, () => {
+  onScreen(ctx, L, () => through(ctx, view, () => {
     if (st && holding) {
       const fb = M.frame ? frameAt(M.frame, ms) : null
       const made = fb !== null && ms >= M.frame!.release
@@ -809,5 +855,5 @@ export function drawOver(ctx: Ctx, M: Making, ms: number, view: View = {}) {
       ctx.restore()
     }
     for (const p of M.people) if (inLayer(p, ms, true)) drawPlayer(ctx, p, ms, L.S, view.pan)
-  })
+  }))
 }

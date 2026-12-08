@@ -695,7 +695,7 @@ export function roundRect(ctx: Ctx | Path2D, x: number, y: number, w: number, h:
 }
 
 /* tldraw's interface tokens, from tldraw.css 5.7.0: light, then dark. */
-const UI = {
+export const UI = {
   light: {
     background: 'hsl(210, 20%, 98%)',
     low: 'hsl(204, 16%, 94%)',
@@ -984,9 +984,46 @@ export function takeCursorsDrawn(): Map<string, [number, number]> {
 }
 
 /**
+ * The screen name tags stay on (her pick, 8 Dec: the phone's cursors at 2×, every tag kept on the screen), its right
+ * and bottom edges in the canvas's own pixels, or null: tags sit where tldraw puts them. Set by `keepTagsOn` while a
+ * phone film draws its people.
+ */
+let tagRoom: { r: number; b: number } | null = null
+/** Run `f` with name tags kept on the w x h screen at the context's current transform (`cursor`). */
+export function keepTagsOn(ctx: Ctx, w: number, h: number, f: () => void) {
+  const was = tagRoom
+  const c = ctx.getTransform().transformPoint({ x: w, y: h })
+  tagRoom = { r: c.x, b: c.y }
+  try {
+    f()
+  } finally {
+    tagRoom = was
+  }
+}
+/** How far inside the screen's edges a kept tag stays, in the cursor's units. */
+const TAG_EDGE = 4
+
+/**
+ * Where a name tag w x h goes from the cursor's tip, in its units: tldraw's place, +13,+16, unless the screen's edge
+ * (tagRoom) would cut it. At the right edge it slides left, as far as it must and never past the tip, dropping a
+ * little as it goes under the arrow so the two never touch; at the bottom it rises (it's right of the arrow there).
+ * `k` (0 to 1) is how much of that it does.
+ */
+function tagPlace(ctx: Ctx, w: number, h: number, k: number): [number, number] {
+  if (!tagRoom || k <= 0) return [13, 16]
+  const edge = ctx.getTransform().inverse().transformPoint({ x: tagRoom.r, y: tagRoom.b })
+  const left = clamp(13 + w - (edge.x - TAG_EDGE), 0, 13 + w) * k
+  const x = 13 - left
+  const y = 16 + 3 * clamp((13 - x) / 6)
+  const up = clamp(y + h - (edge.y - TAG_EDGE), 0, y + h) * k
+  return [x, y - up]
+}
+
+/**
  * tldraw's cursor: a white arrow with the person's colour inside and a soft 20%
  * shadow one unit down-right. With a name, the name tag tldraw shows for a
- * collaborator: 12px Inter, 3/6 padding, radius 6, at +13,+16 from the tip.
+ * collaborator: 12px Inter, 3/6 padding, radius 6, at +13,+16 from the tip
+ * (on a phone film, kept on the screen: tagPlace).
  * `u` is the UI scale (1 = tldraw at 100%); `press` dips it for a click.
  */
 export function cursor(ctx: Ctx, x: number, y: number, u: number, color = '#000000', name?: string, press = 0) {
@@ -1011,13 +1048,15 @@ export function cursor(ctx: Ctx, x: number, y: number, u: number, color = '#0000
     ctx.font = `400 12px Inter, sans-serif`
     const tag = tagText(ctx, name)
     const h = 12 * 1.35 + 6
+    // Kept on the screen (a phone film), except while the tool's Cursors look rings it in tldraw's place.
+    const [tx, ty] = tagPlace(ctx, tag.w + 2 * TAG_PAD, h, lifted ? 1 - lifted.v : 1)
     ctx.fillStyle = color
-    roundRect(ctx, 13, 16, tag.w + 2 * TAG_PAD, h, 6)
+    roundRect(ctx, tx, ty, tag.w + 2 * TAG_PAD, h, 6)
     ctx.fill()
     ctx.fillStyle = '#ffffff'
     ctx.textBaseline = 'middle'
-    ctx.fillText(tag.text, 13 + TAG_PAD, 16 + h / 2 + 0.5)
-    const mid = ctx.getTransform().transformPoint({ x: 13 + tag.w / 2 + TAG_PAD, y: 16 + h / 2 })
+    ctx.fillText(tag.text, tx + TAG_PAD, ty + h / 2 + 0.5)
+    const mid = ctx.getTransform().transformPoint({ x: tx + tag.w / 2 + TAG_PAD, y: ty + h / 2 })
     cursorsDrawn.set(color.toLowerCase(), [mid.x, mid.y])
     if (lifted) cursorRingAt(ctx, tag.w + 2 * TAG_PAD, lifted, color)
   }
@@ -1044,7 +1083,7 @@ function cursorRingAt(ctx: Ctx, tagW: number, l: CursorLift, color: string) {
 
 /** A name tag's side padding, and the widest tldraw lets a tag get (editor.css .tl-nametag: border-box, 120 wide). */
 export const TAG_PAD = 6
-const TAG_MAX = 120
+export const TAG_MAX = 120
 
 /**
  * A name as tldraw's tag shows it (the context's font already set): whole if it fits in the tag, else cut with "…",

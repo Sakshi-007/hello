@@ -56,17 +56,6 @@
   background: #1a1a1a;
   color: #fff;
 }
-.lab-group {
-  margin: 14px 10px 6px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: #9a9893;
-}
-.lab-list li:first-child .lab-group {
-  margin-top: 4px;
-}
 .lab-list .num {
   font: 500 11px/18px var(--mono);
   color: #9a9893;
@@ -74,23 +63,10 @@
 .lab-list button.on .num {
   color: #8f8f8f;
 }
-.lab-list .txt {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
 .lab-list .title {
   font-size: 13px;
   font-weight: 600;
   line-height: 18px;
-}
-.lab-list .note {
-  font-size: 12px;
-  color: #7a7873;
-  font-family: 'Shantell Sans', var(--font);
-}
-.lab-list button.on .note {
-  color: #b5b5b5;
 }
 
 .lab-main {
@@ -130,8 +106,7 @@
   border-radius: 5px;
   overflow: hidden;
 }
-.seg button,
-.lab-variants button {
+.seg button {
   all: unset;
   cursor: pointer;
   padding: 4px 10px;
@@ -141,8 +116,7 @@
 .seg button + button {
   border-left: 1px solid #cfcdc7;
 }
-.seg button.on,
-.lab-variants button.on {
+.seg button.on {
   background: #1a1a1a;
   color: #fff;
 }
@@ -178,163 +152,6 @@
 .lab-stage canvas {
   display: block;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 8px 30px rgba(0, 0, 0, 0.1);
-}
-
-.lab-info {
-  padding: 12px 24px 18px;
-  border-top: 1px solid #dcdad4;
-  background: #f6f5f2;
-}
-.lab-variants {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-bottom: 8px;
-}
-.lab-variants button {
-  border: 1px solid #cfcdc7;
-  border-radius: 5px;
-}
-.lab-info .idea {
-  margin: 0;
-  font-size: 13px;
-  max-width: 820px;
-}
-.lab-info .combines {
-  margin: 4px 0 0;
-  font-size: 12px;
-  color: #6b6b68;
-}
-
-.lab-sheet {
-  flex: 1;
-  overflow-y: auto;
-  padding: 20px;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 18px;
-  align-content: start;
-}
-.lab-sheet figure {
-  margin: 0;
-  cursor: pointer;
-}
-.lab-sheet canvas {
-  width: 100%;
-  height: auto;
-  display: block;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-}
-.lab-sheet figcaption {
-  font-size: 12px;
-  margin-top: 6px;
-  color: #3a3a38;
-}
-.lab-sheet figcaption b {
-  font: 500 11px var(--mono);
-  color: #9a9893;
-  margin-right: 4px;
-}
-
-/* Sliders a direction offers (Kit Tweak): live, in groups. Double-click a slider for its default. */
-.lab-tweaks {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 8px 20px;
-  margin-top: 10px;
-}
-.lab-tweaks fieldset {
-  border: 0;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 2px;
-}
-.lab-tweaks legend {
-  padding: 0;
-  margin-bottom: 2px;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: #9a9893;
-}
-.lab-tweaks label {
-  display: grid;
-  grid-template-columns: 72px 92px 46px;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: #6b6b68;
-}
-.lab-tweaks label.moved .name,
-.lab-tweaks label.moved .val {
-  color: #1a1a1a;
-  font-weight: 600;
-}
-.lab-tweaks .val {
-  font: 500 11px var(--mono);
-  text-align: right;
-}
-.lab-tweaks .reset {
-  align-self: flex-end;
-  font: inherit;
-  font-size: 12px;
-  padding: 4px 10px;
-  border: 1px solid #cfcdc7;
-  border-radius: 5px;
-  background: #fff;
-  cursor: pointer;
-}
-.lab-tweaks .reset:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-/* The frame's name (Snap open): a text field above the sliders. */
-.lab-frame-name {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 10px;
-  font-size: 12px;
-  color: #6b6b68;
-}
-.lab-frame-name label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.lab-frame-name .name {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: #9a9893;
-}
-.lab-frame-name input {
-  font: inherit;
-  font-size: 13px;
-  width: 220px;
-  padding: 4px 8px;
-  border: 1px solid #cfcdc7;
-  border-radius: 5px;
-  color: #1a1a1a;
-  background: #fff;
-}
-.lab-frame-name .reset {
-  font: inherit;
-  font-size: 12px;
-  padding: 4px 10px;
-  border: 1px solid #cfcdc7;
-  border-radius: 5px;
-  background: #fff;
-  cursor: pointer;
-}
-.lab-frame-name .reset:disabled {
-  opacity: 0.4;
-  cursor: default;
 }
 }
 }

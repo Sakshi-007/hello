@@ -1,8 +1,8 @@
-import { clamp, hexToRgb, lerp, madeWith, roundRect, stylePanel, STYLE_PANEL_H, STYLE_PANEL_W, TL, toolbar, TOOL, tweak, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
+import { clamp, hexToRgb, lerp, roundRect, STYLE_PANEL_H, STYLE_PANEL_W, TL, tweak, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
 import { aim, at, type Move, type P } from '../hand'
 import { brandColour } from '../brands'
 import { opticalShift } from '../../lib/logo'
-import { arrive, bringSticker, drawCanvas, drawOver, drawPlayer, frameAt, GOOGLE, layout, makeFrame, moveSticker, outside, person, type Beat, type Layout, type Making, type Player, type StickerBeat, type Who, wholly } from '../making'
+import { arrive, bringSticker, drawCanvas, drawOver, drawPlayer, frameAt, GOOGLE, layout, makeFrame, moveSticker, outside, person, stageOf, type Beat, type Layout, type Making, type Player, type StickerBeat, type Who, wholly } from '../making'
 import { bakeFor, type Sticker } from '../../stickers/scene'
 import { drawSticker, type Baked } from '../../stickers/bake'
 import type { Material } from '../../stickers/designs'
@@ -11,7 +11,10 @@ import { OUT } from './notes'
 import { crew } from './split'
 import { HOLD, logoOne, SETTLE, theirSelection } from './split-pull'
 import { pickOf, slotById, type ShelfItem } from '../../lib/sticker-slots'
-import { BROWSER, browserBar, crossing, drawer, semicolonPath, spring, topBar, zoomTab } from './snap'
+import { BROWSER, crossing, drawer, semicolonPath, spring } from './snap'
+import { dockHidden, dockMargin, tlChrome, tlToolbar } from '../interface'
+import { closeSwap, SWAP } from './selection'
+import { isPhone } from '../phone'
 
 /*
  * Option D, "tidy grid that reflows": Sakshi's own option (her Figma, 6 Dec, Frame 7's bottom row;
@@ -20,10 +23,10 @@ import { BROWSER, browserBar, crossing, drawer, semicolonPath, spring, topBar, z
  *   0.0 s  tldraw's mark, 106 px, on black (Snap open's first frame).
  *   0.4 s  the partner's square comes out from behind it, in their colour with their whole wordmark on
  *          it in white, the two touching corner to corner, the pair centred together.
- *   0.8 s  2 x 2: the two part by an even 24 px gutter, and two sticker tiles pop into the gaps: the
+ *   0.8 s  2 x 2: the two part by an even 24 px gutter, and two sticker tiles slide out of the mark into the gaps: the
  *          Select tool on sticky yellow, "Build on top" on the canvas grey (peel's stickers).
  *   1.6 s  3 x 2 at 200 px: the hand joins, peel's sticker of tldraw's hand tool (you grab the canvas and
- *          move it) on blue (see HAND_BLUES), and the partner's tile stretches to 2 x 1.
+ *          move it) on blue (see HAND_BLUES), sliding out from behind the Select tile, and the partner's tile stretches to 2 x 1.
  *   2.6 s  the partner's tile moves to the middle and becomes the canvas (16:9, 620 px, corners 20),
  *          two tiles each side, their wordmark sliding to where the canvas will show it. One cursor
  *          (Mei) carries "Welcome to tldraw" in across their colour; as she lets go it cuts (one frame,
@@ -40,10 +43,12 @@ import { BROWSER, browserBar, crossing, drawer, semicolonPath, spring, topBar, z
  *
  * Motion (her rule, 6 Dec: always moving, smooth, "like butter", squares out of squares): every reflow
  * is one spring on every tile together, each tile a beat after the last (a cascade), so tiles hand over
- * rather than queue; new tiles pop in from 70% size with no overshoot, as in the Config film; the
- * partner's square comes OUT of the mark (it starts hidden behind it); the partner's tile morphs into
+ * rather than queue; new tiles slide out from behind tiles already there (her polish note; they used to pop in
+ * from 70% size): the partner's square, the Select and the "Build on top" tiles come OUT of the mark, the hand out of the
+ * Select tile; the partner's tile morphs into
  * the canvas's place (size, corners) and cuts to it (colours). Under it all the grid drifts in by 5% over the first 4.6 s, so
- * the holds between beats never stand still. The zoom is Snap open's snap (spring, response 650 ms,
+ * the holds between beats never stand still; the shorter pauses before it creep in more (creepAt), so each one grows
+ * as much as the last does. The zoom is Snap open's snap (spring, response 650 ms,
  * bounce 0.2), geometric so its speed reads even; the canvas inside zooms less than the window, so
  * more of it comes into view as it grows. The close is the same spring backwards (response 700),
  * the canvas whitening into the mark as it lands; its last ~2% of overshoot plays at the start of the
@@ -51,6 +56,10 @@ import { BROWSER, browserBar, crossing, drawer, semicolonPath, spring, topBar, z
  *
  * Sizes are her frames' (1920 x 1080) in 1080p pixels. In 9:16 the whole grid is turned a quarter
  * (rows for columns), and the canvas is the screen's shape in every format, so it zooms to fill it.
+ * On the phone (9:16) the whole grid is bigger (her pick, 7 Dec night, from the lab's 1× / 1.5× / 2×): 2×
+ * from the mark to the 3 x 2, then, over the reflow into the five, 1.5×, where 2× would run off the screen's
+ * top and bottom. Every tile, the canvas tile and what's on it (their wordmark, Mei and her sticker) grow
+ * together, so the zoom has less far to go (PHONE_GRID).
  */
 
 /** The loop, by variant. The film was 8 s; her note (7 Dec: "it feels too rushed") asked for a 1 s stay
@@ -81,6 +90,8 @@ const PUSH = 0.05
 /** Each tile moves this long after the one before it (the cascade), in this order. */
 const LAG: Record<Id, number> = { partner: 0, mark: 0, select: 45, build: 90, hand: 135 }
 export const GUT = 24
+/** The grid on the phone (9:16), times its size: from the mark to the 3 x 2, and the five (her pick, 7 Dec night). */
+const PHONE_GRID = { start: 2, five: 1.5 }
 
 export const WHITE = '#ffffff'
 export const BLACK = '#000000'
@@ -133,7 +144,18 @@ const peelOf = (env: Env): Peel => ({
 const TWEAKS: Tweak[] = [
   { group: 'The drop (on their logo)', id: 'logoUp', label: 'Logo above the middle', min: 0, max: 20, step: 1, value: 6, unit: '%' },
   { group: 'The drop (on their logo)', id: 'overlap', label: 'Sticker over the logo', min: 0, max: 50, step: 1, value: 20, unit: '%' },
+  { group: 'Motion', id: 'bend', label: 'Bend', min: 0, max: 100, step: 1, value: 0, unit: '' },
 ]
+/** The bend (her polish note: frames bow slightly while moving and straighten on settle; one amount to tune by eye).
+ * Her pick (8 Dec), after tuning it in the lab: 0, no bend; the code stays, for bare frames' tw=bend:N. Above 0,
+ * each edge of a moving tile bows against its own motion, as far as it moves in `bend` / 100 of BEND_LAG ms, and never
+ * more than BEND_MOST of its length. So a tile sliding over bows back at its leading and trailing edges, a growing one
+ * bows in, a shrinking one out, and a spring's overshoot flicks it the other way as it settles. On the grid's tiles
+ * as they reflow; the zoom and the close stay straight (tldraw's interface sits on the window's edges). */
+const BEND_LAG = 40
+const BEND_MOST = 0.08
+/** How far back the motion is read, ms. */
+const BEND_DT = 8
 /** The logo and the sticker keep at least this much of the tile clear round them (each side: half of 1 - FIT). */
 const FIT = 0.8
 
@@ -228,10 +250,10 @@ function popPress(ms: number, hasOld: boolean, hasNew: boolean, reduce: boolean)
 function slotSized(G: Plan, slot: string, it: ShelfItem, tileW: number) {
   const s = slotById(slot)!
   const start = s.shelf.find((x) => x.id === s.start) ?? s.shelf[0]
-  const x0 = baked(start.sticker, G.u, G.peel, start.text)
+  const x0 = baked(start.sticker, G.ug0, G.peel, start.text)
   const w0 = SLOT_W[slot] * tileW
   const area = w0 * w0 * (cutH(x0) / cutW(x0))
-  const x = baked(it.sticker, G.u, G.peel, it.text)
+  const x = baked(it.sticker, G.ug0, G.peel, it.text)
   const ar = cutW(x) / cutH(x)
   const w = Math.sqrt(area * ar)
   const most = SLOT_MOST * tileW
@@ -269,10 +291,10 @@ function slotSticker(ctx: Ctx, G: Plan, slot: string, cx: number, cy: number, ti
       ctx.shadowOffsetX = FAR
       ctx.shadowOffsetY = POP_SHADOW.y * px * shadow
       ctx.shadowBlur = POP_SHADOW.blur * px
-      placeSticker(ctx, x, cx - (f.x - o.x), cy - up - (f.y - o.y), w * k * POP_SHADOW.box, 0, 0, G.u, a)
+      placeSticker(ctx, x, cx - (f.x - o.x), cy - up - (f.y - o.y), w * k * POP_SHADOW.box, 0, 0, G.ug, a)
       ctx.restore()
     }
-    placeSticker(ctx, x, cx, cy - up, w * k, 0, 0, G.u, a)
+    placeSticker(ctx, x, cx, cy - up, w * k, 0, 0, G.ug, a)
   }
   if (!swap || swap.ms >= POP_MS) {
     if (pick) draw(pick, 1, 1)
@@ -342,21 +364,41 @@ export type St = { x: number; y: number; w: number; h: number; r: number; a: num
 const sq = (x: number, y: number, s: number, a = 1): St => ({ x, y, w: s, h: s, r: (8 / 106) * s, a })
 
 /**
- * Her five frames as states of each tile (16:9; in 9:16 the plan is turned a quarter). Tiles that
- * haven't come in yet wait, see-through and at 70%, where they'll appear; the partner's square waits
- * behind the mark, a little smaller so it never peeks out.
+ * Her five frames as states of each tile (16:9; in 9:16 the plan is turned a quarter). Tiles that haven't come in
+ * yet wait hidden behind one that has, a little smaller so they never peek out, and move with it (HIDDEN) until they
+ * slide out to their place (her polish note: new tiles slide out from behind existing tiles, never pop in or scale
+ * from nothing). The partner's square waits behind the mark; so do the Select and "Build on top" tiles, which come
+ * out of it to the right and below as the two part; the hand waits behind the Select tile and comes out of it to
+ * the right as the grid grows to 3 x 2.
  */
 function states(cl: number, ch: number): Record<Id, St[]> {
   const t4 = (ch - GUT) / 2
   const sx = cl / 2 + GUT + t4 / 2
   const sy = t4 / 2 + GUT / 2
+  // Behind the mark (106) once it has moved off the middle; the hand a size smaller still, so it hides behind the
+  // Select tile too while that one comes out (from 96).
+  const back = (s: number) => [sq(0, 0, s), sq(-53, -53, s)]
   return {
     mark: [sq(0, 0, 106), sq(-53, -53, 106), sq(-65, -65, 106), sq(-224, -112, 200), sq(-sx, -sy, t4)],
     partner: [sq(0, 0, 96), sq(53, 53, 106), sq(65, 65, 106), { x: 112, y: 112, w: 424, h: 200, r: 15, a: 1 }, { x: 0, y: 0, w: cl, h: ch, r: 20, a: 1 }],
-    select: [sq(65, -65, 74, 0), sq(65, -65, 74, 0), sq(65, -65, 106), sq(0, -112, 200), sq(sx, -sy, t4)],
-    build: [sq(-65, 65, 74, 0), sq(-65, 65, 74, 0), sq(-65, 65, 106), sq(-224, 112, 200), sq(sx, sy, t4)],
-    hand: [sq(224, -112, 140, 0), sq(224, -112, 140, 0), sq(224, -112, 140, 0), sq(224, -112, 200), sq(-sx, sy, t4)],
+    select: [...back(96), sq(65, -65, 106), sq(0, -112, 200), sq(sx, -sy, t4)],
+    build: [...back(96), sq(-65, 65, 106), sq(-224, 112, 200), sq(sx, sy, t4)],
+    hand: [...back(86), sq(65, -65, 86), sq(224, -112, 200), sq(-sx, sy, t4)],
   }
+}
+
+/** A tile still waiting moves with the one it's behind (its lag too, so it never peeks out), until the reflow it comes
+ * out on. */
+const HIDDEN: Partial<Record<Id, { behind: Id; out: number }>> = {
+  select: { behind: 'mark', out: 2 },
+  build: { behind: 'mark', out: 2 },
+  hand: { behind: 'select', out: 3 },
+}
+/** How long after the first tile `id` moves on reflow `i` (the cascade). */
+const lagOf = (id: Id, i: number): number => {
+  const h = HIDDEN[id]
+  if (i === 0) return 0
+  return h && i < h.out ? lagOf(h.behind, i) : LAG[id]
 }
 
 const KEYS: (keyof St)[] = ['x', 'y', 'w', 'h', 'r', 'a']
@@ -366,7 +408,7 @@ function tileAt(S: St[], id: Id, ms: number): St {
   const out = { ...S[0] }
   let dip = 1
   for (let i = 0; i < LEGS.length; i++) {
-    const e = spring(ms - LEGS[i] - (i > 0 ? LAG[id] : 0), LEG_RESPONSE[i], LEG_BOUNCE)
+    const e = spring(ms - LEGS[i] - lagOf(id, i), LEG_RESPONSE[i], LEG_BOUNCE)
     if (e === 0) continue
     for (const k of KEYS) out[k] += (S[i + 1][k] - S[i][k]) * e
     // Round the canvas (the last reflow) the tiles that cross over pass BEHIND it, and shrink a little on
@@ -446,8 +488,11 @@ function dropOf(L: Layout, k: number, inFrame: boolean, gh: number, canvasW: num
 /** A stand-in logo of Google's shape: the drop's sticker is the size it is on Google's. */
 const GOOGLE_SHAPE = { width: GOOGLE, height: 1 } as Env['logo']
 
-export function plan(ctx: Ctx, W: number, H: number, env: Env) {
-  const u = Math.min(W, H) / 1080
+/** `phone`: on 9:16, tldraw.com as on a phone (phone.ts), and on 21:9 and 2:3 the grid a little bigger (making.ts
+ * STAGE; the making on 2:3, FILL). Recommended asks for both; Canvas in canvas, dropped, keeps the desktop's and the
+ * short side's size. */
+export function plan(ctx: Ctx, W: number, H: number, env: Env, phone = false) {
+  const u = (Math.min(W, H) / 1080) * (phone ? stageOf(W, H) : 1)
   const C: P = [W / 2, H / 2]
   const wide = W >= H
   const ratio = Math.max(W, H) / Math.min(W, H)
@@ -457,8 +502,13 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const ST = states(cl, ch)
   // 9:16: the plan turned a quarter (rows for columns).
   for (const id of Object.keys(ST) as Id[]) if (!wide) ST[id] = ST[id].map((s) => ({ ...s, x: s.y, y: s.x, w: s.h, h: s.w }))
-  const canvasW = (wide ? cl : ch) * u
-  const canvasH = (wide ? ch : cl) * u
+  // The grid's 1080p pixel: u, or bigger on the phone (PHONE_GRID): `ug` the five's (the canvas tile, the zoom),
+  // `ug0` the start's, to the 3 x 2 (gridAt eases from one to the other).
+  const onPhone = phone && isPhone(W, H)
+  const ug = u * (onPhone ? PHONE_GRID.five : 1)
+  const ug0 = u * (onPhone ? PHONE_GRID.start : 1)
+  const canvasW = (wide ? cl : ch) * ug
+  const canvasH = (wide ? ch : cl) * ug
 
   // The making, laid out as tldraw.com fills the screen (Snap open's interface: the browser, tldraw.com's bar),
   // with the welcome `s` times its usual size.
@@ -466,7 +516,7 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const peel = peelOf(env)
   const over = t('overlap') / 100
   const lift = t('logoUp') / 100
-  const lay = (e: Env, s: number, below?: number) => layout(ctx, W, H, e, { dock: 1, topBar: BROWSER.h + 46, long: 0.75, ink: true, welcome: peelWelcome(s, peel.material), below, panel: true })
+  const lay = (e: Env, s: number, below?: number) => layout(ctx, W, H, e, { dock: 1, topBar: BROWSER.h + 46, long: 0.75, ink: true, welcome: peelWelcome(s, peel.material), below, panel: true, phone, fill: phone })
   // Full screen, the frame holds the sticker under the logo, as far over it as in the drop (9:16: the sticker
   // is taller than the frame's usual bottom padding, which pushed it up over long logos, 40% of BlackRock's).
   const fits = (e: Env, gh?: number): Layout => {
@@ -512,17 +562,32 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const pre1 = usual.pre
   const { hx, hy } = L.sticker
 
-  // Mei brings "Welcome to tldraw" in from outside the tile, on its right, once it has become the canvas,
-  // timed so her click as she steps off it lands just before the zoom's latest start: the click sets it off.
+  // Mei brings "Welcome to tldraw" in from outside the tile once it has become the canvas, timed so her click
+  // as she steps off it lands just before the zoom's latest start: the click sets it off. She holds it by its
+  // right end (where the arrow points, her left frame).
   const who = crew(env)
   const seen = canvasW / (2 * c0) // half the tile's width, on the canvas
-  const meiIn: P = [F[0] + seen + 40 * S, pre[1] + 0.35 * (canvasH / (2 * c0))]
-  // She holds it by its right end (where the arrow points, her left frame), and
-  // steps off to the left, under the logo, level with the sticker, clear of it: that's where she'll start
+  const seenH = canvasH / (2 * c0) // and half its height
+  const meiHeld: P = [0.38 * Ld.sticker.w, 0.25 * Ld.sticker.h]
+  // Where she comes in (her polish note: the sticker enters from fully outside the tile, never half-cropped; from
+  // its bottom right where space is tight): on the way from her drop out past the tile's edge, low on its right
+  // (or, on a tile taller than wide, 9:16, out past its bottom-right corner), the first point where the whole
+  // sticker in her hand, tilted and lifted, is outside the tile. It slides in across the edge.
+  const meiIn = ((held: P): P => {
+    const dropAt: P = [pre[0] + held[0], pre[1] + held[1]]
+    const toward: P = canvasH > canvasW ? [F[0] + seen, F[1] + seenH] : [F[0] + seen, pre[1] + 0.35 * seenH]
+    const d: P = [toward[0] - dropAt[0], toward[1] - dropAt[1]]
+    // The pointer this far past an edge puts the sticker's near side (its centre is the pointer less `held`) a gap past it.
+    const reach: P = [held[0] + Ld.sticker.hx * 1.04 + 6 * S, held[1] + Ld.sticker.hy * 1.04 + 6 * S]
+    const past = (axis: 0 | 1, edge: number) => (d[axis] > 0 ? (edge + reach[axis] - dropAt[axis]) / d[axis] : Infinity)
+    const k = Math.min(past(0, F[0] + seen), past(1, F[1] + seenH))
+    return [dropAt[0] + k * d[0], dropAt[1] + k * d[1]]
+  })(meiHeld)
+  // She steps off to the left, under the logo, level with the sticker, clear of it: that's where she'll start
   // the frame from, once it's full screen.
   const sw = L.sticker.w
   const meiRest: P = [Math.min(lg.x + 0.1 * lg.w, pre[0] - Ld.sticker.hx - L.tag.w - 0.01 * m), pre[1]]
-  const bring = (t: number) => bringSticker(Ld, { from: 'outside', enter: meiIn, t, to: pre, held: [0.38 * Ld.sticker.w, 0.25 * Ld.sticker.h], rest: meiRest })
+  const bring = (t: number) => bringSticker(Ld, { from: 'outside', enter: meiIn, t, to: pre, held: meiHeld, rest: meiRest })
   const dry = bring(0)
   const T_MEI = Math.max(LEGS[3] + 520, ZOOM_BY - 50 - dry.deselect)
   const st = bring(T_MEI)
@@ -538,11 +603,11 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const corner: P = [fr.x, fr.y + fr.h]
   const a = arrive(L, meiRest, corner, T0)
   // Mei rests just off the frame's top-right corner (her right frame), unless she and her name tag would
-  // go under tldraw's style panel or off the screen (1:1 and 9:16): then just inside the corner.
+  // go under tldraw's style panel (a phone has none) or off the screen (1:1 and 9:16): then just inside the corner.
   const panel: Box = { x: W - (8 + STYLE_PANEL_W) * L.uf, y: 88 * L.uf, w: (8 + STYLE_PANEL_W) * L.uf, h: STYLE_PANEL_H * L.uf }
   const out: P = [fr.x + fr.w + 6 * S, fr.y + 6 * S]
   const clear = 0.01 * m
-  const hits = out[0] + L.tag.w + clear > panel.x && out[1] < panel.y + panel.h + clear
+  const hits = !L.phone && out[0] + L.tag.w + clear > panel.x && out[1] < panel.y + panel.h + clear
   const atTop: P = hits || out[0] + L.tag.w > W - 0.02 * m ? [fr.x + fr.w - 6 * S - L.tag.w, fr.y + 6 * S] : out
   const frame = makeFrame(L, a.moves[0].t1 + SETTLE + 40, atTop, 'bottom-left')
   const mei = person(1, meiIn, T_MEI, st, a, frame)
@@ -587,7 +652,12 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const gap = (band - 2 * r2.y) / 2
   const sc: P = [fr.x + gap + r2.x, fr.y + gap + r2.y]
   const kHeld: P = [-0.3 * w2, 0.06 * w2]
-  const kRest: P = [sc[0] - r2.x, sc[1] + r2.y]
+  // His rest, unless his name tag would sit on their logo (the 9:16 check, 8 Dec: at the phone's 2x cursors it
+  // covered the logo's first letter on every sample): then he stops higher up the scribble's left end, as low as the
+  // tag still clears the logo's top, never above the scribble's top.
+  const kLow = sc[1] + r2.y
+  const onLogo = sc[0] - r2.x + L.tag.w > lg.x && kLow + L.tag.h > lg.y - gapMin
+  const kRest: P = [sc[0] - r2.x, onLogo ? Math.max(sc[1] - r2.y, lg.y - gapMin - L.tag.h) : kLow]
   const kIn = outside(L, 'left', (sc[1] + kHeld[1]) / H - 0.06)
   const kDry = carry(L, SCRIBBLE, who[0], kIn, sc, w2, rot, 0, kRest, kHeld)
   const kT = frame.release + 450 - kDry.released
@@ -647,7 +717,7 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const CUT = st.released
   // cG: the tile's zoom on the canvas for Google's shape (c0 there), so a film built on this one
   // (Recommended B) can size its cursors the same on every logo.
-  return { L, u, m, S, C, wide, ST, canvasW, canvasH, F, c0, cG: canvasH / Vg, M, makingAt, carries, who, ZOOM, CUT, peel }
+  return { L, u, ug, ug0, m, S, C, wide, ST, canvasW, canvasH, F, c0, cG: canvasH / Vg, M, makingAt, carries, who, ZOOM, CUT, peel }
 }
 
 export type Plan = ReturnType<typeof plan>
@@ -655,18 +725,102 @@ export type Plan = ReturnType<typeof plan>
 /** The grid's slow drift in, by `ms`. */
 export const pushAt = (ms: number, zoom: number) => 1 + PUSH * clamp(ms / zoom)
 
-/* ---------------------------------------------------------------- drawing */
-
-export function tileBox(G: Plan, t: St, P: number, Z: number): Box & { r: number } {
-  const { u, C } = G
-  const w = t.w * u * P * Z
-  const h = t.h * u * P * Z
-  return { x: C[0] + t.x * u * P * Z - w / 2, y: C[1] + t.y * u * P * Z - h / 2, w, h, r: t.r * u * P * Z }
+/**
+ * The creep in the pauses (her note, 8 Dec: she loves the very slow, very subtle scaling from 3 s until the zoom snaps,
+ * and wants it every time the grid scales: round 1.2 s, to the five, and 1.8 to 2.3 s, rearranging). The drift alone
+ * grows each earlier pause by too little to see (it's a third or less as long as the last one), so on top of it each of
+ * these reflows (to the 2 x 2, to the 3 x 2) carries on growing the grid in a straight line from its start, through its
+ * landing, until the next reflow's spring takes the extra back as it moves: every pause grows by the share the last
+ * one does (the drift's from the last reflow to the zoom), over its own, shorter time. The last pause, the one she
+ * loves, is as it was; so are every reflow's places and sizes once it has landed.
+ */
+const CREEP_REFLOWS = [1, 2]
+export function creepAt(G: Plan, ms: number): number {
+  if (ms >= G.ZOOM) return 1
+  const share = (PUSH * (G.ZOOM - LEGS[3])) / G.ZOOM
+  let k = 1
+  for (const i of CREEP_REFLOWS) {
+    if (ms <= LEGS[i]) continue
+    const span = LEGS[i + 1] - LEGS[i]
+    const extra = share - (PUSH * span) / G.ZOOM
+    const taken = spring(ms - LEGS[i + 1], LEG_RESPONSE[i + 1], LEG_BOUNCE)
+    k *= 1 + (extra / span) * (ms - LEGS[i]) * (1 - taken)
+  }
+  return k
 }
 
-export function rr(ctx: Ctx, b: Box, r: number) {
+/* ---------------------------------------------------------------- drawing */
+
+/** The grid's size at `ms`, against the five's (`ug`): the start's until the last reflow, then the five's, on that
+ * reflow's spring (the partner's, which leads it). 1 off the phone. */
+export function gridAt(G: Plan, ms: number): number {
+  return lerp(G.ug0 / G.ug, 1, spring(ms - LEGS[3], LEG_RESPONSE[3], LEG_BOUNCE))
+}
+
+export function tileBox(G: Plan, t: St, P: number, Z: number): Box & { r: number } {
+  const { ug, C } = G
+  const w = t.w * ug * P * Z
+  const h = t.h * ug * P * Z
+  return { x: C[0] + t.x * ug * P * Z - w / 2, y: C[1] + t.y * ug * P * Z - h / 2, w, h, r: t.r * ug * P * Z }
+}
+
+/** How far each edge's middle is pushed out (in, if negative): top, right, bottom, left (the bend, BEND_LAG). */
+export type Bow = [number, number, number, number]
+
+export function rr(ctx: Ctx, b: Box & { bow?: Bow }, r: number) {
+  if (b.bow) return bent(ctx, b, Math.max(0, r), b.bow)
   ctx.beginPath()
   roundRect(ctx, b.x, b.y, b.w, b.h, Math.max(0, r)) // a spring's overshoot can take it just below 0
+}
+
+/** A rounded box whose edges bow by `bow`, each edge's middle pushed out that far: its outline, walked round, each point
+ * moved by a smooth bend (a parabola across the box, nothing at the corners), so the edges curve as one piece and the
+ * corners stay round. */
+function bent(ctx: Ctx, b: Box, r: number, [t, rt, bt, l]: Bow) {
+  const { x, y, w, h } = b
+  r = Math.min(r, w / 2, h / 2)
+  const cx = x + w / 2
+  const cy = y + h / 2
+  ctx.beginPath()
+  const to = (px: number, py: number) => {
+    const u = (px - cx) / (w / 2)
+    const v = (py - cy) / (h / 2)
+    const fu = 1 - u * u
+    const fv = 1 - v * v
+    ctx.lineTo(px + fv * (rt * Math.max(0, u) + l * Math.min(0, u)), py + fu * (bt * Math.max(0, v) + t * Math.min(0, v)))
+  }
+  const EDGE = 12
+  const ARC = 8
+  // Corner centres, clockwise from the top right, each arc from its start angle a quarter turn on; the edge before it.
+  const corners: [number, number, number][] = [
+    [x + w - r, y + r, -Math.PI / 2],
+    [x + w - r, y + h - r, 0],
+    [x + r, y + h - r, Math.PI / 2],
+    [x + r, y + r, Math.PI],
+  ]
+  let [px, py] = [x + r, y]
+  for (const [ccx, ccy, a0] of corners) {
+    const ex = ccx + r * Math.cos(a0)
+    const ey = ccy + r * Math.sin(a0)
+    for (let i = 0; i <= EDGE; i++) to(px + ((ex - px) * i) / EDGE, py + ((ey - py) * i) / EDGE)
+    for (let i = 1; i <= ARC; i++) {
+      const a = a0 + ((Math.PI / 2) * i) / ARC
+      to(ccx + r * Math.cos(a), ccy + r * Math.sin(a))
+    }
+    px = ccx + r * Math.cos(a0 + Math.PI / 2)
+    py = ccy + r * Math.sin(a0 + Math.PI / 2)
+  }
+  ctx.closePath()
+}
+
+/** How a box's edges bow (Bow) as it went from `was`, BEND_DT ms ago, to `b`: each against its own motion, `lag` ms of
+ * it, at most BEND_MOST of its length. None while it's still. */
+function bowOf(was: Box, b: Box, lag: number): Bow | undefined {
+  if (lag <= 0) return undefined
+  const moved = [was.y - b.y, b.x + b.w - (was.x + was.w), b.y + b.h - (was.y + was.h), was.x - b.x] // each edge, outward
+  const len = [b.w, b.h, b.w, b.h]
+  const bow = moved.map((d, i) => clamp((-d / BEND_DT) * lag, -BEND_MOST * len[i], BEND_MOST * len[i])) as Bow
+  return bow.some((v) => Math.abs(v) > 0.05) ? bow : undefined
 }
 
 /** One tile's face (all but the partner's). */
@@ -779,57 +933,65 @@ export function inHand(ctx: Ctx, G: Plan, ms: number, win: Box, r: number, c: nu
   ctx.restore()
 }
 
-/** tldraw.com's interface on the window's edges, at scale `k`; the toolbar's bottom at `dockY`. */
+/** tldraw.com's interface on the window's edges (interface.ts: the desktop's, or the phone's on 9:16), at scale `k`
+ * (`L.uf` once the window is the screen); the toolbar's bottom at `dockY`. */
 export function chrome(ctx: Ctx, G: Plan, wb: Box, k: number, dockY: number, alpha: number) {
   if (alpha <= 0) return
+  const c = k / G.L.uf
+  tlChrome(ctx, G.L, wb, c, alpha)
   ctx.save()
   ctx.beginPath()
   ctx.rect(wb.x, wb.y, wb.w, wb.h)
   ctx.clip()
-  ctx.globalAlpha = alpha
-  browserBar(ctx, wb, k)
-  topBar(ctx, wb, k)
-  stylePanel(ctx, wb.x + wb.w - (8 + 148) * k, wb.y + 88 * k, k, { color: 0, fill: 3, dash: 0, size: 1 })
-  zoomTab(ctx, wb, k)
-  madeWith(ctx, wb.x + wb.w, wb.y + wb.h, k)
-  ctx.globalAlpha = 1
-  toolbar(ctx, wb.x + wb.w / 2, dockY, (G.L.ud * k) / G.L.uf, TOOL.select, alpha)
+  tlToolbar(ctx, G.L, wb.x + wb.w / 2, dockY, c, alpha)
   ctx.restore()
 }
 
 function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
   const ms = p * loopOf(env.variant)
   const CLOSE = closeOf(env.variant)
-  const G = plan(ctx, W, H, env)
-  const { u, C, L } = G
+  const G = plan(ctx, W, H, env, true)
+  const { ug, ug0, C, L } = G
   const brand = brandColour(env) ?? DARK
   ctx.fillStyle = BLACK
   ctx.fillRect(0, 0, W, H)
 
-  // The close's last overshoot, carried into the start of the next loop: the mark lands.
-  const T = 106 * u
-  const sTail = spring(ms + crossing(RC), RC)
-  const tail = Math.pow(T / W, sTail - 1)
+  // The mark's size; the close's last overshoot is carried into the start of the next loop (tilesAt): the mark lands.
+  const T = 106 * ug0
 
   if (ms < CLOSE) {
     const ZOOM = G.ZOOM
     const s = spring(ms - ZOOM, OPEN) // the zoom, 0 until 4.6 s
-    const P = pushAt(ms, ZOOM)
+    // The drift, with the creep in the pauses (creepAt) and the grid's size on the phone (gridAt) folded in: everything
+    // that scales with the grid takes all three.
+    const P = pushAt(ms, ZOOM) * gridAt(G, ms) * creepAt(G, ms)
     const P4 = pushAt(ZOOM, ZOOM)
     // The camera on the grid: geometric, so the zoom's speed reads even; the canvas tile ends as the screen.
     const Zf = W / (P4 * G.canvasW)
     const Z = Math.pow(Zf, s)
-    const t: Record<Id, St> = {} as Record<Id, St>
-    for (const id of Object.keys(G.ST) as Id[]) t[id] = tileAt(G.ST[id], id, ms)
-    t.mark = { ...t.mark, w: t.mark.w * tail, h: t.mark.h * tail, r: t.mark.r * tail }
-    const box = (id: Id) => tileBox(G, t[id], P, Z)
+    // Every tile at `at` (the mark with the close's last overshoot), before the zoom: now, and a moment ago for the bend.
+    const tilesAt = (at: number) => {
+      const t: Record<Id, St> = {} as Record<Id, St>
+      for (const id of Object.keys(G.ST) as Id[]) t[id] = tileAt(G.ST[id], id, at)
+      const k = Math.pow(T / W, spring(at + crossing(RC), RC) - 1)
+      t.mark = { ...t.mark, w: t.mark.w * k, h: t.mark.h * k, r: t.mark.r * k }
+      return t
+    }
+    const t = tilesAt(ms)
+    const lag = s === 0 ? (tweak(env, TWEAKS, 'bend') / 100) * BEND_LAG : 0
+    const t0 = lag > 0 ? tilesAt(ms - BEND_DT) : null
+    const P0 = pushAt(ms - BEND_DT, ZOOM) * gridAt(G, ms - BEND_DT) * creepAt(G, ms - BEND_DT)
+    const box = (id: Id): Box & { r: number; bow?: Bow } => {
+      const b = tileBox(G, t[id], P, Z)
+      return t0 ? { ...b, bow: bowOf(tileBox(G, t0[id], P0, 1), b, lag) } : b
+    }
 
     // The partner's tile becomes the canvas over the last reflow: it moves and grows in their colour,
     // their whole wordmark on it in white from the moment it comes out of the mark (her note, 6 Dec
     // night: "from the second frame itself, the logo should be there"; the whole wordmark, not a mark,
     // because not every brand has one). It cuts to the canvas when "Welcome to tldraw" pops up (CUT).
     const pb = box('partner')
-    pb.r = lerp(t.partner.r * u * P, 0, s)
+    pb.r = lerp(t.partner.r * ug * P, 0, s)
     const isCanvas = ms >= G.CUT
 
     // Tiles: the partner's under the mark until it has come out (it starts behind it), on top from the canvas on.
@@ -867,41 +1029,30 @@ function draw(ctx: Ctx, W: number, H: number, p: number, env: Env) {
     if (s > 0) {
       const k = L.uf * Math.min(pb.w / W, pb.h / H)
       const dockUp = G.ZOOM + crossing(OPEN) - 20
-      const below = pb.y + pb.h + (48 + 42 + 12) * L.ud
-      const dockY = lerp(below, pb.y + pb.h - 8 * L.ud * (k / L.uf), drawer((ms - dockUp) / 450))
+      const below = pb.y + pb.h + dockHidden(L)
+      const dockY = lerp(below, pb.y + pb.h - dockMargin(L, k / L.uf), drawer((ms - dockUp) / 450))
       chrome(ctx, G, pb, k, dockY, clamp((s - 0.45) / 0.4))
     }
     return
   }
 
-  // The close: the window snaps down onto the mark, geometric, square at the end; the canvas shrinks
-  // with it (covering it) and whitens into the mark as it lands. The interface goes as it starts.
+  // The close: the window snaps down onto the mark, geometric, square at the end; the canvas shrinks with it, and
+  // inside it the canvas swaps for the mark as Lite's does (her polish note: copy Calm's tuned blur values exactly;
+  // selection.ts closeSwap, SWAP): theirs blurs out as the mark blurs in, in focus as it lands with the loop. The
+  // interface goes as it starts.
   const s = spring(ms - CLOSE, RC)
   const w = W * Math.pow(T / W, s)
   const h = H * Math.pow(T / H, s)
   const wb: Box = { x: C[0] - w / 2, y: C[1] - h / 2, w, h }
   const r = (8 / 106) * Math.min(w, h) * clamp(s)
-  ctx.save()
-  rr(ctx, wb, r)
-  ctx.fillStyle = TL.canvas
-  ctx.fill()
-  ctx.restore()
   const c = Math.max(w / W, h / H)
-  making(ctx, G, ms, env, wb, r, c, C, 1)
   const k = L.uf * c
-  chrome(ctx, G, wb, k, wb.y + wb.h - 8 * L.ud * c, 1 - clamp((ms - CLOSE) / 120))
-  const white = smoothA(clamp((s - 0.15) / 0.35))
-  if (white > 0) {
-    ctx.save()
-    ctx.globalAlpha = white
-    rr(ctx, wb, r)
-    ctx.fillStyle = WHITE
-    ctx.fill()
-    ctx.fillStyle = BLACK
-    ctx.globalAlpha = white
-    ctx.fill(semicolonPath(C[0], C[1], Math.min(w, h) * 0.61))
-    ctx.restore()
+  const land = loopOf(env.variant)
+  const theirs = (x: Ctx) => {
+    making(x, G, ms, env, wb, r, c, C, 1)
+    chrome(x, G, wb, k, wb.y + wb.h - dockMargin(L, c), 1 - clamp((ms - CLOSE) / 120))
   }
+  closeSwap(ctx, { W, H, wb, r, C, ms, land, markIn: land - SWAP.markInBefore, blur: SWAP.blur, layer: 'option-d-close', theirs })
 }
 
 /** Smoothstep. */
@@ -920,7 +1071,7 @@ export const optionD: Direction = {
   // At its slot, the stay (7.75 s), the canvas fills the screen as laid out: the logo is where the layout puts it.
   logoBox: (ctx, W, H, env) => {
     if (!env.logo) return null
-    const { L } = plan(ctx, W, H, env)
+    const { L } = plan(ctx, W, H, env, true)
     return { box: L.logo, ui: L.uf, safe: L.safe }
   },
 }
