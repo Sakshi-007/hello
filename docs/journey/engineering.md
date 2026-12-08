@@ -70,10 +70,11 @@ settings into one font file, so no browser can drop them (D32).
 
 ## 8. Scoped styles
 
-**Problem.** The tool's new interface couldn't be allowed to change the lab, the sticker lab (both in dev) or the older pages.
+**Problem.** The films, the labs and the older pages all live in the same app as the tool. The tool's new look (fonts,
+colours, buttons) would have leaked into all of them and quietly changed how they look.
 
-**Solution.** The tool's styles are scoped to the tool alone, and the older pages' styles sit below them. Every change
-to them was checked on the other pages, element by element (D33).
+**Solution.** The tool's styles only apply inside the tool, so the other pages keep their own look. After every change,
+the other pages were checked element by element to make sure nothing had moved (D33).
 
 ## 9. Export in the browser
 
