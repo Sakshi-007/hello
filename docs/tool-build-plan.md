@@ -49,7 +49,7 @@ decisions and she wants them done):
 | N23 | Export lists the video's sizes, not a fixed four (her note, Tue 8 Dec) · **built** (aeb3a65) | S–M |
 | N25 | Full screen: the film alone, as big as the screen holds it (her ask, Tue 8 Dec) · **built** | S |
 | C1 | Code check · **done** (c0d22bc, 89fab4a): seven bugs fixed, /simplify's cleanups in, nothing else seen changes | M |
-| C2 | UI check · **part one done**: every drawn state matches its Figma frame; better-interface and break-ui next | M |
+| C2 | UI check · **parts one and two done**: every drawn state matches its Figma frame; better-interface report in `docs/checks/c2-interface-review.md` (5 HIGH); fixes and break-ui next | M |
 | C3 | Motion check | M |
 | C4 | Accessibility check | S–M |
 | C5 | Real files check: her "Before sending" list | M |
@@ -564,6 +564,12 @@ checks, and each is run with the skills
     Style's blue selection, "Recommended · 16:9", Replace's sample menu, a taken colour faded, one Export button,
     the 1.45× dialog, Home's top bar on the left, the light still behind the sheet) and the known font stand-in.
     Stills in sakshi-assets `hello/tool-c2/`. Left: `better-interface` and `break-ui`.
+  - **Part two done, Tue 8 Dec:** `better-interface`, one ranked report: `docs/checks/c2-interface-review.md`. 11
+    findings, 5 HIGH: focus rings vanish in Windows high contrast (`outline-none` + box-shadow rings); the ring
+    colour #a3a3a3 under 3:1 on every surface; the New video sheet can't fit a short window (200 % zoom: title and
+    Create video out of reach); "or paste one" at 4.24:1; Cursors under the panel's scroll edge with no cue at
+    200 %. Invisible fixes (1, 3, 4, 7, 8, 10, 11) wait for her yes; visible ones (2, 5, 6, 9) are hers to call.
+    Left: those fixes, then `break-ui`.
 - **C3 · Motion:** every motion against its handoff's numbers (durations, curves; 60 fps while held);
   `improve-animations` and `fixing-motion-performance`; reduced motion everywhere.
 - **C4 · Accessibility:** `better-accessibility`: keyboard and focus, screen-reader names, reduced motion, zoom.
