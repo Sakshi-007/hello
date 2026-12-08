@@ -319,7 +319,7 @@ export function Preview({
   const format = getFormat(sizeId)
   const logo = scene.logo
   const seconds = filmSeconds(filmOf(scene.settings.film))
-  const wrapRef = useRef<HTMLDivElement>(null)
+  const wrapRef = useRef<HTMLElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const playedRef = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState({ w: 0, h: 0 })
@@ -831,7 +831,8 @@ export function Preview({
   }, [])
 
   return (
-    <div
+    // The stage is the page's main part, as Home's list is; the panel beside it is its aside (C4).
+    <main
       ref={wrapRef}
       className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-stage"
       onDragOver={(e) => {
@@ -943,7 +944,7 @@ export function Preview({
         />
       </div>
 
-    </div>
+    </main>
   )
 }
 
