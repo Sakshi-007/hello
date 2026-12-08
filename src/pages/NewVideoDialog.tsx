@@ -1,4 +1,4 @@
-import { useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent } from 'react'
+import { useId, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { cn } from 'cn'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -14,9 +14,10 @@ import {
   type PreparedLogo,
 } from '../lib/logo'
 import { logoStretch } from '../lib/render'
-import { loadSampleLogo, SAMPLE_LOGOS, type SampleLogo } from '../lib/samples'
+import { loadSampleLogo, SAMPLE_LOGOS, sampleCustomer, type SampleLogo } from '../lib/samples'
 import { DEFAULT_SETTINGS } from '../lib/types'
 import { inkTile } from '../videos/logos'
+import { Tip } from '../tool/designme'
 import { EXPORT_SIZES } from '../tool/ExportDialog'
 import { MiddleCut } from '../tool/MiddleCut'
 import { LOGO_NOTES, type LogoNote } from '../tool/Panel'
@@ -29,7 +30,9 @@ import { InkLogo, SampleInk, Sheet, SheetFooter, Spinner, type InkFit } from './
  * exactly as the editor's Logo group shows it: the 112 tile (a drop zone while empty), the file's name and Replace
  * under it, the panel's red line for a file that can't be used and its amber note for what the video will do with
  * the one that's in. Then "Or start from a sample", 24 below. The foot is the panel's Export row: Create video, greyed
- * until there's a name and a logo (her call), stores the video with its logo and opens it in the editor.
+ * until there's a name and a logo (her call), stores the video with its logo and opens it in the editor. Greyed, it
+ * says what's missing as its tooltip (Export's way), and a press turns each empty input red (her call, 8 Dec).
+ * Picking a sample fills an empty Name with the sample's name (her call, 8 Dec).
  *
  * A file that can't be used never takes the logo's place: the one already in (theirs or a sample) stays, as in the
  * editor, and the red line says why the new one wasn't taken.
@@ -78,6 +81,8 @@ const TILE_W = WIDTH - 32
 const TILE_H = 112
 /** The logo in the tile, sized as the editor's tile sizes it (Panel.tsx, LogoThumb: the same 112 height). */
 const TILE_FIT: InkFit = { scale: Math.sqrt((132 * 43.9) / 0.9) / TILE_H, maxW: 0.6, maxH: 0.64 }
+/** An empty input after Create video was pressed: a 1 px red edge inside it, the panel's red (no stroke otherwise). */
+const RED = 'shadow-[inset_0_0_0_1px_var(--destructive)]'
 /** Past this stretch on the largest export, a PNG may look blurry: the editor's own line (Editor.tsx, STRETCH_BLURRY). */
 const STRETCH_BLURRY = 1.5
 
@@ -124,12 +129,20 @@ function Body() {
   // The red line over Create video: it couldn't be saved.
   const [saveFailed, setSaveFailed] = useState(false)
   const [busy, setBusy] = useState(false)
+  // Create video was pressed while something was missing: each empty input shows red until it's filled.
+  const [tried, setTried] = useState(false)
+  // The name a sample put in, so the next sample can replace it (a name they typed stays).
+  const sampleName = useRef<string | null>(null)
+  const reasonId = useId()
   const [dragging, setDragging] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   // Logos are read one at a time; a later one (file or sample) wins over one still being read.
   const latest = useRef(0)
 
-  const ready = name.trim() !== '' && logo !== null && !busy
+  const noName = name.trim() === ''
+  const noLogo = logo === null
+  const ready = !noName && !noLogo && !busy
+  const missing = noName && noLogo ? 'Add a name and a logo first.' : noName ? 'Add a name first.' : noLogo ? 'Add a logo first: drop one, or pick a sample.' : null
 
   /** Their own file, from the picker, a drop or a paste: read now, so the tile shows it or the red line says why not. */
   async function takeFile(file: File) {
@@ -152,6 +165,12 @@ function Body() {
 
   async function pickSample(sample: SampleLogo) {
     const n = ++latest.current
+    // An empty Name (or one the last sample filled) takes the sample's name, as the films use it ("Luma AI" → "Luma").
+    if (name.trim() === '' || name === sampleName.current) {
+      const named = sampleCustomer(sample.fileName) ?? sample.name
+      sampleName.current = named
+      setName(named)
+    }
     setComing(sample)
     setProblem(null)
     try {
@@ -168,7 +187,13 @@ function Body() {
 
   async function create(e: FormEvent) {
     e.preventDefault()
-    if (!ready) return
+    if (busy) return
+    if (!ready) {
+      // Each empty input turns red; the focus goes to the name if that's one of them.
+      setTried(true)
+      if (noName) document.getElementById('new-video-name')?.focus()
+      return
+    }
     setBusy(true)
     setSaveFailed(false)
     try {
@@ -231,6 +256,8 @@ function Body() {
             maxLength={80}
             value={name}
             onChange={(e) => setName(e.target.value)}
+            aria-invalid={tried && noName ? true : undefined}
+            className={cn(tried && noName && RED)}
           />
         </div>
 
@@ -253,6 +280,7 @@ function Body() {
               className={cn(
                 'relative flex w-full flex-col items-center justify-center overflow-hidden rounded transition-colors duration-150',
                 dragging ? 'bg-field-focus' : 'bg-field group-hover/file:bg-field-hover',
+                tried && noLogo && RED,
               )}
               style={{ height: TILE_H }}
             >
@@ -310,23 +338,32 @@ function Body() {
       </div>
 
       <SheetFooter line={saveFailed ? 'The video couldn’t be saved. Try again.' : null}>
-        {/* Greyed (#e5e5e5, #a3a3a3) until there's a name and a logo; while it's made it stays ink, with a spinner, and a
-            second press does nothing. */}
-        <Button
-          type="submit"
-          disabled={!ready && !busy}
-          aria-busy={busy || undefined}
-          className="w-full disabled:bg-check-off disabled:text-hint disabled:opacity-100"
-        >
-          {busy ? (
-            <>
-              <Spinner />
-              Creating video…
-            </>
-          ) : (
-            'Create video'
-          )}
-        </Button>
+        {/* Greyed (#e5e5e5, #a3a3a3) until there's a name and a logo, but still pressable (aria-disabled), so its tooltip
+            can say what's missing, on hover and keyboard focus (Export's way), and a press can show it in red. While
+            it's made it stays ink, with a spinner, and a second press does nothing. */}
+        <Tip label={missing ?? ''} off={!missing || busy}>
+          <Button
+            type="submit"
+            aria-disabled={!ready && !busy ? true : undefined}
+            aria-describedby={missing && !busy ? reasonId : undefined}
+            aria-busy={busy || undefined}
+            className="w-full aria-disabled:cursor-default aria-disabled:bg-check-off aria-disabled:text-hint aria-disabled:hover:bg-check-off"
+          >
+            {busy ? (
+              <>
+                <Spinner />
+                Creating video…
+              </>
+            ) : (
+              'Create video'
+            )}
+          </Button>
+        </Tip>
+        {missing && (
+          <span id={reasonId} className="sr-only">
+            {missing}
+          </span>
+        )}
       </SheetFooter>
     </form>
   )
