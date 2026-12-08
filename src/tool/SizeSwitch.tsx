@@ -10,9 +10,11 @@ import './size-switch.css'
  * The size switch over the film, and the "+" beside it (N14, rows 2 and 3; her pick S3b).
  *
  * - The switch shows the video's sizes, in the order they were added. Picking one shows the film at it.
- * - Every size is 60 wide. Under the pointer, while more than one is left, its name slides 9 to the left and its ×
- *   fades in, and nothing else moves (S3b). The × takes the size away: it goes back into the menu in its usual place
- *   (S4). With one size left there's no ×, and a tooltip says "Keep at least one size" (S6).
+ * - Every size is 60 wide. Under the pointer, while more than one is left, its × fades in, and nothing else moves
+ *   (S3b). The × is a small badge on the size's top-right corner, mostly outside it (her idea, 8 Dec: inside the
+ *   size, it took its right 24 and a pick aimed a little right took the size away). The × takes the size away: it
+ *   goes back into the menu in its usual place (S4). With one size left there's no ×, and a tooltip says "Keep at
+ *   least one size" (S6).
  * - The "+" sits 8 right of the switch, and the two are centred over the film together (her pick A, 8 Dec: with only
  *   the switch centred, the row as a whole sat 20 right of the film). It opens the menu of what isn't on (S1,
  *   S2: no Custom size). A size picked there joins the end and is picked. With all seven on, the "+" turns off (icon
@@ -25,8 +27,7 @@ import './size-switch.css'
  *
  * A stage too narrow for it (six or seven sizes, at 200 % zoom or in a window under about 820 across: C2 break-ui,
  * finding 2, her pick A): every size narrows alike, down to 48, so all of them and the "+" stay on the stage, as
- * macOS's segmented controls narrow. 48 is the least where, under the pointer, the widest name ("16:9", 22) and the ×
- * still sit apart; the × comes in from the right as the size narrows. Still too wide at 48 (seven sizes, 200 % on a
+ * macOS's segmented controls narrow, the × staying on each size's corner. Still too wide at 48 (seven sizes, 200 % on a
  * 1440 screen), the row moves left of centre just enough to keep the "+" on the stage.
  */
 

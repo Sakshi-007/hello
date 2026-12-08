@@ -1,7 +1,8 @@
 /*
   The size switch and its "+" (N14, rows 2 and 3). The track is the old switch's: grey, 2 in,
   corners 4, the picked size on a white knob with a soft shadow that slides to it, names Medium 13. What's new, her
-  S3b: every size 60 wide, so under the pointer its name slides 9 left and its × fades in, and nothing else moves.
+  S3b: every size 60 wide, and under the pointer its × fades in, now a badge on its top-right corner (8 Dec), and
+  nothing else moves.
 */
 
 .size-switch {
@@ -88,48 +89,64 @@
   outline: 2px solid transparent;
   outline-offset: 2px;
 }
-.size-switch .ss-name {
-  display: inline-block;
-  transition: transform 150ms ease;
-}
-
-/* Its ×: 14, 7 down, its left edge 34 in. The hit is a little wider than the mark: 24, the least a target
-   may be (WCAG 2.5.8; C4), reaching 1 further left and right than the 22 it was, so the mark stays where it was. A
-   narrowed size (C2 break-ui, finding 2) brings it in by half what it lost, so at 48 it's 4.5 from the right and 3.6
-   from "16:9", and the hit ends at the size's right edge. */
+/* Its ×: a badge on the size's top-right corner (her idea, 8 Dec). Inside the size, the × took its right 24, full
+   height, so a pick aimed a little right took the size away instead, over and over. Now a 16 white circle with the
+   knob's shadow and a hairline, centred on the corner, so three quarters of it sit outside the size: above the track
+   and over the next size. Its hit is 20 square, round the circle (2 more each way). Over the next size, that size's
+   own pick is on top (both are z 1; the next comes later in the page), so the pointer there picks it and the badge
+   goes: only the quarter above the track and the quarter over its own size take a size away. The last size's
+   badge reaches 6 past the track and its hit ends where the "+" starts. A narrowed size (C2 break-ui, finding 2)
+   keeps it on its corner. */
 .size-switch .ss-remove {
   position: absolute;
-  z-index: 2;
-  top: 0;
-  left: calc(var(--ss-w) / 2);
-  width: 24px;
-  height: 28px;
+  z-index: 1;
+  top: -10px;
+  left: calc(var(--ss-w) - 10px);
+  width: 20px;
+  height: 20px;
   display: grid;
   place-items: center;
-  padding-left: 1px;
+  padding: 0;
   color: var(--quiet);
-  border-radius: calc(var(--radius) - 1px);
+  border-radius: 50%;
   opacity: 0;
   pointer-events: none;
   outline: none;
   transition: opacity 150ms ease;
 }
+.size-switch .ss-remove::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: var(--background);
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.12),
+    0 1px 1.5px rgb(0 0 0 / 0.1);
+  transition: background-color 150ms ease;
+}
+.size-switch .ss-remove svg {
+  position: relative;
+}
 
 @media (hover: hover) and (pointer: fine) {
   /* Under the pointer: the fill (not on the picked one: the knob is its fill), the name in ink, and with more than
-     one size left, the name 9 to the left and the × in. */
+     one size left, the × on its corner. Under the pointer itself, the badge takes the hover grey and its × the ink. */
   .size-switch .ss-seg:hover .ss-pick {
     color: var(--foreground);
   }
   .size-switch .ss-seg:hover .ss-pick[aria-checked='false'] {
     background: var(--field-focus);
   }
-  .size-switch .ss-seg[data-removable]:hover .ss-name {
-    transform: translateX(-9px);
-  }
   .size-switch .ss-seg[data-removable]:hover .ss-remove {
     opacity: 1;
     pointer-events: auto;
+  }
+  .size-switch .ss-remove:hover {
+    color: var(--foreground);
+  }
+  .size-switch .ss-remove:hover::before {
+    background: var(--field-focus);
   }
 }
 
@@ -172,8 +189,7 @@
   .size-switch .ss-seg[data-out] {
     animation-duration: 1ms;
   }
-  .size-switch .ss-knob,
-  .size-switch .ss-name {
+  .size-switch .ss-knob {
     transition: none;
   }
 }
