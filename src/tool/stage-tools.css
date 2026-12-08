@@ -45,3 +45,29 @@
 .stage-tools .st-button[aria-disabled='true'] svg {
   opacity: 0.3;
 }
+
+/*
+  Full screen (her ask, 8 Dec; FullScreen.tsx): the film's own box fills the screen, the picture in its middle on
+  black, no shadow. Its exit button is the corner's, in the same place (top right, 24 in); it and the pointer go after
+  2 s still (data-idle), and come back as soon as the pointer moves.
+*/
+.stage-film:fullscreen {
+  display: grid;
+  place-items: center;
+  background: #000;
+  box-shadow: none;
+  outline: none;
+}
+.stage-film::backdrop {
+  background: #000;
+}
+.stage-film[data-idle] {
+  cursor: none;
+}
+.stage-film .fs-tools {
+  transition: opacity 200ms ease;
+}
+.stage-film[data-idle] .fs-tools {
+  opacity: 0;
+  pointer-events: none;
+}

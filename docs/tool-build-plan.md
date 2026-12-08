@@ -46,7 +46,8 @@ decisions and she wants them done):
 | N10 | ~~Home and New video, and the first run~~ **moved to the `export` session**, after its N21 | M–L |
 | N13 | Undo and Redo (her call: "very important") · **built, beside the video's name (her pick)** | M |
 | N24 | Zoom; the video glides on zoom and on a size switch (her ask, Tue 8 Dec) · **built; her second note in: Undo, Redo and Zoom in the stage's top right, the fade gone** | M |
-| N23 | Export lists the video's sizes, not a fixed four (her note, Tue 8 Dec) · **next, before the checks** | S–M |
+| N23 | Export lists the video's sizes, not a fixed four (her note, Tue 8 Dec) · **built** (aeb3a65) | S–M |
+| N25 | Full screen: the film alone, as big as the screen holds it (her ask, Tue 8 Dec) · **built** | S |
 | C1 | Code check · **done** (c0d22bc, 89fab4a): seven bugs fixed, /simplify's cleanups in, nothing else seen changes | M |
 | C2 | UI check | M |
 | C3 | Motion check | M |
@@ -853,6 +854,26 @@ first); then N9a on.
   seven with 21:9 shown (rows, pixels, use words, a Download each, fits 24 clear, arrows wrap, End, 4:5 at its
   shape); 1:1, 4:5, 2:3, 21:9 in the order added, opening on 2:3, and a 21:9 file made and downloaded (3.0 MB);
   one size alone.
+
+**N25 · Full screen (S)** · her ask, Tue 8 Dec · not drawn
+- **Her words:** "there should be a way to preview the video full screen. For whatever reason. I was asked not to
+  add a lot of bells and whistles but this is a video editor."
+- **Closed from her system** (not drawn; her rule, 7 Dec: a gap I close myself): one more 32 square in the stage's top right
+  corner, 8 after Zoom in (Lucide's maximize, as Zoom's magnifiers are Lucide's), tooltip "Full screen · F". The
+  corner's width counts it, so the size switch still stops under the corner where it would reach it.
+- **What full screen is:** the film's own box goes full screen (`FullScreen.tsx`, the Fullscreen API), so it's the
+  same canvas and clock, drawn as big as the screen holds the size shown (16:9 on a 1440 × 900 screen: 1440 × 810),
+  on black. Never sharper than the export, as on the stage. Nothing to edit on it: no switch, no player, no sticker
+  badges or shelf, no handles. It plays as it opens (my call: you go there to watch it); a click or Space pauses.
+- **Out:** Esc (the browser's), F, or the exit button (Lucide's minimize) in the screen's top right, 24 in. The button
+  and the pointer show while the pointer moves and go after 2 s still, as a video player's controls do; no tooltip
+  there (the tool's tooltips are drawn outside the film). The focus goes back where it was. An export opening takes
+  it out first; the button is off while one runs. Hidden where a browser can't (an iPhone).
+- **Checked** in headless Chrome, no console errors: the corner (Undo, Redo, Zoom out, Zoom in, Full screen), the
+  tooltip, in by the button and by F (plays, fits the screen, centred, 16:9 and 9:16), Space and a click pause, the
+  button and pointer go after 2 s and come back on a move, out by the button (no play toggle, the stage's size again,
+  focus back on the button) and by F, F in a field types. Headless Chrome refuses a second full screen in one page at
+  random (a plain `<div>` too), so going in again was tried only in a fresh page; the code path is the first one's.
 
 **N15 · "Calm" becomes "Lite" (S)**
 - The Videos page locked "Lite (was Calm)" on 7 Dec; its notes say the tool's Style card still says Calm and that
