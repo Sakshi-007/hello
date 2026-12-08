@@ -28,6 +28,12 @@ export const LOGO_SIZE: Record<Ratio, { min: number; max: number; start: number 
 }
 
 /**
+ * Her happy zone (8 Dec, late night): about 70% to 110%. Under `SIZE_LOW` the Size field's fill turns a light red, so
+ * people know she doesn't recommend it but can still do it. Hers to move.
+ */
+export const SIZE_LOW = 0.7
+
+/**
  * The safe area (N18, below) is PARKED (her call, 7 Dec, night: "park it for now"): the min and max boxes confused
  * more than they helped, as Size kept moving where the logo had stopped. Her fallback: 100% is the recommended size
  * (her pick C, making.ts logoSize), and Size makes it bigger or smaller from there; only the frame's room stops it, as

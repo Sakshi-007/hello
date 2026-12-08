@@ -361,6 +361,7 @@ export function Editor() {
             editing={editing}
             glideMs={glideMs}
             frozen={exportOpen}
+            sizeHeld={held}
             onPlay={() => {
               setEditing(null)
               if (held) holdSize(false)

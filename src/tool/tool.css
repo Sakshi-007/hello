@@ -97,6 +97,9 @@
   --color-size-fill: var(--size-fill);
   --color-size-fill-hover: var(--size-fill-hover);
   --color-size-fill-held: var(--size-fill-held);
+  --color-size-fill-low: var(--size-fill-low);
+  --color-size-fill-low-hover: var(--size-fill-low-hover);
+  --color-size-fill-low-held: var(--size-fill-low-held);
   --color-size-stop: var(--size-stop);
   --color-size-stop-start: var(--size-stop-start);
 
@@ -147,6 +150,11 @@
     --size-fill: #e3e3e3; /* the Size field's fill, as far as the size goes */
     --size-fill-hover: #dddddd;
     --size-fill-held: #d6d6d6;
+    /* Under 70% (lib/logo-size.ts SIZE_LOW), a little red: she doesn't recommend it, it's still allowed. tldraw's red
+       (#e03131) very light, each as far from the field as its grey; the label keeps 4.5:1 on all three. */
+    --size-fill-low: #f8dcdc;
+    --size-fill-low-hover: #f6d3d3;
+    --size-fill-low-held: #f4cdcd;
     --size-stop: #c4c4c4; /* the Size field's dots, one at each 10% */
     --size-stop-start: #8f8f8f; /* the dot at 100%, where Size starts */
 

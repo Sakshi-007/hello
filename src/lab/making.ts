@@ -330,11 +330,10 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
       const hi = most(Math.max(room, 1))
       const lo = Math.min(hi, Math.max(least.w / base.w, least.h / base.h))
       k = clamp(grow * clamp(1, lo, hi), lo, hi)
-    } else if (grow > 1) {
-      // Without one (4:5, 1.91:1), as before: smaller is always fine, bigger stops at the frame's room and the panel,
-      // and never below the film's own.
-      k = Math.max(1, most(Math.max(1, Math.min(grow, room))))
     }
+    // Without one, the size picked, whatever it is (her call, 8 Dec, late night: "keep it open", she couldn't see
+    // 110% as it stopped at 100%). It used to stop at the frame's room and the style panel, never below the film's own:
+    // k = max(1, most(max(1, min(grow, room)))). While Size is held the editor shows that room as a dashed grid (T8's).
   }
   const lw = base.w * k
   const lh = base.h * k

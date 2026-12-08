@@ -146,6 +146,9 @@ export function logoWidthAt(scene: Scene, W: number, H: number): number | null {
  *   red at 6%. Its edge a solid line and thirds inside, ink at low opacity, in the film's interface scale (the round-6
  *   drawing). Her min and max (7 Dec, night): that box is the max; the min, the least the logo must
  *   cover, is dashed inside it.
+ *   With the safe area parked (SAFE_AREA_ON), it's T8's grid again (her ask, 8 Dec, late night: "the very simple
+ *   grids", the dashed ones): the frame's room, dashed, thirds inside, no red; shown while Size is held on the
+ *   logo's slot, as T8 had it. Size no longer stops at the room, so a logo can outgrow it, and the grid shows where.
  */
 export function drawLogoGuides(ctx: CanvasRenderingContext2D, W: number, H: number, scene: Scene, o: { handles: boolean; grid: number }) {
   const at = filmOf(scene.settings.film).direction.logoBox?.(ctx, W, H, envAt(scene, W, H))
@@ -181,12 +184,14 @@ function safeGrid(ctx: CanvasRenderingContext2D, W: number, H: number, a: SafeAr
   ctx.save()
   ctx.globalAlpha = alpha
   ctx.lineWidth = lw
-  // Outside, the red: the whole screen but the safe area.
-  ctx.beginPath()
-  ctx.rect(0, 0, W, H)
-  outline(false)
-  ctx.fillStyle = SAFE_OUTSIDE
-  ctx.fill('evenodd')
+  // Outside, the red: the whole screen but the safe area (N18's boxes only: the frame's room has no min box).
+  if (a.least) {
+    ctx.beginPath()
+    ctx.rect(0, 0, W, H)
+    outline(false)
+    ctx.fillStyle = SAFE_OUTSIDE
+    ctx.fill('evenodd')
+  }
   // Thirds, inside the outline only.
   outline()
   ctx.save()
@@ -201,8 +206,10 @@ function safeGrid(ctx: CanvasRenderingContext2D, W: number, H: number, a: SafeAr
   }
   ctx.stroke()
   ctx.restore()
-  // The edge (the most the logo may take), a solid line; the least it must cover, dashed inside it.
+  // The edge (the most the logo may take), a solid line; the least it must cover, dashed inside it. The frame's room
+  // alone (T8's grid, back while Size is held), its edge dashed.
   ctx.strokeStyle = 'rgba(0, 0, 0, 0.4)'
+  if (!a.least) ctx.setLineDash([4 * lw, 4 * lw])
   outline()
   ctx.stroke()
   if (a.least) {

@@ -273,6 +273,7 @@ export function Preview({
   onAddSize,
   onRemoveSize,
   frozen = false,
+  sizeHeld = false,
   onDropFile,
   handle,
   editing = null,
@@ -298,6 +299,8 @@ export function Preview({
   onRemoveSize: (id: string) => void
   /** Stop drawing (while exporting: the export draws the same film, and they'd share its scratch canvases). */
   frozen?: boolean
+  /** The logo's Size slider is held (T8, back 8 Dec): the room's dashed grid shows with the handles while it is. */
+  sizeHeld?: boolean
   onDropFile: (file: File) => void
   /** Lets the editor jump the film to a group's slot. */
   handle?: Ref<PreviewHandle>
@@ -342,9 +345,10 @@ export function Preview({
   })
 
   // Latest values for the animation loop without restarting it.
-  const live = useRef({ scene, format, seconds, time: START_AT ?? 0, playing: START_AT === null, frozen, scrubbing: false, handlesAt: null as number | null, grid: 0, dirty: true, glideMs, naming: null as Naming | null, cursorsAt: new Map<string, [number, number]>(), liftAt: null as number | null, lift: 0, dimAt: null as number | null, openSticker, stickersAt: null as number | null, docked: false })
+  const live = useRef({ scene, format, seconds, time: START_AT ?? 0, playing: START_AT === null, frozen, scrubbing: false, handlesAt: null as number | null, sizeHeld, grid: 0, dirty: true, glideMs, naming: null as Naming | null, cursorsAt: new Map<string, [number, number]>(), liftAt: null as number | null, lift: 0, dimAt: null as number | null, openSticker, stickersAt: null as number | null, docked: false })
   live.current.scene = scene
   live.current.glideMs = glideMs
+  live.current.sizeHeld = sizeHeld
   live.current.handlesAt = editing === 'logo' ? (slotOf(scene.settings.film, 'logo')?.at ?? null) : null
   live.current.liftAt = editing === 'cursors' ? (slotOf(scene.settings.film, 'cursors')?.at ?? null) : null
   live.current.dimAt = openSticker ? (slotOf(scene.settings.film, 'stickers')?.at ?? null) : null
@@ -813,8 +817,10 @@ export function Preview({
       if (live.current.playing && !live.current.scrubbing) {
         live.current.time = (live.current.time + dt) % live.current.seconds
       }
-      // The safe area (N18): in with the handles, as soon as Logo opens on its slot; out on play or a scrub away.
-      const gridTo = SAFE_AREA_ON && onSlot(live.current) ? 1 : 0 // the grid is parked with the safe area (lib/logo-size.ts)
+      // The safe area (N18): in with the handles, as soon as Logo opens on its slot; out on play or a scrub away. Parked
+      // (lib/logo-size.ts), it's T8's rule again (her ask, 8 Dec, late night): the frame's room, in only while Size is
+      // held on the logo's slot, out as it's let go (or play is pressed: the editor lets go of it).
+      const gridTo = onSlot(live.current) && (SAFE_AREA_ON || live.current.sizeHeld) ? 1 : 0
       const g = live.current.grid
       live.current.grid = gridTo > g ? Math.min(1, g + dt / GRID_FADE) : Math.max(0, g - dt / GRID_FADE)
       // The Cursors look: in while Cursors is open on its slot, out otherwise.

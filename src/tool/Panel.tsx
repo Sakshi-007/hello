@@ -17,7 +17,7 @@ import { FILMS, filmOf } from '../lib/films'
 import { ACCEPTED_TYPES, opticalShift, type PreparedLogo } from '../lib/logo'
 import { loadSampleLogo, type SampleLogo } from '../lib/samples'
 import { warmInks } from '../videos/logos'
-import { LOGO_SIZE, LOGO_SIZE_STEP, sizeRange, type Ratio } from '../lib/logo-size'
+import { LOGO_SIZE, LOGO_SIZE_STEP, SIZE_LOW, sizeRange, type Ratio } from '../lib/logo-size'
 import type { Scene } from '../lib/render'
 import { CURSOR_NAME_MAX } from '../lib/types'
 import { FRAME_NAME_MAX, STICKER_STYLES, stickerStyleOf, type StickerStyle } from '../lib/sticker-style'
@@ -1408,10 +1408,15 @@ function SizeRow({
         data-held={held ? '' : undefined}
         className="group/size relative h-9 w-61 shrink-0 cursor-ew-resize touch-none overflow-hidden rounded bg-field select-none has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:outline-hidden data-disabled:cursor-default data-disabled:opacity-50"
       >
-        {/* The fill, as far as the size goes. Its colour changes at once: rest, hover, held. */}
+        {/* The fill, as far as the size goes. Its colour changes at once: rest, hover, held. Under 70% a little red
+            (her ask, 8 Dec, late night: not recommended, still allowed). */}
         <span
           aria-hidden
-          className="absolute inset-0 origin-left bg-size-fill group-hover/size:bg-size-fill-hover group-data-held/size:bg-size-fill-held group-data-disabled/size:bg-size-fill"
+          className={
+            size < SIZE_LOW - 1e-6
+              ? 'absolute inset-0 origin-left bg-size-fill-low group-hover/size:bg-size-fill-low-hover group-data-held/size:bg-size-fill-low-held group-data-disabled/size:bg-size-fill-low'
+              : 'absolute inset-0 origin-left bg-size-fill group-hover/size:bg-size-fill-hover group-data-held/size:bg-size-fill-held group-data-disabled/size:bg-size-fill'
+          }
           style={{ transform: `scaleX(${f})`, transition: glide }}
         />
         {Array.from({ length: stops - 1 }, (_, i) => i + 1).map((k) => (
