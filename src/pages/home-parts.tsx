@@ -168,3 +168,29 @@ export function useReducedMotion(): boolean {
   }, [])
   return reduced
 }
+
+/**
+ * tldraw's mark, 24 square: the round semicolon, path for path from @tldraw/editor 5.7.0's "made with tldraw"
+ * watermark (as the sticker sheet's and the films' marks are: src/stickers/designs.ts SEMICOLON), on a square tile
+ * whose corners and glyph are measured off her Figma mark (Frame 4's start, 29:336): corners 10 on 106, the
+ * semicolon 61% of the tile tall, centred. Her mark is a white tile on black; on Home's white page it's the same
+ * mark in ink: an ink tile, a white semicolon. Home's top bar shows it before "project hello" (her pick C of
+ * 422:1164, 8 Dec).
+ */
+const SEMICOLON =
+  'M590.656 300.449c0 49.706-40.294 90-90 90-49.705 0-90-40.294-90-90 0-49.705 40.295-90 90-90 49.706 0 90 40.295 90 90' +
+  'M569.431 719.011c-15.247 32.821-56.006 91.589-98.338 91.438-32.004-.115-38.642-30.904-17.414-50.856 17.381-16.337 28.246-48.075 31.995-72.719.415-2.728-1.556-5.197-4.272-5.679-39.666-7.04-70.746-40.877-70.746-83.417 0-48.23 38.983-87.329 87.07-87.329 39.936 0 70.172 22.237 83.369 52.397 18.839 43.055 7.117 115.733-11.664 156.165'
+const GLYPH_K = (0.61 * 106) / 600
+
+export function TldrawMark({ size = 24 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 106 106" aria-hidden className="shrink-0">
+      <rect width="106" height="106" rx="10" fill="var(--foreground)" />
+      <path
+        d={SEMICOLON}
+        fill="var(--background)"
+        transform={`translate(53 53) scale(${GLYPH_K}) translate(-500.656 -510.449)`}
+      />
+    </svg>
+  )
+}

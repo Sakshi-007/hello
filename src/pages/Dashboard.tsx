@@ -15,7 +15,7 @@ import { FilmLoop } from '../tool/FilmLoop'
 import { More, PlusLarge, Search } from '../tool/icons'
 import { ToolScope } from '../tool/ToolScope'
 import { FirstRun } from './FirstRun'
-import { InkLogo, Sheet, SheetFooter, Spinner, useReducedMotion, type InkFit } from './home-parts'
+import { InkLogo, Sheet, SheetFooter, Spinner, TldrawMark, useReducedMotion, type InkFit } from './home-parts'
 import { NewVideoDialog, warmSamples } from './NewVideoDialog'
 
 /**
@@ -64,8 +64,11 @@ export function Dashboard() {
   return (
     <ToolScope>
       <div className="flex min-h-dvh flex-col bg-background">
-        {/* Her top bar (415:1169, 8 Dec): the tool's name, "project hello", in the middle. */}
-        <header className="flex h-14 items-center justify-center px-6">
+        {/* Her top bar (her pick C of 422:1164, 8 Dec): tldraw's mark and the tool's name, "project hello", on the
+            left, 24 in, as the editor's top bar has its back arrow and the video's name; on the grid it lines up
+            with "Your videos". */}
+        <header className="flex h-14 items-center gap-2 px-6">
+          <TldrawMark />
           <span className="text-[15px] leading-5 font-medium">project hello</span>
         </header>
 
