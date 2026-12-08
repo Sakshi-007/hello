@@ -274,6 +274,7 @@ export function Preview({
   onRemoveSize,
   frozen = false,
   sizeHeld = false,
+  sizeDrag = null,
   onDropFile,
   handle,
   editing = null,
@@ -301,6 +302,8 @@ export function Preview({
   frozen?: boolean
   /** The logo's Size slider is held (T8, back 8 Dec): the room's dashed grid shows with the handles while it is. */
   sizeHeld?: boolean
+  /** The Size field dragged (magnetic stops, glide.ts): the logo at this size, between stops too, till it's let go. */
+  sizeDrag?: number | null
   onDropFile: (file: File) => void
   /** Lets the editor jump the film to a group's slot. */
   handle?: Ref<PreviewHandle>
@@ -345,10 +348,11 @@ export function Preview({
   })
 
   // Latest values for the animation loop without restarting it.
-  const live = useRef({ scene, format, seconds, time: START_AT ?? 0, playing: START_AT === null, frozen, scrubbing: false, handlesAt: null as number | null, sizeHeld, grid: 0, dirty: true, glideMs, naming: null as Naming | null, cursorsAt: new Map<string, [number, number]>(), liftAt: null as number | null, lift: 0, dimAt: null as number | null, openSticker, stickersAt: null as number | null, docked: false })
+  const live = useRef({ scene, format, seconds, time: START_AT ?? 0, playing: START_AT === null, frozen, scrubbing: false, handlesAt: null as number | null, sizeHeld, sizeDrag, grid: 0, dirty: true, glideMs, naming: null as Naming | null, cursorsAt: new Map<string, [number, number]>(), liftAt: null as number | null, lift: 0, dimAt: null as number | null, openSticker, stickersAt: null as number | null, docked: false })
   live.current.scene = scene
   live.current.glideMs = glideMs
   live.current.sizeHeld = sizeHeld
+  live.current.sizeDrag = sizeDrag
   live.current.handlesAt = editing === 'logo' ? (slotOf(scene.settings.film, 'logo')?.at ?? null) : null
   live.current.liftAt = editing === 'cursors' ? (slotOf(scene.settings.film, 'cursors')?.at ?? null) : null
   live.current.dimAt = openSticker ? (slotOf(scene.settings.film, 'stickers')?.at ?? null) : null
@@ -509,6 +513,12 @@ export function Preview({
     const { scene, format } = live.current
     const to = sizeForFrame(scene.settings.logoSizes, format.width, format.height)
     const key = `${scene.settings.film} ${format.width}x${format.height}`
+    // Dragged, the size the field's pointer has it at (between stops too); let go, it glides from there to the stop.
+    const drag = live.current.sizeDrag
+    if (drag !== null) {
+      glide.current = { key, from: drag, to: drag, t0: now, ms: 0 }
+      return drag
+    }
     let g = glide.current
     if (!g || g.key !== key) g = glide.current = { key, from: to, to, t0: now, ms: 0 }
     else if (g.to !== to) {

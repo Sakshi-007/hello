@@ -35,7 +35,7 @@ import type { Material } from '../stickers/designs'
 import { bakeFor, type Sticker } from '../stickers/scene'
 import { Tip } from './designme'
 import { FilmLoop } from './FilmLoop'
-import { EASE_OUT, GLIDE_EASE, GLIDE_HELD_MS, GLIDE_MS, reducedMotion } from './glide'
+import { DRAG_FOLLOW_MS, EASE_OUT, GLIDE_EASE, GLIDE_HELD_MS, GLIDE_MS, magnet, reducedMotion, SNAP_EASE, SNAP_MS } from './glide'
 import { ExportButton, type ExportBlocked } from './ExportDialog'
 import { MiddleCut } from './MiddleCut'
 import { SampleMenu } from './Samples'
@@ -1022,6 +1022,7 @@ export function Panel({
   logoSize,
   onLogoSize,
   onLogoSizeHeld,
+  onLogoSizeDrag,
   logoSizeHeld,
   logoSizeGlide,
   logoChanged,
@@ -1068,6 +1069,9 @@ export function Panel({
   onLogoSize: (size: number, glideMs: number) => void
   /** The Size slider is held (dragged, or an arrow key held down) or let go: the films draw quick frames meanwhile. */
   onLogoSizeHeld: (held: boolean) => void
+  /** Dragged: the size the pointer has it at, pulled toward its stop, between stops too (the stage follows it); null
+   * once it's let go, as onLogoSize lands it on the stop. */
+  onLogoSizeDrag: (size: number | null) => void
   /** It's held now: its knob wears the halo. False as soon as it's let go, or when play is pressed mid-drag. */
   logoSizeHeld: boolean
   /** How long the latest size change glides (ms), so the field's fill lands with the stage's logo. */
@@ -1232,6 +1236,7 @@ export function Panel({
                 size={logoSize}
                 onSize={onLogoSize}
                 onHeld={onLogoSizeHeld}
+                onDrag={onLogoSizeDrag}
                 held={logoSizeHeld}
                 glideMs={logoSizeGlide}
                 changed={logoChanged}
@@ -1325,13 +1330,15 @@ export function Panel({
 /**
  * Size as a field (N2, the design polish's handoff 3; every state): one grey field 244 × 36, "Size · 16:9"
  * on the left, the % on the right, and the size as a fill from the left with an ink edge at its end. Stops 50% to 130%
- * in 10s, a dot at each inner one (100%'s darker). A press or a drag anywhere on it lands on the nearest stop; arrows
- * move one (its tooltip says ↑ ↓), Page Up/Down (and Shift with an arrow) three, Home/End the ends. Reset sits beside
- * it in a 36 square slot that stays while it's hidden, so the field never moves under the pointer.
+ * in 10s, a mark at each inner one (100%'s blue). A drag follows the pointer, each stop pulling the fill in as it passes
+ * (magnetic stops, glide.ts, her pick, 8 Dec), and springs onto the nearest stop when let go; arrows move one stop (its
+ * tooltip says ↑ ↓), Page Up/Down (and Shift with an arrow) three, Home/End the ends. Reset sits beside it in a 36
+ * square slot that stays while it's hidden, so the field never moves under the pointer.
  *
- * Radix's slider does the work (the pointer, the keys, the stops, what a screen reader hears, on its thumb); the thumb
- * is the edge's invisible twin, so the fill and the edge can glide (GLIDE_EASE) with the stage's logo: 90 ms while
- * held, 220 ms for a key pressed once or Reset. The ring of the keyboard's focus goes round the whole field.
+ * Radix's slider does the pointer and what a screen reader hears, on its thumb; the keys are ours, a stop at a time.
+ * The thumb is the edge's invisible twin, so the fill and the edge can glide (GLIDE_EASE) with the stage's logo: 90 ms
+ * for a key held, 220 ms for a key pressed once or Reset; dragged, they follow; let go, they spring (SNAP_EASE). The
+ * ring of the keyboard's focus goes round the whole field.
  *
  * `onHeld` says when it's held: from the press to the release (Radix holds the pointer, so the release always comes
  * here), or while a key that moves it is down. The editor draws quick frames meanwhile (Env.draft).
@@ -1348,6 +1355,7 @@ function SizeRow({
   size,
   onSize,
   onHeld,
+  onDrag,
   held,
   glideMs,
   changed,
@@ -1358,6 +1366,7 @@ function SizeRow({
   size: number
   onSize: (size: number, glideMs: number) => void
   onHeld: (held: boolean) => void
+  onDrag: (size: number | null) => void
   held: boolean
   glideMs: number
   changed: boolean
@@ -1367,17 +1376,50 @@ function SizeRow({
   const { min, max } = sizeRange(ratio)
   const stops = Math.round((max - min) / LOGO_SIZE_STEP)
   const start = Math.round((LOGO_SIZE[ratio].start - min) / LOGO_SIZE_STEP)
-  const f = (size - min) / (max - min)
-  const recommended = Math.abs(size - LOGO_SIZE[ratio].start) < 1e-6
-  const low = size < SIZE_LOW - 1e-6
+  // Dragged (magnetic stops, glide.ts): where the pointer has it, pulled toward its stop; null at rest and for keys.
+  const [drag, setDrag] = useState<number | null>(null)
+  const dragging = useRef(false)
+  // Just let go of a drag: the fill springs onto the stop (till the next change).
+  const [snapping, setSnapping] = useState(false)
+  const onStop = (v: number) => Math.round(Math.min(max, Math.max(min, min + Math.round((v - min) / LOGO_SIZE_STEP) * LOGO_SIZE_STEP)) * 100) / 100
+  const shown = drag ?? size
+  // What the label, the red and Reset's spoken value say: the stop it lands on.
+  const stop = onStop(shown)
+  const f = (shown - min) / (max - min)
+  const recommended = Math.abs(stop - LOGO_SIZE[ratio].start) < 1e-6
+  const low = stop < SIZE_LOW - 1e-6
   const thumb = useRef<HTMLSpanElement>(null)
-  // How the next change was made: a pointer and a held key glide quick, a key pressed once takes its time.
+  // How the next change was made: a held key glides quick, a key pressed once takes its time.
   const quick = useRef(true)
-  const put = (v: number) => {
-    const next = Math.round(Math.min(max, Math.max(min, v)) * 100) / 100
-    if (next !== size) onSize(next, quick.current ? GLIDE_HELD_MS : GLIDE_MS)
+  const put = (v: number, ms = quick.current ? GLIDE_HELD_MS : GLIDE_MS) => {
+    setSnapping(false)
+    const next = onStop(v)
+    if (next !== size) onSize(next, ms)
   }
-  const glide = `transform ${glideMs}ms ${GLIDE_EASE}`
+  const grab = (v: number) => {
+    if (!dragging.current) return
+    const pulled = Math.min(max, Math.max(min, magnet(v, min, LOGO_SIZE_STEP)))
+    setDrag(pulled)
+    onDrag(pulled)
+  }
+  // Let go (or the pointer lost): onto the nearest stop, the field with a spring, the stage gliding there with it.
+  const letGo = () => {
+    if (!dragging.current) return onHeld(false)
+    dragging.current = false
+    const v = drag ?? size
+    const reduce = reducedMotion()
+    setDrag(null)
+    onDrag(null)
+    put(v, reduce ? 0 : SNAP_MS)
+    setSnapping(!reduce && Math.abs(onStop(v) - v) > 1e-4)
+    onHeld(false)
+  }
+  const glide =
+    drag !== null
+      ? `transform ${DRAG_FOLLOW_MS}ms ease-out`
+      : snapping
+        ? `transform ${SNAP_MS}ms ${SNAP_EASE}`
+        : `transform ${glideMs}ms ${GLIDE_EASE}`
   return (
     <div className="flex h-9 items-center gap-2">
       {/* The keys, shown where they're used (her call, 7 Dec): pointed at, or reached by the keyboard, the field says
@@ -1386,25 +1428,27 @@ function SizeRow({
       <SliderPrimitive.Root
         min={min}
         max={max}
-        step={LOGO_SIZE_STEP}
-        value={[size]}
-        onValueChange={([v]) => put(v)}
+        // Fine, so a drag moves smoothly (the magnet, glide.ts); every key still moves whole stops (below).
+        step={0.001}
+        value={[shown]}
+        onValueChange={([v]) => grab(v)}
         onPointerDown={(e) => {
           if (e.button !== 0) return
-          quick.current = true
+          dragging.current = true
           onHeld(true)
         }}
-        onPointerUp={() => onHeld(false)}
-        onLostPointerCapture={() => onHeld(false)}
+        onPointerUp={letGo}
+        onLostPointerCapture={letGo}
         onKeyDown={(e) => {
           if (!MOVE_KEYS.test(e.key)) return
+          // Every key is ours (Radix's own would move a thousandth): a stop, three with Page or Shift, the ends.
+          e.preventDefault()
           quick.current = e.repeat
           onHeld(true)
+          if (e.key === 'Home') return put(min)
+          if (e.key === 'End') return put(max)
           const big = /^Page/.test(e.key) || (e.shiftKey && /^Arrow/.test(e.key))
-          if (big) {
-            e.preventDefault()
-            put(size + (/Up|Right/.test(e.key) ? 1 : -1) * BIG_MOVE * LOGO_SIZE_STEP)
-          }
+          put(size + (/Up|Right/.test(e.key) ? 1 : -1) * (big ? BIG_MOVE : 1) * LOGO_SIZE_STEP)
         }}
         onKeyUp={() => onHeld(false)}
         onBlur={() => onHeld(false)}
@@ -1446,13 +1490,13 @@ function SizeRow({
           {/* At 100% the label says what that is: the recommended size (her ask, 7 Dec, night; her pick C, making.ts
               logoSize). On the left, clear of the edge, which sits at 100% there. */}
           <span className="text-xs text-field-label">{recommended ? 'Recommended' : 'Size'} · {ratio}</span>
-          <span className="text-sm text-foreground tabular-nums">{Math.round(size * 100)}%</span>
+          <span className="text-sm text-foreground tabular-nums">{Math.round(stop * 100)}%</span>
         </span>
         {/* The part a screen reader and the keyboard land on: invisible, where the edge is. */}
         <SliderPrimitive.Thumb
           ref={thumb}
           aria-label={`Logo size, ${ratio}`}
-          aria-valuetext={recommended ? `${Math.round(size * 100)}%, recommended` : `${Math.round(size * 100)}%`}
+          aria-valuetext={recommended ? `${Math.round(stop * 100)}%, recommended` : `${Math.round(stop * 100)}%`}
           className="block h-4 w-0.5 opacity-0 focus-visible:outline-hidden"
         />
       </SliderPrimitive.Root>

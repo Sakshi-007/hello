@@ -71,6 +71,8 @@ export function Editor() {
   // is pressed mid-drag (her pick, 7 Dec: play wins, as everywhere; to confirm with her once all is built).
   const [sizing, setSizing] = useState(false)
   const [held, setHeld] = useState(false)
+  // Dragged: the size the field's pointer has it at, between stops too (magnetic stops, glide.ts); the stage follows it.
+  const [sizeDrag, setSizeDrag] = useState<number | null>(null)
   const letGo = useRef(0)
   const holdSize = useCallback((on: boolean) => {
     clearTimeout(letGo.current)
@@ -362,6 +364,7 @@ export function Editor() {
             glideMs={glideMs}
             frozen={exportOpen}
             sizeHeld={held}
+            sizeDrag={sizeDrag}
             onPlay={() => {
               setEditing(null)
               if (held) holdSize(false)
@@ -405,6 +408,7 @@ export function Editor() {
             logoSize={sizeOf(settings.logoSizes, ratio)}
             onLogoSize={setLogoSize}
             onLogoSizeHeld={holdSize}
+            onLogoSizeDrag={setSizeDrag}
             logoSizeHeld={held}
             logoSizeGlide={glideMs}
             logoChanged={sizeChanged(settings.logoSizes, ratio)}

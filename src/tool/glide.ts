@@ -60,3 +60,28 @@ export function cubicBezier(x1: number, y1: number, x2: number, y2: number) {
     return at(y1, y2, t)
   }
 }
+
+/*
+ * The Size field's magnetic stops (her ask and pick, 8 Dec, late night: "can it glide better, like a magnetic pull").
+ * Dragged, the fill follows the pointer, but each 10% stop pulls it in as it passes: it lingers by a stop, then hurries
+ * across the middle to the next. Let go, it springs onto the nearest stop, a touch past it and back. The stage's logo
+ * follows the same pulled size, between stops too, and glides onto the stop as the field lands.
+ */
+
+/** How hard a stop pulls: 1 is none (the pointer exactly); 2.5 holds the fill within a quarter stop of it for half the way. */
+export const PULL = 2.5
+
+/** A raw size `v` (the pointer's) pulled toward its nearest stop, on a field of stops `step` apart from `min`. */
+export function magnet(v: number, min: number, step: number): number {
+  const u = (v - min) / step
+  const n = Math.round(u)
+  const d = u - n
+  return min + (n + (Math.sign(d) * Math.pow(Math.abs(2 * d), PULL)) / 2) * step
+}
+
+/** While dragged, the fill catches up with the pointer this quickly (so a press on the track doesn't jump it). */
+export const DRAG_FOLLOW_MS = 80
+
+/** Let go: the spring onto the stop, for the field (CSS), a little past and back; the stage glides there in the same time. */
+export const SNAP_MS = 340
+export const SNAP_EASE = 'cubic-bezier(0.34, 1.45, 0.64, 1)'
