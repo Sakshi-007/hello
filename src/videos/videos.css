@@ -23,6 +23,11 @@
   background: var(--primary);
   box-shadow: none;
 }
+.tool .vid-tabs.dm-sgc-seg:not(#\#) .dm-sgc-hv {
+  top: 4px;
+  bottom: 4px;
+  border-radius: var(--radius);
+}
 .tool .vid-tabs.dm-sgc-seg:not(#\#) button {
   flex: 1 1 0;
   min-width: 0;

@@ -112,19 +112,20 @@ export function Player({
         <Tip label={playing ? 'Pause' : 'Play'} kbd="Space">
           {/* As tall as the pill and 32 wide round the 16 icon: the tooltip's place, and an easy target. Before Time in
               the page, so Tab meets it first, as the eye does (C2 finding 7), and outside it, as a slider's insides
-              don't count as controls; placed where it was inside (16 in) and painted over the track. */}
+              don't count as controls; placed at the track's round end and painted over the track. */}
           <button
             type="button"
-            className="group absolute inset-y-0 left-4 z-10 grid w-8 place-items-center focus-visible:outline-hidden"
+            className="group absolute inset-y-0 left-3 z-10 grid w-8 place-items-center focus-visible:outline-hidden"
             onClick={() => onPlayingChange(!playing)}
             aria-label={playing ? 'Pause' : 'Play'}
             // The key its tooltip shows, for a screen reader too (C4).
             aria-keyshortcuts="Space"
           >
-            {/* Under the pointer, a soft circle behind the icon, a quick fade in and out (her ask, 8 Dec). */}
+            {/* Under the pointer, a soft circle behind the icon, a quick fade in and out (her ask, 8 Dec). The button sits
+                12 in, so the icon and its circle share the track's round end's centre, the circle as tall as the track, filling the end. */}
             <span
               aria-hidden
-              className="absolute top-1/2 left-1/2 size-7 -translate-1/2 rounded-full bg-black/6 opacity-0 transition-opacity duration-150 ease-out group-hover:opacity-100"
+              className="absolute top-1/2 left-1/2 size-10 -translate-1/2 rounded-full bg-black/6 opacity-0 transition-opacity duration-150 ease-out group-hover:opacity-100"
             />
             <span className="relative grid size-6 place-items-center rounded group-focus-visible:ring-2 group-focus-visible:ring-ring">
               {playing ? <Pause /> : <Play />}

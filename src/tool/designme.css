@@ -28,6 +28,16 @@
   border-radius: calc(var(--radius) - 1px);
   background: var(--background);
   box-shadow: 0 1px 1.5px rgb(0 0 0 / 0.1);
+  /* Studio's pace, on transform (SegmentedControl's knob): Studio's own rule slides it on `left`. */
+  transition:
+    transform var(--dm-t) var(--dm-ease),
+    width var(--dm-t) var(--dm-ease);
+}
+.tool .dm-sgc-seg:not(#\#) .dm-sgc-hv {
+  top: 2px;
+  bottom: 2px;
+  border-radius: calc(var(--radius) - 1px);
+  background: var(--field-focus); /* the editor's size switch's hover grey */
 }
 .tool .dm-sgc-seg:not(#\#) button {
   height: 28px;
@@ -42,7 +52,9 @@
   color: var(--foreground);
 }
 @media (hover: hover) and (pointer: fine) {
+  /* No fill of its own: the hover fill (.dm-sgc-hv) slides under it instead of Studio's cutting on and off. */
   .tool .dm-sgc-seg:not(#\#) button:hover {
+    background: none;
     color: var(--foreground);
   }
 }

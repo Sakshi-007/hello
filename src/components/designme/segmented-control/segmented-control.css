@@ -15,7 +15,12 @@
 .dm-sgc-mt .dm-sgc-pv{margin-left:calc((12px - 28px) / 2)}
 .dm-sgc-mt b{font-size:14px;font-weight:500;padding:0 var(--dm-s-1);white-space:nowrap}
 .dm-sgc-seg{position:relative;display:inline-flex;padding:3px;border-radius:var(--dm-r-pill);background:var(--dm-chip);flex:none}
-.dm-sgc-k{position:absolute;top:3px;bottom:3px;left:3px;width:0;border-radius:var(--dm-r-pill);background:var(--dm-raised);box-shadow:var(--dm-seg-k-shadow,var(--dm-shadow));transition:left .42s var(--dm-ease),width .42s var(--dm-ease)}
+.dm-sgc-k{position:absolute;top:3px;bottom:3px;left:3px;width:0;border-radius:var(--dm-r-pill);background:var(--dm-raised);box-shadow:var(--dm-seg-k-shadow,var(--dm-shadow));transition:transform .42s var(--dm-ease),width .42s var(--dm-ease)}
+/* the hover fill under the knob: it slides from option to option under the pointer, quicker than the knob, and fades in and out
+   where it is (data-snap: it has just come in, so it doesn't slide from where it last was) */
+.dm-sgc-hv{position:absolute;top:3px;bottom:3px;left:0;width:0;border-radius:var(--dm-r-pill);background:var(--dm-row);opacity:0;pointer-events:none;transition:transform .24s cubic-bezier(.22,1,.36,1),width .24s cubic-bezier(.22,1,.36,1),opacity .15s ease}
+.dm-sgc-hv[data-on]{opacity:1}
+.dm-sgc-hv[data-snap]{transition:opacity .15s ease}
 .dm-sgc-seg button{position:relative;z-index:1;height:30px;padding:0 14px;border-radius:var(--dm-r-pill);font-size:13px;color:var(--dm-fg2);outline:0;transition:color .2s}
 .dm-sgc-seg button:has(>.dm-i:only-child){width:36px;padding:0;display:grid;place-items:center}
 .dm-sgc-seg button[aria-selected="true"],.dm-sgc-seg button[aria-checked="true"]{color:var(--dm-fg)}
