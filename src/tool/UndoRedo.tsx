@@ -6,29 +6,12 @@ import './undo-redo.css'
  * Undo and Redo (N13): two buttons and the keys, ⌘Z and ⇧⌘Z (Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y off a Mac). The history is
  * src/lib/history.ts.
  *
- * Not drawn in the Figma, so built in three places for her to pick, `?undo=` on a video's address (kept after):
- *   a · the top bar's right end, over the panel;
- *   b · the top bar, right of the video's name;
- *   c · on the stage, its top-left corner, in the "+"'s grey, as tldraw keeps them on its canvas.
+ * Not drawn in the Figma: built in three places, and her pick (8 Dec) is the top bar, right of the video's name.
  * Closed here (her system, as N14 did): nothing to undo greys the button to 30%, with no hover, and its tooltip says
  * so ("Nothing to undo"), as the "+" says "All sizes added"; the shortcut shows in the tooltip, as Pause's does.
  * In a text field ⌘Z stays the field's own (it takes back typing); the video's history is everywhere else. Nothing
  * happens while a dialog is up (the export).
  */
-
-export type UndoPlace = 'a' | 'b' | 'c'
-const KEY = 'hello.undoPlace'
-
-/** Where the buttons go: `?undo=a|b|c` on the address, kept for next time. */
-export function undoPlace(): UndoPlace {
-  const asked = new URLSearchParams(location.search).get('undo')
-  if (asked === 'a' || asked === 'b' || asked === 'c') {
-    localStorage.setItem(KEY, asked)
-    return asked
-  }
-  const kept = localStorage.getItem(KEY)
-  return kept === 'b' || kept === 'c' ? kept : 'a'
-}
 
 const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
@@ -71,13 +54,11 @@ function isTyping(t: EventTarget | null) {
 }
 
 export function UndoRedo({
-  place,
   canUndo,
   canRedo,
   onUndo,
   onRedo,
 }: {
-  place: UndoPlace
   canUndo: boolean
   canRedo: boolean
   onUndo: () => boolean
@@ -120,7 +101,6 @@ export function UndoRedo({
       <Tip
         label={on ? label : `Nothing to ${which}`}
         kbd={on ? (which === 'undo' ? `${mod}Z` : MAC ? '⇧⌘Z' : 'Ctrl+Y') : undefined}
-        // below in every place: above, the stage's pair would cross into the top bar
         side="bottom"
       >
         <button
@@ -137,7 +117,7 @@ export function UndoRedo({
   }
 
   return (
-    <div className="undo-redo" data-place={place} role="group" aria-label="History">
+    <div className="undo-redo" role="group" aria-label="History">
       {button('undo')}
       {button('redo')}
       <span className="sr-only" aria-live="polite">
