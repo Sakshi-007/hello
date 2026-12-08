@@ -23,6 +23,10 @@ const FORMATS = [
   { id: 'square', label: '1:1', w: 1080, h: 1080 },
   { id: 'vertical', label: '9:16', w: 1080, h: 1920 },
   { id: 'classic', label: '4:3', w: 1440, h: 1080 },
+  // The three the tool's "+" adds (N14, lib/sizes.ts), at Export's sizes (types.ts FORMATS), so every size can be checked here.
+  { id: 'portrait', label: '4:5', w: 1080, h: 1350 },
+  { id: 'tall', label: '2:3', w: 1080, h: 1620 },
+  { id: 'cinema', label: '21:9', w: 2520, h: 1080 },
 ] as const
 type FormatId = (typeof FORMATS)[number]['id']
 
