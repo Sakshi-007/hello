@@ -48,7 +48,8 @@ export const LOGO_SCALE: Partial<Record<Ratio, number>> = { '1:1': 1.69, '4:3': 
  *     Moore, Honeycomb and Canary look small (their lines are the thinnest of the 18 samples);
  *   - not inside the middle cell of T8's dashed grid (her rule, 8 Dec, late night: a logo smaller than the middle
  *     cell is "a huge no-no", above all on 21:9): narrower than `CELL_LEAST` of its width and shorter than it. Not
- *     the whole width: Walter P Moore at 90% on 21:9 (93% of it, and dense) looks fine to her.
+ *     the whole width: Walter P Moore at 90% on 21:9 (93% of it, and dense) looks fine to her, and so does Google at
+ *     90% on 16:9 (87% of it; her look, 8 Dec, late night: "keep it").
  *   Fitted on her eye: Canary, Honeycomb 90% on 16:9 (80% too small), Walter P Moore 100% (90% too small), Canary 90%
  *   on 2:3, Walter P Moore 90% on 21:9. Lines: every size she found fine 0.77% or more, every one too small 0.73% or
  *   less.
@@ -57,7 +58,7 @@ export const LOGO_SCALE: Partial<Record<Ratio, number>> = { '1:1': 1.69, '4:3': 
  *   past the grid, fine; at 110% its frame almost touches the edge).
  */
 export const STROKE_LEAST = 0.0075
-export const CELL_LEAST = 0.9
+export const CELL_LEAST = 0.85
 /** The least never goes under this: 80% (70% is too small on 16:9 and 9:16, her eye); 90% on 1:1, 2:3 and 21:9 (her
  * eye, 8 Dec, late night: Colab's 80% too small on all three; on 21:9 she'd said "should stop at 90%" for BlackRock
  * the same night; on 1:1 it was 70% for Google earlier). */
