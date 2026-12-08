@@ -979,7 +979,7 @@ function Group({
 }
 
 /** The Logo group's one amber note (N8): which, the Editor decides. */
-export type LogoNote = 'removed' | 'box' | 'small'
+export type LogoNote = 'removed' | 'box' | 'small' | 'text'
 
 /**
  * Its words. Each says what the video will do with this file, then what would do better, as T8's note does (the
@@ -989,6 +989,7 @@ export const LOGO_NOTES: Record<LogoNote, string> = {
   removed: 'We removed the background. Check the edges look clean.',
   box: 'This file’s background will show in the video as a black block. For just the logo, use an SVG or a PNG with a white or see-through background.',
   small: 'This logo is small, so it may look blurry in the video. A bigger PNG, or an SVG, will look sharp.',
+  text: 'Outline the text in this SVG so it shows in its own font.',
 }
 
 export function Panel({

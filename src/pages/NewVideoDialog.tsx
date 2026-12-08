@@ -100,6 +100,7 @@ function noteFor(logo: Logo, name: string): LogoNote | null {
   const scene = { settings: DEFAULT_SETTINGS, logo: prepared, name: name.trim() || 'Untitled' }
   if (logoStretch(scene, sizesOf(scene.settings.sizes)) > STRETCH_BLURRY) return 'small'
   if (prepared.backgroundRemoved) return 'removed'
+  if (prepared.liveText) return 'text'
   return null
 }
 

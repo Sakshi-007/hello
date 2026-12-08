@@ -27,6 +27,8 @@ export interface PreparedLogo {
   vector: boolean
   /** It fills a box the films will draw too, in the logo's one colour (N8, onBoxOf): coloured, or white left in. */
   onBox: boolean
+  /** An SVG with live text (`<text>`, not outlined): drawn in a stand-in font (C5). */
+  liveText?: boolean
 }
 
 /**
@@ -53,7 +55,7 @@ export function shrinkLogo(logo: PreparedLogo, maxSide: number): PreparedLogo {
  * Why a file can't be the logo: not an SVG or PNG (`type`), can't be decoded (`broken`), nothing visible in it
  * (`empty`), couldn't be stored (`save`), or the video's own stored copy can't be opened any more (`stored`).
  */
-export type LogoProblem = 'type' | 'broken' | 'empty' | 'save' | 'stored' | 'download'
+export type LogoProblem = 'type' | 'broken' | 'empty' | 'save' | 'stored' | 'download' | 'svgAsPng'
 
 export class LogoFileError extends Error {
   constructor(readonly problem: LogoProblem) {
@@ -88,6 +90,8 @@ export function logoProblemText(problem: LogoProblem, fileName: string): string 
       return 'This video’s logo couldn’t be opened. Choose it again.'
     case 'download':
       return `${name} couldn’t be loaded. Check the connection and try again.`
+    case 'svgAsPng':
+      return 'This looks like an SVG saved as .png. Save it as .svg and try again.'
   }
 }
 
@@ -158,7 +162,11 @@ function makeCanvas(w: number, h: number): HTMLCanvasElement {
 
 export async function prepareLogo(blob: Blob): Promise<PreparedLogo> {
   const svg = await isSvg(blob)
-  const img = await loadImage(svg ? await normalizeSvg(blob) : blob)
+  // A .png that won't open but starts like an SVG was saved with the wrong name (C5): isSvg's own check.
+  const img = await loadImage(svg ? await normalizeSvg(blob) : blob).catch(async (e) => {
+    if (!svg && /<svg|<\?xml/i.test(await blob.slice(0, 512).text())) throw new LogoFileError('svgAsPng')
+    throw e
+  })
   const nw = img.naturalWidth || img.width
   const nh = img.naturalHeight || img.height
   if (!nw || !nh) throw new LogoFileError('broken')
@@ -215,6 +223,7 @@ export async function prepareLogo(blob: Blob): Promise<PreparedLogo> {
     // Whether it's a white logo needs all its ink, so it's read here from the pixels already in hand; onBoxOf reads
     // only the edge.
     onBox: onBoxOf(trimmed, allWhiteOf(data, width, minX, minY, maxX, maxY)),
+    liveText: svg && /<text[\s>]/.test(await blob.text()),
   }
 }
 

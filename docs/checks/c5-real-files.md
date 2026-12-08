@@ -62,6 +62,9 @@ Ranked. None stops a send. Each is hers to call.
 | # | Her call | Fix |
 | --- | --- | --- |
 | 1 | Fix it | `logo.ts`: what's left after the flood is counted in pixels (at least 64, an 8 × 8 square), not as 0.2 % of the image. An all-white file now loses its box and reads as empty (3 comes with it); nothing left on a light grey box (a white logo on #eee) keeps its box, as before. Checked: all 18 samples and the Roam PNG give the same pixels as before; of the 22 test files only three change, the three meant to (8000 × 8000 and 4000 × 4000 with small marks now cut out, all white now "is empty"). The film draws the mark, not a block. |
+| 3 | Show "is empty" | Came with fix 1: an all-white PNG says "“all-white.png” is empty. Choose the file with the logo in it." Checked again on the production build. |
+| 6 | Warn | `logo.ts`: an SVG with `<text>` gets an amber note in New video and the Logo group: "Outline the text in this SVG so it shows in its own font." Checked: `text.svg` shows it; the other SVGs and the samples don't (none has live text). |
+| 8 | Say so | `logo.ts`: a `.png` that won't open but starts like an SVG (`isSvg`'s own check) says "This looks like an SVG saved as .png. Save it as .svg and try again." Checked with `svg-named.png`; a web page saved as `.png` still says "couldn’t be opened". |
 
 ## Not checked here (hers)
 

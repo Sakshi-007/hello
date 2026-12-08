@@ -338,7 +338,9 @@ export function Editor() {
         ? 'small'
         : logo.backgroundRemoved
           ? 'removed'
-          : null
+          : logo.liveText
+            ? 'text'
+            : null
   const setLogoSize = (v: number, ms: number) => {
     setGlideMs(reducedMotion() ? 0 : ms)
     update('logoSizes', withSize(settings.logoSizes, ratio, v))
