@@ -29,7 +29,7 @@ import { slotOf } from '../lib/slots'
 import { slotsOf } from '../lib/sticker-slots'
 import type { Palette, ProjectRecord, Settings } from '../lib/types'
 import { GLIDE_MS, reducedMotion } from './glide'
-import { EXPORT_SIZES, ExportDialog } from './ExportDialog'
+import { ExportDialog } from './ExportDialog'
 import { ChevronLeft } from './icons'
 import { Panel, type LogoNote } from './Panel'
 import { ShadowTuner, shadowTunerShown } from './ShadowTuner'
@@ -277,13 +277,14 @@ export function Editor() {
     [id, failLogo],
   )
 
-  // How far the largest export stretches a PNG logo (N8), for the Logo group's "may look blurry". Measured when the
-  // logo, the film or a Size changes; not while Size is held (the last measure stands until it's let go).
+  // How far the largest export stretches a PNG logo (N8), for the Logo group's "may look blurry": Export makes the
+  // video's sizes (N23), so those are the ones measured. Measured when the logo, the film or a Size changes; not
+  // while Size is held (the last measure stands until it's let go).
   const stretchWas = useRef(0)
   const stretch = useMemo(() => {
     if (!settings || !logo || sizing) return stretchWas.current
     const scene: Scene = { settings, logo, name: customerOf(name, logoName) }
-    return (stretchWas.current = logoStretch(scene, EXPORT_SIZES.map((s) => s.id)))
+    return (stretchWas.current = logoStretch(scene, sizesOf(settings.sizes)))
     // Only what moves the logo: not every setting (a cursor's name doesn't).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [logo, settings?.film, settings?.logoSizes, settings?.frameName, settings?.sizes, name, logoName, sizing])

@@ -5,7 +5,7 @@ import { cn } from 'cn'
 import { downloadBlob, exportVideo, fileNameFor } from '../lib/export'
 import { filmOf, filmSeconds } from '../lib/films'
 import { renderFrame, type Scene } from '../lib/render'
-import { shownSize } from '../lib/sizes'
+import { shownSize, sizeDef, sizesOf } from '../lib/sizes'
 import { FPS, getFormat } from '../lib/types'
 import { Tip } from './designme'
 import { getFontsVersion } from './middle-cut'
@@ -16,8 +16,8 @@ import { Close, Download, Pause, Play, Reset, Tick } from './icons'
  * (hello/tool-polish-options/final-handoff-export-dialog.md). Her picks: P3 (the player pill) and R2 (an icon Download
  * per row). It replaces N5's sheet of ticks and its stand-in progress dialog.
  *
- * The panel's Export opens one dialog at once. The video plays live in it, at the size the editor shows; under it all
- * four sizes, a radio group ("Size on screen"), each with its own Download. Nothing is made until a Download is
+ * The panel's Export opens one dialog at once. The video plays live in it, at the size the editor shows; under it the
+ * video's sizes (N23: the size switch's, in its order), a radio group ("Size on screen"), each with its own Download. Nothing is made until a Download is
  * pressed, and only that size, one at a time (a second press waits). Made, it downloads at once and its row keeps a
  * tick and the file size; "Download again" saves the same file. ×, Esc or a click outside closes it (her call, 7 Dec,
  * late night: a click outside a sheet closes it; the handoff had it do nothing);
@@ -26,14 +26,6 @@ import { Close, Download, Pause, Play, Reset, Tick } from './icons'
  * It opens in the middle, as the handoff has it (docked by the panel was tried and dropped, her call, 7 Dec, late
  * night). The whole page behind it blurs.
  */
-
-/** The four sizes, in the dialog's order, and what each is for (188:1437). Ids are FORMATS' (types.ts). */
-export const EXPORT_SIZES = [
-  { id: 'landscape', use: 'Website' },
-  { id: 'square', use: 'Feed' },
-  { id: 'vertical', use: 'Stories' },
-  { id: 'classic', use: 'Slides' },
-] as const
 
 /** What stops an export (N8): no logo yet, or a browser that can't make videos. */
 export type ExportBlocked = 'logo' | 'browser'
@@ -81,9 +73,10 @@ export function ExportButton({ onExport, blocked }: { onExport: () => void; bloc
  * The dialog's size, as one system (her ask, 7 Dec, late night: "the whole thing just a bit bigger", one scale, not a
  * height and width for every size). The handoff's preview is 528 × 297 (16:9); `scale` multiplies its width, and
  * `height` is the preview's height over its width (16:9 is 0.5625; more makes the tall sizes taller). Everything else
- * follows from the preview: the dialog is 16 wider on each side, its header 48 above, the four 40 rows 8 below it and
+ * follows from the preview: the dialog is 16 wider on each side, its header 48 above, a 40 row per size 8 below it and
  * 8 under them. The type and the rows' height stay the tool's own. Never bigger than the window, less 24 all round:
- * a smaller window shrinks it, keeping its shape.
+ * a smaller window shrinks it, keeping its shape. So does a video with more sizes than fit (N23: seven at 1440 × 900
+ * make the preview 677 × 508; up to five keep her 766 × 575).
  *
  * Her pick, tuned live in a lab (8 Dec): 1.45× and 4:3, "bigger, most height/width optimised": the dialog 798 × 799,
  * the preview 766 × 575, so 9:16 is 323 × 575 and 16:9 766 × 431.
@@ -91,19 +84,20 @@ export function ExportButton({ onExport, blocked }: { onExport: () => void; bloc
 export type ExportLayout = { scale: number; height: number }
 export const LAYOUT: ExportLayout = { scale: 1.45, height: 3 / 4 }
 const BASE_W = 528
-const CHROME_H = 48 + 8 + EXPORT_SIZES.length * 40 + 8
 const EDGE = 24
 
-function sizesOf(layout: ExportLayout) {
+/** The dialog and its preview, for a video with this many sizes (a 40 row each). */
+function dialogSize(layout: ExportLayout, rows: number) {
+  const chromeH = 48 + 8 + rows * 40 + 8
   // Shrunk to fit the window, keeping its shape.
   const fits = Math.min(
     (window.innerWidth - 2 * EDGE - 32) / BASE_W,
-    (window.innerHeight - 2 * EDGE - CHROME_H) / (BASE_W * layout.height),
+    (window.innerHeight - 2 * EDGE - chromeH) / (BASE_W * layout.height),
   )
   const scale = Math.max(0.5, Math.min(layout.scale, fits))
   const boxW = Math.round(BASE_W * scale)
   const boxH = Math.round(boxW * layout.height)
-  return { scale, boxW, boxH, w: boxW + 32, h: boxH + CHROME_H }
+  return { scale, boxW, boxH, w: boxW + 32, h: boxH + chromeH }
 }
 
 
@@ -136,7 +130,7 @@ export function ExportDialog({
     window.addEventListener('resize', resized)
     return () => window.removeEventListener('resize', resized)
   }, [open])
-  const size = sizesOf(LAYOUT)
+  const size = dialogSize(LAYOUT, sizesOf(scene.settings.sizes).length)
   // What had the focus when it opened (the panel's Export): it gets it back when the dialog closes. Radix gives it
   // back only to a Dialog.Trigger, and the button isn't one (it lives in the panel, the dialog in the editor).
   const back = useRef<HTMLElement | null>(null)
@@ -193,12 +187,14 @@ function Body({
   boxW: number
   boxH: number
 }) {
-  const [onScreen, setOnScreen] = useState(() => shownSize(previewFormat, undefined))
+  const [onScreen, setOnScreen] = useState(() => shownSize(previewFormat, scene.settings.sizes))
   const [jobs, setJobs] = useState<Record<string, Job>>({})
   // What a screen reader hears as each size starts, is made, or fails (the percent is each Download's description).
   const [said, setSaid] = useState('')
   // What's made is what was set when the dialog opened: the editor can't change behind it, and this keeps it so.
   const [made] = useState<Scene>(() => ({ ...scene, draft: false, settings: structuredClone(scene.settings) }))
+  // Its rows (N23): the video's sizes, as the stage's size switch has them, so a size added with its "+" is here too.
+  const sizes = sizesOf(made.settings.sizes)
   const queue = useRef<string[]>([])
   const busy = useRef(false)
   const abort = useRef<AbortController | null>(null)
@@ -264,10 +260,10 @@ function Body({
   // The rows are one radio group: the arrows move the size on screen, as the stage's size switch does.
   const onRowKey = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
     const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]
-    const to = step ? (i + step + EXPORT_SIZES.length) % EXPORT_SIZES.length : e.key === 'Home' ? 0 : e.key === 'End' ? EXPORT_SIZES.length - 1 : -1
+    const to = step ? (i + step + sizes.length) % sizes.length : e.key === 'Home' ? 0 : e.key === 'End' ? sizes.length - 1 : -1
     if (to < 0) return
     e.preventDefault()
-    setOnScreen(EXPORT_SIZES[to].id)
+    setOnScreen(sizes[to])
     const radios = e.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="radio"]')
     radios?.[to]?.focus()
   }
@@ -288,17 +284,17 @@ function Body({
 
       <div className="relative mx-2 mt-2">
         <div role="radiogroup" aria-label="Size on screen" className="flex flex-col">
-          {EXPORT_SIZES.map((s, i) => {
-            const f = getFormat(s.id)
-            const on = s.id === onScreen
+          {sizes.map((id, i) => {
+            const f = getFormat(id)
+            const on = id === onScreen
             return (
               <button
-                key={s.id}
+                key={id}
                 type="button"
                 role="radio"
                 aria-checked={on}
                 tabIndex={on ? 0 : -1}
-                onClick={() => setOnScreen(s.id)}
+                onClick={() => setOnScreen(id)}
                 onKeyDown={(e) => onRowKey(e, i)}
                 className={cn(
                   'flex h-10 items-center rounded px-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
@@ -308,7 +304,7 @@ function Body({
                 <span className="w-12 shrink-0 text-sm">{f.ratio}</span>
                 {/* On the grey row, the grey words are --field-label (N22): #737373 is 4.24:1 on #f2f2f2. */}
                 <span className={cn('text-xs', on ? 'text-field-label' : 'text-muted-foreground')}>
-                  {f.width} × {f.height} · {s.use}
+                  {f.width} × {f.height} · {sizeDef(id)?.use}
                 </span>
               </button>
             )
@@ -317,13 +313,13 @@ function Body({
 
         {/* Each Download beside its row, not inside it (a radio can't hold a button): over the row's end. */}
         <div className="pointer-events-none absolute inset-0 flex flex-col">
-          {EXPORT_SIZES.map((s) => (
+          {sizes.map((id) => (
             <SizeDownload
-              key={s.id}
-              ratio={getFormat(s.id).ratio}
-              job={jobs[s.id]}
-              grey={s.id === onScreen}
-              onPress={() => press(s.id)}
+              key={id}
+              ratio={getFormat(id).ratio}
+              job={jobs[id]}
+              grey={id === onScreen}
+              onPress={() => press(id)}
             />
           ))}
         </div>

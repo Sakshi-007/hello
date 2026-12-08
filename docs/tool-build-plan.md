@@ -840,6 +840,19 @@ first); then N9a on.
   changing the sheet in main means a modify/delete conflict at the merge. Ask her first: merge `export` into main now
   (her yes), then fix it in ExportDialog; or fix main's sheet now and redo it in the dialog at the merge. Merging also
   brings the one known conflict (icons.tsx: keep both).
+- **Built** (Tue 8 Dec, after `export` came into main, her yes to start at once): the export dialog
+  (`ExportDialog.tsx`) lists `sizesOf(settings.sizes)`, in the switch's order, each with its pixels and ALL_SIZES's
+  `use` word, and a Download for each. It opens on the size the stage shows (`shownSize` with the video's sizes);
+  the arrows, Home and End move through the video's sizes. The dialog has no ticks, count or one Download any more
+  (N21 gave each row its own), so `formats` isn't read here. The fixed `EXPORT_SIZES` is gone: the "may look blurry"
+  note (Editor, New video) now measures the sizes Export makes, the video's own.
+- **The dialog's height** follows the rows (a 40 row each) by N21's one system: never bigger than the window less 24,
+  a smaller fit shrinks the whole dialog, keeping its shape. At 1440 × 900, up to five sizes keep her 798 wide and
+  766 × 575 preview; six make it 731 × 548; seven 677 × 508 (the dialog 709 × 852).
+- **Checked** in headless Chrome at 1440 × 900, 15 checks, no console errors: the four (unchanged, 798 × 799); all
+  seven with 21:9 shown (rows, pixels, use words, a Download each, fits 24 clear, arrows wrap, End, 4:5 at its
+  shape); 1:1, 4:5, 2:3, 21:9 in the order added, opening on 2:3, and a 21:9 file made and downloaded (3.0 MB);
+  one size alone.
 
 **N15 · "Calm" becomes "Lite" (S)**
 - The Videos page locked "Lite (was Calm)" on 7 Dec; its notes say the tool's Style card still says Calm and that

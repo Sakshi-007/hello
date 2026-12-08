@@ -15,10 +15,10 @@ import {
 } from '../lib/logo'
 import { logoStretch } from '../lib/render'
 import { loadSampleLogo, SAMPLE_LOGOS, sampleCustomer, type SampleLogo } from '../lib/samples'
+import { sizesOf } from '../lib/sizes'
 import { DEFAULT_SETTINGS } from '../lib/types'
 import { inkTile } from '../videos/logos'
 import { Tip } from '../tool/designme'
-import { EXPORT_SIZES } from '../tool/ExportDialog'
 import { MiddleCut } from '../tool/MiddleCut'
 import { LOGO_NOTES, type LogoNote } from '../tool/Panel'
 import { Alert as AlertIcon, Upload, UploadLarge } from '../tool/icons'
@@ -95,7 +95,7 @@ function noteFor(logo: Logo, name: string): LogoNote | null {
   const { prepared } = logo
   if (prepared.onBox) return 'box'
   const scene = { settings: DEFAULT_SETTINGS, logo: prepared, name: name.trim() || 'Untitled' }
-  if (logoStretch(scene, EXPORT_SIZES.map((s) => s.id)) > STRETCH_BLURRY) return 'small'
+  if (logoStretch(scene, sizesOf(scene.settings.sizes)) > STRETCH_BLURRY) return 'small'
   if (prepared.backgroundRemoved) return 'removed'
   return null
 }
