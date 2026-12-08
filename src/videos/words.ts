@@ -33,9 +33,10 @@ export const FILM_WORDS: Record<string, FilmWords> = {
   // Behind the scenes · Not chosen. Her final copy and names (7 Dec, Notion "Art Direction Polish", "use as written"):
   // Snap open is now "A splash of colour", Recommended B "Canvas in canvas"; Pull it in keeps its name.
   // `stoppedAt`: hers (7 Dec): A splash of colour and Canvas in canvas at Timing, Pull it in at Blocking.
+  // A splash of colour's "Nothing wrong with the idea or the motion" is "Nothing wrong with the video" (her edit, 8 Dec).
   snap: {
     title: 'A splash of colour',
-    text: 'The only cut with colour in it, made to see how it would look. Nothing wrong with the idea or the motion, but the others were stronger, and for a brand that barely uses colour, this was the one to let go.',
+    text: 'The only cut with colour in it, made to see how it would look. Nothing wrong with the video, but the others were stronger, and for a brand that barely uses colour, this was the one to let go.',
     stoppedAt: 'Timing',
   },
   pull: {
@@ -48,6 +49,30 @@ export const FILM_WORDS: Record<string, FilmWords> = {
     text: 'A nod to tldraw’s canvas-in-canvas feature: the black screen is one canvas, and you zoom into another one inside it. The movement felt native to the tool, but in 8 seconds it was too much at once. It could work in a 12-second cut with more room to breathe.',
     stoppedAt: 'Timing',
   },
+  // Behind the scenes · Not chosen, two more (her call, 8 Dec): ideas 1 and 2 of the "quill" session, drawn on a
+  // canvas, dropped 6 Dec, shown as the videos saved then (her picks: round 4 of each, B and H). Titles, texts and
+  // stages are Claude's drafts (8 Dec), from her words when she dropped them; hers to change.
+  // Idea 1 stopped at Sketch: four rounds, and the drawing itself never came right. Idea 2 at Timing: its last round
+  // was tuning the mask's spring.
+  'idea-guides': {
+    title: 'Built on guides',
+    text: 'The logo drawn the way a designer constructs one: lines, circles and a grid laid over it with tldraw’s own shapes, then a zoom out to the welcome. I liked showing the craft behind a logo, but every logo is built differently, so the guides never sat on the letters, and it ended up nowhere close to what I had in mind.',
+    stoppedAt: 'Sketch',
+  },
+  'idea-canvas': {
+    title: 'A canvas full of work',
+    text: 'A tldraw canvas full of what teams make on it, notes, charts, slides and tables. tldraw’s hand drags it along, and it closes into a window on black around the logo. It showed everything people build on tldraw, but it was too busy: too much on the canvas, and too much movement.',
+    stoppedAt: 'Timing',
+  },
+}
+
+/**
+ * A saved video's switches (the two ideas above): locked, as the video was saved (her call, 8 Dec: lock them rather
+ * than make the video again for every logo and size). The one note shows on hovering either. Claude's words, hers to
+ * change.
+ */
+export const SAVED_WORDS = {
+  locked: 'Saved as it was when I dropped it, with Google’s logo, at 16:9.',
 }
 
 /** The rail's two tabs. */

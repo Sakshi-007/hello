@@ -1,13 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { filmSeconds, type Film } from '../lib/films'
 import { renderFrame, type Scene } from '../lib/render'
 import { getFormat } from '../lib/types'
-import { SegmentedControl } from '../tool/designme'
+import { SegmentedControl, Tip } from '../tool/designme'
 import { reducedMotion } from '../tool/glide'
 import { getFontsVersion } from '../tool/middle-cut'
 import { PILL_H, PILL_W, Player } from '../tool/Player'
 import { StageLine } from './StageLine'
-import type { FilmWords } from './words'
+import { SAVED_WORDS, type FilmWords } from './words'
 
 /**
  * The Videos page's stage with a film picked ("Videos · the logo switcher", 238:1167; 9:16 in 238:1271): the grey
@@ -33,6 +33,11 @@ import type { FilmWords } from './words'
  *
  * With reduced motion a film doesn't play by itself (V6): it opens paused on its rail card's still (`still`, the
  * moment she picked for each card), and plays only when asked.
+ *
+ * A saved video (her call, 8 Dec: ideas 1 and 2, Behind the scenes · Not chosen) plays here too, in the film's box,
+ * with the same pill, title, text and stage line: the video keeps its own time and the stage reads it. It was saved
+ * with Google's logo at 16:9, so both switches lock on it (LogoSwitcher's `locked`), dimmed, the reason on hover; the
+ * page's size and logo stay as they were for the films.
  */
 
 /** The ratio switch's four, in the editor's order (src/tool/Preview.tsx). */
@@ -59,18 +64,21 @@ const START_AT = import.meta.env.DEV ? Number(new URLSearchParams(location.searc
 
 const stillMotion = reducedMotion
 
+/** What the stage plays: a film, drawn by the films' code for the page's logo, or a saved video (cards.ts). */
+export type StageSource =
+  | { kind: 'film'; film: Film; scene: Scene }
+  | { kind: 'saved'; id: string; video: string; seconds: number }
+
 export function Stage({
-  film,
-  scene,
+  source,
   words,
   sizeId,
   onSize,
   logoSwitcher,
   still,
 }: {
-  film: Film
-  /** The logo, the customer's name and the settings the film reads (its own film is `film`). */
-  scene: Scene
+  /** The film, with the logo, the customer's name and the settings it reads (its scene); or a saved video. */
+  source: StageSource
   words: FilmWords
   sizeId: string
   onSize: (id: string) => void
@@ -79,10 +87,18 @@ export function Stage({
   /** The rail card's still, 0 to 1 of the film: where it opens, paused, with reduced motion. */
   still: number
 }) {
-  const format = getFormat(sizeId)
-  const seconds = filmSeconds(film)
+  const saved = source.kind === 'saved' ? source : null
+  const film = source.kind === 'film' ? source.film : null
+  const scene = source.kind === 'film' ? source.scene : null
+  const sourceId = saved ? saved.id : film!.id
+  // A saved video is 16:9 whatever size the page is on; the page keeps its size for the films.
+  const shownSize = saved ? 'landscape' : sizeId
+  const format = getFormat(shownSize)
+  const seconds = saved ? saved.seconds : filmSeconds(film!)
   const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const reasonId = useId()
   const playedRef = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState({ w: 0, h: 0 })
   // Where a film opens: playing from its start, or with reduced motion paused on its still (`?t=` first, in dev).
@@ -108,16 +124,26 @@ export function Stage({
   const tapped = useRef(false)
 
   // A new film starts from its beginning, or with reduced motion paused on its still (not the first one: it may open
-  // at ?t=).
-  const firstFilm = useRef(film.id)
+  // at ?t=). A saved video starts where the stage's time is.
+  const firstSource = useRef(sourceId)
   useEffect(() => {
-    if (film.id === firstFilm.current) return
-    firstFilm.current = ''
-    const at = openAt()
-    live.current.time = at
-    setTime(at)
-    if (stillMotion()) changePlaying(false)
-  }, [film.id])
+    if (sourceId !== firstSource.current) {
+      firstSource.current = ''
+      const at = openAt()
+      live.current.time = at
+      setTime(at)
+      if (stillMotion()) changePlaying(false)
+    }
+    if (videoRef.current) videoRef.current.currentTime = live.current.time
+  }, [sourceId])
+
+  // A saved video plays and pauses with the stage.
+  useEffect(() => {
+    const v = videoRef.current
+    if (!v) return
+    if (playing) v.play().catch(() => {})
+    else v.pause()
+  }, [playing, sourceId])
 
   useLayoutEffect(() => {
     const el = wrapRef.current!
@@ -142,7 +168,7 @@ export function Stage({
     const f = getFormat(id)
     return { w: Math.round(f.width * fitOf(f)), h: Math.round(f.height * fitOf(f)) }
   }
-  const { w: cssW, h: cssH } = sizeOf(sizeId)
+  const { w: cssW, h: cssH } = sizeOf(shownSize)
   const wideW = sizeOf('landscape').w
   const boxH = Math.max(...SIZES.map(({ value }) => sizeOf(value).h))
   // Whole pixels, measured from the stage's own left, so the film is never drawn half a pixel off (blurred).
@@ -156,6 +182,7 @@ export function Stage({
     const canvas = canvasRef.current
     if (!canvas || !cssW || !cssH) return
     const { scene, film, format, time, seconds } = live.current
+    if (!scene || !film) return
     // Drawn at display size, as the editor and the lab do (never bigger than the export): the films size everything
     // from the frame's short side, so this is the exported frame, smaller.
     const dpr = Math.min(2, window.devicePixelRatio || 1)
@@ -182,14 +209,22 @@ export function Stage({
     const tick = (now: number) => {
       const dt = (now - last) / 1000
       last = now
-      if (live.current.playing && !live.current.scrubbing) {
-        live.current.time = (live.current.time + dt) % live.current.seconds
-      }
-      const { scene, film, format, time } = live.current
-      const of = [scene, film, format, time, getFontsVersion(), window.devicePixelRatio]
-      if (of.some((v, i) => v !== drawn[i])) {
-        draw()
-        drawn = of
+      const video = videoRef.current
+      if (video) {
+        // A saved video keeps its own time (a drag on the pill sets it): the stage reads it, and fills the track.
+        if (!live.current.scrubbing) live.current.time = video.currentTime
+        if (playedRef.current) playedRef.current.style.transform = `scaleX(${live.current.time / live.current.seconds})`
+      } else {
+        if (live.current.playing && !live.current.scrubbing) {
+          live.current.time = (live.current.time + dt) % live.current.seconds
+        }
+        const { scene, film, format, time } = live.current
+        // The canvas too: back from a saved video, it's a new one, and the same frame is drawn on it again.
+        const of = [canvasRef.current, scene, film, format, time, getFontsVersion(), window.devicePixelRatio]
+        if (of.some((v, i) => v !== drawn[i])) {
+          draw()
+          drawn = of
+        }
       }
       const tenth = Math.floor(live.current.time * 10)
       if (tenth !== lastReported) {
@@ -221,7 +256,22 @@ export function Stage({
     <div ref={wrapRef} className="relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-stage">
       <div className="flex flex-col" style={{ width: wideW, marginLeft: colLeft, paddingTop: TOP, paddingBottom: TOP }}>
         <div className="flex items-center justify-between gap-4">
-          <SegmentedControl as="radio" label="Preview size" options={SIZES} value={sizeId} onValueChange={onSize} />
+          {saved ? (
+            // Locked on a saved video (her call, 8 Dec): 16:9 shown, dimmed as the locked logo switcher is, the reason on
+            // hover and on focus. Its choices do nothing.
+            <>
+              <Tip label={SAVED_WORDS.locked}>
+                <div role="group" aria-disabled aria-describedby={reasonId} className="opacity-50 [&_button]:cursor-default">
+                  <SegmentedControl as="radio" label="Preview size" options={SIZES} value="landscape" onValueChange={() => {}} />
+                </div>
+              </Tip>
+              <span id={reasonId} className="sr-only">
+                {SAVED_WORDS.locked}
+              </span>
+            </>
+          ) : (
+            <SegmentedControl as="radio" label="Preview size" options={SIZES} value={sizeId} onValueChange={onSize} />
+          )}
           {logoSwitcher}
         </div>
 
@@ -249,13 +299,28 @@ export function Stage({
             changePlaying(!live.current.playing)
           }}
         >
-          <canvas
-            ref={canvasRef}
-            className="block"
-            style={{ width: cssW, height: cssH }}
-            role="img"
-            aria-label={`${words.title}, the film, with the logo of ${scene.name}`}
-          />
+          {saved ? (
+            <video
+              key={saved.id}
+              ref={videoRef}
+              src={saved.video}
+              muted
+              loop
+              playsInline
+              preload="auto"
+              className="block bg-black"
+              style={{ width: cssW, height: cssH }}
+              aria-label={`${words.title}, the video as it was saved, with Google’s logo`}
+            />
+          ) : (
+            <canvas
+              ref={canvasRef}
+              className="block"
+              style={{ width: cssW, height: cssH }}
+              role="img"
+              aria-label={`${words.title}, the film, with the logo of ${scene!.name}`}
+            />
+          )}
         </div>
 
         {/* Positioned, and after the film, so it sits over the film's shadow (the Figma's pill is white to its top). */}
@@ -268,9 +333,15 @@ export function Stage({
             onSeek={(t) => {
               live.current.time = t
               setTime(t)
+              if (videoRef.current) videoRef.current.currentTime = t
             }}
             onScrubbing={(on) => {
               live.current.scrubbing = on
+              // A saved video holds still while the pill is dragged, as a film does, and plays on after if it was.
+              const v = videoRef.current
+              if (!v) return
+              if (on) v.pause()
+              else if (live.current.playing) v.play().catch(() => {})
             }}
             playedRef={playedRef}
             width={pillW}

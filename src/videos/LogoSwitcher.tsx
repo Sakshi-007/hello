@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Popover } from 'radix-ui'
 import { SAMPLE_LOGOS } from '../lib/samples'
+import { Tip } from '../tool/designme'
 import { ChevronDown } from '../tool/icons'
 import { INK_BOX, inkTile, type InkTile } from './logos'
 import { LOGO_WORDS } from './words'
@@ -16,12 +17,25 @@ import { LOGO_WORDS } from './words'
  *
  * Keys: the arrows move through the grid (up and down by a row), Home and End go to the first and last, Return or
  * Space picks and shuts it, Esc shuts it; either way the focus goes back to the button.
+ *
+ * `locked` (her call, 8 Dec): on a saved video, which has its logo in it, the button names that logo, dimmed as the
+ * editor's dimmed Export is (50%), and opens nothing; `locked` is the reason, its tooltip on hover and on keyboard
+ * focus and its description for a screen reader. It stays focusable (aria-disabled), so the reason can be reached.
  */
 
 const COLUMNS = 3
 
-export function LogoSwitcher({ value, onChange }: { value: string; onChange: (fileName: string) => void }) {
+export function LogoSwitcher({
+  value,
+  onChange,
+  locked,
+}: {
+  value: string
+  onChange: (fileName: string) => void
+  locked?: string
+}) {
   const [open, setOpen] = useState(false)
+  const reasonId = useId()
   const found = SAMPLE_LOGOS.findIndex((s) => s.fileName === value)
   const picked = SAMPLE_LOGOS[found] as (typeof SAMPLE_LOGOS)[number] | undefined
   const tiles = useRef<(HTMLButtonElement | null)[]>([])
@@ -45,6 +59,34 @@ export function LogoSwitcher({ value, onChange }: { value: string; onChange: (fi
     tiles.current[to]?.focus()
   }
 
+  const face = (
+    <>
+      {/* The grey word in main's grey for a label on a grey field (#5c5c5c, 5.97:1 on the button's #f2f2f2; the
+          lighter grey was 4.24:1): her call, 8 Dec, for every grey word on grey, the tool's too. The chevron keeps
+          the lighter grey, as the tool's chevrons do: an icon needs 3:1. */}
+      <span className="text-field-label">{LOGO_WORDS.button}</span>
+      <span>{picked?.name ?? value}</span>
+      <ChevronDown className="text-muted-foreground" />
+    </>
+  )
+  const BUTTON =
+    'flex h-8 shrink-0 items-center gap-1.5 rounded bg-muted pr-2 pl-3 text-sm font-medium whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring'
+
+  if (locked) {
+    return (
+      <>
+        <Tip label={locked}>
+          <button type="button" aria-disabled aria-describedby={reasonId} className={`${BUTTON} cursor-default opacity-50`}>
+            {face}
+          </button>
+        </Tip>
+        <span id={reasonId} className="sr-only">
+          {locked}
+        </span>
+      </>
+    )
+  }
+
   return (
     <Popover.Root
       open={open}
@@ -54,16 +96,8 @@ export function LogoSwitcher({ value, onChange }: { value: string; onChange: (fi
       }}
     >
       <Popover.Trigger asChild>
-        <button
-          type="button"
-          className="flex h-8 shrink-0 items-center gap-1.5 rounded bg-muted pr-2 pl-3 text-sm font-medium whitespace-nowrap outline-none hover:bg-field-focus focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-field-focus"
-        >
-          {/* The grey word in main's grey for a label on a grey field (#5c5c5c, 5.97:1 on the button's #f2f2f2; the
-              lighter grey was 4.24:1): her call, 8 Dec, for every grey word on grey, the tool's too. The chevron keeps
-              the lighter grey, as the tool's chevrons do: an icon needs 3:1. */}
-          <span className="text-field-label">{LOGO_WORDS.button}</span>
-          <span>{picked?.name ?? value}</span>
-          <ChevronDown className="text-muted-foreground" />
+        <button type="button" className={`${BUTTON} hover:bg-field-focus data-[state=open]:bg-field-focus`}>
+          {face}
         </button>
       </Popover.Trigger>
 
