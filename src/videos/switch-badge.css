@@ -1,0 +1,183 @@
+/*
+  The switcher badge (SwitchBadge.tsx). Figma 436:1346, made chunky: 40 tall where Figma's is 34, its words 15 where
+  Figma's are 14, its icon 18 where Figma's is 16. The white edge is a 4 px ring outside the red, as Figma's outside
+  stroke. Under the dialogs' scrim (z-50), so a sheet blurs it with the rest of the page.
+*/
+
+.switch-badge {
+  position: fixed;
+  left: 24px; /* 20 to the white edge's outside, as in Figma: the edge is 4 */
+  bottom: 24px;
+  z-index: 40;
+  --switch-badge-ease: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.switch-badge-sticker {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 11px; /* the 18 icon in the middle of a 40 square */
+  border-radius: 12px;
+  background: #590505; /* her red, as she set it on E (Figma 430:1279) */
+  color: #fff;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+  text-decoration: none;
+  outline: none;
+  rotate: -4deg; /* Figma's 4°, which turns the other way */
+  box-shadow:
+    0 0 0 4px #fff,
+    0 1px 2px rgba(0, 0, 0, 0.08),
+    0 4px 12px rgba(0, 0, 0, 0.06);
+  transition:
+    rotate 200ms var(--switch-badge-ease),
+    translate 200ms var(--switch-badge-ease),
+    box-shadow 200ms var(--switch-badge-ease),
+    padding 200ms var(--switch-badge-ease);
+}
+
+/* Its words come out of the icon's right side: a grid column that grows from nothing to their width. */
+.switch-badge-more {
+  display: grid;
+  grid-template-columns: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-columns 200ms var(--switch-badge-ease),
+    opacity 150ms var(--switch-badge-ease);
+}
+
+/* Shut, the column is nothing at all: the clip has no padding of its own, only the line inside it. */
+.switch-badge-words {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.switch-badge-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 8px;
+}
+
+/* Above the sticker: 10 to its white edge, as in Figma; her 260 wide. Its text alone, no title (her call, 8 Dec), so it
+   reads in the tool's own tooltip colours: white on ink, 12 on 15 (the tool's tooltips are white on ink too). */
+.switch-badge-tip {
+  position: absolute;
+  left: -4px;
+  bottom: calc(100% + 14px);
+  width: 260px;
+  padding: 8px 10px 9px;
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: var(--font-weight-normal);
+  border-radius: 6px;
+  background: #1d1d1d;
+  color: #fff;
+  pointer-events: none;
+  opacity: 0;
+  translate: 0 4px;
+  transition:
+    opacity 150ms var(--switch-badge-ease),
+    translate 200ms var(--switch-badge-ease);
+}
+
+/* Under the pointer or a keyboard's focus: it straightens, lifts with Pop + Press's lifted shadow, and opens. */
+.switch-badge:has(.switch-badge-sticker:is(:hover, :focus-visible)) {
+  .switch-badge-sticker {
+    rotate: 0deg;
+    translate: 0 -2px;
+    padding-right: 14px;
+    box-shadow:
+      0 0 0 4px #fff,
+      0 1px 2px rgba(0, 0, 0, 0.08),
+      0 10px 29px rgba(0, 0, 0, 0.08);
+  }
+  .switch-badge-more {
+    grid-template-columns: 1fr;
+    opacity: 1;
+  }
+  .switch-badge-tip {
+    opacity: 1;
+    translate: 0 -2px;
+  }
+}
+
+.switch-badge-sticker:focus-visible {
+  box-shadow:
+    0 0 0 4px #fff,
+    0 0 0 6px var(--color-ring, #2f80ed),
+    0 10px 29px rgba(0, 0, 0, 0.08);
+}
+
+/* A finger has no pointer to rest: a tap goes straight there, so nothing opens. */
+@media (hover: none) {
+  .switch-badge:has(.switch-badge-sticker:hover:not(:focus-visible)) {
+    .switch-badge-sticker {
+      rotate: -4deg;
+      translate: 0 0;
+    }
+    .switch-badge-more {
+      grid-template-columns: 0fr;
+      opacity: 0;
+    }
+    .switch-badge-tip {
+      opacity: 0;
+    }
+  }
+}
+
+/*
+  The way across (her ask, 8 Dec: "heavy blur"): the page you leave blurs to 40 px as it fades, the other part comes in
+  from the same blur, a beat behind, so the two are never sharp together. The browser's view transition (the badge's
+  Link), only while <html> has "switching". A browser without view transitions just goes.
+*/
+html.switching::view-transition-old(root) {
+  animation: switch-badge-out 400ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+html.switching::view-transition-new(root) {
+  animation: switch-badge-in 550ms cubic-bezier(0.23, 1, 0.32, 1) 100ms both;
+}
+
+@keyframes switch-badge-out {
+  to {
+    filter: blur(40px);
+    opacity: 0;
+  }
+}
+
+@keyframes switch-badge-in {
+  from {
+    filter: blur(40px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch-badge-sticker,
+  .switch-badge-more,
+  .switch-badge-tip {
+    transition-property: opacity, box-shadow;
+  }
+  /* No blur: a plain fade across. */
+  html.switching::view-transition-old(root) {
+    animation: switch-badge-fade-out 200ms ease both;
+  }
+  html.switching::view-transition-new(root) {
+    animation: switch-badge-fade-in 200ms ease both;
+  }
+}
+
+@keyframes switch-badge-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes switch-badge-fade-in {
+  from {
+    opacity: 0;
+  }
+}

@@ -27,7 +27,8 @@ type SingleGroupProps = Extract<React.ComponentProps<typeof ToggleGroup>, { type
 
 /**
  * `enterFrom`: where the sheet comes in from when the pick arrives from somewhere this list doesn't show (the rail's
- * other tab: a pick there leaves this list with no card picked). Without it, the sheet just appears in place.
+ * other tab, from the left or right; another of its groups, from above or below: a pick there leaves this list with no
+ * card picked). Without it, the sheet just appears in place.
  * Remount the group (a `key`) when it's a different list, so it opens with the sheet in place.
  */
 function CardGroup({
@@ -38,7 +39,7 @@ function CardGroup({
   ...props
 }: Omit<SingleGroupProps, "type" | "size" | "value" | "ref"> & {
   value: string
-  enterFrom?: "left" | "right"
+  enterFrom?: "left" | "right" | "top" | "bottom"
 }) {
   const group = React.useRef<HTMLDivElement>(null)
   const sheet = React.useRef<HTMLSpanElement>(null)
@@ -58,19 +59,24 @@ function CardGroup({
     const l = list.getBoundingClientRect()
     const c = card.getBoundingClientRect()
     const w = c.width + 2 * SHEET_INSET
+    const h = c.height + 2 * SHEET_INSET
     const x = c.left - l.left - SHEET_INSET
     const y = c.top - l.top - SHEET_INSET
     el.style.width = `${w}px`
-    el.style.height = `${c.height + 2 * SHEET_INSET}px`
+    el.style.height = `${h}px`
     el.style.borderRadius = `${parseFloat(getComputedStyle(card).borderTopLeftRadius) + SHEET_INSET}px`
-    const jump = (dx: number) => {
+    const jump = (dx: number, dy = y) => {
       el.style.transition = "none"
-      el.style.transform = `translate(${dx}px, ${y}px)`
+      el.style.transform = `translate(${dx}px, ${dy}px)`
       void el.offsetWidth // commit it before the motion comes back
     }
     const wasShown = shown.current === true
     // In from its side, past the list's edge (whatever holds the list clips it).
-    if (moving && !wasShown && enterFrom) jump(enterFrom === "right" ? l.width : -w)
+    if (moving && !wasShown && enterFrom) {
+      if (enterFrom === "top") jump(x, -h)
+      else if (enterFrom === "bottom") jump(x, l.height)
+      else jump(enterFrom === "right" ? l.width : -w)
+    }
     else if (!moving || !wasShown) jump(x)
     el.style.transition = reducedMotion() ? "none" : SHEET_MOTION
     el.style.transform = `translate(${x}px, ${y}px)`

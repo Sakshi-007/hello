@@ -36,6 +36,7 @@ import { Panel, type LogoNote } from './Panel'
 import { ShadowTuner, shadowTunerShown } from './ShadowTuner'
 import { Preview, previewRatio, type PreviewHandle } from './Preview'
 import { ToolScope } from './ToolScope'
+import { SwitchBadge } from '../videos/SwitchBadge'
 
 /**
  * The editor ("Final final handoff", 188:2110): the top bar (back, the video's name), the stage with the film
@@ -456,6 +457,7 @@ export function Editor() {
         scene={{ ...scene, draft: false }}
         previewFormat={settings.previewFormat}
       />
+      <SwitchBadge on="tool" />
     </ToolScope>
   )
 }

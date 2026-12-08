@@ -16,6 +16,7 @@ import { Tip } from '../tool/designme'
 import { FilmLoop } from '../tool/FilmLoop'
 import { More, Plus, PlusLarge, Search } from '../tool/icons'
 import { ToolScope } from '../tool/ToolScope'
+import { SwitchBadge } from '../videos/SwitchBadge'
 import { FirstRun } from './FirstRun'
 import { InkLogo, Sheet, SheetFooter, Spinner, TldrawMark, useReducedMotion, type InkFit } from './home-parts'
 import { NAME_MAX, NewVideoDialog, warmSamples } from './NewVideoDialog'
@@ -156,6 +157,7 @@ export function Dashboard() {
           refresh()
         }}
       />
+      <SwitchBadge on="tool" />
     </ToolScope>
   )
 }
