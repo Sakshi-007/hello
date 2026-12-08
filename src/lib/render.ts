@@ -2,7 +2,7 @@ import { hash, setCursorLift, type CursorLift, type Direction, type Env, type Sa
 import { CURSOR_COLOURS } from '../lab/directions/notes'
 import { selectionBox } from '../lab/tl-shapes'
 import { filmOf, FILMS, type Film } from './films'
-import { LOGO_SCALE, LOGO_SIZE_STEP, ratioOf, sizeForFrame, sizeRange, STROKE_LEAST, ZONE_FLOOR, type Ratio } from './logo-size'
+import { CELL_LEAST, EDGE_CLEAR, LOGO_SCALE, LOGO_SIZE_STEP, ratioOf, sizeForFrame, sizeRange, STROKE_LEAST, ZONE_FLOOR, type Ratio } from './logo-size'
 import { sizesOf } from './sizes'
 import type { PreparedLogo } from './logo'
 import { stickerStyleOf } from './sticker-style'
@@ -106,7 +106,7 @@ function envAt(scene: Scene, W: number, H: number, film: Film = filmOf(scene.set
 /** A logo's happy zone in one ratio (her rule, 8 Dec, late night; lib/logo-size.ts STROKE_LEAST): the Size stops it's
  * at its best between, and how much bigger than the ratio's own 100% the logo is drawn (1 for most). */
 export interface LogoZone {
-  /** Its least: the smallest stop whose lines are thick enough (never under ZONE_FLOOR). Over the slider's top when
+  /** Its least: the smallest stop that's big enough, its lines and its box (never under ZONE_FLOOR). Over the slider's top when
    * even that is too thin. */
   min: number
   /** Its most: the biggest stop whose frame keeps off the screen's edge. Under the slider's bottom when none does. */
@@ -142,21 +142,27 @@ function zoneProbe(scene: Scene, ratio: Ratio, film: Film) {
     if (!seen.has(scale)) seen.set(scale, film.direction.logoBox!(ctx, W, H, { ...env, logoSize: scale }))
     return seen.get(scale)!
   }
-  // Its lines at least STROKE_LEAST of the screen's short side.
+  // Big enough: its lines at least STROKE_LEAST of the screen's size thick, and not inside the dashed grid's middle
+  // cell (narrower than CELL_LEAST of its width and shorter than it).
   const thick = (scale: number) => {
     const a = at(scale)
-    return !a || !logo.stroke || (logo.stroke * a.box.h) / Math.min(W, H) >= STROKE_LEAST - 1e-9
+    if (!a) return true
+    const lines = !logo.stroke || (logo.stroke * a.box.h) / Math.sqrt(W * H) >= STROKE_LEAST - 1e-9
+    const inside = !!a.safe && a.box.w < CELL_LEAST * (a.safe.w / 3) - 1e-6 && a.box.h < a.safe.h / 3
+    return lines && !inside
   }
-  // Its frame inside the line halfway between the dashed grid (the frame's room) and the screen's edge, every side.
+  // Its frame inside the line halfway between the dashed grid (the frame's room) and the screen's edge, every side,
+  // by EDGE_CLEAR where the ratio has one.
+  const clear = (EDGE_CLEAR[ratio] ?? 0) * Math.min(W, H) - 0.5
   const fits = (scale: number) => {
     const a = at(scale)
     if (!a?.frame || !a.safe) return true
     const { frame: f, safe: g } = a
     return (
-      f.x >= g.x / 2 - 0.5 &&
-      f.x + f.w <= W - (W - g.x - g.w) / 2 + 0.5 &&
-      f.y >= g.y / 2 - 0.5 &&
-      f.y + f.h <= H - (H - g.y - g.h) / 2 + 0.5
+      f.x >= g.x / 2 + clear &&
+      f.x + f.w <= W - (W - g.x - g.w) / 2 - clear &&
+      f.y >= g.y / 2 + clear &&
+      f.y + f.h <= H - (H - g.y - g.h) / 2 - clear
     )
   }
   return { key, thick, fits, k0: LOGO_SCALE[ratio] ?? 1 }
@@ -204,9 +210,10 @@ export function logoShift(scene: Scene, ratio: Ratio, film: Film = filmOf(scene.
 /**
  * The logo's happy zone in a ratio, in the tool's two films (LOGO_SCALE's), at the ratio's own export size (16:9 at
  * 1920 × 1080), so it's the same at every preview size, as Size's stops (lib/logo-size.ts STROKE_LEAST):
- * - its least, the smallest stop whose lines are at least STROKE_LEAST of the screen's short side (never under
- *   ZONE_FLOOR);
- * - its most, the biggest whose frame stays inside the line halfway between the dashed grid and the screen's edge.
+ * - its least, the smallest stop whose lines are at least STROKE_LEAST of the screen's size thick and that isn't
+ *   inside the dashed grid's middle cell (CELL_LEAST; never under ZONE_FLOOR);
+ * - its most, the biggest whose frame stays inside the line halfway between the dashed grid and the screen's edge
+ *   (by EDGE_CLEAR where given).
  * Read at the logo's own 100% (after logoShift). Null for no logo, a film the tool doesn't offer, or one that doesn't
  * say where its logo is.
  */

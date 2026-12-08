@@ -43,17 +43,28 @@ export const LOGO_SCALE: Partial<Record<Ratio, number>> = { '1:1': 1.69, '4:3': 
 /**
  * Her happy zone (8 Dec, late night): each logo's, in each ratio, worked out from the logo (render.ts logoZone). Out
  * of it the Size field's fill turns a subtle red, so people know she doesn't recommend it but can still do it.
- * - Its least: the smallest stop whose lines are at least `STROKE_LEAST` of the screen's short side thick, and never
- *   under `ZONE_FLOOR`. Fitted on her eye: Canary 90% and Honeycomb 90% in 16:9 (80% too small), Walter P Moore 100%
- *   in 16:9 (90% too small), Google 70% in 1:1 (60% too small). Every size she found fine has lines of at least 1.02%,
- *   every one too small at most 0.98%.
+ * - Its least: the smallest stop that's big enough both ways, and never under `ZONE_FLOOR`:
+ *   - its lines at least `STROKE_LEAST` of the screen's size (the square root of its area) thick: what made Walter P
+ *     Moore, Honeycomb and Canary look small (their lines are the thinnest of the 18 samples);
+ *   - not inside the middle cell of T8's dashed grid (her rule, 8 Dec, late night: a logo smaller than the middle
+ *     cell is "a huge no-no", above all on 21:9): narrower than `CELL_LEAST` of its width and shorter than it. Not
+ *     the whole width: Walter P Moore at 90% on 21:9 (93% of it, and dense) looks fine to her.
+ *   Fitted on her eye: Canary, Honeycomb 90% on 16:9 (80% too small), Walter P Moore 100% (90% too small), Canary 90%
+ *   on 2:3, Walter P Moore 90% on 21:9. Lines: every size she found fine 0.77% or more, every one too small 0.73% or
+ *   less.
  * - Its most: the biggest stop whose frame stays inside the line halfway between T8's dashed grid (the frame's room)
- *   and the screen's edge, on every side (her rule: BlackRock on 1:1 at 100% runs a little past the grid, fine; at
- *   110% its frame almost touches the edge).
+ *   and the screen's edge, on every side, by `EDGE_CLEAR` where given (her rule: BlackRock on 1:1 at 100% runs a little
+ *   past the grid, fine; at 110% its frame almost touches the edge).
  */
-export const STROKE_LEAST = 0.01
-/** The least never goes under this: 80% (70% is too small in 16:9 and 9:16, her eye); 70% in 1:1 (Google). */
-export const ZONE_FLOOR: Partial<Record<Ratio, number>> & { default: number } = { default: 0.8, '1:1': 0.7 }
+export const STROKE_LEAST = 0.0075
+export const CELL_LEAST = 0.9
+/** The least never goes under this: 80% (70% is too small on 16:9 and 9:16, her eye); 90% on 1:1, 2:3 and 21:9 (her
+ * eye, 8 Dec, late night: Colab's 80% too small on all three; on 21:9 she'd said "should stop at 90%" for BlackRock
+ * the same night; on 1:1 it was 70% for Google earlier). */
+export const ZONE_FLOOR: Partial<Record<Ratio, number>> & { default: number } = { default: 0.8, '1:1': 0.9, '2:3': 0.9, '21:9': 0.9 }
+/** How far inside the halfway line the frame must stay, a share of the screen's short side: 4:5, 1% (Colab at 110%
+ * is too big there, 0.5% inside; the same 110% is fine on 9:16, as far inside). */
+export const EDGE_CLEAR: Partial<Record<Ratio, number>> = { '4:5': 0.01 }
 
 /**
  * The safe area (N18, below) is PARKED (her call, 7 Dec, night: "park it for now"): the min and max boxes confused
