@@ -1,4 +1,4 @@
-import { clamp, cursor, keepTagsOn, lerp, STYLE_PANEL_H, STYLE_PANEL_W, TAG_MAX, toolCentre, TOOL, uiScale, type Box, type Ctx, type Env, type SafeArea } from './kit'
+import { blend, clamp, cursor, keepTagsOn, lerp, mixed, STYLE_PANEL_H, STYLE_PANEL_W, TAG_MAX, toolCentre, TOOL, uiScale, type BetweenEnd, type Box, type Ctx, type Env, type SafeArea } from './kit'
 import { aim, at, drift, minJerk, press, type AimOptions, type Move, type P } from './hand'
 import { tldrawUse } from './brands'
 import { opticalShift } from '../lib/logo'
@@ -155,11 +155,19 @@ export type Layout = {
   /** tldraw.com's phone interface (9:16, where the film asks for it), and its scale: film pixels per pixel of her
    * phone's screenshot (phone.ts), once its window is the screen. */
   phone: boolean
+  /** Mid-switch (Env.between), how far the layout is across (1) or upright (0), and the phone's (1) or the desktop's
+   * (0): the drawing fades between what only one has by these. At rest 1 or 0, as `land` and `phone` are. */
+  landMix: number
+  phoneMix: number
   pk: number
   /** tldraw's interface once its window is the screen (on the phone, its CSS pixel), and its toolbar (`dock` times
    * that). */
   uf: number
   ud: number
+  /** Each interface's own scale, the one it's drawn at (interface.ts): the desktop's (`uf`) and its toolbar's (`ud`), and
+   * the phone's (`pk`). At rest those three; mid-switch to or from 9:16 (Env.between) each its own end's, so the two
+   * interfaces cross-fade at their own sizes and neither grows or shrinks with the box. */
+  ui: { desk: number; dock: number; phone: number }
   /** The toolbar's bottom edge once it has settled. */
   dockBottom: number
   /** The cursors' size, and the canvas zoom for the sticker and the frame's lines. */
@@ -204,12 +212,107 @@ export type Layout = {
  * toolbar's tray.
  */
 export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOptions): Layout {
+  const b = env.between
+  if (!b) return layoutAs(ctx, W, H, env, o, W >= H, !!o.phone && isPhone(W, H))
+  // Mid-switch (her ask, 8 Dec: "scale everything, and just the thing that's changing, that's completely going away...
+  // can just have a transition"): each end laid out as it is at rest, on its own frame, then placed in this one (placed),
+  // and every place and size a share of each. Laid out on the shape between instead (8504805), the 9:16 end's sizes
+  // grew with the box (the short side, the phone's pixel), so everything swelled mid-switch and shrank back (her note,
+  // 8 Dec: "things are getting scaled up... it's jumping").
+  const end = (e: BetweenEnd) => layoutAs(ctx, ...endSize(W, H, e), env, o, e.land, !!o.phone && e.phone)
+  return betweenLayouts(end(b.from), end(b.to), W, H, b.k)
+}
+
+/**
+ * One end's frame of a switch (Env.between), from this W x H one: its shares of it, to a millionth of a pixel, so an end
+ * that's square is square. Unrounded, 1:1's came out a hair narrower than tall on some frames between (594.9999999999999
+ * x 595), and laid out there as at rest it was upright: for that frame the logo's size was measured on that layout and
+ * halved, and the stickers sized against it doubled.
+ */
+export const endSize = (W: number, H: number, e: BetweenEnd): [number, number] => [snap(W * e.w), snap(H * e.h)]
+const snap = (x: number) => Math.round(x * 1e6) / 1e6
+
+/**
+ * Two layouts made at rest on each end's own frame of a switch (Env.between), placed in this W x H one (placed) and a
+ * share `k` of the way from `a` to `b` (see layout): each interface at its own end's scale, and the welcome drawn as the
+ * nearer end draws it, at the size a share of the way between.
+ */
+export function betweenLayouts(a: Layout, b: Layout, W: number, H: number, k: number): Layout {
+  const from = placed(a, W, H)
+  const to = placed(b, W, H)
+  const L = blend(from, to, k)
+  // Each interface at its own end's scale: the phone's at the 9:16 end's, the desktop's at the other's.
+  const desk = from.phone ? to : to.phone ? from : null
+  const phone = from.phone ? from : to.phone ? to : null
+  L.ui = {
+    desk: desk ? desk.ui.desk : lerp(from.ui.desk, to.ui.desk, k),
+    dock: desk ? desk.ui.dock : lerp(from.ui.dock, to.ui.dock, k),
+    phone: phone ? phone.ui.phone : lerp(from.ui.phone, to.ui.phone, k),
+  }
+  // A welcome draws at its own end's size: as it was, it jumped from one end's to the other's half-way.
+  if (k > 0 && k < 1) {
+    const near = k < 0.5 ? from.welcome : to.welcome
+    const w = L.welcome.w
+    L.welcome = { ...L.welcome, draw: (c, x, y, z, lift) => near.draw(c, x, y, (z * w) / near.w, lift) }
+  }
+  return L
+}
+
+/**
+ * A layout made on another frame (L.W x L.H, one end of a switch), placed in this one: what's laid out round the
+ * middle (the logo, its frame, the sticker, where people rest) moves with the middle, the toolbar with the bottom edge,
+ * the style panel's corner with the right. Sizes stay that end's.
+ */
+function placed(L: Layout, W: number, H: number): Layout {
+  const dx = (W - L.W) / 2
+  const dy = (H - L.H) / 2
+  const p = (q: P): P => [q[0] + dx, q[1] + dy]
+  const bx = <B extends { x: number; y: number }>(b: B): B => ({ ...b, x: b.x + dx, y: b.y + dy })
+  const { least, notch } = L.safe
+  return {
+    ...L,
+    W,
+    H,
+    dockBottom: L.dockBottom + (H - L.H),
+    logo: bx(L.logo),
+    mid: p(L.mid),
+    frame: bx(L.frame),
+    safe: { ...bx(L.safe), least: least && bx(least), notch: notch && { x: notch.x + (W - L.W), y: notch.y } },
+    sticker: bx(L.sticker),
+    rests: { frame: p(L.rests.frame), sticker: p(L.rests.sticker), watch: p(L.rests.watch) },
+  }
+}
+
+/**
+ * A number a film takes from its frame's shape (a size: the 1080p pixel, the grid's, the mark's), `f` of a W x H frame
+ * and how it lays out: at rest its own; mid-switch (Env.between) a share of the way between each end's, each worked out
+ * on that end's own frame, so it never swells past both (see layout). `phone` only where the film asks for it.
+ */
+export function atEnds(W: number, H: number, env: Env, phone: boolean, f: (W: number, H: number, land: boolean, phone: boolean) => number): number {
+  const b = env.between
+  if (!b) return f(W, H, W >= H, phone && isPhone(W, H))
+  const of = (e: BetweenEnd) => f(...endSize(W, H, e), e.land, phone && e.phone)
+  return lerp(of(b.from), of(b.to), b.k)
+}
+
+/** How far a W x H frame is laid out across (1, W >= H) or upright (0), and with tldraw's phone interface (1, 9:16)
+ * or the desktop's (0): mid-switch (Env.between) a share of each end; else 1 or 0. `phone` only where the film asks for
+ * it (LayoutOptions.phone). */
+export function mixOf(W: number, H: number, env: Env, phone: boolean) {
+  const b = env.between
+  const at = (land: boolean, onPhone: boolean) => ({ land: land ? 1 : 0, phone: phone && onPhone ? 1 : 0 })
+  if (!b) return at(W >= H, isPhone(W, H))
+  const a = at(b.from.land, b.from.phone)
+  const z = at(b.to.land, b.to.phone)
+  return { land: a.land + (z.land - a.land) * b.k, phone: a.phone + (z.phone - a.phone) * b.k }
+}
+
+/** The layout of a W x H frame laid out across or upright (`land`), with the phone's interface or the desktop's. */
+function layoutAs(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOptions, land: boolean, phone: boolean): Layout {
   // The film's 1080p pixel (bigger on 2:3: FILL); tldraw's interface keeps the screen's own (u0).
   const fill = o.fill ? fillOf(W, H) : 1
   const u0 = Math.min(W, H) / 1080
   const u = u0 * fill
-  const land = W >= H
-  const phone = !!o.phone && isPhone(W, H)
   const pk = W / PHONE.w
   const uf = phone ? pk * PHONE.css : o.ui ?? uiScale(W, u0)
   const ud = uf * o.dock
@@ -375,7 +478,7 @@ export function layout(ctx: Ctx, W: number, H: number, env: Env, o: LayoutOption
   // The logo's safe area; for a shape without one, where the frame may be (what frameFor keeps it inside).
   const safe: SafeArea = area ? { ...area, least: least ?? undefined } : { x: W * 0.07, y: topUI + 30 * u, w: W * 0.86, h: floor - topUI - 30 * u, notch: hasPanel ? { x: px, y: pBottom } : undefined }
 
-  return { W, H, u, m, land, phone, pk, uf, ud, dockBottom, S, z, lw, lh, logo, mid, frame, safe, name, sticker: { x: sx, y: sy, w: sw, h: sh, hx, hy, bh }, rests: { frame: made, sticker: stuck, watch }, tag, welcome: st, google }
+  return { W, H, u, m, land, phone, landMix: land ? 1 : 0, phoneMix: phone ? 1 : 0, pk, uf, ud, ui: { desk: uf, dock: ud, phone: pk }, dockBottom, S, z, lw, lh, logo, mid, frame, safe, name, sticker: { x: sx, y: sy, w: sw, h: sh, hx, hy, bh }, rests: { frame: made, sticker: stuck, watch }, tag, welcome: st, google }
 }
 
 /* ---------------------------------------------------------------- the people and their beats */
@@ -573,7 +676,10 @@ export function bringSticker(L: Layout, o: { from: 'dock' | 'outside'; enter: P;
   let dropAt = o.t
   let grab = o.enter
   if (o.from === 'dock') {
-    const btn = L.phone ? phoneToolCentre(L.W / 2, L.dockBottom, L.pk, TOOL.image) : toolCentre(L.W / 2, L.dockBottom, ud, TOOL.image)
+    // The button on the toolbar as drawn (interface.ts): each at its own scale (L.ui).
+    const desk = toolCentre(L.W / 2, L.dockBottom, L.ui.dock, TOOL.image)
+    const ph = phoneToolCentre(L.W / 2, L.dockBottom, L.ui.phone, TOOL.image)
+    const btn: P = [mixed(desk[0], ph[0], L.phoneMix), mixed(desk[1], ph[1], L.phoneMix)]
     grab = [btn[0] + 4 * ud, btn[1] + 5 * ud]
     reach = aim(o.enter, grab, o.t, { width: 40 * ud, short: 0.05, side: -0.02, bow: 0.08 })
     pressAt = reach.t1 + SETTLE
@@ -707,9 +813,11 @@ export type Making = {
 }
 
 /** Draw `f` with the people's name tags kept on the screen, on the phone (her pick, 8 Dec: 2× cursors, no tag cut by
- * its edge); elsewhere they sit where tldraw puts them. Before any pan, so it's the screen's own edges. */
+ * its edge); elsewhere they sit where tldraw puts them. Before any pan, so it's the screen's own edges. Mid-switch to or
+ * from 9:16, kept on by the phone's share: a tag the desktop's end has cut by the edge (Lite's Mei, 4.5 s) glides
+ * there, where kept on all the way it dropped 17 px as the switch landed. */
 function onScreen(ctx: Ctx, L: Layout, f: () => void) {
-  if (L.phone) keepTagsOn(ctx, L.W, L.H, f)
+  if (L.phoneMix > 0) keepTagsOn(ctx, L.W, L.H, f, L.phoneMix)
   else f()
 }
 

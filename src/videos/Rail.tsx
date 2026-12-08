@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { CardFace, CardGroup } from '@/components/ui/card-pick'
 import { ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { Scene } from '../lib/render'
 import { SegmentedControl } from '../tool/designme'
 import { FilmLoop } from '../tool/FilmLoop'
+import { EASE_OUT, reducedMotion } from '../tool/glide'
 import { Star } from '../tool/icons'
 import { groupOf, RAIL, tabOf, type Card, type Tab } from './cards'
 import { TABS } from './words'
@@ -184,6 +185,7 @@ function Picture({
       />
     )
   }
+  if (card.kind === 'saved') return <SavedLoop card={card} playing={playing} />
   if (!sceneOf) return <span className="block" style={{ width: PIC_W, height: PIC_H }} />
   return (
     <FilmLoop
@@ -195,5 +197,75 @@ function Picture({
       height={PIC_H}
       playing={playing}
     />
+  )
+}
+
+/**
+ * A film card's way back to its still, as FilmLoop's (its BACK_MS and BACK_BLUR, src/tool/FilmLoop.tsx): 250 ms,
+ * easing out (here the tool's ease-out, in CSS), the video blurring under the still as it comes in, up to 3% of the
+ * card's height.
+ */
+const BACK_MS = 250
+const BACK_BLUR = 0.03 * PIC_H
+
+/**
+ * A saved video's card (her call, 8 Dec): as a film card is, its MP4 in place of the films' drawing. It rests on its
+ * still (`picture`, the video at `from`); under the pointer the video plays from that moment and the still goes as
+ * soon as it moves, so nothing jumps; when the pointer leaves, the still fades back in over it, the video blurring
+ * under it, and the video stops once it's covered. A pointer back on it before then carries on from where it is. With
+ * reduced motion it stays on the still. The video loads only when it's first wanted (preload none).
+ */
+function SavedLoop({ card, playing }: { card: Extract<Card, { kind: 'saved' }>; playing: boolean }) {
+  const ref = useRef<HTMLVideoElement>(null)
+  // The video is showing: the still is off it.
+  const [moving, setMoving] = useState(false)
+  // The still is wholly back, so the next play starts from its moment.
+  const rested = useRef(true)
+
+  useEffect(() => {
+    const v = ref.current
+    if (!v) return
+    if (playing && !reducedMotion()) {
+      if (rested.current) v.currentTime = card.from * card.seconds
+      rested.current = false
+      const show = () => setMoving(true)
+      if (!v.paused) show()
+      else v.addEventListener('playing', show, { once: true })
+      v.play().catch(() => {})
+      return () => v.removeEventListener('playing', show)
+    }
+    setMoving(false)
+    const covered = setTimeout(() => {
+      v.pause()
+      rested.current = true
+    }, BACK_MS)
+    return () => clearTimeout(covered)
+  }, [playing, card])
+
+  const back = `${BACK_MS}ms ${EASE_OUT}`
+  return (
+    <span className="relative block overflow-hidden" style={{ width: PIC_W, height: PIC_H }}>
+      <video
+        ref={ref}
+        src={card.video}
+        muted
+        loop
+        playsInline
+        preload="none"
+        aria-hidden
+        className="absolute inset-0 block size-full"
+        style={{ filter: moving ? 'none' : `blur(${BACK_BLUR}px)`, transition: moving ? 'none' : `filter ${back}` }}
+      />
+      <img
+        src={card.picture}
+        alt=""
+        width={PIC_W}
+        height={PIC_H}
+        draggable={false}
+        decoding="async"
+        className="absolute inset-0 block"
+        style={{ opacity: moving ? 0 : 1, transition: moving ? 'none' : `opacity ${back}` }}
+      />
+    </span>
   )
 }

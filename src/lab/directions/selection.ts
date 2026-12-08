@@ -1,6 +1,6 @@
-import { clamp, ease, hexToRgb, lerp, roundRect, scratchCanvas, TL, TOOL, tweak, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
+import { clamp, ease, hexToRgb, lerp, mixed, roundRect, scratchCanvas, TL, TOOL, tweak, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
 import { opticalShift } from '../../lib/logo'
-import { arrive, bringSticker, drawCanvas, drawOver, layout, makeFrame, outside, person, stageOf, where, type Making } from '../making'
+import { arrive, atEnds, bringSticker, drawCanvas, drawOver, layout, makeFrame, outside, person, stageOf, where, type Making } from '../making'
 import { crew } from './split'
 import { logoOne } from './split-pull'
 import { peelWelcome } from './peel'
@@ -131,8 +131,10 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const { u, S, uf } = L
   // The opening's 1080p pixel (bigger on 21:9 and 2:3: making.ts STAGE), and the mark's: that, or PHONE_MARK times
   // it on the phone (L.phone: 9:16, tldraw.com's phone interface).
-  const us = (Math.min(W, H) / 1080) * stageOf(W, H)
-  const um = us * (L.phone ? PHONE_MARK : 1)
+  // Mid-switch to or from 9:16 (Env.between), each a share of the way between its two ends', each on its own frame
+  // (making.ts atEnds), so the mark never swells past both.
+  const us = atEnds(W, H, env, true, (w, h) => (Math.min(w, h) / 1080) * stageOf(w, h))
+  const um = atEnds(W, H, env, true, (w, h, _, onPhone) => (Math.min(w, h) / 1080) * stageOf(w, h) * (onPhone ? PHONE_MARK : 1))
   // The plate holds their logo at Kp of its size on the canvas: K, or more where the opening is bigger than the
   // making (21:9); the open zooms the canvas from Kp to 1.
   const Kp = (K * us) / u
@@ -161,7 +163,7 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const DOCK_UP = OPEN + crossing(OPEN_R) - 20
   const frame = makeFrame(L, DOCK_UP + DOCK_UP_DUR - 80)
   const kofi = person(0, frame.corner, OPEN, frame)
-  const st = bringSticker(L, { from: 'dock', enter: outside(L, 'right', L.land ? 0.7 : 0.8), t: frame.release + 450 })
+  const st = bringSticker(L, { from: 'dock', enter: outside(L, 'right', mixed(0.8, 0.7, L.landMix)), t: frame.release + 450 })
   const mei = person(1, st.reach!.from, st.begins, st)
   // Noor (Snap open has her by the logo's top right as it opens) comes in from the top as it opens: standing
   // there already, she'd pop onto the plate in its last frame before the open.

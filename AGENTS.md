@@ -42,7 +42,9 @@ Exports are 30 fps.
 
 The tool offers `FILMS` in `src/lib/films.ts`: Recommended (`figma-d`) and Lite (`selection`). `BEHIND_THE_SCENES`
 holds the three not chosen (`snap`, `pull`, `rec-b`), for the films page. Everything else in `src/lab/directions/` is
-an exploration, still playable in the lab.
+an exploration, still playable in the lab. Two more not chosen on the films page aren't films: they're MP4s saved
+from earlier ideas (`public/videos/not-chosen/`, `kind: 'saved'` in `src/videos/cards.ts`), played as they are, so the
+page's logo and size switches lock on them.
 
 ## Rules that keep it working
 

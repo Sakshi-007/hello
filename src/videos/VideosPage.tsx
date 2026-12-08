@@ -16,7 +16,7 @@ import { Rail } from './Rail'
 import { Stage } from './Stage'
 import { sheetFor, type SheetView } from './sheets'
 import { StickerSheet } from './StickerSheet'
-import { FILM_WORDS, LOAD_FAILED, PAGE_TITLE } from './words'
+import { FILM_WORDS, LOAD_FAILED, PAGE_TITLE, SAVED_WORDS } from './words'
 import './videos.css'
 
 /**
@@ -31,6 +31,9 @@ import './videos.css'
 
 /** The sample every link opens on. */
 const OPENING_LOGO = 'google.svg'
+
+/** The logo the saved videos were made with (not-chosen/README in sakshi-assets: Google's sample). */
+const SAVED_LOGO = 'google.svg'
 
 /**
  * Dev only, for checking a card beside the Figma: `?film=snap` (any card's id, `art-direction` too) opens on that card,
@@ -136,10 +139,19 @@ function VideosOnDesktop() {
         <main className="flex h-full" style={{ minWidth: PAGE_MIN_W }}>
           {/* The page's name, for a screen reader's list of headings; on screen it's the tab's title. */}
           <h1 className="sr-only">{PAGE_TITLE}</h1>
-          {scenes && card.kind === 'film' ? (
+          {/* One stage for films and saved videos, so going from one to the other keeps it in place. */}
+          {card.kind === 'saved' ? (
             <Stage
-              film={card.film}
-              scene={scenes(card.film.id)}
+              source={{ kind: 'saved', id: card.id, video: card.video, seconds: card.seconds }}
+              words={FILM_WORDS[card.id] ?? { title: card.name, text: '' }}
+              sizeId={sizeId}
+              onSize={setSizeId}
+              still={card.from}
+              logoSwitcher={<LogoSwitcher value={SAVED_LOGO} onChange={() => {}} locked={SAVED_WORDS.locked} />}
+            />
+          ) : scenes && card.kind === 'film' ? (
+            <Stage
+              source={{ kind: 'film', film: card.film, scene: scenes(card.film.id) }}
               words={FILM_WORDS[card.film.id] ?? { title: card.name, text: '' }}
               sizeId={sizeId}
               onSize={setSizeId}

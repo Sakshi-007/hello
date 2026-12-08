@@ -334,6 +334,16 @@ Lands here through shared code (no task, a recheck):
 
 Parked (hers, 7 Dec): Behind the scenes keeps its three dropped films; more may come later if there's time.
 
+**V8 · Two more in Not chosen (her call, Tue 8 Dec; built on `export`, the "quick" session, while this one was idle).**
+Ideas 1 and 2 of the "quill" session (canvas-drawn, dropped 6 Dec), as the videos saved then in sakshi-assets
+`hello/not-chosen/`, not live code (nothing from the `ideas` branch). Her picks: idea 1 round 4, the construction
+drawing ending in a zoom out ("Built on guides"); idea 2 round 4c, the mask on a spring, one at a time ("A canvas full
+of work"). In the player, as the films are (pill, title, text, stage line); both switches **locked** on them (her
+call), dimmed to 50% as the editor's dimmed Export, with one note on hover and focus (`SAVED_WORDS`). Titles, texts,
+stages and the note are Claude's drafts, hers to change. Her order for Not chosen: Canvas in canvas, Pull it in, A
+splash of colour, A canvas full of work, Built on guides. Her edit to A splash of colour: "Nothing wrong with the
+video". Not chosen open is now taller than a laptop's window; the list scrolls.
+
 ## Claude's readings, to check with her as they're built
 
 - The ratio switch reads 16:9, 1:1, 9:16, 4:3, the editor's order (the Figma's Videos frames still show 4:3 before

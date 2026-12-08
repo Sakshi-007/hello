@@ -1,4 +1,4 @@
-import { clamp, cursor, lerp, madeWith, makeCanvas, ctx2d, memo, rng, roundRect, smooth, stylePanel, tlIcon, toolbar, toolCentre, TOOL, TL, tweak, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
+import { clamp, cursor, lerp, madeWith, mixed, makeCanvas, ctx2d, memo, rng, roundRect, smooth, stylePanel, tlIcon, toolbar, toolCentre, TOOL, TL, tweak, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
 import { OUT } from './notes'
 import { crew } from './split'
 import { bringSticker, drawCanvas, drawOver, layout, makeFrame, outside, person, where, type Making } from '../making'
@@ -399,7 +399,7 @@ function plan(ctx: Ctx, W: number, H: number, env: Env) {
   // Final (../making.ts); Snap open's own are the toolbar's size, its browser above tldraw.com's top
   // bar, and how long logos grow (its sliders).
   const L = layout(ctx, W, H, env, { dock: tweak(env, TWEAKS, 'dock6'), topBar: BROWSER.h + 46, long: tweak(env, TWEAKS, 'long') / 100 })
-  const { u, land, uf, ud, m, S, z, tag } = L
+  const { u, uf, ud, m, S, z, tag } = L
   const box = L.frame
   const { x: objX, y: objMid, hx, hy } = L.sticker
 
@@ -452,7 +452,8 @@ function plan(ctx: Ctx, W: number, H: number, env: Env) {
   const kofi = person(0, frame.corner, SNAP1, frame)
   // Mei: in from the right as Kofi moves off, to the dock's image button, press, drag the sticker
   // out and onto the frame's corner, step off just under it, and click: that closes it.
-  const st = bringSticker(L, { from: 'dock', enter: outside(L, 'right', land ? 0.7 : 0.8), t: frame.release + 450 })
+  // Mid-switch to or from 9:16 a share of each, so she doesn't hop half-way (Lite's, the same).
+  const st = bringSticker(L, { from: 'dock', enter: outside(L, 'right', mixed(0.8, 0.7, L.landMix)), t: frame.release + 450 })
   const mei = person(1, st.reach!.from, st.begins, st)
   // Noor: already by the logo's top right when the window opens (her frame 5), and stays.
   const noor = person(2, L.rests.watch, SNAP1)
