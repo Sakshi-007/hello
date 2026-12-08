@@ -15,6 +15,7 @@ import { FilmLoop } from '../tool/FilmLoop'
 import { More, PlusLarge, Search } from '../tool/icons'
 import { ToolScope } from '../tool/ToolScope'
 import { FirstRun } from './FirstRun'
+import { usePauseSwitch } from './PauseSwitch'
 import { InkLogo, Sheet, SheetFooter, Spinner, TldrawMark, useReducedMotion, type InkFit } from './home-parts'
 import { NewVideoDialog, warmSamples } from './NewVideoDialog'
 
@@ -58,7 +59,9 @@ export function Dashboard() {
     return projects.filter((p) => p.name.toLowerCase().includes(q))
   }, [projects, query])
 
-  const any = projects !== null && projects.length > 0
+  // Dev only, while the pause switch is open (C2 finding 6): the first run, even with videos saved.
+  const firstRun = usePauseSwitch().open
+  const any = projects !== null && projects.length > 0 && !firstRun
   const noMatch = !!query.trim() && filtered?.length === 0
 
   return (
