@@ -115,8 +115,8 @@ interface StageGlide {
 }
 
 /**
- * The film's box as shown (N24): it glides to `to` when `key` (the size shown, the zoom) changes, from wherever it
- * is, and lands at once when only the stage's own size did (a window resized) or with reduced motion. The glide is
+ * The film's box as shown (N24): it glides to `to` when the zoom changes, from wherever it is, and lands at once on a
+ * size switch, when only the stage's own size changed (a window resized) or with reduced motion. The glide is
  * handed back too, for the frame loop: mid-switch it draws the film at each shape between.
  */
 function useStageGlide(to: StageRect, key: string, format: Format) {
@@ -132,7 +132,9 @@ function useStageGlide(to: StageRect, key: string, format: Format) {
     glide.current = null
     const from = now.current
     if (from.w === to.w && from.h === to.h && from.boxH === to.boxH) return
-    if (was.key === key || reducedMotion() || !from.w || !from.h) {
+    // A size switch is an instant cut (her call, 8 Dec): drawn at each shape between, the films lay out differently
+    // by size, so parts of the picture jumped on the way. A zoom step still glides: it only scales the picture.
+    if (was.key === key || was.format.id !== format.id || reducedMotion() || !from.w || !from.h) {
       now.current = to
       setShown(to)
       return
