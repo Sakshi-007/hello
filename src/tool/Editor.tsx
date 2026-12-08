@@ -90,6 +90,15 @@ export function Editor() {
   useEffect(() => {
     if (loaded && (!document.activeElement || document.activeElement === document.body)) focusHeading()
   }, [loaded])
+  // The tab says which video this is, "Replit · project hello" (C4, her call C; WCAG 2.4.2), and goes back to
+  // index.html's "project hello" on the way out. Nothing until the video has loaded, so an untitled one isn't flashed.
+  const title = loaded ? `${name.trim() || 'Untitled'} · project hello` : null
+  useEffect(() => {
+    if (!title) return
+    const before = document.title
+    document.title = title
+    return () => void (document.title = before)
+  }, [title])
   // How long the latest Size change glides (N2): the field's fill and the stage's logo both take it.
   const [glideMs, setGlideMs] = useState(GLIDE_MS)
   // The export dialog is up (N21): the video plays in it, so the stage behind stops meanwhile.
