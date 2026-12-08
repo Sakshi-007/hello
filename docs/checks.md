@@ -37,7 +37,7 @@ Every check I ran: what I tested, the worst case, and the result.
 | Many videos | 150 videos, two years of them, on Home | Opens quickly; led to a list view by date |
 | Motion | Every animation against its numbers, the film's clock, reduced motion everywhere | All match; a film that slowed through a size switch now keeps its pace; a paused stage rests (main thread load cut to a fifth); three reduced-motion gaps fixed. **[To finish: one long frame after a switch to a size not drawn yet, her call.]** |
 | Accessibility | Keyboard, focus, screen-reader names, 200% zoom, text spacing, on every screen | **[To finish from the report once `a11y` is merged.]** |
-| Real files | **[To finish.]** | **[To finish.]** |
+| Real files | 364 real MP4s (every sample and worst-case logo, both films, all seven sizes), decoded frame by frame and in Apple's own player; the export from a fresh browser on the production build; 21 broken, empty, wrong and odd logo files | Every file plays, the loop's join is an ordinary frame step in all 364, and every file is within X's and LinkedIn's published limits but one (21:9 is wider than X's usual 1920); a logo small on a big white PNG still shows as a black block; Safari, Firefox and a real post: hers. **[To finish once she calls the findings.]** |
 
 ## The films page
 

@@ -581,6 +581,12 @@ checks, and each is run with the skills
 - **C5 · Real files, her "Before sending" checklist (Notion):** real MP4s at every ratio (every size N14 adds, too),
   the loop seamless, playing on X and LinkedIn; the export (WebCodecs) in Safari and Firefox; every sample logo, with
   the Roam PNG, a colour logo on white, very wide and very tall marks, long names; the first run and the error states.
+  - **Checked, Tue 8 Dec:** `docs/checks/c5-real-files.md`. 364 MP4s (27 logos, both films, 7 sizes): all H.264
+    High, 30 fps, index first, decode in Apple's player; the loop's join is an ordinary step in every one. The real
+    export works on the production build from a fresh browser; the first run and the file errors read right. Ten
+    findings wait for her (a small logo on a big white PNG drawn as a black block; a 12:1 wordmark under the sticker
+    at 9:16; file names losing non-Latin letters; 21:9 wider than X's usual limit). Safari, Firefox and a real post
+    on X and LinkedIn are hers.
 - Off the list (her call): the motion no Figma draws (the accordion opening, the export sheet), which this task had
   as two or three options each. What's built stays as it is.
 
