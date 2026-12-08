@@ -1,9 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { filmSeconds, type Film } from '../lib/films'
-import { renderFrame, type Scene } from '../lib/render'
-import { getFormat } from '../lib/types'
+import { sizeForFrame } from '../lib/logo-size'
+import { envFor, renderFrame, type Scene } from '../lib/render'
+import { getFormat, type Format } from '../lib/types'
 import { SegmentedControl, Tip } from '../tool/designme'
-import { reducedMotion } from '../tool/glide'
+import { glideEase, reducedMotion } from '../tool/glide'
 import { getFontsVersion } from '../tool/middle-cut'
 import { PILL_H, PILL_W, Player } from '../tool/Player'
 import { StageLine } from './StageLine'
@@ -27,6 +28,9 @@ import { SAVED_WORDS, type FilmWords } from './words'
  * - the switch row and the pill stay 24 from the film whatever its size, and the film stays centred where the tallest
  *   size would be (her ask, 8 Dec: it had a box as tall as the tallest size, so on a taller window a 16:9 film floated
  *   between them). At 900 tall every size is 495 tall, so nothing moves up or down there.
+ * - a size switch glides, as the editor's does (her ask, 8 Dec): the film's box over 360 ms on the Size's curve, the
+ *   film drawn at each shape between, the switch row and the pill with it. A window resized, another film and reduced
+ *   motion land at once.
  * - the text keeps to the pill's edges: as wide as the pill (530) and starting where it starts (x 295), her edit of
  *   238:1272, 7 Dec. A longer text runs on down, and the stage scrolls if it must.
  *
@@ -65,6 +69,82 @@ const FIXED_H = SWITCH_H + GAP + GAP + PILL_H + TEXT_GAP + TEXT_H
 const START_AT = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('t')) || null : null
 
 const stillMotion = reducedMotion
+
+/** A size switch glides this long, on the Size's curve (glide.ts): the editor's stage's (Preview.tsx STAGE_GLIDE_MS). */
+const SIZE_GLIDE_MS = 360
+
+/** A film's box, as shown (CSS pixels). */
+interface FilmRect {
+  w: number
+  h: number
+}
+
+/** A size switch under way: from where, to where, since when, and from which size. As the editor's (StageGlide). */
+interface SizeGlide {
+  from: FilmRect
+  to: FilmRect
+  t0: number
+  /** The size the film set off from: a switch caught mid-way, the size it was going to. */
+  fromFormat: Format
+  raf: number
+  /** The logo's on-screen width (CSS pixels) as last drawn. */
+  logoW?: number
+  /** A switch caught mid-way: the logo's width carries on from where that one had it. */
+  fromLogoW?: number
+  /** The logo's width at both ends, measured once, and again only if the film or its scene changes mid-switch. */
+  ends?: { of: unknown[]; from: number | null; to: number | null }
+}
+
+/**
+ * The film's box as shown: it glides to `to` when the size shown (`key`) changes on the same film, from wherever it
+ * is, as the editor's stage does (Preview.tsx useStageGlide, her ask, 8 Dec: "in the editor it's a smooth glide"). It
+ * lands at once when only the stage's size changed (a window resized), on another film or saved video, and with
+ * reduced motion. The glide is handed back for the frame loop, which draws the film at each shape between.
+ */
+function useSizeGlide(to: FilmRect, key: string, sourceId: string, format: Format) {
+  const [shown, setShown] = useState(to)
+  const now = useRef(to)
+  const glide = useRef<SizeGlide | null>(null)
+  const last = useRef({ key, sourceId, format })
+  useLayoutEffect(() => {
+    const was = last.current
+    last.current = { key, sourceId, format }
+    const g = glide.current
+    if (g) cancelAnimationFrame(g.raf)
+    glide.current = null
+    const from = now.current
+    if (from.w === to.w && from.h === to.h) return
+    if (was.key === key || was.sourceId !== sourceId || reducedMotion() || !from.w || !from.h) {
+      now.current = to
+      setShown(to)
+      return
+    }
+    const t0 = performance.now()
+    const step = (t: number) => {
+      const k = glideEase(Math.min(1, (t - t0) / SIZE_GLIDE_MS))
+      const r = { w: Math.round(from.w + (to.w - from.w) * k), h: Math.round(from.h + (to.h - from.h) * k) }
+      now.current = r
+      setShown(r)
+      if (k < 1 && glide.current) glide.current.raf = requestAnimationFrame(step)
+      else glide.current = null
+    }
+    // Caught mid-way, it carries on from what was shown.
+    glide.current = { from, to, t0, fromFormat: was.format, fromLogoW: g?.logoW, raf: requestAnimationFrame(step) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [to.w, to.h, key, sourceId])
+  useEffect(() => () => cancelAnimationFrame(glide.current?.raf ?? 0), [])
+  return [shown, glide] as const
+}
+
+/** How wide a film has the logo at its slot in a W × H frame at this Size; null when there's none or it doesn't say. */
+function logoWidthOf(film: Film, scene: Scene, W: number, H: number, size: number): number | null {
+  if (!scene.logo || !film.direction.logoBox) return null
+  scratch ??= document.createElement('canvas')
+  const env = { ...envFor({ ...scene, draft: true }, film.variant), logoSize: size }
+  const at = film.direction.logoBox(scratch.getContext('2d')!, W, H, env)
+  return at ? at.box.w : null
+}
+let scratch: HTMLCanvasElement | undefined
 
 /** What the stage plays: a film, drawn by the films' code for the page's logo, or a saved video (cards.ts). */
 export type StageSource =
@@ -170,7 +250,14 @@ export function Stage({
     const f = getFormat(id)
     return { w: Math.round(f.width * fitOf(f)), h: Math.round(f.height * fitOf(f)) }
   }
-  const { w: cssW, h: cssH } = sizeOf(shownSize)
+  const [shownBox, glideRef] = useSizeGlide(sizeOf(shownSize), shownSize, sourceId, format)
+  const { w: cssW, h: cssH } = shownBox
+  // The film's size as the page shows it (React's last commit), for the frame loop, so mid-glide the picture always
+  // takes the shape of the box on screen (as the editor's filmCss).
+  const filmCss = useRef(shownBox)
+  useLayoutEffect(() => {
+    filmCss.current = { w: cssW, h: cssH }
+  }, [cssW, cssH])
   const wideW = sizeOf('landscape').w
   // The switch row and the pill stay with the film, 24 from it, whatever its size (her ask, 8 Dec): the room the column
   // keeps for the tallest size goes half above the switch row and half below the text, so the film stays centred
@@ -185,23 +272,52 @@ export function Stage({
   // The pill, and the text under it, on the pill's edges.
   const pillW = Math.min(PILL_W, wideW)
 
-  const draw = () => {
+  const draw = (now = performance.now()) => {
     const canvas = canvasRef.current
-    if (!canvas || !cssW || !cssH) return
+    const css = filmCss.current
+    if (!canvas || !css.w || !css.h) return
     const { scene, film, format, time, seconds } = live.current
     if (!scene || !film) return
+    // A size switch gliding: the film drawn quick (Env.draft) at each shape between, as the editor's stage does, the
+    // logo's on-screen width gliding straight from the old size's to the new one's. Left to the film, a shape between
+    // lays the logo out at its own share, which dips as it passes square.
+    const g = glideRef.current
+    const shaping = g !== null && g.fromFormat.id !== format.id
+    let liveSize: number | undefined
+    if (shaping) {
+      const p = glideEase(Math.min(1, (now - g.t0) / SIZE_GLIDE_MS))
+      const a = sizeForFrame(scene.settings.logoSizes, g.fromFormat.width, g.fromFormat.height)
+      const b = sizeForFrame(scene.settings.logoSizes, format.width, format.height)
+      liveSize = a + (b - a) * p
+      const cssWidth = (r: FilmRect, size: number) => {
+        const w = logoWidthOf(film, scene, r.w * 2, r.h * 2, size)
+        return w === null ? null : w / 2
+      }
+      const of = [a, b, scene, film]
+      if (!g.ends || of.some((v, i) => v !== g.ends!.of[i])) {
+        g.ends = { of, from: g.fromLogoW ?? cssWidth(g.from, a), to: cssWidth(g.to, b) }
+      }
+      const { from, to } = g.ends
+      const here = cssWidth(css, liveSize)
+      if (from !== null && to !== null && here) {
+        g.logoW = from + (to - from) * p
+        liveSize *= g.logoW / here
+      }
+    }
     // Drawn at display size, as the editor and the lab do (never bigger than the export): the films size everything
-    // from the frame's short side, so this is the exported frame, smaller.
+    // from the frame's short side, so this is the exported frame, smaller. Mid-glide, the picture takes the shape of
+    // the box the page shows, so it's never squeezed into another.
     const dpr = Math.min(2, window.devicePixelRatio || 1)
-    const pw = Math.min(format.width, Math.round(cssW * dpr))
-    const ph = Math.round((pw * format.height) / format.width)
+    const pw = Math.min(shaping ? Math.max(format.width, g.fromFormat.width) : format.width, Math.round(css.w * dpr))
+    const ph = g ? Math.round((pw * css.h) / css.w) : Math.round((pw * format.height) / format.width)
     if (canvas.width !== pw || canvas.height !== ph) {
       canvas.width = pw
       canvas.height = ph
     }
     const ctx = canvas.getContext('2d')!
     ctx.setTransform(1, 0, 0, 1, 0, 0)
-    renderFrame(ctx, pw, ph, time / seconds, scene, film)
+    const drawnScene: Scene = g ? { ...scene, draft: true, ...(liveSize === undefined ? {} : { liveSize }) } : scene
+    renderFrame(ctx, pw, ph, time / seconds, drawnScene, film)
     // The track fills every frame, not only when the time's tenth changes, so it moves smoothly.
     if (playedRef.current) playedRef.current.style.transform = `scaleX(${time / seconds})`
   }
@@ -226,10 +342,12 @@ export function Stage({
           live.current.time = (live.current.time + dt) % live.current.seconds
         }
         const { scene, film, format, time } = live.current
-        // The canvas too: back from a saved video, it's a new one, and the same frame is drawn on it again.
-        const of = [canvasRef.current, scene, film, format, time, getFontsVersion(), window.devicePixelRatio]
+        // The canvas too: back from a saved video, it's a new one, and the same frame is drawn on it again. The box as
+        // shown and the glide too: a paused film is drawn at each shape of a size switch, and sharp again once it lands.
+        const css = filmCss.current
+        const of = [canvasRef.current, scene, film, format, time, getFontsVersion(), window.devicePixelRatio, css.w, css.h, glideRef.current]
         if (of.some((v, i) => v !== drawn[i])) {
-          draw()
+          draw(now)
           drawn = of
         }
       }
@@ -242,8 +360,9 @@ export function Stage({
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
+    // One loop for the stage's life: it reads everything it draws from refs, so a glide's frames don't restart it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cssW, cssH])
+  }, [])
 
   useEffect(() => {
     // Space plays and pauses, except where Space means something already: typing in a field, or pressing a focused
