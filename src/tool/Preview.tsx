@@ -821,8 +821,12 @@ export function Preview({
         return
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return
-      // F, full screen in and out (as in a video player), from anywhere but a field or a menu.
+      // F, full screen in and out (as in a video player): only from the stage (the film, the player, the sizes, the
+      // tools above), or with nothing focused (the page, the video's name). Not from the panel: a one-letter key
+      // works only where its control is (C4, her call B; WCAG 2.1.4). Never in a field, a menu or a dialog.
       if (e.code === 'KeyF' && !e.shiftKey) {
+        const onPage = target === document.body || target.tagName === 'H1'
+        if (!onPage && !wrapRef.current?.contains(target)) return
         if (/INPUT|TEXTAREA|SELECT/.test(target.tagName) || target.isContentEditable) return
         if (target.closest('[role="menu"], [role="dialog"]')) return
         e.preventDefault()
