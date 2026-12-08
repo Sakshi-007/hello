@@ -6,7 +6,7 @@ collected in [decisions.md](../decisions.md); the other journeys are [motion des
 
 ## My interaction model
 
-The film is the interface. Editing jumps the film to the moment that thing is on screen, and the edit shows live on
+Editing jumps the film to the moment that thing is on screen, and the edit shows live on
 the film, the way tldraw shows it. Marks on the timeline show those moments. One group is open at a time. There is no
 save: every change keeps itself, so Export is the only action. The detail is in D35 to D41.
 
