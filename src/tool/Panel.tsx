@@ -965,7 +965,7 @@ export type LogoNote = 'removed' | 'box' | 'small'
  */
 export const LOGO_NOTES: Record<LogoNote, string> = {
   removed: 'We removed the background. Check the edges look clean.',
-  box: 'The video shows this logo’s box too, in black. For the logo alone, use a PNG with a see-through background, or an SVG.',
+  box: 'This file’s background will show in the video as a black block. For just the logo, use an SVG or a PNG with a white or see-through background.',
   small: 'This logo is small, so it may look blurry in the video. A bigger PNG, or an SVG, will look sharp.',
 }
 
