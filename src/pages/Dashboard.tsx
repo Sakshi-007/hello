@@ -394,6 +394,8 @@ function DeleteSheet({
       onClose={onClose}
       title={`Delete “${p?.name ?? ''}”?`}
       width={400}
+      // A question before something that can't be undone: an alert dialog, which says its line as it opens (C4).
+      contentProps={{ role: 'alertdialog', 'aria-describedby': 'delete-what' }}
       onOpenAutoFocus={(e) => {
         e.preventDefault()
         ;(e.currentTarget as HTMLElement | null)?.focus()
@@ -431,7 +433,7 @@ function DeleteBody({
   return (
     <>
       <div className="flex flex-col gap-2 px-4 pb-6">
-        <p className="text-sm text-muted-foreground">
+        <p id="delete-what" className="text-sm text-muted-foreground">
           The video and its logo go for good. This can’t be undone.
         </p>
         {failed && (
