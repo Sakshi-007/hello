@@ -758,6 +758,12 @@ export function Preview({
     if (playedRef.current) playedRef.current.style.transform = `scaleX(${time / seconds})`
   }
 
+  // The loop always draws with this render's draw, so it never restarts: it used to restart whenever the film's size
+  // changed, every frame of a glide, and each restart dropped the time since the last frame, so a playing film ran at
+  // about 60% speed through a size switch (C3).
+  const drawRef = useRef(draw)
+  drawRef.current = draw
+
   useEffect(() => {
     let raf = 0
     let last = performance.now()
@@ -784,7 +790,7 @@ export function Preview({
         : liftTo > lv
           ? Math.min(1, lv + (dt * 1000) / LIFT_IN_MS)
           : Math.max(0, lv - (dt * 1000) / LIFT_OUT_MS)
-      draw(now)
+      drawRef.current(now)
       const tenth = Math.floor(live.current.time * 10)
       if (tenth !== lastReported) {
         lastReported = tenth
@@ -794,8 +800,7 @@ export function Preview({
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cssW, cssH])
+  }, [])
 
   useEffect(() => {
     // Space plays and pauses, except where Space means something already: typing in a field, or pressing a
