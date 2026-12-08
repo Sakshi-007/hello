@@ -1,8 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { filmSeconds, type Film } from '../lib/films'
 import { ratioOf, sizeForFrame } from '../lib/logo-size'
-import { swapAt } from '../lab/directions/selection'
-import { fillOf, stageOf } from '../lab/making'
 import { isPhone } from '../lab/phone'
 import { envFor, renderFrame, type Scene } from '../lib/render'
 import { getFormat, type Format } from '../lib/types'
@@ -33,8 +31,8 @@ import { SAVED_WORDS, type FilmWords } from './words'
  *   between them). At 900 tall every size is 495 tall, so nothing moves up or down there.
  * - a size switch glides, as the editor's does (her ask, 8 Dec): the film's box over 360 ms on the Size's curve, the
  *   film drawn at each shape between, the switch row and the pill with it. A window resized, another film and reduced
- *   motion land at once. Where it lands on another layout (9:16's phone), only the bits that changed swap under a
- *   short blur (her ask, the same day; "the landing swap", below).
+ *   motion land at once. A switch to or from 9:16 (tldraw.com as on a phone, another layout) draws only its two
+ *   ends, the one it lands on fading in as the box moves (her ask, the same day; "the swap", below).
  * - the text keeps to the pill's edges: as wide as the pill (530) and starting where it starts (x 295), her edit of
  *   238:1272, 7 Dec. A longer text runs on down, and the stage scrolls if it must.
  *
@@ -97,6 +95,10 @@ interface SizeGlide {
   fromLogoW?: number
   /** The logo's width at both ends, measured once, and again only if the film or its scene changes mid-switch. */
   ends?: { of: unknown[]; from: number | null; to: number | null }
+  /** The logo's size as last drawn at a shape between, for a switch caught mid-way that swaps (below). */
+  liveSize?: number
+  /** A switch that changes layout (below). */
+  swap?: Swap
 }
 
 /**
@@ -133,7 +135,8 @@ function useSizeGlide(to: FilmRect, key: string, sourceId: string, format: Forma
       else glide.current = null
     }
     // Caught mid-way, it carries on from what was shown.
-    glide.current = { from, to, t0, fromFormat: was.format, fromLogoW: g?.logoW, raf: requestAnimationFrame(step) }
+    const swap = swapOf(g, from, to, was.format, format, t0)
+    glide.current = { from, to, t0, fromFormat: was.format, fromLogoW: g?.logoW, swap, raf: requestAnimationFrame(step) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [to.w, to.h, key, sourceId])
   useEffect(() => () => cancelAnimationFrame(glide.current?.raf ?? 0), [])
@@ -151,44 +154,69 @@ function logoWidthOf(film: Film, scene: Scene, W: number, H: number, size: numbe
 let scratch: HTMLCanvasElement | undefined
 
 /*
- * The landing swap (her ask, 8 Dec: "blur only what jumped, only at the landing"). A film picks its layout by its
- * frame's shape: across or upright (making.ts `land`), and on 9:16 tldraw.com as on a phone (its bar, toolbar, cursors
- * and logo bigger). Gliding, the box changes layout where it crosses one of those. Most crossings are in the glide's
- * quick part and pass unseen; one landing on 9:16 (or on 1:1 from 9:16) comes as the box is all but still, and the
- * tldraw bar jumped there. So at a change of layout while landing, only the parts of the picture that changed swap,
- * on the films' own blur swap (selection.ts swapAt, her tuned close): the old ones blur as they fade, the new ones
- * come into focus. Everything that stayed the same stays sharp.
+ * The swap (her ask, 8 Dec: "especially when I'm moving from phone to some other aspect ratio, the jump is a bit
+ * jarring"). The films draw 9:16 as tldraw.com on a phone (phone.ts): its own bar, toolbar, cursors and logo, and the
+ * canvas laid out again, so nearly every part of the picture is somewhere else than at 16:9, 1:1 or 4:3. Drawn at each
+ * shape between, the film changed layout twice on the way (upright past square, then the phone as the box all but
+ * stopped), so blurring "only what changed" took in the whole picture, at the landing; leaving 9:16, it cut on the
+ * first frame. So a switch to or from 9:16 draws only its two ends, each laid out for its own size, never squeezed or
+ * scaled, centred in the box: the one it lands on fades in over the one it left while the box moves quickest, and the
+ * box closes onto it, or opens round it. Where the box is wider or taller than a picture, the picture's outer pixels
+ * (the canvas, the bars' backgrounds) carry on to the box's edge. What it lands on sits still from the first frame,
+ * so nothing changes as the box lands.
  */
 
-/** The layout a film picks for a frame's shape, by the films' own rules: across or upright (making.ts `land`), the
- * phone on 9:16, and the sizes drawn bigger (2:3, 21:9: making.ts STAGE and FILL). A change between two frames is a jump. */
-const layoutOf = (w: number, h: number) => `${w >= h} ${isPhone(w, h)} ${stageOf(w, h)} ${fillOf(w, h)}`
+/** The layout a film picks for a frame's shape, by the films' own rules: across or upright (making.ts `land`), and
+ * the phone on 9:16. Of the page's four sizes, only 9:16 differs from the others. */
+const layoutOf = (w: number, h: number) => `${w >= h} ${isPhone(w, h)}`
 
-/** The glide's last stretch: the box within this share of where it lands. */
-const LANDING = 0.08
-/** The swap's length: the films' close (swapAt: what goes fades and blurs over 240 of its 300 ms, what comes in focus
- * at 300), quicker, so it's done soon after the box lands. */
-const LAND_SWAP_MS = 220
-/** The blur at its height, a share of the film's short side. Her tuned close's is 12% (SWAP.blur), for a whole
- * window; here only the bits that jumped blur, small things (a bar, a toolbar, a cursor), so less does it. */
-const LAND_BLUR = 0.02
-/** "What changed" is read this many times smaller than the picture, so a line drawn a pixel over isn't a change. */
-const MASK_K = 4
-/** A small pixel changed when its red, green and blue moved by more than this between the two pictures, together. */
-const SAME = 12
+/** The size it lands on fades in over this share of the glide, from its start, while the box moves quickest (on the
+ * Size's curve the box is four fifths of the way there a third of the way in). Short, so the two pictures are seen
+ * together for only a frame or two. */
+const SWAP_FADE = 0.33
 
-/** A swap under way, from `t0`: the picture laid out the old way, at the moment it began, and its pixels read small
- * (`px`, `pxW` × `pxH`), once. */
-interface LandingSwap {
-  t0: number
-  old: HTMLCanvasElement
-  px?: Uint8ClampedArray
-  pxW?: number
-  pxH?: number
-  /** What it was made for: another film, logo, canvas or a box that moves on ends it. */
-  of: unknown[]
-  pw: number
-  ph: number
+/** How far the size it lands on has faded in, `ms` into the switch: 0 to 1, easing in and out. */
+function fadeAt(ms: number) {
+  const t = Math.min(1, Math.max(0, ms / (SIZE_GLIDE_MS * SWAP_FADE)))
+  return t * t * (3 - 2 * t)
+}
+
+/** One end of a swap: the film laid out for a box `w` × `h` (CSS pixels), at a size's own frame (`format`) or, for a
+ * switch caught mid-glide, at the shape it had then, with the logo's size it had there. */
+interface Shot {
+  w: number
+  h: number
+  format?: Format
+  /** Never drawn wider than this, as the stage's frames are never bigger than the export. */
+  cap: number
+  liveSize?: number
+}
+
+/** A swap: what was on screen as it began (one picture, or two, `over` at `mix` over `under`, when it was caught
+ * mid-way through another swap), and the size it lands on (`to`), fading in over them. */
+interface Swap {
+  under: Shot
+  over?: Shot
+  mix: number
+  to: Shot
+}
+
+/** The swap a switch from `from` (CSS pixels, `fromFormat`'s box, or a shape between) to `format` makes: when it
+ * changes layout, or a swap was under way. None for a switch that keeps its layout: that one is drawn at each shape. */
+function swapOf(g: SizeGlide | null, from: FilmRect, to: FilmRect, fromFormat: Format, format: Format, now: number) {
+  const land: Shot = { ...to, format, cap: format.width }
+  if (g?.swap) {
+    const k = fadeAt(now - g.t0)
+    if (k >= 1) return { under: g.swap.to, mix: 0, to: land }
+    const was = g.swap
+    return { under: was.over && was.mix >= 0.5 ? was.over : was.under, over: was.to, mix: k, to: land }
+  }
+  const shape = g ? from : { w: fromFormat.width, h: fromFormat.height }
+  if (layoutOf(shape.w, shape.h) === layoutOf(format.width, format.height)) return undefined
+  const under: Shot = g
+    ? { ...from, cap: Math.max(fromFormat.width, g.fromFormat.width), liveSize: g.liveSize }
+    : { ...from, format: fromFormat, cap: fromFormat.width }
+  return { under, mix: 0, to: land }
 }
 
 const newCanvas = (w: number, h: number) => {
@@ -198,10 +226,10 @@ const newCanvas = (w: number, h: number) => {
   return c
 }
 
-/** Canvases kept for the swap's work, made once: reading pictures small, and the mask as read and softened. */
-const scratchOf: Record<string, HTMLCanvasElement> = {}
-function scratchCanvas(name: string, w: number, h: number) {
-  const c = (scratchOf[name] ??= newCanvas(w, h))
+/** A swap's canvases, made once: one for each picture (0 under, 1 over, 2 to), and 3 to lay one out at the box's size. */
+const swapCanvases: HTMLCanvasElement[] = []
+function swapCanvas(slot: number, w: number, h: number) {
+  const c = (swapCanvases[slot] ??= newCanvas(w, h))
   if (c.width !== w || c.height !== h) {
     c.width = w
     c.height = h
@@ -209,85 +237,42 @@ function scratchCanvas(name: string, w: number, h: number) {
   return c
 }
 
-/** `src`'s pixels, read at `w` × `h`. */
-function smallPixels(src: HTMLCanvasElement, w: number, h: number) {
-  const x = scratchCanvas('read', w, h).getContext('2d', { willReadFrequently: true })!
-  x.clearRect(0, 0, w, h)
-  x.drawImage(src, 0, 0, w, h)
-  return x.getImageData(0, 0, w, h).data
-}
-
 /**
- * Where `after` differs from `before` (its pixels, read MASK_K smaller, `w` × `h`), grown by `grow` small pixels so a
- * blur has room inside it, and soft-edged so it fades into the sharp picture round it. Null if nothing changed.
+ * `shot` drawn on `ctx` (the box, `pw` × `ph` device pixels, `dpr` to a CSS pixel) at `alpha`: the film at `phase`,
+ * laid out for the shot's own box, at its size, centred. Where the box is bigger, the picture's outer pixels carry on
+ * to the box's edges: sideways first, then up and down from the rows as carried, so the corners fill too.
  */
-function maskOf(before: Uint8ClampedArray, after: HTMLCanvasElement, w: number, h: number, grow: number): HTMLCanvasElement | null {
-  const p = before
-  const q = smallPixels(after, w, h)
-  const r = Math.ceil(grow)
-  const across = new Uint8Array(w * h)
-  let any = false
-  for (let i = 0; i < w * h; i++) {
-    const j = i * 4
-    if (Math.abs(p[j] - q[j]) + Math.abs(p[j + 1] - q[j + 1]) + Math.abs(p[j + 2] - q[j + 2]) <= SAME) continue
-    any = true
-    const y = Math.floor(i / w)
-    const x = i - y * w
-    for (let d = Math.max(0, x - r); d <= Math.min(w - 1, x + r); d++) across[y * w + d] = 1
-  }
-  if (!any) return null
-  const img = new ImageData(w, h)
-  for (let i = 0; i < w * h; i++) {
-    if (!across[i]) continue
-    const y = Math.floor(i / w)
-    const x = i - y * w
-    for (let d = Math.max(0, y - r); d <= Math.min(h - 1, y + r); d++) img.data[(d * w + x) * 4 + 3] = 255
-  }
-  const raw = scratchCanvas('raw', w, h)
-  raw.getContext('2d')!.putImageData(img, 0, 0)
-  const mask = scratchCanvas('mask', w, h)
-  const mx = mask.getContext('2d')!
-  mx.clearRect(0, 0, w, h)
-  mx.filter = `blur(${r / 2}px)`
-  mx.drawImage(raw, 0, 0)
-  mx.filter = 'none'
-  return mask
-}
-
-let layer: HTMLCanvasElement | undefined
-
-/**
- * `src` over the film on `ctx` (`pw` × `ph`), only inside `mask`, `blur` device pixels soft, at `alpha`. The blur is
- * made small and scaled up (at most 6 pixels where it's made): a full-size heavy blur stalls a frame. The picture's
- * edges are carried out first, so a bit at the frame's edge (the bar) blurs into its own colours, not into nothing.
- */
-function overlay(ctx: CanvasRenderingContext2D, src: HTMLCanvasElement, mask: HTMLCanvasElement, pw: number, ph: number, blur: number, alpha: number) {
+function drawShot(ctx: CanvasRenderingContext2D, shot: Shot, slot: number, film: Film, scene: Scene, phase: number, pw: number, ph: number, dpr: number, alpha: number) {
   if (alpha <= 0.002) return
-  const k = Math.max(1, blur / 6)
-  const w = Math.ceil(pw / k)
-  const h = Math.ceil(ph / k)
-  layer ??= newCanvas(w, h)
-  if (layer.width < w || layer.height < h) {
-    layer.width = Math.max(layer.width, w)
-    layer.height = Math.max(layer.height, h)
-  }
+  const sw = Math.min(shot.cap, Math.round(shot.w * dpr))
+  const sh = Math.round(shot.format ? (sw * shot.format.height) / shot.format.width : (sw * shot.h) / shot.w)
+  const pic = swapCanvas(slot, sw, sh)
+  const px = pic.getContext('2d')!
+  px.setTransform(1, 0, 0, 1, 0, 0)
+  renderFrame(px, sw, sh, phase, { ...scene, draft: true, ...(shot.liveSize === undefined ? {} : { liveSize: shot.liveSize }) }, film)
+  const dw = Math.round(shot.w * dpr)
+  const dh = Math.round(shot.h * dpr)
+  const x0 = Math.round((pw - dw) / 2)
+  const y0 = Math.round((ph - dh) / 2)
+  const layer = swapCanvas(3, pw, ph)
   const x = layer.getContext('2d')!
-  x.clearRect(0, 0, w, h)
-  if (blur >= 0.5) {
-    const m = (blur / k) * 2
-    x.filter = `blur(${blur / k}px)`
-    x.drawImage(src, -m, -m, w + 2 * m, h + 2 * m)
+  x.clearRect(0, 0, pw, ph)
+  x.drawImage(pic, x0, y0, dw, dh)
+  x.imageSmoothingEnabled = false
+  const top = Math.max(0, y0)
+  const rows = Math.min(ph, y0 + dh) - top
+  if (x0 > 0) {
+    x.drawImage(layer, x0, top, 1, rows, 0, top, x0, rows)
+    x.drawImage(layer, x0 + dw - 1, top, 1, rows, x0 + dw, top, pw - x0 - dw, rows)
   }
-  x.drawImage(src, 0, 0, w, h)
-  x.filter = 'none'
-  x.globalCompositeOperation = 'destination-in'
-  x.drawImage(mask, 0, 0, w, h)
-  x.globalCompositeOperation = 'source-over'
-  ctx.save()
-  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  if (y0 > 0) {
+    x.drawImage(layer, 0, y0, pw, 1, 0, 0, pw, y0)
+    x.drawImage(layer, 0, y0 + dh - 1, pw, 1, 0, y0 + dh, pw, ph - y0 - dh)
+  }
+  x.imageSmoothingEnabled = true
   ctx.globalAlpha = alpha
-  ctx.drawImage(layer, 0, 0, w, h, 0, 0, pw, ph)
-  ctx.restore()
+  ctx.drawImage(layer, 0, 0)
+  ctx.globalAlpha = 1
 }
 
 /** What the stage plays: a film, drawn by the films' code for the page's logo, or a saved video (cards.ts). */
@@ -402,9 +387,6 @@ export function Stage({
   useLayoutEffect(() => {
     filmCss.current = { w: cssW, h: cssH }
   }, [cssW, cssH])
-  // The last frame drawn (its layout and shape), and a landing swap under way (above).
-  const drawnLast = useRef<{ kind: string; pw: number; ph: number } | null>(null)
-  const landSwap = useRef<LandingSwap | null>(null)
   const wideW = sizeOf('landscape').w
   // The switch row and the pill stay with the film, 24 from it, whatever its size (her ask, 8 Dec): the room the column
   // keeps for the tallest size goes half above the switch row and half below the text, so the film stays centred
@@ -425,10 +407,34 @@ export function Stage({
     if (!canvas || !css.w || !css.h) return
     const { scene, film, format, time, seconds } = live.current
     if (!scene || !film) return
-    // A size switch gliding: the film drawn quick (Env.draft) at each shape between, as the editor's stage does, the
-    // logo's on-screen width gliding straight from the old size's to the new one's. Left to the film, a shape between
-    // lays the logo out at its own share, which dips as it passes square.
+    const phase = time / seconds
+    const dpr = Math.min(2, window.devicePixelRatio || 1)
     const g = glideRef.current
+    if (g?.swap) {
+      // A switch to or from 9:16 (the swap, above): its two ends, each laid out for its own size, centred in the box,
+      // the one it lands on fading in over what was there.
+      const pw = Math.round(css.w * dpr)
+      const ph = Math.round(css.h * dpr)
+      if (canvas.width !== pw || canvas.height !== ph) {
+        canvas.width = pw
+        canvas.height = ph
+      }
+      const ctx = canvas.getContext('2d')!
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.clearRect(0, 0, pw, ph)
+      const s = g.swap
+      const k = fadeAt(now - g.t0)
+      if (k < 1) {
+        drawShot(ctx, s.under, 0, film, scene, phase, pw, ph, dpr, 1)
+        if (s.over) drawShot(ctx, s.over, 1, film, scene, phase, pw, ph, dpr, s.mix)
+      }
+      drawShot(ctx, s.to, 2, film, scene, phase, pw, ph, dpr, k)
+      if (playedRef.current) playedRef.current.style.transform = `scaleX(${time / seconds})`
+      return
+    }
+    // A size switch that keeps its layout, gliding: the film drawn quick (Env.draft) at each shape between, as the
+    // editor's stage does, the logo's on-screen width gliding straight from the old size's to the new one's. Left to
+    // the film, a shape between lays the logo out at its own share, which dips as it passes square.
     const shaping = g !== null && g.fromFormat.id !== format.id
     let liveSize: number | undefined
     if (shaping) {
@@ -450,29 +456,14 @@ export function Stage({
         g.logoW = from + (to - from) * p
         liveSize *= g.logoW / here
       }
+      g.liveSize = liveSize
     }
     // Drawn at display size, as the editor and the lab do (never bigger than the export): the films size everything
     // from the frame's short side, so this is the exported frame, smaller. Mid-glide, the picture takes the shape of
     // the box the page shows, so it's never squeezed into another.
-    const dpr = Math.min(2, window.devicePixelRatio || 1)
-    let pw = Math.min(shaping ? Math.max(format.width, g.fromFormat.width) : format.width, Math.round(css.w * dpr))
+    const pw = Math.min(shaping ? Math.max(format.width, g.fromFormat.width) : format.width, Math.round(css.w * dpr))
     let ph = g ? Math.round((pw * css.h) / css.w) : Math.round((pw * format.height) / format.width)
-    // The glide's last stretch, the box within LANDING of where it lands: if the size it lands on has a layout of its own
-    // (9:16's phone; 1:1 from 9:16), the film is drawn as it will land, stretched to the box a little, so its layout
-    // changes while the box still moves, under the landing swap (above). Left to itself it changed as the box all but
-    // stopped, and the jump was seen.
-    let landing = false
-    const glided = liveSize
     if (shaping) {
-      const tw = Math.min(Math.max(format.width, g.fromFormat.width), Math.round(g.to.w * dpr))
-      const th = Math.round((tw * format.height) / format.width)
-      const near = Math.abs(css.w - g.to.w) <= g.to.w * LANDING && Math.abs(css.h - g.to.h) <= g.to.h * LANDING
-      if (near && layoutOf(pw, ph) !== layoutOf(tw, th)) {
-        pw = tw
-        ph = th
-        liveSize = undefined
-      }
-      landing = near
       // A shape between that's the shape of another size (330 × 495 is 2:3) would be drawn as that size is, for a
       // frame (2:3's 15% bigger): it's drawn a pixel or two taller instead, which no one sees.
       const ends = [ratioOf(g.fromFormat.width, g.fromFormat.height), ratioOf(format.width, format.height)]
@@ -483,16 +474,6 @@ export function Stage({
       }
     }
     const drawnScene: Scene = g ? { ...scene, draft: true, ...(liveSize === undefined ? {} : { liveSize }) } : scene
-    const phase = time / seconds
-    // Landing on another layout: the picture laid out the old way, at the last frame's shape, at this moment.
-    const kind = layoutOf(pw, ph)
-    const was = drawnLast.current
-    let old: HTMLCanvasElement | null = null
-    if (landing && was && was.kind !== kind) {
-      old = newCanvas(was.pw, was.ph)
-      renderFrame(old.getContext('2d')!, was.pw, was.ph, phase, { ...drawnScene, liveSize: glided }, film)
-    }
-    drawnLast.current = { kind, pw, ph }
     if (canvas.width !== pw || canvas.height !== ph) {
       canvas.width = pw
       canvas.height = ph
@@ -500,26 +481,6 @@ export function Stage({
     const ctx = canvas.getContext('2d')!
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     renderFrame(ctx, pw, ph, phase, drawnScene, film)
-    // Only what changed swaps, under a blur (above): the new picture as it's drawn, the old one over it fading.
-    const B = LAND_BLUR * Math.min(pw, ph)
-    const of = [canvas, film, scene]
-    if (old) landSwap.current = { t0: now, old, of, pw, ph }
-    const s = landSwap.current
-    if (s) {
-      const ms = now - s.t0
-      // Where they differ is read again each frame: a playing film moves on under the old picture, held still.
-      const w = Math.ceil(pw / MASK_K)
-      const h = Math.ceil(ph / MASK_K)
-      if (ms < LAND_SWAP_MS && (!s.px || s.pxW !== w || s.pxH !== h)) Object.assign(s, { px: smallPixels(s.old, w, h), pxW: w, pxH: h })
-      const mask = ms < LAND_SWAP_MS ? maskOf(s.px!, canvas, w, h, (2 * B) / MASK_K) : null
-      if (!mask || of.some((v, i) => v !== s.of[i]) || Math.abs(pw - s.pw) + Math.abs(ph - s.ph) > 8) {
-        landSwap.current = null
-      } else {
-        const { out, goA, focus } = swapAt((ms * 300) / LAND_SWAP_MS, 300, 300)
-        overlay(ctx, canvas, mask, pw, ph, B * (1 - focus), 1)
-        overlay(ctx, s.old, mask, pw, ph, B * out, goA)
-      }
-    }
     // The track fills every frame, not only when the time's tenth changes, so it moves smoothly.
     if (playedRef.current) playedRef.current.style.transform = `scaleX(${time / seconds})`
   }
@@ -548,8 +509,8 @@ export function Stage({
         // shown and the glide too: a paused film is drawn at each shape of a size switch, and sharp again once it lands.
         const css = filmCss.current
         const of = [canvasRef.current, scene, film, format, time, getFontsVersion(), window.devicePixelRatio, css.w, css.h, glideRef.current]
-        // A landing swap under way is drawn every frame, the film paused or not.
-        if (landSwap.current || of.some((v, i) => v !== drawn[i])) {
+        // A swap under way is drawn every frame, the film paused or not: it fades on whether or not the box moved.
+        if (glideRef.current?.swap || of.some((v, i) => v !== drawn[i])) {
           draw(now)
           drawn = of
         }
