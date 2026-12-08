@@ -157,8 +157,10 @@
     --size-fill-low-hover: #ffd3d3;
     --size-fill-low-held: #ffcaca;
     --size-edge-low: #f03e3e;
-    --size-stop: #c4c4c4; /* the Size field's dots, one at each 10% */
-    --size-stop-start: #8f8f8f; /* the dot at 100%, where Size starts */
+    /* The Size field's marks, one at each 10% (her ask, 8 Dec, late night: the grey ones were lost on the red; black,
+       and the one at 100%, the recommended size, tldraw's selection blue). */
+    --size-stop: var(--foreground);
+    --size-stop-start: #3182ed;
 
     font-weight: var(--font-weight-normal);
     font-size: var(--text-sm);
