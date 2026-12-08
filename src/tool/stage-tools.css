@@ -1,0 +1,47 @@
+/*
+  The stage's tools (her ask, Tue 8 Dec): Undo, Redo, Zoom out and Zoom in together in the stage's top right corner,
+  24 in (the stage's own gap), where they never move, so a button can be pressed again and again without chasing it
+  (right of the player, the zoom pair went down the screen as the film grew). Each 32 square with a 16 icon, as the
+  size switch's "+": 4 apart in a pair, 8 between the pairs (the "+"'s gap from its track), in the "+"'s grey
+  (size-switch.css .ss-more), the stage's own button.
+*/
+
+.stage-tools {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  display: flex;
+  gap: 8px;
+}
+
+.stage-tools [role='group'] {
+  display: flex;
+  gap: 4px;
+}
+
+.stage-tools .st-button {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--quiet);
+  outline: none;
+  transition: background-color 150ms ease;
+}
+.stage-tools .st-button:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+.stage-tools .st-button:not([aria-disabled='true']):active {
+  background: var(--field-focus);
+}
+@media (hover: hover) and (pointer: fine) {
+  .stage-tools .st-button:not([aria-disabled='true']):hover {
+    background: var(--field-focus);
+  }
+}
+/* At an end, or nothing to undo: the icon at 30%, no hover; its tooltip still says why. */
+.stage-tools .st-button[aria-disabled='true'] svg {
+  opacity: 0.3;
+}

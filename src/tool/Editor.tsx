@@ -306,12 +306,6 @@ export function Editor() {
             </Button>
             <h1 className="truncate text-[15px] leading-5 font-medium">{name.trim() || 'Untitled'}</h1>
           </div>
-          <UndoRedo
-            canUndo={history.canUndo}
-            canRedo={history.canRedo}
-            onUndo={history.undo}
-            onRedo={history.redo}
-          />
         </header>
         <div className="flex min-h-0 flex-1">
           <Preview
@@ -323,6 +317,14 @@ export function Editor() {
             onRemoveSize={(size) => setSettings((s) => s && removeSize(s, size))}
             onDropFile={handleFile}
             handle={preview}
+            undoRedo={
+              <UndoRedo
+                canUndo={history.canUndo}
+                canRedo={history.canRedo}
+                onUndo={history.undo}
+                onRedo={history.redo}
+              />
+            }
             editing={editing}
             glideMs={glideMs}
             frozen={exportOpen}

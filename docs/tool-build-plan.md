@@ -45,7 +45,7 @@ decisions and she wants them done):
 | N14 | More sizes: a "+" beside the ratio switch · **built, checked** (the export dialog's part waits for `export` in main) | M–L |
 | N10 | ~~Home and New video, and the first run~~ **moved to the `export` session**, after its N21 | M–L |
 | N13 | Undo and Redo (her call: "very important") · **built, beside the video's name (her pick)** | M |
-| N24 | Zoom: a "+" and "−" right of the player; the video glides on zoom and on a size switch (her ask, Tue 8 Dec) · **built; her pick of fade or reflow to come** | M |
+| N24 | Zoom; the video glides on zoom and on a size switch (her ask, Tue 8 Dec) · **built; her second note in: Undo, Redo and Zoom in the stage's top right, the fade gone** | M |
 | N23 | Export lists the video's sizes, not a fixed four (her note, Tue 8 Dec) · **next, before the checks** | S–M |
 | C1 | Code check | M |
 | C2 | UI check | M |
@@ -768,6 +768,23 @@ first); then N9a on.
   lines). Checked: see the commit; stills sakshi-assets `hello/tool-n24/`. Test scripts: job tmp n24/ (go.sh with
   saved.part prepended: zoom.mjs geometry, slow.mjs a tenth of the speed via an init script on performance.now and
   rAF, which needs Page.enable; perf3.mjs frame times; sizes.mjs three windows).
+- **Her second note** (Tue 8 Dec, with a screenshot): the "+" and "−" moved out from under the pointer (right of the
+  player, they went down the screen as the film grew), so a second click meant chasing them. "Undo, redo, and
+  plus-minus together as a separate section on the wall itself, but right at the top-right corner"; plus and minus
+  as zoom in and zoom out, a magnifier. And the glide on a size switch showed "ghost images".
+- **Built** (Tue 8 Dec): `stage-tools.css` (was zoom.css; undo-redo.css gone): the four in the stage's top right, 24
+  in, 32 squares, 4 apart in a pair and 8 between the pairs, all in the size switch's "+" grey, tooltips below. Undo
+  and Redo left the top bar (Editor passes `<UndoRedo>` to Preview as `undoRedo`; ⌘Z unchanged). Zoom's icons are
+  Lucide's zoom-out and zoom-in. Where the switch would reach the corner (a narrow stage, zoomed all the way in), the
+  switch stops a gap under it (`toolsRow` in Preview). The player no longer narrows for the pair.
+  - **The ghosts were the fade:** it dissolved the old layout into the new, so on the way everything showed twice (two
+    frames, two logos, two stickers, two sets of cursor tags). Gone (MORPH, storedMorph, fadeLayers); a switch now
+    always draws one film at each shape between. Its logo had dipped mid-way (the films size it from half the
+    screen's width once it's wider than tall, so 4:5 to 21:9 lost a third as it passed square): now its on-screen
+    width glides straight from one size's to the other's (`logoWidthAt` in render.ts, laid out quick: sharp, it cost
+    about 100 ms a frame). Still dipping a little at that crossing, the same way: the sticker and the drawing (the
+    films' rule; for her to call). Checked frame by frame at a tenth of the speed and for frame times (as smooth as
+    before: one hitch on landing, the bake). Scripts: job tmp n25/.
 
 **N14 · More sizes: a "+" beside the ratio switch (M–L)** · 228:1164, rows 2–3
 - **Dropped from this list by mistake:** the list was made from the design polish's handoff only, and this round
