@@ -31,8 +31,8 @@ Ranked, most severe first. Fixed ones say their commit; open ones are hers to ca
 
 | # | Severity | Location | Before | After | Why |
 | --- | --- | --- | --- | --- | --- |
-| 1 | HIGH | `src/tool/Preview.tsx:447` (toggleFull), `src/tool/FullScreen.tsx:81`, `src/tool/stage-tools.css:75` | Full screen takes the focus off the button and puts it nowhere. Chrome doesn't make the page behind a full-screen element inert, so the next Tab lands on the top bar's Back, Undo and the rest, drawn behind the film; Return there would leave the editor. The exit button isn't a Tab stop until then, and after 2 s still it fades (opacity 0) even with the focus on it | **Open: decision A** | A focus you can't see, on a control you can't see (2.4.7, 2.4.3). Esc, F and Space still work, so nobody is stuck. Reasoned from the code: headless Chrome refuses full screen, so this couldn't be watched |
-| 2 | MEDIUM | `src/tool/Preview.tsx:819` | F toggles full screen from anywhere but a field, a menu or a dialog: on a panel header, the Time slider, a sticker tile | **Open: decision B** | A one-letter shortcut must be able to be turned off or work only where its control has the focus (2.1.4, level A). A speech-control user saying a word, or a stray F, flips the screen |
+| 1 | HIGH | `src/tool/Preview.tsx:447` (toggleFull), `src/tool/FullScreen.tsx:81`, `src/tool/stage-tools.css:75` | Full screen takes the focus off the button and puts it nowhere. Chrome doesn't make the page behind a full-screen element inert, so the next Tab lands on the top bar's Back, Undo and the rest, drawn behind the film; Return there would leave the editor. The exit button isn't a Tab stop until then, and after 2 s still it fades (opacity 0) even with the focus on it | Fixed, `849bf10` (her call A) | A focus you can't see, on a control you can't see (2.4.7, 2.4.3). Esc, F and Space still work, so nobody is stuck. Reasoned from the code: headless Chrome refuses full screen, so this couldn't be watched |
+| 2 | MEDIUM | `src/tool/Preview.tsx:819` | F toggles full screen from anywhere but a field, a menu or a dialog: on a panel header, the Time slider, a sticker tile | Fixed, `13cb885` (her call B) | A one-letter shortcut must be able to be turned off or work only where its control has the focus (2.1.4, level A). A speech-control user saying a word, or a stray F, flips the screen |
 | 3 | MEDIUM | `src/pages/home-parts.tsx:46` (Sheet) | New video and Delete open with no Radix Trigger, so as they shut the focus fell to the page: the next Tab started from the top | Fixed, `2630896`: back to New video's button, or Delete's card ⋯; after a delete, the page's heading | 2.4.3 Focus Order |
 | 4 | MEDIUM | `src/pages/Dashboard.tsx:350` (RenameField) | Return or Esc ended Rename and the field went with the focus in it | Fixed, `e36f2ee`: back to the card's ⋯ | 2.4.3 |
 | 5 | MEDIUM | `src/tool/Editor.tsx:89`, `src/pages/Dashboard.tsx:46` | Going from Home to the editor, or back, left the focus on the page, and the title doesn't change (finding 9), so a screen reader said nothing at all about the new view | Fixed, `1b6f6ea`: the heading takes the focus once the view has loaded ("Replit", "Your videos"), with no ring. The editor's first Tab is now Undo; Back is one Shift+Tab | 2.4.3; a view change a screen-reader user can't otherwise hear |
@@ -44,7 +44,7 @@ Ranked, most severe first. Fixed ones say their commit; open ones are hers to ca
 
 | # | Severity | Location | Before | After | Why |
 | --- | --- | --- | --- | --- | --- |
-| 9 | MEDIUM | `index.html:8` | Every view's title is "Logo Loops": Home, the editor of any video, the first run. The page itself says "project hello"; `/videos` says "Project Hello" | **Open: decision C** | 2.4.2 Page Titled: a title should say what the view is. It's also what a screen reader reads first, and what a tab or a history entry shows |
+| 9 | MEDIUM | `index.html:8` | Every view's title is "Logo Loops": Home, the editor of any video, the first run. The page itself says "project hello"; `/videos` says "Project Hello" | Fixed, `699dd43` (her call C) | 2.4.2 Page Titled: a title should say what the view is. It's also what a screen reader reads first, and what a tab or a history entry shows |
 | 10 | MEDIUM | `src/pages/NewVideoDialog.tsx:305` | Empty, the logo button shows "Choose a file" but was named "Choose a logo: an SVG or PNG" | Fixed, `e3b9ec9`: "Choose a file: a logo, SVG or PNG" | 2.5.3 Label in Name (level A): "click Choose a file" found nothing |
 | 11 | MEDIUM | `src/tool/Samples.tsx:52` | Replace's menu is a Radix popover, a dialog to a screen reader, with no name: "dialog" | Fixed, `d5b3029`: "Replace logo" | 4.1.2 Name, Role, Value |
 | 12 | LOW | `src/pages/Dashboard.tsx:378` (DeleteSheet) | The focus starts on Delete's sheet; a screen reader heard only "Delete “Replit”?" | Fixed, `cd7e5be`: an alert dialog, described by "The video and its logo go for good. This can’t be undone." | 1.3.1; APG alert dialog |
@@ -84,7 +84,8 @@ Ranked, most severe first. Fixed ones say their commit; open ones are hers to ca
 
 ## Her calls (Tue 8 Dec)
 
-All four as picked. To build next session, one commit each:
+All four as picked. A to C built, one commit each (`849bf10`, `13cb885`, `699dd43`); D left. A and B are reasoned
+from the code and typechecked: headless Chrome refuses full screen, so they're for a look on main.
 
 - **A, yes:** full screen puts the focus on the exit button; Tab stays on it; the button stays shown while it has the
   keyboard's focus (the 2 s fade only when it hasn't). Out: the focus back where it was, as now.
