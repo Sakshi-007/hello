@@ -1,4 +1,4 @@
-import { hash, setCursorLift, type Between, type CursorLift, type Env, type SafeArea } from '../lab/kit'
+import { hash, setCursorLift, type CursorLift, type Env, type SafeArea } from '../lab/kit'
 import { CURSOR_COLOURS } from '../lab/directions/notes'
 import { selectionBox } from '../lab/tl-shapes'
 import { filmOf, type Film } from './films'
@@ -24,9 +24,6 @@ export interface Scene {
    * picked, with the Size field's fill. Only the stage sets it, and only for its own frame.
    */
   liveSize?: number
-  /** A size switch under way between two layouts (Env.between, to or from 9:16): the frame laid out a share of each.
-   * Only the Videos page's stage sets it, and only mid-switch. */
-  between?: Between
   /** Only the stickers drawn quick (Env.stickersDraft): the stage's Use case zoom, landed (N6). */
   stickersDraft?: boolean
   /** New sticker sizes baked in the background (Env.stickersLater). Only the stage sets it. */
@@ -65,7 +62,6 @@ export function envFor(scene: Scene, variant: number): Env {
     draft: scene.draft,
     stickersDraft: scene.stickersDraft,
     stickersLater: scene.stickersLater,
-    between: scene.between,
   }
 }
 

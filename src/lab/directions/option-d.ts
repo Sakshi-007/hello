@@ -1,8 +1,8 @@
-import { clamp, hexToRgb, lerp, mixed, roundRect, STYLE_PANEL_H, STYLE_PANEL_W, TL, tweak, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
+import { clamp, hexToRgb, lerp, roundRect, STYLE_PANEL_H, STYLE_PANEL_W, TL, tweak, type Box, type Ctx, type Direction, type Env, type Tweak } from '../kit'
 import { aim, at, type Move, type P } from '../hand'
 import { brandColour } from '../brands'
 import { opticalShift } from '../../lib/logo'
-import { arrive, bringSticker, drawCanvas, drawOver, drawPlayer, frameAt, GOOGLE, layout, makeFrame, mixOf, moveSticker, outside, person, stageOf, type Beat, type Layout, type Making, type Player, type StickerBeat, type Who, wholly } from '../making'
+import { arrive, bringSticker, drawCanvas, drawOver, drawPlayer, frameAt, GOOGLE, layout, makeFrame, moveSticker, outside, person, stageOf, type Beat, type Layout, type Making, type Player, type StickerBeat, type Who, wholly } from '../making'
 import { bakeFor, bakeLater, type Sticker } from '../../stickers/scene'
 import { drawSticker, type Baked } from '../../stickers/bake'
 import type { Material } from '../../stickers/designs'
@@ -14,6 +14,7 @@ import { pickOf, slotById, type ShelfItem } from '../../lib/sticker-slots'
 import { BROWSER, crossing, drawer, semicolonPath, spring } from './snap'
 import { dockHidden, dockMargin, tlChrome, tlToolbar } from '../interface'
 import { closeSwap, SWAP } from './selection'
+import { isPhone } from '../phone'
 
 /*
  * Option D, "tidy grid that reflows": Sakshi's own option (her Figma, 6 Dec, Frame 7's bottom row;
@@ -509,30 +510,17 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env, phone = false) {
   const C: P = [W / 2, H / 2]
   const wide = W >= H
   const ratio = Math.max(W, H) / Math.min(W, H)
-  // The canvas tile is the screen's shape: 620 along the long side (her 16:9 frame), or 420 across a square. A shape
-  // between a square and 6:5 (none of the tool's sizes; a size switch draws them on the way) takes a share of each,
-  // so the tile doesn't jump a fifth bigger as the switch passes 6:5.
-  const ch = ratio > 1.2 ? 620 / ratio : lerp(420, 620 / 1.2, (ratio - 1) / 0.2)
+  // The canvas tile is the screen's shape: 620 along the long side (her 16:9 frame), or 420 across a square.
+  const ch = ratio > 1.2 ? 620 / ratio : 420
   const cl = ch * ratio
   const ST = states(cl, ch)
-  // 9:16: the plan turned a quarter (rows for columns); mid-switch to or from it (Env.between), each tile a share of
-  // the way between its place in each, so the columns glide into rows. The canvas tile (the partner's last) stays the
-  // screen's shape, as it becomes the window.
-  const mix = mixOf(W, H, env, phone)
-  const turn = 1 - mix.land
-  if (turn > 0) {
-    for (const id of Object.keys(ST) as Id[]) {
-      ST[id] = ST[id].map((s) => {
-        const t = { ...s, x: s.y, y: s.x, w: s.h, h: s.w }
-        return turn >= 1 ? t : { ...s, x: lerp(s.x, t.x, turn), y: lerp(s.y, t.y, turn), w: lerp(s.w, t.w, turn), h: lerp(s.h, t.h, turn) }
-      })
-    }
-    if (turn < 1) ST.partner[ST.partner.length - 1] = { x: 0, y: 0, w: wide ? cl : ch, h: wide ? ch : cl, r: 20, a: 1 }
-  }
+  // 9:16: the plan turned a quarter (rows for columns).
+  for (const id of Object.keys(ST) as Id[]) if (!wide) ST[id] = ST[id].map((s) => ({ ...s, x: s.y, y: s.x, w: s.h, h: s.w }))
   // The grid's 1080p pixel: u, or bigger on the phone (PHONE_GRID): `ug` the five's (the canvas tile, the zoom),
   // `ug0` the start's, to the 3 x 2 (gridAt eases from one to the other).
-  const ug = u * mixed(1, PHONE_GRID.five, mix.phone)
-  const ug0 = u * mixed(1, PHONE_GRID.start, mix.phone)
+  const onPhone = phone && isPhone(W, H)
+  const ug = u * (onPhone ? PHONE_GRID.five : 1)
+  const ug0 = u * (onPhone ? PHONE_GRID.start : 1)
   const canvasW = (wide ? cl : ch) * ug
   const canvasH = (wide ? ch : cl) * ug
 
@@ -644,7 +632,7 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env, phone = false) {
   const to: P = [L.sticker.x, L.sticker.y]
   const held: P = [0.3 * sw, 0.33 * L.sticker.h]
   const grip: P = [pre1[0] + held[0], pre1[1] + held[1]]
-  const nIn = outside(L, 'right', mixed(0.62, 0.72, mix.land))
+  const nIn = outside(L, 'right', wide ? 0.72 : 0.62)
   const na = arrive(L, nIn, grip, T0 + 250)
   const nRest: P = to[0] + hx + L.tag.w < W - 0.02 * m ? [to[0] + hx, to[1] + hy] : L.rests.sticker
   // She grabs it as soon as the frame Mei is drawing has it wholly inside (her note, 7 Dec: her red
@@ -743,7 +731,7 @@ export function plan(ctx: Ctx, W: number, H: number, env: Env, phone = false) {
   const CUT = st.released
   // cG: the tile's zoom on the canvas for Google's shape (c0 there), so a film built on this one
   // (Recommended B) can size its cursors the same on every logo.
-  return { L, u, ug, ug0, m, S, C, wide, turn, ST, canvasW, canvasH, F, c0, cG: canvasH / Vg, M, makingAt, carries, who, ZOOM, CUT, peel }
+  return { L, u, ug, ug0, m, S, C, wide, ST, canvasW, canvasH, F, c0, cG: canvasH / Vg, M, makingAt, carries, who, ZOOM, CUT, peel }
 }
 
 export type Plan = ReturnType<typeof plan>

@@ -1,4 +1,4 @@
-import { clamp, madeWith, mixed, smooth, stylePanel, toolbar, toolCentre, TOOL, type Box, type Ctx, type ToolbarOptions } from './kit'
+import { madeWith, stylePanel, toolbar, toolCentre, TOOL, type Box, type Ctx, type ToolbarOptions } from './kit'
 import type { Layout } from './making'
 import { PHONE, phoneDockMargin, phoneToolbar, phoneToolCentre, phoneTop, phoneWatermark } from './phone'
 import { browserBar, topBar, zoomTab } from './directions/snap'
@@ -9,32 +9,20 @@ import { browserBar, topBar, zoomTab } from './directions/snap'
  * closes.
  */
 
-/** The share of a switch to or from 9:16 that the desktop's interface and the phone's cross-fade over. */
-const PHONE_FADE = [0.2, 0.8] as const
-/**
- * Mid-switch to or from 9:16 (Env.between), how far the phone's interface has come in over the desktop's: the two
- * cross-fade through the middle of the switch, each part at the scale the switch has reached, so each end is seen
- * alone for longer than both together. At rest 1 on the phone, else 0.
- */
-const phoneIn = (L: Layout) => (L.phoneMix <= 0 || L.phoneMix >= 1 ? L.phoneMix : smooth(clamp((L.phoneMix - PHONE_FADE[0]) / (PHONE_FADE[1] - PHONE_FADE[0]))))
-
 /** tldraw.com's interface on the window `wb`'s edges, all but the toolbar: the browser's bar (not on the
  * phone), tldraw's top bar (the desktop's also has the style panel, the zoom, "Made with tldraw"; the phone's, its watermark). */
 export function tlChrome(ctx: Ctx, L: Layout, wb: Box, c: number, alpha: number) {
   if (alpha <= 0) return
-  const f = phoneIn(L)
   ctx.save()
   ctx.beginPath()
   ctx.rect(wb.x, wb.y, wb.w, wb.h)
   ctx.clip()
-  if (f > 0) {
-    ctx.globalAlpha = alpha * f
+  ctx.globalAlpha = alpha
+  if (L.phone) {
     const k = L.pk * c
     phoneTop(ctx, wb, k)
     phoneWatermark(ctx, wb, k, wb.y + wb.h - phoneDockMargin(k))
-  }
-  if (f < 1) {
-    ctx.globalAlpha = alpha * (1 - f)
+  } else {
     const k = L.uf * c
     browserBar(ctx, wb, k)
     topBar(ctx, wb, k)
@@ -47,23 +35,20 @@ export function tlChrome(ctx: Ctx, L: Layout, wb: Box, c: number, alpha: number)
 
 /** tldraw's toolbar (the select tool on), centred on `cx`, its bottom edge at `bottom`, at the window's scale `c`. */
 export function tlToolbar(ctx: Ctx, L: Layout, cx: number, bottom: number, c: number, alpha = 1, opts: ToolbarOptions = {}) {
-  const f = phoneIn(L)
-  if (f < 1) toolbar(ctx, cx, bottom, L.ud * c, TOOL.select, alpha * (1 - f), false, opts)
-  if (f > 0) phoneToolbar(ctx, cx, bottom, L.pk * c, TOOL.select, alpha * f, opts)
+  if (L.phone) phoneToolbar(ctx, cx, bottom, L.pk * c, TOOL.select, alpha, opts)
+  else toolbar(ctx, cx, bottom, L.ud * c, TOOL.select, alpha, false, opts)
 }
 
 /** Centre of a tool's button on the toolbar `tlToolbar` draws. */
 export function tlToolCentre(L: Layout, cx: number, bottom: number, c: number, tool: number): [number, number] {
-  const d = toolCentre(cx, bottom, L.ud * c, tool)
-  const p = phoneToolCentre(cx, bottom, L.pk * c, tool)
-  return [mixed(d[0], p[0], L.phoneMix), mixed(d[1], p[1], L.phoneMix)]
+  return L.phone ? phoneToolCentre(cx, bottom, L.pk * c, tool) : toolCentre(cx, bottom, L.ud * c, tool)
 }
 
 /** Half a tool button's width, at the window's scale `c` (for "is the pointer on it"). */
-export const tlToolHalf = (L: Layout, c = 1) => mixed(24 * L.ud, 24.5 * L.pk, L.phoneMix) * c
+export const tlToolHalf = (L: Layout, c = 1) => (L.phone ? 24.5 * L.pk : 24 * L.ud) * c
 
 /** The gap under the toolbar, at the window's scale `c`. */
-export const dockMargin = (L: Layout, c = 1) => mixed(8 * L.ud * c, phoneDockMargin(L.pk * c), L.phoneMix)
+export const dockMargin = (L: Layout, c = 1) => (L.phone ? phoneDockMargin(L.pk * c) : 8 * L.ud * c)
 
 /** How far under the window's bottom edge the toolbar's bottom starts as it comes up, so none of it shows. */
-export const dockHidden = (L: Layout, c = 1) => mixed((48 + 42 + 12) * L.ud, (PHONE.toolbar.h + PHONE.tray + 20) * L.pk, L.phoneMix) * c
+export const dockHidden = (L: Layout, c = 1) => (L.phone ? (PHONE.toolbar.h + PHONE.tray + 20) * L.pk : (48 + 42 + 12) * L.ud) * c

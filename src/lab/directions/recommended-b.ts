@@ -194,11 +194,9 @@ class Hand {
  * the tiles, in wide coordinates (9:16 turns it a quarter, as D's plan does).
  */
 function script(G: PlanB, W: number, H: number) {
-  const { u, wide, K, turn } = G
-  // Turned a quarter (`turn` 1), or mid-switch to or from 9:16 a share of the way (D's plan, Env.between).
-  const tp = (p: P): P => (turn <= 0 ? p : turn >= 1 ? [p[1], p[0]] : [lerp(p[0], p[1], turn), lerp(p[1], p[0], turn)])
-  const tb = (b: Bx): Bx =>
-    turn <= 0 ? b : turn >= 1 ? { x: b.y, y: b.x, w: b.h, h: b.w } : { x: lerp(b.x, b.y, turn), y: lerp(b.y, b.x, turn), w: lerp(b.w, b.h, turn), h: lerp(b.h, b.w, turn) }
+  const { u, wide, K } = G
+  const tp = (p: P): P => (wide ? p : [p[1], p[0]])
+  const tb = (b: Bx): Bx => (wide ? b : { x: b.y, y: b.x, w: b.h, h: b.w })
   // D's last layout (her frame 5), wide: their tile as the canvas in the middle, two tiles each side.
   const cl = (wide ? G.canvasW : G.canvasH) / u
   const ch = (wide ? G.canvasH : G.canvasW) / u
@@ -278,10 +276,9 @@ function script(G: PlanB, W: number, H: number) {
   R.beat(off.moves, [off.press])
 
   // Into the screen's orientation.
-  const tpm = (m: Move): Move => (turn <= 0 ? m : { ...m, from: tp(m.from), to: tp(m.to), strokes: m.strokes.map((s) => ({ ...s, d: tp(s.d), bow: lerp(s.bow, -s.bow, turn) })) })
-  // Their tile as the canvas stays the screen's shape, turned or not (it becomes the window).
-  const tpBoxes = (bs: Boxes): Boxes => Object.fromEntries(Object.entries(bs).map(([id, b]) => [id, id === 'partner' && b!.x === 0 && b!.y === 0 && b!.w === cl && b!.h === ch ? { x: 0, y: 0, w: G.canvasW / u, h: G.canvasH / u } : tb(b!)])) as Boxes
-  const sn = (s: [boolean, boolean]): [boolean, boolean] => (turn < 0.5 ? s : [s[1], s[0]])
+  const tpm = (m: Move): Move => (wide ? m : { ...m, from: tp(m.from), to: tp(m.to), strokes: m.strokes.map((s) => ({ ...s, d: tp(s.d), bow: -s.bow })) })
+  const tpBoxes = (bs: Boxes): Boxes => Object.fromEntries(Object.entries(bs).map(([id, b]) => [id, tb(b!)])) as Boxes
+  const sn = (s: [boolean, boolean]): [boolean, boolean] => (wide ? s : [s[1], s[0]])
   const acted: Act[] = acts.map((a) => {
     if (a.kind === 'click' || a.kind === 'esc') return a
     if (a.kind === 'drag') return { ...a, move: tpm(a.move), from: tpBoxes(a.from), to: tpBoxes(a.to), snap: sn(a.snap) }
@@ -508,7 +505,7 @@ type PlanB = Plan & { K: number }
 /** The beat's script, by size (it doesn't depend on the moment). */
 const scripts = new Map<string, Script>()
 function scriptFor(G: PlanB, W: number, H: number): Script {
-  const key = `${W}x${H}:${G.K}:${G.canvasW}:${G.canvasH}:${G.turn}`
+  const key = `${W}x${H}:${G.K}:${G.canvasW}:${G.canvasH}`
   let s = scripts.get(key)
   if (!s) {
     if (scripts.size > 32) scripts.clear()
