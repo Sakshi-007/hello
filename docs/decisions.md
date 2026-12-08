@@ -71,7 +71,7 @@ and building together before the polish. That's where "a canvas people build on 
 every post has two viewers. One asks "who else trusts tldraw?", and the logo answers. The other asks "is this well
 made?", and the craft of the motion answers. The direction I kept: sharp, human, but not soft.
 
-**D2. Spend the time on the interactions and the films** (5 Dec)
+**D2. Ready with zero edits, changeable only where it adds value** (5 Dec)
 It ships with zero edits and leaves room to change only what adds value.
 
 **D3. The tool is for sales and marketing, not designers** (5 Dec)

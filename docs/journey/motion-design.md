@@ -38,7 +38,7 @@ films: a canvas people build on together (top five, 1).
 
 **Solution.** I started all the motion work in a lab (D9): one page with every direction playing at every ratio, with
 sliders for the numbers that matter, so I could tune timing myself and see it moving. In it I explored 14 films and 35
-versions of them, all still playable at `/lab`. The tool came later, drawn by the same code.
+versions of them, all still playable at `/lab` in dev. The tool came later, drawn by the same code.
 
 ## 3. Wide, then deep (5 Dec)
 

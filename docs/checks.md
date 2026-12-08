@@ -35,7 +35,7 @@ Every check I ran: what I tested, the worst case, and the result.
 | Interface review | Every screen, at 200% zoom too, in forced colours | Five high findings (focus rings invisible in high contrast, a ring too faint, a sheet out of reach at 200%, one text under 4.5:1, a hidden scroll), all fixed |
 | Worst-case data | 80-character names, no spaces, Japanese, Arabic, an emoji first; a 12 to 1 logo, a tall crest, a 48 × 16 PNG, a white logo, a hairline logo; all seven sizes at 200% zoom | Ten breaks (two broken, both at 200%); nine fixed, one left by choice (a very long wordmark is cropped on Lite's small card; the film keeps it whole) |
 | Many videos | 150 videos, two years of them, on Home | Opens quickly; led to a list view by date |
-| Motion | Every animation against its numbers, the film's clock, reduced motion everywhere | All match; a film that slowed through a size switch now keeps its pace; a paused stage rests (main thread load cut to a fifth); three reduced-motion gaps fixed. **[To finish: one long frame after a switch to a size not drawn yet, her call.]** |
+| Motion | Every animation against its numbers, the film's clock, reduced motion everywhere | All match; a film that slowed through a size switch now keeps its pace; a paused stage rests (main thread load cut to a fifth); three reduced-motion gaps fixed. **[To finish: one long frame after a switch to a size not drawn yet; my call on it is still to come.]** |
 | Accessibility | Keyboard, focus, screen-reader names, 200% zoom, text spacing, on every screen | **[To finish from the report once `a11y` is merged.]** |
 | Real files | **[To finish.]** | **[To finish.]** |
 
