@@ -301,7 +301,8 @@ function Body() {
             id="new-video-logo-button"
             type="button"
             onClick={() => fileInput.current?.click()}
-            aria-label={logo ? `Logo: ${logo.file.name}. Replace` : 'Choose a logo: an SVG or PNG'}
+            // Its name holds the words it shows ("Choose a file", "Replace"), so speech control finds it by them (C4).
+            aria-label={logo ? `Logo: ${logo.file.name}. Replace` : 'Choose a file: a logo, SVG or PNG'}
             aria-invalid={logoMissing || undefined}
             aria-describedby={problem ? 'new-video-problem' : logoMissing ? 'new-video-logo-problem' : undefined}
             className="group/file flex flex-col gap-2 rounded text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
