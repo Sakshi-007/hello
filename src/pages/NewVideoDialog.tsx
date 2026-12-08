@@ -1,25 +1,38 @@
 import { useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { cn } from 'cn'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { createProject } from '../lib/db'
-import { ACCEPTED_TYPES, isAcceptedFile, LogoFileError, prepareLogo, type LogoProblem, type PreparedLogo } from '../lib/logo'
+import {
+  ACCEPTED_TYPES,
+  isAcceptedFile,
+  LogoFileError,
+  logoProblemText,
+  prepareLogo,
+  type PreparedLogo,
+} from '../lib/logo'
+import { logoStretch } from '../lib/render'
 import { loadSampleLogo, SAMPLE_LOGOS, type SampleLogo } from '../lib/samples'
+import { DEFAULT_SETTINGS } from '../lib/types'
 import { inkTile } from '../videos/logos'
-import { AlertLarge, Upload, UploadLarge } from '../tool/icons'
-import { InkLogo, SampleInk, Sheet, shortName, type InkFit } from './home-parts'
+import { EXPORT_SIZES } from '../tool/ExportDialog'
+import { MiddleCut } from '../tool/MiddleCut'
+import { LOGO_NOTES, type LogoNote } from '../tool/Panel'
+import { Alert as AlertIcon, Upload, UploadLarge } from '../tool/icons'
+import { InkLogo, SampleInk, Sheet, SheetFooter, Spinner, type InkFit } from './home-parts'
 
 /**
- * New video (N10; Figma 205:1164, 206:1164, 206:1282, 206:1414): the sheet Home's New video card opens. A name first
- * (it becomes the card's title), then the logo: their own file, dropped, chosen or pasted, or one of the samples.
- * Create video is on once both are in; it stores the video with its logo and opens it in the editor.
+ * New video (N10, redone as option A of 397:1164, her pick): the sheet Home's New video card opens, made only of
+ * parts the tool already has, at the panel's spacing. A name first (it becomes the card's title), then the logo,
+ * exactly as the editor's Logo group shows it: the 112 tile (a drop zone while empty), the file's name and Replace
+ * under it, the panel's red line for a file that can't be used and its amber note for what the video will do with
+ * the one that's in. Then "Or start from a sample", 24 below. The foot is the panel's Export row: Create video, greyed
+ * until there's a name and a logo (her call), stores the video with its logo and opens it in the editor.
  *
- * The calls in the Figma's notes ("Calls to check", 208:1343): × closes it, so there's no Cancel; Create video runs
- * the full width, like Export, and is #e5e5e5 with #a3a3a3 while off; the samples sit on the editor's grey track,
- * the picked one white (the Style cards' rule), with no "Samples" label; their own logo shows in the drop zone, with
- * the editor's Replace in the Logo row; a file that can't be used turns the drop zone amber, says why, naming the
- * file, and offers another.
+ * A file that can't be used never takes the logo's place: the one already in (theirs or a sample) stays, as in the
+ * editor, and the red line says why the new one wasn't taken.
  */
 
 /** The samples it shows: twelve, four across, in the Figma's order (205:1254). The editor's menu has all of them. */
@@ -59,30 +72,27 @@ export function warmSamples(): () => void {
   }
 }
 
-/**
- * Their logo in the 512 × 120 drop zone, in black (as the editor's Logo tile shows it). Set from the Figma's Colab,
- * 171 × 40 (206:1400): its area at the films' own rule; a square mark stops at 60 tall, a very wide one at 70% across.
- */
-const ZONE_W = 512
-const ZONE_H = 120
-const ZONE_FIT: InkFit = { scale: Math.sqrt((171 * 40) / 0.9) / ZONE_H, maxW: 0.7, maxH: 0.5 }
+/** The sheet's width (A, her "a little wider": 480), and the logo tile in it: the editor's, 112 tall, 448 across. */
+const WIDTH = 480
+const TILE_W = WIDTH - 32
+const TILE_H = 112
+/** The logo in the tile, sized as the editor's tile sizes it (Panel.tsx, LogoThumb: the same 112 height). */
+const TILE_FIT: InkFit = { scale: Math.sqrt((132 * 43.9) / 0.9) / TILE_H, maxW: 0.6, maxH: 0.64 }
+/** Past this stretch on the largest export, a PNG may look blurry: the editor's own line (Editor.tsx, STRETCH_BLURRY). */
+const STRETCH_BLURRY = 1.5
 
-/** What the drop zone says when a file can't be the logo: shorter than the editor's line, as the Figma words it. */
-function problemText(problem: LogoProblem, fileName: string): string {
-  const name = `“${shortName(fileName)}”`
-  switch (problem) {
-    case 'type':
-      return `${name} isn’t an SVG or PNG`
-    case 'empty':
-      return `${name} has nothing in it`
-    case 'save':
-      return `${name} couldn’t be saved`
-    default:
-      return `${name} couldn’t be read`
-  }
+type Logo = { file: File; prepared: PreparedLogo; sample: SampleLogo | null }
+
+/** The one amber note for a logo, the most telling first, as the editor picks it (Editor.tsx, logoNote), measured on
+ * a new video's own settings. */
+function noteFor(logo: Logo, name: string): LogoNote | null {
+  const { prepared } = logo
+  if (prepared.onBox) return 'box'
+  const scene = { settings: DEFAULT_SETTINGS, logo: prepared, name: name.trim() || 'Untitled' }
+  if (logoStretch(scene, EXPORT_SIZES.map((s) => s.id)) > STRETCH_BLURRY) return 'small'
+  if (prepared.backgroundRemoved) return 'removed'
+  return null
 }
-
-type Logo = { kind: 'sample'; sample: SampleLogo } | { kind: 'file'; file: File; prepared: PreparedLogo }
 
 export function NewVideoDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
@@ -90,15 +100,15 @@ export function NewVideoDialog({ open, onClose }: { open: boolean; onClose: () =
       open={open}
       onClose={onClose}
       title="New video"
-      width={560}
+      width={WIDTH}
       // The name first: the focus starts in its field.
       onOpenAutoFocus={(e) => {
         e.preventDefault()
         document.getElementById('new-video-name')?.focus()
       }}
     >
-      {/* Mounted with each opening, so each starts empty. */}
-      {open && <Body />}
+      {/* The sheet's inside mounts with each opening (Radix), so each starts empty; it stays while the sheet fades. */}
+      <Body />
     </Sheet>
   )
 }
@@ -107,57 +117,66 @@ function Body() {
   const navigate = useNavigate()
   const [name, setName] = useState('')
   const [logo, setLogo] = useState<Logo | null>(null)
-  const [problem, setProblem] = useState<{ problem: LogoProblem; fileName: string } | null>(null)
+  // A sample on its way in: picked at once (white), its tile follows.
+  const [coming, setComing] = useState<SampleLogo | null>(null)
+  // The red line under the logo: why the last file wasn't taken.
+  const [problem, setProblem] = useState<string | null>(null)
+  // The red line over Create video: it couldn't be saved.
+  const [saveFailed, setSaveFailed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [dragging, setDragging] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
-  // Files are read one at a time; a later one wins over one still being read.
+  // Logos are read one at a time; a later one (file or sample) wins over one still being read.
   const latest = useRef(0)
 
   const ready = name.trim() !== '' && logo !== null && !busy
 
-  /** Their own file, from the picker, a drop or a paste: read now, so the zone shows it or says why it can't. */
+  /** Their own file, from the picker, a drop or a paste: read now, so the tile shows it or the red line says why not. */
   async function takeFile(file: File) {
     const n = ++latest.current
+    setComing(null)
     if (!isAcceptedFile(file)) {
-      setProblem({ problem: 'type', fileName: file.name })
+      setProblem(logoProblemText('type', file.name))
       return
     }
     try {
       const prepared = await prepareLogo(file)
       if (n !== latest.current) return
-      setLogo({ kind: 'file', file, prepared })
+      setLogo({ file, prepared, sample: null })
       setProblem(null)
     } catch (e) {
       if (n !== latest.current) return
-      setProblem({ problem: e instanceof LogoFileError ? e.problem : 'broken', fileName: file.name })
+      setProblem(logoProblemText(e instanceof LogoFileError ? e.problem : 'broken', file.name))
     }
   }
 
-  function pickSample(sample: SampleLogo) {
-    latest.current++
-    setLogo({ kind: 'sample', sample })
+  async function pickSample(sample: SampleLogo) {
+    const n = ++latest.current
+    setComing(sample)
     setProblem(null)
+    try {
+      const file = await loadSampleLogo(sample)
+      const prepared = await prepareLogo(file)
+      if (n !== latest.current) return
+      setLogo({ file, prepared, sample })
+    } catch {
+      if (n !== latest.current) return
+      setProblem(logoProblemText('broken', sample.fileName))
+    }
+    setComing(null)
   }
 
   async function create(e: FormEvent) {
     e.preventDefault()
     if (!ready) return
     setBusy(true)
-    let file: File
+    setSaveFailed(false)
     try {
-      file = logo.kind === 'sample' ? await loadSampleLogo(logo.sample) : logo.file
-    } catch {
-      setBusy(false)
-      setProblem({ problem: 'broken', fileName: logo.kind === 'sample' ? logo.sample.fileName : logo.file.name })
-      return
-    }
-    try {
-      const project = await createProject(name, { blob: file, name: file.name })
+      const project = await createProject(name, { blob: logo.file, name: logo.file.name })
       navigate(`/p/${project.id}`)
     } catch {
       setBusy(false)
-      setProblem({ problem: 'save', fileName: file.name })
+      setSaveFailed(true)
     }
   }
 
@@ -194,107 +213,127 @@ function Body() {
     if (file) void takeFile(file)
   }
 
-  const own = logo?.kind === 'file' && !problem ? logo : null
-  const choose = () => fileInput.current?.click()
+  const picked = coming ?? logo?.sample ?? null
+  const fileName = !logo ? 'No logo yet' : logo.sample ? `${logo.sample.fileName} · a sample` : logo.file.name
+  const note = logo && !problem ? noteFor(logo, name) : null
 
   return (
-    <form
-      onSubmit={create}
-      onPaste={onPaste}
-      onDragOver={onDragOver}
-      onDragLeave={onDragLeave}
-      onDrop={onDrop}
-      className="flex flex-col gap-6"
-    >
-      <div className="flex flex-col gap-2">
-        <label htmlFor="new-video-name" className="text-xs text-muted-foreground">
-          Name
-        </label>
-        <Input
-          id="new-video-name"
-          placeholder="Google"
-          autoComplete="off"
-          maxLength={80}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <div className="flex h-4 items-center justify-between">
-          <span id="new-video-logo" className="text-xs text-muted-foreground">
-            Logo
-          </span>
-          {own && (
-            <Button type="button" variant="quiet" className="h-4" onClick={choose}>
-              <Upload />
-              Replace
-            </Button>
-          )}
+    <form onSubmit={create} onPaste={onPaste} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
+      <div className="flex flex-col gap-6 px-4 pt-2 pb-6">
+        <div className="flex flex-col gap-2">
+          <label htmlFor="new-video-name" className="flex h-4 items-center text-xs text-muted-foreground">
+            Name
+          </label>
+          <Input
+            id="new-video-name"
+            placeholder="Acme"
+            autoComplete="off"
+            maxLength={80}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
         </div>
 
-        {/* The drop zone: a click anywhere in it chooses a file. */}
-        <button
-          type="button"
-          onClick={choose}
-          // Their logo in: Replace says it, so the zone isn't a second stop on the way.
-          tabIndex={own ? -1 : undefined}
-          aria-label={own ? `Logo: ${own.file.name}` : undefined}
-          aria-describedby={problem ? 'new-video-problem' : undefined}
-          style={{ height: ZONE_H }}
-          className={cn(
-            'relative flex w-full flex-col items-center justify-center gap-2 rounded outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-            problem ? 'bg-warning' : dragging ? 'bg-field-focus' : 'bg-field hover:bg-field-hover',
-          )}
-        >
-          {problem ? (
-            <>
-              <AlertLarge className="text-warning-icon" />
-              <span id="new-video-problem" role="alert" className="text-sm text-warning-foreground">
-                {problemText(problem.problem, problem.fileName)}
-              </span>
-              <span className="flex items-center gap-1 text-xs font-medium text-warning-foreground">
-                <Upload />
-                Choose another file
-              </span>
-            </>
-          ) : own ? (
-            <InkLogo logo={own.prepared} width={ZONE_W} height={ZONE_H} fit={ZONE_FIT} />
-          ) : (
-            <>
-              <UploadLarge className="text-quiet" />
-              <span className="text-sm">Drop an SVG or PNG</span>
-            </>
-          )}
-        </button>
-        <input
-          ref={fileInput}
-          type="file"
-          accept={ACCEPTED_TYPES}
-          hidden
-          onChange={(e) => {
-            const file = e.target.files?.[0]
-            e.target.value = ''
-            if (file) void takeFile(file)
-          }}
-        />
+        <div role="group" aria-labelledby="new-video-logo" className="flex flex-col gap-2">
+          <span id="new-video-logo" className="flex h-4 items-center text-xs text-muted-foreground">
+            Logo
+          </span>
 
-        <Samples picked={logo?.kind === 'sample' ? logo.sample.fileName : null} onPick={pickSample} />
+          {/* The editor's file tile (Panel.tsx): tile, name and Replace are one button, one tab stop; a click anywhere
+              on it chooses a file. Empty, the tile is the drop zone and says so. Hover: the tile and the action
+              darken. A file held over the sheet: the tile takes a focused field's grey. */}
+          <button
+            type="button"
+            onClick={() => fileInput.current?.click()}
+            aria-label={logo ? `Logo: ${logo.file.name}. Replace` : 'Choose a logo: an SVG or PNG'}
+            aria-describedby={problem ? 'new-video-problem' : undefined}
+            className="group/file flex flex-col gap-2 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          >
+            <span
+              className={cn(
+                'relative flex w-full flex-col items-center justify-center overflow-hidden rounded transition-colors duration-150',
+                dragging ? 'bg-field-focus' : 'bg-field group-hover/file:bg-field-hover',
+              )}
+              style={{ height: TILE_H }}
+            >
+              {logo ? (
+                <InkLogo logo={logo.prepared} width={TILE_W} height={TILE_H} fit={TILE_FIT} />
+              ) : (
+                <>
+                  <UploadLarge className="text-quiet" />
+                  <span className="mt-3 text-[13px] leading-[18px]">Drop an SVG or PNG here</span>
+                  <span className="mt-1 text-xs text-muted-foreground">or paste one</span>
+                </>
+              )}
+            </span>
+            <span className="flex h-6 w-full items-center justify-between gap-3">
+              <MiddleCut text={fileName} className="min-w-0 flex-1 text-xs text-muted-foreground" />
+              <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-quiet transition-colors group-hover/file:text-foreground">
+                <Upload />
+                {logo ? 'Replace' : 'Choose a file'}
+              </span>
+            </span>
+          </button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept={ACCEPTED_TYPES}
+            hidden
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              e.target.value = ''
+              if (file) void takeFile(file)
+            }}
+          />
+
+          {/* The panel's red line (N8), said as it comes; the logo already in stays. Its amber note is held back
+              meanwhile: one thing at a time, as in the editor. */}
+          {problem && (
+            <p id="new-video-problem" role="alert" className="text-xs text-destructive">
+              {problem}
+            </p>
+          )}
+          {note && (
+            <Alert>
+              <AlertIcon />
+              <AlertDescription>{LOGO_NOTES[note]}</AlertDescription>
+            </Alert>
+          )}
+
+          <div className="flex flex-col gap-2 pt-4">
+            <span id="new-video-samples" className="flex h-4 items-center text-xs text-muted-foreground">
+              Or start from a sample
+            </span>
+            <Samples picked={picked?.fileName ?? null} onPick={(s) => void pickSample(s)} />
+          </div>
+        </div>
       </div>
 
-      <button
-        type="submit"
-        disabled={!ready}
-        className="h-9 w-full rounded bg-primary text-sm font-semibold text-primary-foreground outline-none transition-colors enabled:hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:bg-check-off disabled:text-hint"
-      >
-        Create video
-      </button>
+      <SheetFooter line={saveFailed ? 'The video couldn’t be saved. Try again.' : null}>
+        {/* Greyed (#e5e5e5, #a3a3a3) until there's a name and a logo; while it's made it stays ink, with a spinner, and a
+            second press does nothing. */}
+        <Button
+          type="submit"
+          disabled={!ready && !busy}
+          aria-busy={busy || undefined}
+          className="w-full disabled:bg-check-off disabled:text-hint disabled:opacity-100"
+        >
+          {busy ? (
+            <>
+              <Spinner />
+              Creating video…
+            </>
+          ) : (
+            'Create video'
+          )}
+        </Button>
+      </SheetFooter>
     </form>
   )
 }
 
 /**
- * The samples, on the editor's grey track (4 in, 4 apart), four across, each 56 tall: one list box, one tab stop (the
+ * The samples, on the editor's grey track (4 in, 4 apart), four across, each 64 tall: one list box, one tab stop (the
  * picked one, else the first), the arrows move through them (up and down by a row), Home and End go to the ends;
  * Return, Space or a click picks. The picked one is white.
  */
@@ -319,7 +358,7 @@ function Samples({ picked, onPick }: { picked: string | null; onPick: (s: Sample
   }
 
   return (
-    <div role="listbox" aria-label="Sample logos" className="grid grid-cols-4 gap-1 rounded bg-field p-1">
+    <div role="listbox" aria-labelledby="new-video-samples" className="grid grid-cols-4 gap-1 rounded bg-field p-1">
       {SAMPLES.map((s, i) => (
         <button
           key={s.fileName}
@@ -334,7 +373,7 @@ function Samples({ picked, onPick }: { picked: string | null; onPick: (s: Sample
           onKeyDown={(e) => move(e, i)}
           onFocus={() => setActive(i)}
           onClick={() => onPick(s)}
-          className="grid h-14 place-items-center rounded-[3px] outline-none transition-colors duration-100 not-aria-selected:hover:bg-field-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-selected:bg-background"
+          className="grid h-16 place-items-center rounded-[3px] outline-none transition-colors duration-100 not-aria-selected:hover:bg-field-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-selected:bg-background"
         >
           <SampleInk fileName={s.fileName} name={s.name} />
         </button>

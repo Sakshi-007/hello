@@ -13,10 +13,12 @@ import { Close } from '../tool/icons'
 /* ---------------------------------------------------------------- a sheet */
 
 /**
- * A sheet over Home (New video, 205:1234; and Delete's question): white, corners 4, 24 in and 24 between its parts,
- * its title (Medium 15) with a 32 × on the right. Her rules for every sheet: the whole page behind blurs, 12 px under
- * ink at 32%, it sits in the middle, and a click outside closes it, as do × and Esc. It comes and goes as the export
- * dialog does (tool.css, export-in and export-out; reduced motion: it just appears).
+ * A sheet over Home (New video and Delete, 397:1164): the export dialog's shell (ExportDialog.tsx), so every sheet in
+ * the tool is one thing. White, corners 9, its shadow; a 48 header with the title (SemiBold 14) at 16 in and a 28 ×
+ * at 10 from the right. What's under the header is the sheet's own: a body at the panel's spacing, then a footer
+ * (SheetFooter). Her rules for every sheet: the whole page behind blurs, 12 px under ink at 32%, it sits in the
+ * middle, and a click outside closes it, as do × and Esc. It comes and goes as the export dialog does (tool.css,
+ * export-in and export-out; reduced motion: it just appears).
  */
 export function Sheet({
   open,
@@ -33,7 +35,7 @@ export function Sheet({
   width: number
   /** Where the focus starts (Radix's own: the first thing that takes it). */
   onOpenAutoFocus?: (e: Event) => void
-  /** More on the sheet itself (New video takes a paste or a dropped file anywhere on it). */
+  /** More on the sheet itself. */
   contentProps?: ComponentProps<'div'>
   children: ReactNode
 }) {
@@ -45,15 +47,15 @@ export function Sheet({
           aria-describedby={undefined}
           onOpenAutoFocus={onOpenAutoFocus}
           // Centred by its margins (fixed, inset 0, margin auto), as tall as what's in it.
-          className="export-dialog fixed inset-0 z-50 m-auto flex h-fit flex-col gap-6 rounded bg-background p-6 shadow-[0_1px_3px_rgba(0,0,0,0.06),0_16px_40px_rgba(0,0,0,0.16)] outline-none"
+          className="export-dialog fixed inset-0 z-50 m-auto flex h-fit flex-col rounded-[9px] bg-background shadow-[0_8px_32px_rgba(0,0,0,0.16)] outline-none"
           style={{ width }}
           {...contentProps}
         >
-          <div className="flex h-8 items-center justify-between">
-            <Dialog.Title className="text-[15px] leading-5 font-medium">{title}</Dialog.Title>
+          <div className="flex h-12 shrink-0 items-center justify-between pr-[10px] pl-4">
+            <Dialog.Title className="truncate text-sm font-semibold">{title}</Dialog.Title>
             <Dialog.Close
               aria-label="Close"
-              className="grid size-8 place-items-center rounded text-quiet outline-none hover:bg-field-hover focus-visible:ring-2 focus-visible:ring-ring"
+              className="grid size-7 shrink-0 place-items-center rounded text-quiet outline-none hover:bg-field-hover focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Close />
             </Dialog.Close>
@@ -62,6 +64,35 @@ export function Sheet({
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+  )
+}
+
+/**
+ * A sheet's foot: the panel's Export row (a line, then 60 tall, 16 in). `line` is a red line over the buttons, for
+ * what went wrong when they were pressed (the panel's red, 12; said as it comes).
+ */
+export function SheetFooter({ line, children }: { line?: string | null; children: ReactNode }) {
+  return (
+    <div className="shrink-0 border-t">
+      <div className="flex min-h-[60px] flex-col justify-center gap-2 px-4 py-3">
+        {line && (
+          <p role="alert" className="text-xs text-destructive">
+            {line}
+          </p>
+        )}
+        <div className="flex items-center justify-end gap-2">{children}</div>
+      </div>
+    </div>
+  )
+}
+
+/** A sheet's busy button's spinner (14, as the Figma's): a quarter of a ring going round; still with reduced motion. */
+export function Spinner() {
+  return (
+    <svg viewBox="0 0 14 14" fill="none" aria-hidden="true" className="size-3.5 motion-safe:animate-spin">
+      <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeOpacity="0.3" strokeWidth="1.5" />
+      <path d="M7 1.5A5.5 5.5 0 0 1 12.5 7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
   )
 }
 
@@ -124,11 +155,4 @@ export function SampleInk({ fileName, name }: { fileName: string; name: string }
       style={{ width: tile.w, height: tile.h, transform: tile.dy ? `translateY(${tile.dy}px)` : undefined }}
     />
   )
-}
-
-/** A file's name, cut in the middle past 32 characters so its end (its type) still shows: “brand-kit-fin…-v3.pdf”. */
-export function shortName(name: string, max = 32): string {
-  if (name.length <= max) return name
-  const tail = Math.min(10, name.length - name.lastIndexOf('.') + 4)
-  return `${name.slice(0, max - tail - 1)}…${name.slice(-tail)}`
 }

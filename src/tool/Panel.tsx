@@ -963,7 +963,7 @@ export type LogoNote = 'removed' | 'box' | 'small'
  * Its words. Each says what the video will do with this file, then what would do better, as T8's note does (the
  * Figma's, 188:1509). Only one shows: the Editor picks the most telling.
  */
-const LOGO_NOTES: Record<LogoNote, string> = {
+export const LOGO_NOTES: Record<LogoNote, string> = {
   removed: 'We removed the background. Check the edges look clean.',
   box: 'The video shows this logo’s box too, in black. For the logo alone, use a PNG with a see-through background, or an SVG.',
   small: 'This logo is small, so it may look blurry in the video. A bigger PNG, or an SVG, will look sharp.',

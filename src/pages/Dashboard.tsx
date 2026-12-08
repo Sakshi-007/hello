@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, typ
 import { Link } from 'react-router-dom'
 import { DropdownMenu } from 'radix-ui'
 import { cn } from 'cn'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { deleteProject, getLogo, listProjects, updateProject } from '../lib/db'
 import { FILMS } from '../lib/films'
@@ -13,7 +14,7 @@ import type { ProjectRecord } from '../lib/types'
 import { FilmLoop } from '../tool/FilmLoop'
 import { More, PlusLarge, Search } from '../tool/icons'
 import { ToolScope } from '../tool/ToolScope'
-import { InkLogo, Sheet, type InkFit } from './home-parts'
+import { InkLogo, Sheet, SheetFooter, Spinner, type InkFit } from './home-parts'
 import { NewVideoDialog, warmSamples } from './NewVideoDialog'
 
 /**
@@ -309,8 +310,10 @@ function RenameField({ name, onDone }: { name: string; onDone: (name: string | n
 }
 
 /**
- * Delete's question (not drawn: a first take, to show her). A sheet, as New video is: its title asks, one line says
- * what it means, and one button across, in ink (× closes it, so no Cancel, as New video has none).
+ * Delete's question (D1 of 397:1164, her pick): the New video sheet's shell, 400 wide. The title asks, with the video's
+ * name; one line (13, grey) says what it means; the foot holds Cancel (grey) and Delete video (red), on the right.
+ * While it goes: a spinner and "Deleting…". If it can't: the panel's red line says so and the button says Try again.
+ * The focus starts on the sheet itself, so nothing is ringed until Tab, and Return doesn't delete by accident.
  */
 function DeleteSheet({
   project,
@@ -331,25 +334,74 @@ function DeleteSheet({
       onClose={onClose}
       title={`Delete “${p?.name ?? ''}”?`}
       width={400}
-      // The focus starts on the sheet itself, not on × or Delete, so nothing is ringed until Tab.
       onOpenAutoFocus={(e) => {
         e.preventDefault()
         ;(e.currentTarget as HTMLElement | null)?.focus()
       }}
     >
-      <p className="-mt-2 text-sm text-muted-foreground">The video and its logo go for good. This can’t be undone.</p>
-      <button
-        type="button"
-        onClick={async () => {
-          if (!project) return
-          await deleteProject(project.id)
-          onDeleted()
-        }}
-        className="h-9 w-full rounded bg-primary text-sm font-semibold text-primary-foreground outline-none transition-colors hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-      >
-        Delete
-      </button>
+      {/* The sheet's inside mounts with each opening (Radix), so each starts afresh; it stays while the sheet fades. */}
+      {p && <DeleteBody project={p} onClose={onClose} onDeleted={onDeleted} />}
     </Sheet>
+  )
+}
+
+function DeleteBody({
+  project,
+  onClose,
+  onDeleted,
+}: {
+  project: ProjectRecord
+  onClose: () => void
+  onDeleted: () => void
+}) {
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const remove = async () => {
+    if (busy) return
+    setBusy(true)
+    setFailed(false)
+    try {
+      await deleteProject(project.id)
+      onDeleted()
+    } catch {
+      setBusy(false)
+      setFailed(true)
+    }
+  }
+  return (
+    <>
+      <div className="flex flex-col gap-2 px-4 pb-6">
+        <p className="text-[13px] leading-[18px] text-muted-foreground">
+          The video and its logo go for good. This can’t be undone.
+        </p>
+        {failed && (
+          <p role="alert" className="text-xs text-destructive">
+            It couldn’t be deleted. Try again.
+          </p>
+        )}
+      </div>
+      <SheetFooter>
+        <Button onClick={onClose} className="bg-secondary px-3.5 text-secondary-foreground hover:bg-field-hover">
+          Cancel
+        </Button>
+        <Button
+          onClick={remove}
+          aria-busy={busy || undefined}
+          className="bg-destructive px-3.5 text-white hover:bg-destructive/85"
+        >
+          {busy ? (
+            <>
+              <Spinner />
+              Deleting…
+            </>
+          ) : failed ? (
+            'Try again'
+          ) : (
+            'Delete video'
+          )}
+        </Button>
+      </SheetFooter>
+    </>
   )
 }
 
