@@ -978,8 +978,27 @@ function Group({
   )
 }
 
-/** The Logo group's one amber note (N8): which, the Editor decides. */
+/** The Logo group's one amber note (N8): which, logoNoteOf decides. */
 export type LogoNote = 'removed' | 'box' | 'small' | 'text'
+
+/**
+ * A PNG drawn more than this many times its own pixels, in the largest export, looks blurry (N8): the Logo group says
+ * so. Half again is about where a sharp black edge starts to look soft in a 1080 video.
+ */
+export const STRETCH_BLURRY = 1.5
+
+/**
+ * The one amber note for a logo, the most telling first (N8): the box the films will draw, then blur, then T8's, then
+ * live text. `stretch` is how far the largest export stretches it (lib/render.ts, logoStretch). The editor and New
+ * video both ask here.
+ */
+export function logoNoteOf(logo: PreparedLogo, stretch: number): LogoNote | null {
+  if (logo.onBox) return 'box'
+  if (stretch > STRETCH_BLURRY) return 'small'
+  if (logo.backgroundRemoved) return 'removed'
+  if (logo.liveText) return 'text'
+  return null
+}
 
 /**
  * Its words. Each says what the video will do with this file, then what would do better, as T8's note does (the

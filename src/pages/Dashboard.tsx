@@ -9,7 +9,7 @@ import { FILMS } from '../lib/films'
 import { loadFonts } from '../lib/fonts'
 import { prepareLogo, shrinkLogo, type PreparedLogo } from '../lib/logo'
 import type { Scene } from '../lib/render'
-import { sampleCustomer } from '../lib/samples'
+import { customerOf } from '../lib/samples'
 import { focusHeading } from '../lib/utils'
 import type { ProjectRecord } from '../lib/types'
 import { Tip } from '../tool/designme'
@@ -506,7 +506,7 @@ function VideoCard({
 
   const scene = useMemo<Scene | null>(
     () =>
-      logo ? { settings: project.settings, logo, name: sampleCustomer(project.logoName) ?? (project.name.trim() || 'Untitled') } : null,
+      logo ? { settings: project.settings, logo, name: customerOf(project.name, project.logoName) } : null,
     [logo, project.settings, project.logoName, project.name],
   )
 

@@ -23,7 +23,7 @@ import {
   type PreparedLogo,
 } from '../lib/logo'
 import { envFor, logoStretch, type Scene } from '../lib/render'
-import { sampleCustomer } from '../lib/samples'
+import { customerOf } from '../lib/samples'
 import { focusHeading } from '../lib/utils'
 import { LOGO_SIZE, sizeChanged, sizeOf, withSize } from '../lib/logo-size'
 import { slotOf } from '../lib/slots'
@@ -32,7 +32,7 @@ import type { Palette, ProjectRecord, Settings } from '../lib/types'
 import { GLIDE_MS, reducedMotion } from './glide'
 import { ExportDialog } from './ExportDialog'
 import { ChevronLeft } from './icons'
-import { Panel, type LogoNote } from './Panel'
+import { logoNoteOf, Panel } from './Panel'
 import { ShadowTuner, shadowTunerShown } from './ShadowTuner'
 import { Preview, previewRatio, type PreviewHandle } from './Preview'
 import { ToolScope } from './ToolScope'
@@ -48,12 +48,6 @@ type SaveState = 'saved' | 'saving' | 'error'
 
 /** How long after the Size slider is let go the films bake exactly: the knob's ring takes 150 ms to shrink back. */
 const SETTLE_MS = 250
-
-/**
- * A PNG drawn more than this many times its own pixels, in the largest export, looks blurry (N8): the Logo group says
- * so. Half again is about where a sharp black edge starts to look soft in a 1080 video.
- */
-const STRETCH_BLURRY = 1.5
 
 export function Editor() {
   const { id } = useParams<{ id: string }>()
@@ -329,18 +323,8 @@ export function Editor() {
   const ownCrew = crew({ ...envFor(scene, filmOf(settings.film).variant), names: undefined, colours: undefined })
   // Size edits the ratio the stage shows (T7): switching the stage's size switches which one the slider moves.
   const ratio = previewRatio(settings.previewFormat, settings.sizes)
-  // The Logo group's one amber note, the most telling first (N8): the box the films will draw, then blur, then T8's.
-  const logoNote: LogoNote | null = !logo
-    ? null
-    : logo.onBox
-      ? 'box'
-      : stretch > STRETCH_BLURRY
-        ? 'small'
-        : logo.backgroundRemoved
-          ? 'removed'
-          : logo.liveText
-            ? 'text'
-            : null
+  // The Logo group's one amber note, the most telling first (N8).
+  const logoNote = logo ? logoNoteOf(logo, stretch) : null
   const setLogoSize = (v: number, ms: number) => {
     setGlideMs(reducedMotion() ? 0 : ms)
     update('logoSizes', withSize(settings.logoSizes, ratio, v))
@@ -474,9 +458,4 @@ function withLogoColors(settings: Settings, logo: PreparedLogo): Settings {
     Math.max(lowContrastShare(logo, hexToRgb(p.bgColor)), lowContrastShare(logo, hexToRgb(p.bgColor2))) < 0.2
   const palette = candidates.find(readable) ?? candidates[0]
   return { ...settings, bgColor: palette.bgColor, bgColor2: palette.bgColor2, accentColor: palette.accentColor }
-}
-
-/** The customer's name for the film: a sample's own name, else the video's name (usually the customer's). */
-function customerOf(videoName: string, logoName: string | null): string {
-  return sampleCustomer(logoName) ?? (videoName.trim() || 'Untitled')
 }

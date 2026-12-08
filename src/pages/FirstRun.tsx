@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { FILMS, filmSeconds } from '../lib/films'
-import { prepareLogo, type PreparedLogo } from '../lib/logo'
+import { type PreparedLogo } from '../lib/logo'
 import { renderFrame, type Scene } from '../lib/render'
-import { loadSampleLogo, sampleCustomer, SAMPLE_LOGOS, type SampleLogo } from '../lib/samples'
+import { sampleCustomer, SAMPLE_LOGOS, type SampleLogo } from '../lib/samples'
 import { DEFAULT_SETTINGS } from '../lib/types'
 import { useReducedMotion } from './home-parts'
 import { EASE_OUT } from '../tool/glide'
+import { preparedSample } from '../videos/logos'
 import { Pause, Play } from '../tool/icons'
 
 /**
@@ -85,8 +86,7 @@ const loaded = new Map<string, Promise<Loaded | null>>()
 function load(sample: SampleLogo): Promise<Loaded | null> {
   let p = loaded.get(sample.fileName)
   if (!p) {
-    p = loadSampleLogo(sample)
-      .then(prepareLogo)
+    p = preparedSample(sample.fileName)
       .then((logo) => ({ logo, name: sampleCustomer(sample.fileName) ?? sample.name }))
       .catch(() => null)
     loaded.set(sample.fileName, p)

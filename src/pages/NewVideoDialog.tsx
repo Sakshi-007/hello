@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent } from 'react'
+import { useId, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { cn } from 'cn'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -17,11 +17,11 @@ import { logoStretch } from '../lib/render'
 import { loadSampleLogo, SAMPLE_LOGOS, sampleCustomer, type SampleLogo } from '../lib/samples'
 import { sizesOf } from '../lib/sizes'
 import { DEFAULT_SETTINGS } from '../lib/types'
-import { warmInks } from '../videos/logos'
+import { preparedSample, warmInks } from '../videos/logos'
 import { SampleInk } from '../videos/SampleInk'
 import { Tip } from '../tool/designme'
 import { MiddleCut } from '../tool/MiddleCut'
-import { LOGO_NOTES, type LogoNote } from '../tool/Panel'
+import { LOGO_NOTES, logoNoteOf } from '../tool/Panel'
 import { Alert as AlertIcon, Upload, UploadLarge } from '../tool/icons'
 import { InkLogo, Sheet, SheetFooter, Spinner, type InkFit } from './home-parts'
 
@@ -75,22 +75,7 @@ const TILE_H = 112
 const TILE_FIT: InkFit = { scale: Math.sqrt((132 * 43.9) / 0.9) / TILE_H, maxW: 0.6, maxH: 0.64 }
 /** An empty input after Create video was pressed: a 1 px red edge inside it, the panel's red (no stroke otherwise). */
 const RED = 'shadow-[inset_0_0_0_1px_var(--destructive)]'
-/** Past this stretch on the largest export, a PNG may look blurry: the editor's own line (Editor.tsx, STRETCH_BLURRY). */
-const STRETCH_BLURRY = 1.5
-
 type Logo = { file: File; prepared: PreparedLogo; sample: SampleLogo | null }
-
-/** The one amber note for a logo, the most telling first, as the editor picks it (Editor.tsx, logoNote), measured on
- * a new video's own settings. */
-function noteFor(logo: Logo, name: string): LogoNote | null {
-  const { prepared } = logo
-  if (prepared.onBox) return 'box'
-  const scene = { settings: DEFAULT_SETTINGS, logo: prepared, name: name.trim() || 'Untitled' }
-  if (logoStretch(scene, sizesOf(scene.settings.sizes)) > STRETCH_BLURRY) return 'small'
-  if (prepared.backgroundRemoved) return 'removed'
-  if (prepared.liveText) return 'text'
-  return null
-}
 
 export function NewVideoDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
@@ -167,8 +152,8 @@ function Body() {
     setComing(sample)
     setProblem(null)
     try {
-      const file = await loadSampleLogo(sample)
-      const prepared = await prepareLogo(file)
+      // The file is kept with the video; the prepared logo is the one the warm-up already made (videos/logos.ts).
+      const [file, prepared] = await Promise.all([loadSampleLogo(sample), preparedSample(sample.fileName)])
       if (n !== latest.current) return
       setLogo({ file, prepared, sample })
     } catch {
@@ -235,7 +220,12 @@ function Body() {
   const nameMissing = tried && noName
   const logoMissing = tried && noLogo
   const fileName = !logo ? 'No logo yet' : logo.sample ? `${logo.sample.fileName} · a sample` : logo.file.name
-  const note = logo && !problem ? noteFor(logo, name) : null
+  // The editor's one amber note for this logo (tool/Panel.tsx, logoNoteOf), measured on a new video's own settings.
+  const note = useMemo(() => {
+    if (!logo || problem) return null
+    const scene = { settings: DEFAULT_SETTINGS, logo: logo.prepared, name: name.trim() || 'Untitled' }
+    return logoNoteOf(logo.prepared, logoStretch(scene, sizesOf(scene.settings.sizes)))
+  }, [logo, problem, name])
 
   return (
     <form

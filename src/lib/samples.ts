@@ -49,3 +49,9 @@ export function sampleCustomer(fileName: string | null): string | null {
   const sample = SAMPLE_LOGOS.find((s) => s.fileName === fileName)
   return sample ? sample.name.replace(/ AI$/, '') : null
 }
+
+/** The customer's name for the film: a sample's own name, else the video's name (usually the customer's). The editor
+ * and Home's cards both use it. */
+export function customerOf(videoName: string, logoName: string | null): string {
+  return sampleCustomer(logoName) ?? (videoName.trim() || 'Untitled')
+}
