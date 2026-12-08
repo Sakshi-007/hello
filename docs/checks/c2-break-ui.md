@@ -78,8 +78,7 @@ pass.
 
 - Home warms New video's twelve samples at full size (about 43 MB, seen while measuring fix 8). It doesn't grow with
   the videos, so it's left.
-- The search box's clear × is Chrome's own blue one (a `type="search"` field draws it). Every other control is grey.
-  Hers to call: hide it (Esc and select-all still clear) or draw a grey × in its place.
+- The search box's clear × was Chrome's own blue one. Her call (8 Dec): black. It's now the tool's ink, the sheets' × at 16, 12 from the right as the magnifier is from the left (`tool.css`); a click still clears.
 
 ## What held up
 
