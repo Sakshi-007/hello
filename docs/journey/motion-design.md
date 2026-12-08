@@ -181,7 +181,11 @@ scenes, each with why, and a line showing how far it got.
 - Recommended's tiles slide out from behind one another, and the welcome sticker comes in from wholly outside its
   tile.
 - Both films close with the same tuned blur back to tldraw's mark.
-- 21:9 and 2:3 a little bigger, nothing cropped, and every size change glides.
+- 21:9 and 2:3 a little bigger, nothing cropped.
+- **Problem:** gliding between sizes made parts of the film jump, because each size is composed on its own and the
+  shapes in between never were. Five fixes in an afternoon each traded one jump for another.
+  **Solution:** a size switch cuts. A clean, simple transition is better than a faulty smooth one. A glide waits for a
+  version designed in the films themselves (D53).
 - Every film checked at every ratio with every sample logo, and the loop's join checked after every timing change.
 
 ## 13. What I'd do next

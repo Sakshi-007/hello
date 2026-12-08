@@ -318,6 +318,21 @@ away. Export makes exactly the video's sizes, each at its own logo size.
 A tool other people rely on needs its checks run before it ships, not after: code, interface, worst-case data, motion,
 accessibility and real files, each with its findings fixed or decided. The list is in [checks.md](checks.md).
 
+**D53. A size switch cuts instead of gliding** (8 Dec)
+**Problem.** In the editor and on the films page, changing a video's size glided the film to its new shape. On the
+way, parts of the picture jumped: the logo, the tiles, tldraw's bar, worst of all going to or from 9:16.
+**What I found.** The glide wasn't the bug. The films are composed separately for each size: 9:16 is tldraw on a
+phone, with its own bar, bigger cursors and the canvas laid out again, and 21:9 and 2:3 are drawn a little bigger. A
+glide draws the film at every shape between two sizes, and nobody designed those shapes, so the layout changes
+mid-move. I tried five fixes in an afternoon, each checked frame by frame: a blur over the whole film, a blur over only
+what changed, a cross-fade between the two ends, a blend of the two layouts, and a fix for the swelling that blend
+caused. Each traded one jump for another, and each made the code harder to reason about.
+**What I did.** I stopped, reverted all five, and made a size switch an instant cut. A clean, simple transition is
+better than a faulty smooth one. A zoom still glides: it only scales the picture, and nothing is laid out again.
+**Trade-off.** The switch no longer shows the frame changing shape, and a smooth transition is what I wanted. The
+attempts and their reverts stay in the history (D46). The real fix belongs in the films themselves: each part given
+its own path between two layouts, designed like any other move (What's next).
+
 ## Not built, on purpose
 
 - A real tldraw canvas in the tool (D4).
@@ -325,6 +340,7 @@ accessibility and real files, each with its findings fixed or decided. The list 
 - Minimum and maximum logo boxes per ratio (D22).
 - An extra sticker for Lite (D39).
 - A click sound (D42).
+- A glide between sizes (D53).
 - An agent using the tool through an MCP server (What's next).
 - Greys for a multi-colour logo (What's next).
 
@@ -336,6 +352,10 @@ tool already has every input it needs, so making a welcome video could be fully 
 **Multicolour logos.** Today every logo becomes one solid colour, which flattens logos like Mastercard's, where the
 colours are the logo. Next I'd build a greyscale method that keeps the tonal separation between colours. I didn't
 have time to build it.
+
+**Size switches that glide, designed in the films** (D53). Each part of a film gets its own path from one size's
+layout to the next, timed like any other move, so a switch to 9:16 reads as tldraw turning into its phone layout
+instead of a jump. That's motion design work in the films themselves, not a fix in the stage that shows them.
 
 **The art-directed angle** (D24). People have always found a canvas for their work: a cave wall held a story, a
 chalkboard a proof, a city wall a voice. tldraw brings that range to software, and each new customer is one more
