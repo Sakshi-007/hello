@@ -48,6 +48,7 @@ decisions and she wants them done):
 | N24 | Zoom; the video glides on zoom and on a size switch (her ask, Tue 8 Dec) · **built; her second note in: Undo, Redo and Zoom in the stage's top right, the fade gone** | M |
 | N23 | Export lists the video's sizes, not a fixed four (her note, Tue 8 Dec) · **built** (aeb3a65) | S–M |
 | N25 | Full screen: the film alone, as big as the screen holds it (her ask, Tue 8 Dec) · **built** | S |
+| N26 | Home with many videos: a list view, and a switch between grid and list (her ask, Tue 8 Dec, seeing the 150 set) · **to do: a few good-practice options, live** | M |
 | C1 | Code check · **done** (c0d22bc, 89fab4a): seven bugs fixed, /simplify's cleanups in, nothing else seen changes | M |
 | C2 | UI check · **parts one and two done**: every drawn state matches its Figma frame; better-interface report in `docs/checks/c2-interface-review.md` (5 HIGH); **the seven invisible fixes done** (1, 3, 4, 7, 8, 10, 11); **2 done** (ring #5c5c5c, hers); **5 done** (the pill at the scroll edge, hers); **6 done** (the first-run film's pause, a button on hover, hers); **9 done** (the export error says "Couldn’t make it. Try again.", D40); **part three done**: break-ui report in `docs/checks/c2-break-ui.md` (10 breaks, 2 Broken, both at 200 % zoom; 3 decisions), switch at `/?data=worst`; next: her fixes | M |
 | C3 | Motion check | M |
@@ -867,6 +868,15 @@ first); then N9a on.
   seven with 21:9 shown (rows, pixels, use words, a Download each, fits 24 clear, arrows wrap, End, 4:5 at its
   shape); 1:1, 4:5, 2:3, 21:9 in the order added, opening on 2:3, and a 21:9 file made and downloaded (3.0 MB);
   one size alone.
+
+**N26 · Home with many videos: list view, and a grid / list switch (M)** · her ask, Tue 8 Dec · not drawn
+- **Her words**, looking at Home with 150 videos (break-ui's set): "shall we make a quick list? Not list view but
+  maybe list view with sort by date edited. It's already sorted by date edited though. A few good practice thought
+  options and then a switch between grid and list."
+- **To do:** a few good-practice options for a list of videos (rows sorted by date edited, as the grid already is),
+  built live so she can switch between them (her pattern: a dev-only switch, `?param`, a key flips), then a grid /
+  list switch on Home. Try it with `?data=many` (150) and `?data=worst` (long names, other scripts).
+- **First:** ask her whether she'd rather the tool session draw it in Figma first, or see options built here.
 
 **N25 · Full screen (S)** · her ask, Tue 8 Dec · not drawn
 - **Her words:** "there should be a way to preview the video full screen. For whatever reason. I was asked not to
