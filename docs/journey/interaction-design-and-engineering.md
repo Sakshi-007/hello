@@ -129,4 +129,4 @@ Designed over four rounds in Figma, then built in its own branch and merged into
 ## Not built
 
 The art-directed cut; a real tldraw canvas in the tool; minimum and maximum logo boxes; Lite's extra sticker; Undo;
-an agent using the tool. Why each, in [decisions.md](../decisions.md#not-built-on-purpose).
+an agent using the tool; greys for a multi-colour logo, next. Why each, in [decisions.md](../decisions.md#not-built-on-purpose).

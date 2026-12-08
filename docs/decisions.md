@@ -255,4 +255,6 @@ force pushes, no history rewritten.
 - An extra sticker for Lite (D39).
 - Undo.
 - An agent using the tool through its address or an MCP server: an idea, parked.
+- Greys for a multi-colour logo: each of its colours a different grey, so its parts stay apart when the film draws it
+  in one colour. Today every logo is one black; greys would change Google in both films. An engineering next step.
 - [Anything else to list before sending]
