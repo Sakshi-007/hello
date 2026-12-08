@@ -53,3 +53,6 @@ Every check I ran: what I tested, the worst case, and the result.
 
 - **A cut-off PNG is taken:** Chrome draws the part it could read, with nothing said (C5, finding 7).
 - **21:9 on X:** it's 2520 × 1080; X gives no largest size, guides say 1920 wide, so X may scale it down or turn it away (C5, finding 9).
+- **A very wide logo at 9:16:** a 12:1 wordmark in Recommended fills the frame's width, so the scribble sticker and Max's name tag sit on it; no sample is that wide (C5, finding 2).
+- **File names drop non-Latin letters:** "Wiśniewska" becomes `wi-niewska-…mp4`, and a Japanese or Arabic name `logo-loop-…mp4` (C5, finding 4).
+- **A big file with a small mark comes out soft:** the file is shrunk to 2048 before its white is trimmed, so the mark keeps few pixels; New video says it may look blurry (C5, finding 11).
