@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getLogo, putLogo } from './db'
 import { getFormat, type Settings } from './types'
 import { sizesOf } from './sizes'
 import type { PreparedLogo } from './logo'
@@ -8,19 +7,23 @@ import type { PreparedLogo } from './logo'
  * Undo and Redo for a video (N13, her call, Tue 8 Dec: "undo redo is very important").
  *
  * What a step is: anything that changes the video. Every setting (the style, the logo's Size, Use case, the stickers,
- * the cursors, the sizes) and the logo's file itself, which goes back into the video's storage when it's undone. Not
+ * the cursors, the sizes) and the logo's file itself, which the editor puts back into storage when it's undone. Not
  * a step: which size the stage shows and the Export ticks (`previewFormat`, `formats`). They follow the sizes when a
  * step adds or takes one away, and are left as they are otherwise, so undoing a cursor's name doesn't move the stage.
  *
  * Typing in one field, or nudging the Size with the keys, makes one step until it pauses for a second (MERGE_MS).
- * A Size drag is one step, taken when it's let go (`hold`). A new video starts a new history; it isn't kept between
- * visits.
+ * A Size drag is taken when it's let go (`hold`), so a drag is one step (one let go within that second of a nudge or
+ * another drag joins it, as a typed run does). The first logo a video gets isn't a step: there's no logo to go back
+ * to (a moment without one never takes the logo away, see withView). A new video starts a new history; it isn't kept
+ * between visits.
  */
 
 export interface Moment {
   settings: Settings
   logo: PreparedLogo | null
   logoName: string | null
+  /** The logo's file as it's stored, kept with it so an undone logo can always go back into storage. */
+  logoFile: Blob | null
 }
 
 /** A pause this long ends a run of typing or nudging: the next change is a new step. */
@@ -71,9 +74,8 @@ function withView(to: Moment, now: Moment): Moment {
     if (!ratios.has(getFormat(shown).ratio)) previewFormat = sizes.find((s) => ratios.has(getFormat(s).ratio)) ?? shown
   }
   // A moment with no logo (the stored one couldn't be opened) never takes away the one in now.
-  const logo = to.logo ?? now.logo
-  const logoName = to.logo ? to.logoName : now.logoName
-  return { settings: { ...to.settings, previewFormat, formats }, logo, logoName }
+  const { logo, logoName, logoFile } = to.logo ? to : now
+  return { settings: { ...to.settings, previewFormat, formats }, logo, logoName, logoFile }
 }
 
 export function useHistory({
@@ -86,9 +88,9 @@ export function useHistory({
   id: string | undefined
   /** The video as it is (memoised: a new object only when something in it changed). null until it's loaded. */
   now: Moment | null
-  /** A Size drag is under way: its step is taken when it's let go. */
+  /** The Size is held (a drag, or a key that moves it): its step is taken when it's let go. */
   hold: boolean
-  /** Put a moment back (settings, logo and its name), from the one it replaces. */
+  /** Put a moment back (settings, the logo, its name and file), from the one it replaces. */
   apply: (m: Moment, from: Moment) => void
 }) {
   const past = useRef<Moment[]>([])
@@ -97,9 +99,6 @@ export function useHistory({
   const base = useRef<Moment | null>(null)
   // The latest step's settings and when it last grew, so a run of typing joins it; null = the next change is new.
   const last = useRef<{ keys: string; at: number } | null>(null)
-  const held = useRef(false)
-  // Each logo's file, so a replaced logo can be put back in storage when it's undone.
-  const files = useRef(new WeakMap<PreparedLogo, Blob>())
   const [, redraw] = useState(0)
 
   useEffect(() => {
@@ -110,34 +109,19 @@ export function useHistory({
     redraw((n) => n + 1)
   }, [id])
 
-  // A logo's file is read back once it's in storage (a new file is stored before it's shown).
-  const logo = now?.logo
   useEffect(() => {
-    if (!id || !logo || files.current.has(logo)) return
-    void getLogo(id).then((blob) => {
-      if (blob && !files.current.has(logo)) files.current.set(logo, blob)
-    })
-  }, [id, logo])
-
-  useEffect(() => {
-    if (!now) return
-    if (hold) {
-      held.current = true
-      return
-    }
-    if (!base.current) {
-      base.current = now
-      return
-    }
-    const keys = changed(base.current, now)
-    if (!keys.length) {
+    if (!now || hold) return
+    const keys = base.current ? changed(base.current, now) : []
+    // Nothing to undo to: the video's first moment, a change that isn't a step, or its first logo.
+    if (!base.current || !keys.length || (!base.current.logo && now.logo)) {
       base.current = now
       return
     }
     const at = performance.now()
     const run = keys.join()
+    // A run of the same small change joins the step before it: typing, or the Size nudged with the keys (each
+    // press is a hold of its own, taken when it's let go).
     const joins =
-      !held.current &&
       last.current !== null &&
       last.current.keys === run &&
       at - last.current.at < MERGE_MS &&
@@ -148,9 +132,7 @@ export function useHistory({
     }
     future.current = []
     base.current = now
-    // A drag is a step of its own: nothing joins it.
-    last.current = held.current ? null : { keys: run, at }
-    held.current = false
+    last.current = { keys: run, at }
     redraw((n) => n + 1)
   }, [now, hold])
 
@@ -162,15 +144,11 @@ export function useHistory({
       to.push(cur)
       base.current = moment
       last.current = null
-      if (moment.logo && moment.logo !== cur.logo) {
-        const file = files.current.get(moment.logo)
-        if (file && id) void putLogo(id, file)
-      }
       apply(moment, cur)
       redraw((n) => n + 1)
       return true
     },
-    [apply, hold, id],
+    [apply, hold],
   )
 
   return {

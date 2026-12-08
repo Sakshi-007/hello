@@ -62,6 +62,8 @@ export function Editor() {
   const [name, setName] = useState('')
   const [logo, setLogo] = useState<PreparedLogo | null>(null)
   const [logoName, setLogoName] = useState<string | null>(null)
+  // The logo's file as stored, kept with it so Undo can put a replaced logo back (src/lib/history.ts).
+  const [logoFile, setLogoFile] = useState<Blob | null>(null)
   // Why the latest file couldn't be the logo (N8), and when: a new one opens the Logo group even if it says the same.
   const [logoError, setLogoError] = useState<{ text: string; at: number } | null>(null)
   const failLogo = useCallback((problem: LogoProblem, fileName = '') => {
@@ -161,6 +163,7 @@ export function Editor() {
       if (cancelled) return
       setProject(p)
       setLogo(prepared)
+      setLogoFile(prepared && blob ? blob : null)
       setSettings(prepared ? withLogoColors(p.settings, prepared) : p.settings)
       setName(p.name)
       setLogoName(p.logoName)
@@ -206,40 +209,69 @@ export function Editor() {
 
   // ── Undo and Redo (N13) ──
   // Every change to the video is a step (src/lib/history.ts); a Size drag is one, taken when it's let go.
-  const moment = useMemo<Moment | null>(() => (settings ? { settings, logo, logoName } : null), [settings, logo, logoName])
+  // The step is taken when the hold itself ends (`held`), not the bake's settle after it, so Undo works at once.
+  const moment = useMemo<Moment | null>(
+    () => (settings ? { settings, logo, logoName, logoFile } : null),
+    [settings, logo, logoName, logoFile],
+  )
+  // Each logo file taken in, and each Undo or Redo of one: only the latest lands, whichever finishes first.
+  const logoTurn = useRef(0)
   const history = useHistory({
     id,
     now: moment,
-    hold: sizing,
-    apply: useCallback((m: Moment, from: Moment) => {
-      setSettings(m.settings)
-      if (m.logo === from.logo) return
-      setLogo(m.logo)
-      setLogoName(m.logoName)
-      setLogoVersion((v) => v + 1)
-      setLogoError(null)
-    }, []),
+    hold: held,
+    apply: useCallback(
+      (m: Moment, from: Moment) => {
+        setSettings(m.settings)
+        if (m.logo === from.logo) return
+        logoTurn.current++
+        setLogo(m.logo)
+        setLogoName(m.logoName)
+        setLogoFile(m.logoFile)
+        setLogoVersion((v) => v + 1)
+        setLogoError(null)
+        if (id && m.logoFile) putLogo(id, m.logoFile).catch(() => failLogo('save', m.logoName ?? ''))
+      },
+      [id, failLogo],
+    ),
   })
 
+  // A sample comes as its download (`from` a promise, `sampleName` its file's name), so a file dropped while it loads
+  // still wins.
   const handleFile = useCallback(
-    async (file: File) => {
+    async (from: File | Promise<File>, sampleName = '') => {
       if (!id) return
+      const turn = ++logoTurn.current
+      let file: File
+      try {
+        file = await from
+      } catch {
+        if (turn === logoTurn.current) failLogo('download', sampleName)
+        return
+      }
+      if (turn !== logoTurn.current) return
       // N8: a file that can't be the logo leaves the one already in, and the Logo group says why, naming the file.
       if (!isAcceptedFile(file)) return failLogo('type', file.name)
       let prepared: PreparedLogo
       try {
         prepared = await prepareLogo(file)
       } catch (e) {
-        return failLogo(e instanceof LogoFileError ? e.problem : 'broken', file.name)
+        if (turn === logoTurn.current) failLogo(e instanceof LogoFileError ? e.problem : 'broken', file.name)
+        return
       }
+      // A later file (or an Undo) came in meanwhile: that one is the logo.
+      if (turn !== logoTurn.current) return
       try {
         await putLogo(id, file)
       } catch {
-        return failLogo('save', file.name)
+        if (turn === logoTurn.current) failLogo('save', file.name)
+        return
       }
+      if (turn !== logoTurn.current) return
       setLogoError(null)
       setLogo(prepared)
       setLogoName(file.name)
+      setLogoFile(file)
       setLogoVersion((v) => v + 1)
       setSettings((s) => (s ? withLogoColors(s, prepared) : s))
     },

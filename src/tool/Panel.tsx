@@ -1021,7 +1021,8 @@ export function Panel({
   logoErrorAt: number
   /** The amber note under the logo, if any. */
   logoNote: LogoNote | null
-  onLogoFile: (file: File) => void
+  /** A file to be the logo; a sample comes as its download, with its file's name for when it can't be loaded. */
+  onLogoFile: (file: File | Promise<File>, sampleName?: string) => Promise<void>
   /** The ratio the stage shows: the Size row changes that ratio's size, and says which (T7). */
   sizeRatio: Ratio
   /** That ratio's size, a share of the film's own (1 = 100%). */
@@ -1089,10 +1090,7 @@ export function Panel({
   const pickSample = (s: SampleLogo) => {
     setPendingSample(s.fileName)
     setSampleMenu(false)
-    loadSampleLogo(s)
-      .then((file) => onLogoFile(file))
-      .catch(() => {})
-      .finally(() => setPendingSample(null))
+    void onLogoFile(loadSampleLogo(s), s.fileName).finally(() => setPendingSample(null))
   }
   const pickedSample = pendingSample ?? (logo ? logoName : null)
   // Their ink tiles, drawn one at a time when the page is idle, so they're there when Logo opens.
