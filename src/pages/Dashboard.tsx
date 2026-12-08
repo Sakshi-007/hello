@@ -14,16 +14,17 @@ import type { ProjectRecord } from '../lib/types'
 import { FilmLoop } from '../tool/FilmLoop'
 import { More, PlusLarge, Search } from '../tool/icons'
 import { ToolScope } from '../tool/ToolScope'
-import { InkLogo, Sheet, SheetFooter, Spinner, type InkFit } from './home-parts'
+import { FirstRun } from './FirstRun'
+import { InkLogo, Sheet, SheetFooter, Spinner, useReducedMotion, type InkFit } from './home-parts'
 import { NewVideoDialog, warmSamples } from './NewVideoDialog'
 
 /**
  * Home (N10; Figma 204:1164 to 204:1371): where marketing opens their old videos and starts a new one. A 56 top bar
- * with the tool's name, then "Your videos" and how many, a search field (once there are videos), and the cards, four
- * across at 1440: New video first, then each video, the last edited first. Each card is the customer's logo in black on
- * the grey, its name and when it was last edited, and a ⋯ menu (Rename, Delete). The pointer on a card (or the
- * keyboard's focus) plays its video in the thumbnail. The first run (204:1371) is the same page with no videos yet:
- * the heading without a count, no search, only the New video card.
+ * with the tool's name in the middle, then "Your videos" and how many, a search field, and the cards, four across at
+ * 1440: New video first, then each video, the last edited first. Each card is the customer's logo in black on the grey,
+ * its name and when it was last edited, and a ⋯ menu (Rename, Delete). The pointer on a card (or the keyboard's focus)
+ * plays its video in the thumbnail. The first run, with no videos yet, is the film page instead (FirstRun.tsx, her
+ * pick of 410:1164, every situation in 415:1164).
  *
  * Her notes (Notion, "Views in the tool"): style and ratio don't matter on a card; no download, no copy link, no
  * Duplicate (every ratio lives in one video). The calls in the Figma's notes (208:1343) are built as drawn.
@@ -58,47 +59,57 @@ export function Dashboard() {
   }, [projects, query])
 
   const any = projects !== null && projects.length > 0
+  const noMatch = !!query.trim() && filtered?.length === 0
 
   return (
     <ToolScope>
       <div className="min-h-dvh bg-background">
-        <header className="flex h-14 items-center px-6">
-          <span className="text-[15px] leading-5 font-medium">hello</span>
+        {/* Her top bar (415:1169, 8 Dec): the tool's name, "project hello", in the middle. */}
+        <header className="flex h-14 items-center justify-center px-6">
+          <span className="text-[15px] leading-5 font-medium">project hello</span>
         </header>
 
-        <main className="flex flex-col gap-6 p-6">
-          <div className="flex h-9 items-center justify-between">
-            <h1 className="flex items-center gap-2 text-sm font-semibold">
-              Your videos
-              {any && <span className="font-normal text-muted-foreground">{projects.length}</span>}
-            </h1>
-            {any && (
+        {projects !== null && !any && (
+          <main>
+            <FirstRun paused={creating} fontsReady={fontsReady} onNew={() => setCreating(true)} />
+          </main>
+        )}
+        {any && (
+          <main className="flex flex-col gap-6 p-6">
+            <div className="flex h-9 items-center justify-between">
+              <h1 className="flex items-center gap-2 text-sm font-semibold">
+                Your videos
+                <span className="font-normal text-muted-foreground">{projects.length}</span>
+              </h1>
               <div className="relative w-60">
                 <Search className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   type="search"
                   aria-label="Search videos"
+                  aria-describedby={noMatch ? 'no-match' : undefined}
                   placeholder="Search"
                   className="pl-9"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                 />
+                {/* Her comment on 415:1574: a search with no match says so by the search box, under it, so the
+                    grid doesn't move. */}
+                {noMatch && (
+                  <p id="no-match" role="status" className="absolute top-full right-0 mt-2 text-xs text-muted-foreground">
+                    No videos match “{query.trim()}”.
+                  </p>
+                )}
               </div>
-            )}
-          </div>
+            </div>
 
-          {projects && (
             <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-x-4 gap-y-6">
               <NewCard onClick={() => setCreating(true)} />
               {filtered!.map((p) => (
                 <VideoCard key={p.id} project={p} fontsReady={fontsReady} onChange={refresh} onDelete={() => setDeleting(p)} />
               ))}
             </div>
-          )}
-          {query.trim() && filtered?.length === 0 && (
-            <p className="text-sm text-muted-foreground">No videos match “{query.trim()}”.</p>
-          )}
-        </main>
+          </main>
+        )}
       </div>
 
       <NewVideoDialog open={creating} onClose={() => setCreating(false)} />
@@ -440,17 +451,6 @@ function useSize(ref: RefObject<HTMLElement | null>): { w: number; h: number } |
     return () => ro.disconnect()
   }, [ref])
   return size
-}
-
-function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
-  useEffect(() => {
-    const m = matchMedia('(prefers-reduced-motion: reduce)')
-    const on = () => setReduced(m.matches)
-    m.addEventListener('change', on)
-    return () => m.removeEventListener('change', on)
-  }, [])
-  return reduced
 }
 
 /** "just now", "5m ago", "3h ago", then the date: "Dec 5, 2026" (204:1191…). */

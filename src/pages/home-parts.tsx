@@ -156,3 +156,15 @@ export function SampleInk({ fileName, name }: { fileName: string; name: string }
     />
   )
 }
+
+/** The viewer asked for reduced motion (and keeps up if they change it). */
+export function useReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
+  useEffect(() => {
+    const m = matchMedia('(prefers-reduced-motion: reduce)')
+    const on = () => setReduced(m.matches)
+    m.addEventListener('change', on)
+    return () => m.removeEventListener('change', on)
+  }, [])
+  return reduced
+}

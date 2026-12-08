@@ -511,7 +511,13 @@ Videos session builds on `stickers` (her call, Mon 7 Dec, night); she hands it t
   - Home (`src/pages/Dashboard.tsx`, in the tool's theme now): "Your videos" and the count, search once there are
     videos, cards four across at 1440 (336 × 189), New video first, the last edited next. A card is the logo in black
     on the grey, sized by area as the editor's Logo tile (Google at the Figma's 118 × 40), its name, "Edited …" and the
-    ⋯. First run: the heading alone, only the New video card. Duplicate went (her Notion: no Duplicate).
+    ⋯. Duplicate went (her Notion: no Duplicate). The top bar's name is hers since 8 Dec: "project hello", in the
+    middle. A search with no match says so under the search box (her comment on 415:1574).
+  - First run (Tue 8 Dec, her pick of option 1 in Figma 410:1164; every situation in 415:1164): while there are no
+    videos, Home is the film page (`src/pages/FirstRun.tsx`). Recommended plays at 960 × 540 with a sample logo, the
+    next of New video's twelve each loop (Luma first); under it "A partner video, made from their logo", her line,
+    and New video. The film pauses behind the sheet and plays on when it closes (her call); it goes at the first
+    video, no smaller film kept on (her call). Reduced motion: one still, Luma.
   - New video (`src/pages/NewVideoDialog.tsx`; `NewProjectDialog.tsx` and `Modal.tsx` went): a sheet with her sheet
     rules (the export dialog's blur, motion, and a click outside closes it). The name first (the focus starts there),
     then the logo: dropped (anywhere on the sheet), chosen, **pasted** (an image, or an SVG's own text; plain words
