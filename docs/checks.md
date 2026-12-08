@@ -57,3 +57,4 @@ Every check I ran: what I tested, the worst case, and the result.
 - **File names drop non-Latin letters:** "Wiśniewska" becomes `wi-niewska-…mp4`, and a Japanese or Arabic name `logo-loop-…mp4` (C5, finding 4).
 - **A big file with a small mark comes out soft:** the file is shrunk to 2048 before its white is trimmed, so the mark keeps few pixels; New video says it may look blurry (C5, finding 11).
 - **Export doesn't work in Safari:** use Chrome or Edge.
+- **A short hitch on first load:** the films page freezes for about a third of a second while the film sets up, and twice more briefly around 5.5 seconds, then plays smoothly. It's in the code, not the device or network; a fix for later.
