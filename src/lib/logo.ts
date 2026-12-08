@@ -25,7 +25,7 @@ export interface PreparedLogo {
   ink: number
   /** An SVG: drawn at MAX_RASTER, so it's sharp at any size. A PNG is only as sharp as its own pixels (N8). */
   vector: boolean
-  /** It fills a solid box that isn't white (N8, onBoxOf): the films draw the box too, in the logo's one colour. */
+  /** It fills a box the films will draw too, in the logo's one colour (N8, onBoxOf): coloured, or white left in. */
   onBox: boolean
 }
 
@@ -198,22 +198,42 @@ export async function prepareLogo(blob: Blob): Promise<PreparedLogo> {
   }
 }
 
+/** logoOne's white (src/lab/directions/split-pull.ts, oneFull): from this light up a pixel starts to turn clear... */
+const ONE_WHITE_FROM = 215
+/** ...and over this much more it's wholly clear. */
+const ONE_WHITE_OVER = 30
+/** A logo whose ink is at least this share white is a white logo: the films draw its whole shape as ink. */
+const ONE_ALL_WHITE = 0.9
+
 /**
- * The logo fills a solid box that isn't white (N8): most of its outer edge is opaque and darker than the white the
- * films make clear (logoOne: from 215 up). A logo cut out round its ink touches its edge only at a few points; a box
- * (a logo on a coloured square, a screenshot, an app icon) touches all of it. The films draw that box in the logo's
- * one colour, the logo's own light parts cut out of it: right for a badge, wrong for a logo on a background.
+ * The films will draw the logo's box (N8): most of its outer edge comes out at least half solid in logoOne, which
+ * draws every logo in one colour. A logo cut out round its ink touches its edge only at a few points; a box (a logo
+ * on a coloured square, a screenshot, an app icon) touches all of it. The films draw that box in the logo's one
+ * colour, the logo's own light parts cut out of it: right for a badge, wrong for a logo on a background.
+ *
+ * Measured as logoOne draws (8 Dec), so no box reaches the films unsaid: a coloured box, and also a white box the
+ * background removal left in. That one turns clear in the films, unless the logo in it is so small that 90% of the
+ * ink is white: then logoOne takes it for a white logo, made for dark backgrounds, and draws the whole box solid.
  */
 function onBoxOf(c: HTMLCanvasElement): boolean {
   const { width: w, height: h } = c
   if (w < 3 || h < 3) return false
   const d = c.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, w, h).data
+  const white = (i: number) =>
+    Math.min(1, Math.max(0, (Math.min(d[i], d[i + 1], d[i + 2]) - ONE_WHITE_FROM) / ONE_WHITE_OVER))
+  let ink = 0
+  let lightInk = 0
+  for (let i = 0; i < d.length; i += 4) {
+    ink += d[i + 3]
+    lightInk += d[i + 3] * white(i)
+  }
+  const allWhite = lightInk > ink * ONE_ALL_WHITE
   let solid = 0
   let all = 0
   const look = (x: number, y: number) => {
     const i = (y * w + x) * 4
     all++
-    if (d[i + 3] >= 250 && Math.min(d[i], d[i + 1], d[i + 2]) < 215) solid++
+    if ((allWhite ? d[i + 3] : d[i + 3] * (1 - white(i))) >= 128) solid++
   }
   for (let x = 0; x < w; x++) {
     look(x, 0)
@@ -247,9 +267,13 @@ const RIM = 2
  * so edges stay smooth, not haloed, and the letters keep their weight.
  * The ink keeps its colours: the films draw every logo in one colour anyway (logoOne: black, or white on black).
  *
- * Only a box: most of the edge is opaque near-white, and almost none of it is anything else. A logo on a coloured
+ * Only a box: most of the edge is near-white, and almost none of it is anything else. A logo on a coloured
  * box is left as it is, and so is a transparent PNG (its edges are clear). If the flood would leave next to nothing
  * (a white logo that fills its file), nothing is removed. Changes `img` in place; true when it did.
+ *
+ * Near-white at the edge counts as white however see-through it is (8 Dec): Meta's file, exported at a half-pixel
+ * width, ends in a column of half-clear white, and counted as "something else" that column (17% of the edge) kept
+ * the whole box in, which the films then drew as one black block.
  */
 function removeBackground(img: ImageData): boolean {
   const { data, width: W, height: H } = img
@@ -264,7 +288,7 @@ function removeBackground(img: ImageData): boolean {
     const i = (y * W + x) * 4
     edge++
     if (clear(i)) return
-    if (data[i + 3] >= 250 && lightest(i) >= FLOOD_AT) white++
+    if (lightest(i) >= FLOOD_AT) white++
     else other++
   }
   for (let x = 0; x < W; x++) {
