@@ -88,7 +88,22 @@ export function Player({
   }
 
   return (
-    <div className="rounded-full bg-background p-2 shadow-[0_1px_1.5px_rgba(0,0,0,0.06),0_8px_12px_rgba(0,0,0,0.1)]" style={{ width }}>
+    <div className="relative rounded-full bg-background p-2 shadow-[0_1px_1.5px_rgba(0,0,0,0.06),0_8px_12px_rgba(0,0,0,0.1)]" style={{ width }}>
+        <Tip label={playing ? 'Pause' : 'Play'} kbd="Space">
+          {/* As tall as the pill and 32 wide round the 16 icon: the tooltip's place, and an easy target. Before Time in
+              the page, so Tab meets it first, as the eye does (C2 finding 7), and outside it, as a slider's insides
+              don't count as controls; placed where it was inside (16 in) and painted over the track. */}
+          <button
+            type="button"
+            className="group absolute inset-y-0 left-4 z-10 grid w-8 place-items-center focus-visible:outline-hidden"
+            onClick={() => onPlayingChange(!playing)}
+            aria-label={playing ? 'Pause' : 'Play'}
+          >
+            <span className="grid size-6 place-items-center rounded group-focus-visible:ring-2 group-focus-visible:ring-ring">
+              {playing ? <Pause /> : <Play />}
+            </span>
+          </button>
+        </Tip>
       <div
         role="slider"
         tabIndex={0}
@@ -154,20 +169,6 @@ export function Player({
             }}
           />
         )}
-
-        <Tip label={playing ? 'Pause' : 'Play'} kbd="Space">
-          {/* As tall as the pill and 32 wide round the 16 icon: the tooltip's place, and an easy target. */}
-          <button
-            type="button"
-            className="group absolute -inset-y-2 left-2 grid w-8 place-items-center focus-visible:outline-hidden"
-            onClick={() => onPlayingChange(!playing)}
-            aria-label={playing ? 'Pause' : 'Play'}
-          >
-            <span className="grid size-6 place-items-center rounded group-focus-visible:ring-2 group-focus-visible:ring-ring">
-              {playing ? <Pause /> : <Play />}
-            </span>
-          </button>
-        </Tip>
 
         <p className="pointer-events-none absolute top-[11px] left-11 font-medium whitespace-nowrap text-field-label tabular-nums">
           <span className="text-foreground">{time.toFixed(1)}</span> / {seconds.toFixed(1)} s

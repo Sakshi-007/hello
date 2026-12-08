@@ -846,6 +846,20 @@ export function Preview({
         if (file) onDropFile(file)
       }}
     >
+      {/* First in the page, though placed in the corner (stage-tools.css), so Tab reaches them in the order they're
+          seen: top right, then the size switch below (C2 finding 7). */}
+      <div className="stage-tools">
+        {undoRedo}
+        <Zoom
+          canIn={zoom < ZOOM_STOPS.length - 1}
+          canOut={zoom > 0}
+          off={frozen}
+          onIn={() => setZoom(Math.min(ZOOM_STOPS.length - 1, zoom + 1))}
+          onOut={() => setZoom(Math.max(0, zoom - 1))}
+        />
+        {FULL_SCREEN && <FullScreenButton off={frozen} onClick={toggleFull} />}
+      </div>
+
       <div className="flex flex-col items-center gap-6" style={{ paddingTop: top }}>
         <SizeSwitch sizes={sizes} value={sizeId} onValueChange={onPreviewFormat} onAdd={onAddSize} onRemove={onRemoveSize} />
 
@@ -927,18 +941,6 @@ export function Preview({
           openGroup={openGroup}
           onMark={onMark}
         />
-      </div>
-
-      <div className="stage-tools">
-        {undoRedo}
-        <Zoom
-          canIn={zoom < ZOOM_STOPS.length - 1}
-          canOut={zoom > 0}
-          off={frozen}
-          onIn={() => setZoom(Math.min(ZOOM_STOPS.length - 1, zoom + 1))}
-          onOut={() => setZoom(Math.max(0, zoom - 1))}
-        />
-        {FULL_SCREEN && <FullScreenButton off={frozen} onClick={toggleFull} />}
       </div>
 
     </div>

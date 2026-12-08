@@ -8,6 +8,8 @@
 
 .stage-tools {
   position: absolute;
+  /* Before the film in the page now (for Tab's order), so this keeps them painted over it, as when they came last. */
+  z-index: 1;
   top: 24px;
   right: 24px;
   display: flex;
