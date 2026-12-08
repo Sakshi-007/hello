@@ -28,10 +28,11 @@ export const LOGO_SIZE: Record<Ratio, { min: number; max: number; start: number 
 }
 
 /**
- * Her happy zone (8 Dec, late night): about 70% to 110%. Under `SIZE_LOW` the Size field's fill turns a light red, so
- * people know she doesn't recommend it but can still do it. Hers to move.
+ * Her happy zone (8 Dec, late night): about 80% to 110%. Under `SIZE_LOW` (70% and less; 80% stays grey) the Size
+ * field's fill fades to a subtle red, so people know she doesn't recommend it but can still do it. Hers to move (it
+ * was 70% at first, the same night).
  */
-export const SIZE_LOW = 0.7
+export const SIZE_LOW = 0.8
 
 /**
  * The safe area (N18, below) is PARKED (her call, 7 Dec, night: "park it for now"): the min and max boxes confused

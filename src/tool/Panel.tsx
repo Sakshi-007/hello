@@ -1339,6 +1339,8 @@ export function Panel({
 const MOVE_KEYS = /^(Arrow(Left|Right|Up|Down)|Page(Up|Down)|Home|End)$/
 /** Page Up/Down, and Shift with an arrow, move this many stops (Radix's own jump, 10, would cross the whole field). */
 const BIG_MOVE = 3
+/** The Size field's red fading in or out as the size crosses SIZE_LOW (her ask: a smooth change). */
+const LOW_FADE_MS = 240
 
 function SizeRow({
   ratio,
@@ -1366,6 +1368,7 @@ function SizeRow({
   const start = Math.round((LOGO_SIZE[ratio].start - min) / LOGO_SIZE_STEP)
   const f = (size - min) / (max - min)
   const recommended = Math.abs(size - LOGO_SIZE[ratio].start) < 1e-6
+  const low = size < SIZE_LOW - 1e-6
   const thumb = useRef<HTMLSpanElement>(null)
   // How the next change was made: a pointer and a held key glide quick, a key pressed once takes its time.
   const quick = useRef(true)
@@ -1408,16 +1411,18 @@ function SizeRow({
         data-held={held ? '' : undefined}
         className="group/size relative h-9 w-61 shrink-0 cursor-ew-resize touch-none overflow-hidden rounded bg-field select-none has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:outline-hidden data-disabled:cursor-default data-disabled:opacity-50"
       >
-        {/* The fill, as far as the size goes. Its colour changes at once: rest, hover, held. Under 70% a little red
-            (her ask, 8 Dec, late night: not recommended, still allowed). */}
+        {/* The fill, as far as the size goes. Its colour changes at once: rest, hover, held. */}
         <span
           aria-hidden
-          className={
-            size < SIZE_LOW - 1e-6
-              ? 'absolute inset-0 origin-left bg-size-fill-low group-hover/size:bg-size-fill-low-hover group-data-held/size:bg-size-fill-low-held group-data-disabled/size:bg-size-fill-low'
-              : 'absolute inset-0 origin-left bg-size-fill group-hover/size:bg-size-fill-hover group-data-held/size:bg-size-fill-held group-data-disabled/size:bg-size-fill'
-          }
+          className="absolute inset-0 origin-left bg-size-fill group-hover/size:bg-size-fill-hover group-data-held/size:bg-size-fill-held group-data-disabled/size:bg-size-fill"
           style={{ transform: `scaleX(${f})`, transition: glide }}
+        />
+        {/* Under 80% (SIZE_LOW), a subtle red over it (her ask, 8 Dec, late night: not recommended, still allowed; "not
+            jarring"): it fades in and out as the size crosses the line, its own rest, hover and held at once. */}
+        <span
+          aria-hidden
+          className="absolute inset-0 origin-left bg-size-fill-low group-hover/size:bg-size-fill-low-hover group-data-held/size:bg-size-fill-low-held group-data-disabled/size:bg-size-fill-low"
+          style={{ transform: `scaleX(${f})`, opacity: low ? 1 : 0, transition: `${glide}, opacity ${LOW_FADE_MS}ms ease-out` }}
         />
         {Array.from({ length: stops - 1 }, (_, i) => i + 1).map((k) => (
           <span
