@@ -45,6 +45,7 @@ decisions and she wants them done):
 | N14 | More sizes: a "+" beside the ratio switch · **built, checked** (the export dialog's part waits for `export` in main) | M–L |
 | N10 | ~~Home and New video, and the first run~~ **moved to the `export` session**, after its N21 | M–L |
 | N13 | Undo and Redo (her call: "very important") · **built, in three places for her to pick** | M |
+| N23 | Export lists the video's sizes, not a fixed four (her note, Tue 8 Dec) · **next, before the checks** | S–M |
 | C1 | Code check | M |
 | C2 | UI check | M |
 | C3 | Motion check | M |
@@ -729,6 +730,16 @@ first); then N9a on.
 - **After `export` is merged into main, inkwell does it** (her call, Tue 8 Dec: the export session is done; no message to it). Its dialog replaces ExportSheet: list `sizesOf(settings.sizes)` instead of its fixed
   four, each size's word from ALL_SIZES `use`, and pass `settings.sizes` to `previewSize(previewFormat, sizes)`.
   Editor's logoStretch call can then pass the video's sizes too (render.ts already adds them).
+
+**N23 · Export lists the video's sizes (S–M)** · her note, Tue 8 Dec, with a screenshot
+- **Seen:** a video with 4:5, 2:3 and 21:9 in the size switch; the Export sheet still lists 16:9, 1:1, 9:16 and 4:3
+  (main's ExportSheet's fixed `EXPORT_SIZES`), none ticked, and its button says "Export 0 videos".
+- **The fix:** Export lists `sizesOf(settings.sizes)`, in the switch's order, each with its pixels and ALL_SIZES's
+  `use` word, ticks from `formats`; its count and Download follow. Same work as N14's export note above.
+- **Where:** main's `ExportSheet.tsx` is deleted by the `export` branch (its `ExportDialog.tsx` replaces it), so
+  changing the sheet in main means a modify/delete conflict at the merge. Ask her first: merge `export` into main now
+  (her yes), then fix it in ExportDialog; or fix main's sheet now and redo it in the dialog at the merge. Merging also
+  brings the one known conflict (icons.tsx: keep both).
 
 **N15 · "Calm" becomes "Lite" (S)**
 - The Videos page locked "Lite (was Calm)" on 7 Dec; its notes say the tool's Style card still says Calm and that
