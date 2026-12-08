@@ -1,3 +1,4 @@
+import { clamp, makeCanvas } from '../lab/kit'
 import { opticalShift, prepareLogo, type PreparedLogo } from '../lib/logo'
 import { loadSampleLogo, SAMPLE_LOGOS } from '../lib/samples'
 
@@ -83,9 +84,7 @@ function drawInk(logo: PreparedLogo): InkTile {
   const fit = Math.min(INK_BOX.w / logo.width, INK_BOX.h / logo.height)
   const w = logo.width * fit
   const h = logo.height * fit
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.round(w * 2))
-  canvas.height = Math.max(1, Math.round(h * 2))
+  const canvas = makeCanvas(w * 2, h * 2)
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!
   ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(logo.image, 0, 0, canvas.width, canvas.height)
@@ -104,7 +103,7 @@ function drawInk(logo: PreparedLogo): InkTile {
   for (let i = 0; i < data.length; i += 4) {
     if (data[i + 3] === 0) continue
     // 0 = ink, 1 = white; a soft step from 0.8 to 0.95 keeps the edges between them smooth.
-    const white = whiteOnly ? 0 : clamp01((Math.min(data[i], data[i + 1], data[i + 2]) / 255 - 0.8) / 0.15)
+    const white = whiteOnly ? 0 : clamp((Math.min(data[i], data[i + 1], data[i + 2]) / 255 - 0.8) / 0.15)
     data[i] = INK[0] + (255 - INK[0]) * white
     data[i + 1] = INK[1] + (255 - INK[1]) * white
     data[i + 2] = INK[2] + (255 - INK[2]) * white
@@ -114,6 +113,4 @@ function drawInk(logo: PreparedLogo): InkTile {
   return { url: canvas.toDataURL('image/png'), w, h, dy: opticalShift(logo, h) }
 }
 
-function clamp01(v: number) {
-  return v < 0 ? 0 : v > 1 ? 1 : v
-}
+

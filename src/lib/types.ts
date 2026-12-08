@@ -37,6 +37,8 @@ export interface Settings {
   captionText: string
   captionSize: CaptionSize
   formats: string[]
+  /** The sizes the switch shows (N14), in the order they were added: format ids, from lib/sizes.ts ALL_SIZES. */
+  sizes: string[]
   previewFormat: string
 }
 
@@ -57,6 +59,9 @@ export const FORMATS: Format[] = [
   { id: 'landscape-hd', label: 'Landscape (small)', ratio: '16:9', width: 1280, height: 720, use: 'Smaller file for quick sharing' },
   { id: 'link', label: 'Link post', ratio: '1.91:1', width: 1200, height: 628, use: 'LinkedIn & Facebook link posts' },
   { id: 'classic', label: 'Classic', ratio: '4:3', width: 1440, height: 1080, use: 'Slides, web embeds' },
+  // N14's "+": 2:3 and 21:9 join 4:5 (above). 21:9 is exact at 2520 × 1080 (2560 × 1080 is 64:27).
+  { id: 'tall', label: 'Tall', ratio: '2:3', width: 1080, height: 1620, use: 'Pinterest pins' },
+  { id: 'cinema', label: 'Cinema', ratio: '21:9', width: 2520, height: 1080, use: 'Banners, ultra-wide screens' },
 ]
 
 export function getFormat(id: string): Format {
@@ -85,6 +90,7 @@ export const DEFAULT_SETTINGS: Settings = {
   captionText: '',
   captionSize: 'medium',
   formats: ['square', 'vertical', 'landscape'],
+  sizes: ['landscape', 'square', 'vertical', 'classic'], // lib/sizes.ts START_SIZES
   previewFormat: 'landscape', // the size switch's first, 16:9, as the Figma's editor opens
 }
 

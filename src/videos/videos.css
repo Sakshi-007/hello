@@ -36,3 +36,13 @@
 .tool .vid-tabs.dm-sgc-seg:not(#\#) button[aria-selected='true'] {
   color: var(--primary-foreground);
 }
+
+/*
+  Behind the scenes' groups (the editor's accordion, which has no reduced-motion rule of its own): with reduced motion,
+  a group opens and shuts at once.
+*/
+@media (prefers-reduced-motion: reduce) {
+  #vid-rail-panel [data-slot='accordion-content'] {
+    animation: none;
+  }
+}

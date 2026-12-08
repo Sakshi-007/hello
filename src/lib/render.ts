@@ -3,6 +3,7 @@ import { CURSOR_COLOURS } from '../lab/directions/notes'
 import { selectionBox } from '../lab/tl-shapes'
 import { filmOf, type Film } from './films'
 import { sizeForFrame } from './logo-size'
+import { sizesOf } from './sizes'
 import type { PreparedLogo } from './logo'
 import { stickerStyleOf } from './sticker-style'
 import { getFormat, type Settings } from './types'
@@ -96,7 +97,8 @@ function envAt(scene: Scene, W: number, H: number, film: Film = filmOf(scene.set
 }
 
 /**
- * How many times bigger than its own pixels the films draw a PNG logo, at the largest of these export sizes (N8):
+ * How many times bigger than its own pixels the films draw a PNG logo, at the largest of these export sizes and the
+ * video's own (N8; N14: a size the "+" added counts too, 21:9 is 2520 wide):
  * each size at its own Size, where the film has the logo at its slot (the films' logoBox). Over 1 the PNG is
  * stretched; 0 when there's no logo or the film doesn't say where it is. An SVG is drawn at 2048 across, so it's
  * never stretched.
@@ -108,7 +110,7 @@ export function logoStretch(scene: Scene, formatIds: readonly string[]): number 
   scratch ??= document.createElement('canvas')
   const ctx = scratch.getContext('2d')!
   let most = 0
-  for (const id of formatIds) {
+  for (const id of new Set([...formatIds, ...sizesOf(scene.settings.sizes)])) {
     const { width: W, height: H } = getFormat(id)
     const at = film.direction.logoBox(ctx, W, H, envAt({ ...scene, liveSize: undefined, draft: false }, W, H))
     if (at) most = Math.max(most, at.box.w / logo.width, at.box.h / logo.height)

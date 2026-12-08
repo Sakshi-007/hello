@@ -8,6 +8,9 @@ import { loadFonts } from '../lib/fonts'
 import { tldrawUse } from '../lab/brands'
 import { crew } from '../lab/directions/split'
 import { filmOf } from '../lib/films'
+import { useHistory, type Moment } from '../lib/history'
+import { UndoRedo, undoPlace } from './UndoRedo'
+import { addSize, removeSize, sizesOf } from '../lib/sizes'
 import {
   isAcceptedFile,
   LogoFileError,
@@ -200,6 +203,24 @@ export function Editor() {
     setSettings((s) => (s ? { ...s, [key]: value } : s))
   }, [])
 
+  // ── Undo and Redo (N13) ──
+  // Every change to the video is a step (src/lib/history.ts); a Size drag is one, taken when it's let go.
+  const [place] = useState(undoPlace)
+  const moment = useMemo<Moment | null>(() => (settings ? { settings, logo, logoName } : null), [settings, logo, logoName])
+  const history = useHistory({
+    id,
+    now: moment,
+    hold: sizing,
+    apply: useCallback((m: Moment, from: Moment) => {
+      setSettings(m.settings)
+      if (m.logo === from.logo) return
+      setLogo(m.logo)
+      setLogoName(m.logoName)
+      setLogoVersion((v) => v + 1)
+      setLogoError(null)
+    }, []),
+  })
+
   const handleFile = useCallback(
     async (file: File) => {
       if (!id) return
@@ -234,7 +255,7 @@ export function Editor() {
     return (stretchWas.current = logoStretch(scene, EXPORT_SIZES.map((s) => s.id)))
     // Only what moves the logo: not every setting (a cursor's name doesn't).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [logo, settings?.film, settings?.logoSizes, settings?.frameName, name, logoName, sizing])
+  }, [logo, settings?.film, settings?.logoSizes, settings?.frameName, settings?.sizes, name, logoName, sizing])
 
   if (notFound) {
     return (
@@ -258,7 +279,7 @@ export function Editor() {
   // and colours.
   const ownCrew = crew({ ...envFor(scene, filmOf(settings.film).variant), names: undefined, colours: undefined })
   // Size edits the ratio the stage shows (T7): switching the stage's size switches which one the slider moves.
-  const ratio = previewRatio(settings.previewFormat)
+  const ratio = previewRatio(settings.previewFormat, settings.sizes)
   // The Logo group's one amber note, the most telling first (N8): the box the films will draw, then blur, then T8's.
   const logoNote: LogoNote | null = !logo
     ? null
@@ -286,12 +307,22 @@ export function Editor() {
             </Button>
             <h1 className="truncate text-[15px] leading-5 font-medium">{name.trim() || 'Untitled'}</h1>
           </div>
+          <UndoRedo
+            place={place}
+            canUndo={history.canUndo}
+            canRedo={history.canRedo}
+            onUndo={history.undo}
+            onRedo={history.redo}
+          />
         </header>
         <div className="flex min-h-0 flex-1">
           <Preview
             scene={scene}
             previewFormat={settings.previewFormat}
             onPreviewFormat={(id) => update('previewFormat', id)}
+            sizes={sizesOf(settings.sizes)}
+            onAddSize={(size) => setSettings((s) => s && addSize(s, size))}
+            onRemoveSize={(size) => setSettings((s) => s && removeSize(s, size))}
             onDropFile={handleFile}
             handle={preview}
             editing={editing}

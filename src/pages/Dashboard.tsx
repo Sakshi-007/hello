@@ -11,7 +11,7 @@ import type { Scene } from '../lib/render'
 import { sampleCustomer } from '../lib/samples'
 import type { ProjectRecord } from '../lib/types'
 import { FilmLoop } from '../tool/FilmLoop'
-import { More, Plus, Search } from '../tool/icons'
+import { More, PlusLarge, Search } from '../tool/icons'
 import { ToolScope } from '../tool/ToolScope'
 import { InkLogo, Sheet, type InkFit } from './home-parts'
 import { NewVideoDialog, warmSamples } from './NewVideoDialog'
@@ -125,7 +125,7 @@ function NewCard({ onClick }: { onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className="group/card flex flex-col gap-3 text-left outline-none">
       <div className={cn(THUMB, RING, 'grid place-items-center group-hover/card:bg-field-hover')}>
-        <Plus />
+        <PlusLarge />
       </div>
       <span className="text-sm font-semibold">New video</span>
     </button>

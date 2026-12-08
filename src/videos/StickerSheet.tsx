@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { TAU } from '../lab/kit'
 import { sheetLight, W } from '../stickers/scene'
 import { SegmentedControl } from '../tool/designme'
-import { sheetFor, sheetNow, type SheetGroup, type SheetMaterial, type SheetSticker, type SheetView } from './sheets'
-import { STICKER_WORDS } from './words'
+import { reducedMotion } from '../tool/glide'
+import { sheetFor, sheetNow, unhurried, type SheetGroup, type SheetMaterial, type SheetSticker, type SheetView } from './sheets'
+import { SHEET_WORDS, STICKER_WORDS } from './words'
 
 /**
  * The sticker sheet on the Videos page (V4; 216:1268, with her switch on top): the stage becomes a page that scrolls,
@@ -46,7 +48,6 @@ const VIEWS: { value: SheetView; label: string }[] = [
 
 /** One sweep there and back, as on /stickers (StickersPage.tsx): slow, like turning a sticker in your hand. */
 const SWEEP_MS = 10000
-const TAU = Math.PI * 2
 const TOP = 40
 const GAP = 24
 
@@ -126,10 +127,17 @@ function placeOf(grid: Grid, sheetW: number, c: Cell, moves: Moves, to?: [number
   return [Math.min(c.x + roomX, Math.max(c.x - roomX, x)), Math.min(c.y + roomY, Math.max(c.y - roomY, y))]
 }
 
-/** The stickers back to front: the ones picked up last on top. */
+/**
+ * The stickers back to front: the ones picked up last on top. Asked for on every frame of the sweep and every pointer
+ * move, so kept until the cells or the order change (a pick-up makes a new `front`).
+ */
+let ordered: { cells: Cell[]; front: string[]; out: Cell[] } | null = null
 const inOrder = (cells: Cell[], front: string[]) => {
+  if (ordered?.cells === cells && ordered.front === front) return ordered.out
   const at = (c: Cell) => front.indexOf(c.key)
-  return [...cells].sort((a, b) => at(a) - at(b))
+  const out = [...cells].sort((a, b) => at(a) - at(b))
+  ordered = { cells, front, out }
+  return out
 }
 
 /** The sticker under a point, the top one first, by its die-cut's box. */
@@ -144,6 +152,12 @@ function stickerAt(grid: Grid, sheetW: number, moves: Moves, front: string[], x:
   return null
 }
 
+/**
+ * Where the stickers were put, and which were picked up last: kept here, not in the sheet, so they're where they were
+ * left after a visit to a film (the sheet unmounts then), for as long as the page is open.
+ */
+const placed: { moves: Moves; front: string[] } = { moves: new Map(), front: [] }
+
 export function StickerSheet({ material, onMaterial }: { material: SheetView; onMaterial: (m: SheetView) => void }) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -155,24 +169,29 @@ export function StickerSheet({ material, onMaterial }: { material: SheetView; on
   })
   // Where the sweep is, kept across a change of material, so the light carries on from where it was.
   const phase = useRef(0)
-  // Dragging: where each sticker was put, which were picked up last (drawn on top), the one held and where on it the
-  // pointer took it, how far up each is lifted, and a nudge for the drawing when the sheet is held still.
-  const moves = useRef<Moves>(new Map())
-  const front = useRef<string[]>([])
+  // Dragging (where each sticker was put, and which were picked up last, are `placed`, above): the one held and where
+  // on it the pointer took it, how far up each is lifted, and a nudge for the drawing when the sheet is held still.
   const held = useRef<{ key: string; dx: number; dy: number } | null>(null)
   const lifts = useRef(new Map<string, number>())
   const kick = useRef(() => {})
 
   useEffect(() => {
     let live = true
-    void sheetFor(material, true).then((sheet) => live && setShown({ sheet, material }))
+    sheetFor(material, true)
+      .then((sheet) => live && setShown({ sheet, material }))
+      // The last stickers stay; picking the material again bakes it again (sheets.ts keeps no failure).
+      .catch(() => {})
     return () => {
       live = false
+      unhurried(material)
     }
   }, [material])
 
   useLayoutEffect(() => {
     const el = wrapRef.current!
+    // Measured now, before the first paint, as the stage is (Stage.tsx): waiting for the observer's first call drew
+    // one frame of bare stage, the switch and the sheet popping in after it.
+    setStageW(el.clientWidth)
     const ro = new ResizeObserver(([entry]) => setStageW(entry.contentRect.width))
     ro.observe(el)
     return () => ro.disconnect()
@@ -228,8 +247,8 @@ export function StickerSheet({ material, onMaterial }: { material: SheetView; on
       ctx.setTransform(k, 0, 0, k, 0, 0)
       ctx.imageSmoothingQuality = 'high'
       const light = sheetLight(grid.height * own, at)
-      for (const c of inOrder(grid.cells, front.current)) {
-        const [x, y] = placeOf(grid, sheetW, c, moves.current)
+      for (const c of inOrder(grid.cells, placed.front)) {
+        const [x, y] = placeOf(grid, sheetW, c, placed.moves)
         const lift = lifted.get(c.key) ?? 0
         const inView = !only || lift > 0 || (y + half > only[0] && y - half < only[1])
         const pose = { x: x * own, y: y * own, rot: 0, scale: grid.scale * (1 + LIFT_GROW * lift), lift, opacity: 1 }
@@ -257,7 +276,7 @@ export function StickerSheet({ material, onMaterial }: { material: SheetView; on
     // Others is held still (her call, 7 Dec: the sweep added nothing there), lit from the top left, where
     // the stickers were made; so is every sheet with reduced motion. A still sheet is drawn again only while a sticker
     // is dragged or settling.
-    const sweeping = !still && !matchMedia('(prefers-reduced-motion: reduce)').matches
+    const sweeping = !still && !reducedMotion()
     let last = performance.now()
     let raf = 0
     const tick = (now: number) => {
@@ -283,6 +302,26 @@ export function StickerSheet({ material, onMaterial }: { material: SheetView; on
     }
   }, [grid, sheetW, still])
 
+  useEffect(() => {
+    // A finger on a sticker drags it, as the mouse does (her ask, 7 Dec night: on an iPad too). Left alone, the
+    // browser takes a touch for a scroll and cancels the drag, so a touch that lands on a sticker isn't a scroll; one
+    // on the space between them still scrolls the sheet. Plain listeners, not React's: those can't stop a scroll.
+    const canvas = canvasRef.current
+    if (!canvas || !grid) return
+    const onStart = (e: TouchEvent) => {
+      const t = e.touches[0]
+      const r = canvas.getBoundingClientRect()
+      if (stickerAt(grid, sheetW, placed.moves, placed.front, t.clientX - r.left, t.clientY - r.top)) e.preventDefault()
+    }
+    const onMove = (e: TouchEvent) => held.current && e.preventDefault()
+    canvas.addEventListener('touchstart', onStart, { passive: false })
+    canvas.addEventListener('touchmove', onMove, { passive: false })
+    return () => {
+      canvas.removeEventListener('touchstart', onStart)
+      canvas.removeEventListener('touchmove', onMove)
+    }
+  }, [grid, sheetW])
+
   // The pointer, in CSS pixels from the sheet's top left.
   const pointAt = (e: React.PointerEvent<HTMLCanvasElement>): [number, number] => {
     const r = e.currentTarget.getBoundingClientRect()
@@ -290,11 +329,11 @@ export function StickerSheet({ material, onMaterial }: { material: SheetView; on
   }
   const hover = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!grid) return
-    const on = stickerAt(grid, sheetW, moves.current, front.current, ...pointAt(e))
+    const on = stickerAt(grid, sheetW, placed.moves, placed.front, ...pointAt(e))
     e.currentTarget.style.cursor = on ? 'grab' : ''
   }
   const letGo = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!held.current) return
+    if (!held.current || !e.isPrimary) return
     held.current = null
     kick.current()
     hover(e)
@@ -304,6 +343,8 @@ export function StickerSheet({ material, onMaterial }: { material: SheetView; on
     <div ref={wrapRef} className="relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-stage">
       {sheetW > 0 && (
         <div style={{ width: sheetW, marginLeft: insetX, paddingTop: TOP, paddingBottom: TOP }}>
+          {/* Over the group names (h3), as the art direction's heading is over its groups; on screen, the rail's card. */}
+          <h2 className="sr-only">{SHEET_WORDS['sticker-sheet'].title}</h2>
           <div className="flex items-center justify-between gap-6">
             <SegmentedControl
               as="tabs"
@@ -314,7 +355,7 @@ export function StickerSheet({ material, onMaterial }: { material: SheetView; on
               onValueChange={onMaterial}
             />
             {material === 'others' && (
-              <p className="min-w-0 text-right text-sm text-muted-foreground animate-in fade-in duration-200 motion-reduce:animate-none">
+              <p className="min-w-0 text-right text-sm text-foreground animate-in fade-in duration-200 motion-reduce:animate-none">
                 {STICKER_WORDS.others.note}
               </p>
             )}
@@ -334,26 +375,28 @@ export function StickerSheet({ material, onMaterial }: { material: SheetView; on
               className="absolute top-0 left-0 block"
               style={{ width: sheetW, height: grid?.height ?? 0 }}
               onPointerDown={(e) => {
-                if (e.button !== 0 || !grid) return
+                // One sticker at a time: a second finger doesn't take another.
+                if (e.button !== 0 || !e.isPrimary || !grid) return
                 const [x, y] = pointAt(e)
-                const c = stickerAt(grid, sheetW, moves.current, front.current, x, y)
+                const c = stickerAt(grid, sheetW, placed.moves, placed.front, x, y)
                 if (!c) return
                 e.preventDefault()
                 e.currentTarget.setPointerCapture(e.pointerId)
-                const [cx, cy] = placeOf(grid, sheetW, c, moves.current)
+                const [cx, cy] = placeOf(grid, sheetW, c, placed.moves)
                 held.current = { key: c.key, dx: x - cx, dy: y - cy }
-                front.current = [...front.current.filter((k) => k !== c.key), c.key]
+                placed.front = [...placed.front.filter((k) => k !== c.key), c.key]
                 e.currentTarget.style.cursor = 'grabbing'
                 kick.current()
               }}
               onPointerMove={(e) => {
+                if (!e.isPrimary) return
                 const h = held.current
                 if (!h || !grid) return hover(e)
                 const c = grid.cells.find((it) => it.key === h.key)
                 if (!c) return
                 const [x, y] = pointAt(e)
-                const [px, py] = placeOf(grid, sheetW, c, moves.current, [x - h.dx, y - h.dy])
-                moves.current.set(c.key, [(px - c.x) / sheetW, (py - c.y) / sheetW])
+                const [px, py] = placeOf(grid, sheetW, c, placed.moves, [x - h.dx, y - h.dy])
+                placed.moves.set(c.key, [(px - c.x) / sheetW, (py - c.y) / sheetW])
                 kick.current()
               }}
               onPointerUp={letGo}

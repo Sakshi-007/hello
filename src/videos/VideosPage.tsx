@@ -1,22 +1,22 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
 import { FILMS } from '../lib/films'
 import { loadFonts } from '../lib/fonts'
 import type { PreparedLogo } from '../lib/logo'
 import type { Scene } from '../lib/render'
 import { sampleCustomer } from '../lib/samples'
 import { DEFAULT_SETTINGS } from '../lib/types'
-import { useClickSound } from '../tool/click-sound'
 import { ToolScope } from '../tool/ToolScope'
 import { ArtDirection } from './ArtDirection'
 import { cardOf, RAIL_FILMS, tabOf, type Tab } from './cards'
-import { DesktopOnly, useDesktop } from './DesktopOnly'
+import { DesktopOnly, PAGE_MIN_W, useDesktop } from './DesktopOnly'
 import { LogoSwitcher } from './LogoSwitcher'
 import { preparedSample, warmInks } from './logos'
 import { Rail } from './Rail'
 import { Stage } from './Stage'
 import { sheetFor, type SheetView } from './sheets'
 import { StickerSheet } from './StickerSheet'
-import { FILM_WORDS, PAGE_TITLE } from './words'
+import { FILM_WORDS, LOAD_FAILED, PAGE_TITLE } from './words'
 import './videos.css'
 
 /**
@@ -26,7 +26,7 @@ import './videos.css'
  * V4, the sticker sheet (StickerSheet); V5, the art direction (ArtDirection).
  *
  * It opens on Selected, with Recommended picked and the Google sample (Sakshi, 7 Dec: no choices in the address).
- * Every press of a control clicks (click-sound.ts): her call, 7 Dec, the sound is for this page, not the editor.
+ * No click sound (her call, 7 Dec night: not worth its first-press freeze).
  */
 
 /** The sample every link opens on. */
@@ -38,7 +38,7 @@ const OPENING_LOGO = 'google.svg'
  */
 const DEV_CARD = import.meta.env.DEV ? new URLSearchParams(location.search).get('film') : null
 
-/** The page, or under a desktop window, her message in its place (DesktopOnly.tsx). */
+/** The page, or on a phone, her message in its place (DesktopOnly.tsx). */
 export function VideosPage() {
   usePageHead()
   return useDesktop() ? <VideosOnDesktop /> : <DesktopOnly />
@@ -65,7 +65,6 @@ function usePageHead() {
 }
 
 function VideosOnDesktop() {
-  useClickSound()
   // The picked card, one across both tabs: it's what the stage shows.
   const [picked, setPicked] = useState(() => (DEV_CARD && cardOf(DEV_CARD) ? DEV_CARD : FILMS[0].id))
   const [tab, setTab] = useState<Tab>(() => tabOf(picked))
@@ -75,21 +74,32 @@ function VideosOnDesktop() {
   const [shown, setShown] = useState<{ logo: PreparedLogo; fileName: string } | null>(null)
   // The sample picked in the logo switcher: it stays when the film or the tab changes.
   const [logoName, setLogoName] = useState(OPENING_LOGO)
-  const [error, setError] = useState<string | null>(null)
+  // Whether the opening logo (or the fonts) couldn't be had: the stage then says so, with a reload (LoadFailed).
+  const [failed, setFailed] = useState(false)
   // The sticker sheet's material: it stays when you go to a film and come back, as the logo does.
   const [material, setMaterial] = useState<SheetView>('digital')
 
   // The logo, prepared, and the films' fonts before the first frame: a canvas doesn't wait for a font, and stickers
   // are baked once, so a sticker drawn before its font came stays wrong. A new pick keeps the last logo on screen
   // until it's ready, so the film never goes blank.
+  // A pick that fails goes back to the logo on screen, so the switcher never names a logo the film isn't showing, and
+  // picking it again tries again (preparedSample keeps no failure). Only a failure before any logo shows LoadFailed.
+  const lastShown = useRef<string | null>(null)
   useEffect(() => {
     let cancelled = false
     Promise.all([preparedSample(logoName), loadFonts()])
       .then(([prepared]) => {
-        if (!cancelled) setShown({ logo: prepared, fileName: logoName })
+        if (cancelled) return
+        lastShown.current = logoName
+        setShown((s) => (s?.fileName === logoName && s.logo === prepared ? s : { logo: prepared, fileName: logoName }))
       })
       .catch((e: Error) => {
-        if (!cancelled) setError(e.message)
+        if (cancelled) return
+        if (lastShown.current) setLogoName(lastShown.current)
+        else {
+          console.error(e)
+          setFailed(true)
+        }
       })
     return () => {
       cancelled = true
@@ -101,7 +111,8 @@ function VideosOnDesktop() {
   const ready = shown !== null
   useEffect(() => (ready ? warmInks() : undefined), [ready])
   useEffect(() => {
-    if (ready) void sheetFor('digital')
+    // A failure here waits: the sheet bakes it again when it's opened.
+    if (ready) sheetFor('digital').catch(() => {})
   }, [ready])
 
   // One scene per film, made again only when the logo changes: the stage and the rail's cards share them, and a
@@ -119,29 +130,52 @@ function VideosOnDesktop() {
 
   return (
     <ToolScope>
-      <main className="flex h-dvh">
-        {scenes && card.kind === 'film' ? (
-          <Stage
-            film={card.film}
-            scene={scenes(card.film.id)}
-            words={FILM_WORDS[card.film.id] ?? { title: card.name, text: '' }}
-            sizeId={sizeId}
-            onSize={setSizeId}
-            still={card.from}
-            logoSwitcher={<LogoSwitcher value={logoName} onChange={setLogoName} />}
-          />
-        ) : card.id === 'sticker-sheet' ? (
-          <StickerSheet material={material} onMaterial={setMaterial} />
-        ) : card.id === 'art-direction' ? (
-          <ArtDirection />
-        ) : (
-          <div className="grid min-w-0 flex-1 place-items-center bg-stage">
-            {error && <p className="text-muted-foreground">{error}</p>}
-          </div>
-        )}
+      {/* A computer's window under 1024 wide, or zoomed in, keeps the page at 1024 and scrolls sideways (DesktopOnly.tsx).
+          The scroll is this wrapper's, so a sideways scrollbar never pushes the page into scrolling down too. */}
+      <div className="h-dvh overflow-x-auto overflow-y-hidden">
+        <main className="flex h-full" style={{ minWidth: PAGE_MIN_W }}>
+          {/* The page's name, for a screen reader's list of headings; on screen it's the tab's title. */}
+          <h1 className="sr-only">{PAGE_TITLE}</h1>
+          {scenes && card.kind === 'film' ? (
+            <Stage
+              film={card.film}
+              scene={scenes(card.film.id)}
+              words={FILM_WORDS[card.film.id] ?? { title: card.name, text: '' }}
+              sizeId={sizeId}
+              onSize={setSizeId}
+              still={card.from}
+              logoSwitcher={<LogoSwitcher value={logoName} onChange={setLogoName} />}
+            />
+          ) : card.id === 'sticker-sheet' ? (
+            <StickerSheet material={material} onMaterial={setMaterial} />
+          ) : card.id === 'art-direction' ? (
+            <ArtDirection />
+          ) : (
+            <div className="grid min-w-0 flex-1 place-items-center bg-stage px-6">{failed && <LoadFailed />}</div>
+          )}
 
-        <Rail tab={tab} onTab={setTab} picked={picked} onPick={setPicked} sceneOf={scenes} />
-      </main>
+          <Rail tab={tab} onTab={setTab} picked={picked} onPick={setPicked} sceneOf={scenes} />
+        </main>
+      </div>
     </ToolScope>
+  )
+}
+
+/**
+ * When the first logo or the fonts can't be had (rare: a dropped connection), the stage says so and offers a reload
+ * (her ask, 8 Dec: an empty state with a reload button), in place of the loader's bare "The Google sample could not
+ * be loaded.". Laid out as her desktop-only message: a title over its text (Semibold 16 on 24, Regular 13 on 20),
+ * centred on the stage's grey, then the editor's main button, 16 under. Read out as it appears.
+ */
+function LoadFailed() {
+  const { title, text, button } = LOAD_FAILED
+  return (
+    <div role="alert" className="max-w-[340px]">
+      <h2 className="text-base leading-6 font-semibold">{title}</h2>
+      <p className="mt-1 leading-5">{text}</p>
+      <Button className="mt-4" onClick={() => location.reload()}>
+        {button}
+      </Button>
+    </div>
   )
 }

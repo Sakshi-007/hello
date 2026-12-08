@@ -1,0 +1,170 @@
+/*
+  The size switch and its "+" (N14, 228:1164 rows 2 and 3). The track is the old switch's (188:2118): grey, 2 in,
+  corners 4, the picked size on a white knob with a soft shadow that slides to it, names Medium 13. What's new, her
+  S3b: every size 60 wide, so under the pointer its name slides 9 left and its × fades in, and nothing else moves.
+*/
+
+.size-switch {
+  --ss-w: 60px;
+  /* a size coming in or going out, and the knob when only that moves it: quick, with a long settle */
+  --ss-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ss-in: 200ms;
+  --ss-out: 180ms;
+}
+
+.size-switch .ss-track {
+  position: relative;
+  display: flex;
+  padding: 2px;
+  border-radius: var(--radius);
+  background: var(--field);
+}
+
+.size-switch .ss-knob {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: var(--ss-w);
+  border-radius: calc(var(--radius) - 1px);
+  background: var(--background);
+  box-shadow: 0 1px 1.5px rgb(0 0 0 / 0.1);
+  /* designme's knob: the same slide as every switch in the tool */
+  transition: left 0.42s var(--dm-ease, var(--ss-ease));
+}
+/* A size going out left of the picked one, or the picked one itself: the knob moves at the shrink's pace, so it
+   never hangs past the track's end. */
+.size-switch .ss-knob[data-move='with'] {
+  transition: left var(--ss-out) var(--ss-ease);
+}
+
+.size-switch .ss-seg {
+  position: relative;
+  flex: none;
+  width: var(--ss-w);
+  height: 28px;
+}
+.size-switch .ss-seg[data-in] {
+  animation: ss-in var(--ss-in) var(--ss-ease) both;
+}
+.size-switch .ss-seg[data-out] {
+  pointer-events: none;
+  animation: ss-out var(--ss-out) var(--ss-ease) both;
+}
+@keyframes ss-in {
+  from {
+    width: 0;
+    opacity: 0;
+  }
+}
+@keyframes ss-out {
+  to {
+    width: 0;
+    opacity: 0;
+  }
+}
+
+/* The size itself: a radio, the whole 60 × 28. */
+.size-switch .ss-pick {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: calc(var(--radius) - 1px);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  color: var(--field-label);
+  outline: none;
+  transition:
+    color 150ms ease,
+    background-color 150ms ease;
+}
+.size-switch .ss-pick[aria-checked='true'] {
+  color: var(--foreground);
+}
+.size-switch .ss-pick:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+.size-switch .ss-name {
+  display: inline-block;
+  transition: transform 150ms ease;
+}
+
+/* Its ×: 14, 7 down, its left edge 34 in (232:1359). The hit is a little wider than the mark. */
+.size-switch .ss-remove {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 31px;
+  width: 22px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding-left: 1px;
+  color: var(--quiet);
+  border-radius: calc(var(--radius) - 1px);
+  opacity: 0;
+  pointer-events: none;
+  outline: none;
+  transition: opacity 150ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  /* Under the pointer: the fill (not on the picked one: the knob is its fill), the name in ink, and with more than
+     one size left, the name 9 to the left and the × in. */
+  .size-switch .ss-seg:hover .ss-pick {
+    color: var(--foreground);
+  }
+  .size-switch .ss-seg:hover .ss-pick[aria-checked='false'] {
+    background: var(--field-focus);
+  }
+  .size-switch .ss-seg[data-removable]:hover .ss-name {
+    transform: translateX(-9px);
+  }
+  .size-switch .ss-seg[data-removable]:hover .ss-remove {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* The "+": 32 square, 8 right of the track, the track's grey; its menu open, the hover grey (232:1190). */
+.size-switch .ss-more {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 8px);
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--quiet);
+  outline: none;
+  transition: background-color 150ms ease;
+}
+.size-switch .ss-more[data-state='open'] {
+  background: var(--field-focus);
+}
+.size-switch .ss-more:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+@media (hover: hover) and (pointer: fine) {
+  .size-switch .ss-more:not([aria-disabled='true']):hover {
+    background: var(--field-focus);
+  }
+}
+/* Every size in (S5): the icon at 30%, no hover, no menu; its tooltip still shows. */
+.size-switch .ss-more[aria-disabled='true'] svg {
+  opacity: 0.3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .size-switch .ss-seg[data-in],
+  .size-switch .ss-seg[data-out] {
+    animation-duration: 1ms;
+  }
+  .size-switch .ss-knob,
+  .size-switch .ss-name {
+    transition: none;
+  }
+}
