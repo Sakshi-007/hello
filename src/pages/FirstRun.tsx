@@ -13,9 +13,10 @@ import { useReducedMotion } from './home-parts'
  * (her pick of 8 Dec, cleaned up from her line on 415:1169) says what it is and how, and one button starts it: New video. From the first video on, Home is the grid (her
  * call, 8 Dec: no smaller film kept on).
  *
- * The film is a thumbnail that plays only under the pointer (her note on 418:1168), as Home's cards do: the still is
- * its light moment, never the black of a loop's start (her note on 418:1172), and it's what shows behind the New video
- * sheet's blur. Each loop brings the next sample, and the still follows. With reduced motion it's the still alone.
+ * The film plays on its own (she tried it playing only under the pointer, 8 Dec, and went back: it's more alive
+ * this way). It opens on its light moment, and behind the New video sheet's blur it rests on that same still, never
+ * the black of a loop's start (her note on 418:1172); when the sheet closes it plays on from there. Each loop brings
+ * the next sample, and the still follows. With reduced motion it's the still alone.
  */
 export function FirstRun({ paused, fontsReady, onNew }: { paused: boolean; fontsReady: boolean; onNew: () => void }) {
   return (
@@ -61,7 +62,7 @@ const ORDER = [
 ]
 const SAMPLES = ORDER.map((f) => SAMPLE_LOGOS.find((s) => s.fileName === f)).filter((s): s is SampleLogo => !!s)
 
-/** The thumbnail, and where each hover plays from: the Figma's still (the logo in the frame, the stickers on). */
+/** The still, and where the film starts and plays on from after the sheet: the Figma's still (the logo in the frame, the stickers on). */
 const STILL_AT = 0.75
 
 const film = FILMS[0]
@@ -90,9 +91,8 @@ function WelcomeFilm({ paused, fontsReady }: { paused: boolean; fontsReady: bool
   const liveRef = useRef<HTMLCanvasElement>(null)
   const reduced = useReducedMotion()
   const [first, setFirst] = useState<Loaded | null>(null)
-  const [hovered, setHovered] = useState(false)
-  // It plays only under the pointer (her note on 418:1168), never behind the sheet, never with reduced motion.
-  const playing = hovered && !paused && !reduced
+  // It plays, except behind the sheet and with reduced motion.
+  const playing = !paused && !reduced
   const live = useRef({ playing })
   live.current = { playing }
 
@@ -137,7 +137,7 @@ function WelcomeFilm({ paused, fontsReady }: { paused: boolean; fontsReady: bool
     const ready = (i: number) => load(SAMPLES[i % SAMPLES.length]).then((l) => alive && (next = l))
     ready(1)
 
-    let played = STILL_AT * seconds // seconds of film; each play starts on the thumbnail, so nothing jumps
+    let played = STILL_AT * seconds // seconds of film; each play starts on the still, so nothing jumps
     let was = false
     let last = performance.now()
     let raf = 0
@@ -147,10 +147,10 @@ function WelcomeFilm({ paused, fontsReady }: { paused: boolean; fontsReady: bool
       last = now
       const on = live.current.playing
       if (on !== was) {
-        // The live film shows once it has drawn; on the pointer leaving it fades (200 ms, as a card's) to the still.
+        // The live film shows once it has drawn; when the sheet opens it fades (200 ms, as a card's) to the still.
         canvas.style.transition = on ? 'none' : 'opacity 200ms'
         if (!on) canvas.style.opacity = '0'
-        if (on) played = STILL_AT * seconds // each hover plays from the thumbnail again
+        if (on) played = STILL_AT * seconds // after the sheet, it plays on from the still
         was = on
       }
       if (!on) return
@@ -179,13 +179,11 @@ function WelcomeFilm({ paused, fontsReady }: { paused: boolean; fontsReady: bool
     <div
       className="relative aspect-video overflow-hidden rounded bg-field"
       style={{ width: SHOWN_W }}
-      onPointerEnter={(e) => e.pointerType !== 'touch' && setHovered(true)}
-      onPointerLeave={() => setHovered(false)}
     >
       <canvas
         ref={stillRef}
         role="img"
-        aria-label="A sample video: it plays under the pointer, with a different sample logo each time"
+        aria-label="A sample video playing, with a different sample logo each time"
         className="block size-full"
       />
       <canvas
