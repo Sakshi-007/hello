@@ -219,7 +219,7 @@ function VideoCard({
   )
 
   return (
-    <div className="relative flex min-w-0 flex-col gap-3">
+    <div data-card className="relative flex min-w-0 flex-col gap-3">
       <Link
         to={`/p/${project.id}`}
         className="group/card flex flex-col gap-3 focus-visible:outline-hidden"
@@ -341,8 +341,12 @@ function RenameField({ name, onDone }: { name: string; onDone: (name: string | n
         autoFocus
         onFocus={(e) => e.currentTarget.select()}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') finish(e.currentTarget.value)
-          if (e.key === 'Escape') finish(null)
+          if (e.key !== 'Enter' && e.key !== 'Escape') return
+          // Done from the keyboard: the focus goes back to the card's ⋯, where Rename came from, rather than to the
+          // page as the field goes (C4). A click away keeps it where the click put it.
+          const more = e.currentTarget.closest('[data-card]')?.querySelector<HTMLElement>('[aria-haspopup="menu"]')
+          finish(e.key === 'Enter' ? e.currentTarget.value : null)
+          more?.focus({ preventScroll: true })
         }}
         onBlur={(e) => finish(e.currentTarget.value)}
         className="font-semibold"
