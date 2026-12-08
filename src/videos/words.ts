@@ -85,7 +85,7 @@ export const ART_WORDS = {
   body: [
     'People have always found a canvas for their work. A cave wall held a story. A chalkboard held a proof. A city wall held a voice.',
     'The canvas was never for one thing. tldraw brings that range to software. The same canvas sits under Google Stitch, Canary’s floor plans and Padlet’s classrooms. Every new customer is one more example of that. This cut would tell each announcement as part of that longer story: a new kind of work, finding its canvas.',
-    'It’s what I’d build next. I think it would matter most to the people who choose tldraw.',
+    'It’s an angle I’d like to explore next.',
   ],
   /** The images' note: the Cosmos section's own (79:51), as the stand-in's spoke of the open-licence set. */
   note: 'Images for representation only: each belongs to its photographer and is credited under its pair. Found on Cosmos (cosmos.so); where the photographer isn’t known, the credit says where the image was found.',
