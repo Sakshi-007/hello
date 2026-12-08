@@ -13,7 +13,8 @@ import './size-switch.css'
  * - Every size is 60 wide. Under the pointer, while more than one is left, its name slides 9 to the left and its ×
  *   fades in, and nothing else moves (S3b). The × takes the size away: it goes back into the menu in its usual place
  *   (S4). With one size left there's no ×, and a tooltip says "Keep at least one size" (S6).
- * - The "+" sits 8 right of the switch, which stays centred over the film. It opens the menu of what isn't on (S1,
+ * - The "+" sits 8 right of the switch, and the two are centred over the film together (her pick A, 8 Dec: with only
+ *   the switch centred, the row as a whole sat 20 right of the film). It opens the menu of what isn't on (S1,
  *   S2: no Custom size). A size picked there joins the end and is picked. With all seven on, the "+" turns off (icon
  *   at 30%, no hover, no menu) and its tooltip says "All sizes added" (S5).
  *
@@ -26,8 +27,7 @@ import './size-switch.css'
  * finding 2, her pick A): every size narrows alike, down to 48, so all of them and the "+" stay on the stage, as
  * macOS's segmented controls narrow. 48 is the least where, under the pointer, the widest name ("16:9", 22) and the ×
  * still sit apart; the × comes in from the right as the size narrows. Still too wide at 48 (seven sizes, 200 % on a
- * 1440 screen), the switch moves left of centre just enough to keep the "+" on the stage. At 1440 × 900 nothing
- * changes.
+ * 1440 screen), the row moves left of centre just enough to keep the "+" on the stage.
  */
 
 /** A size's width, the least it narrows to, and the track's inset. */
@@ -39,17 +39,15 @@ const MORE_W = 8 + 32
 const SIDE = 12
 
 /**
- * Each size's width and how far left of centre the switch moves, for this many sizes on a stage this wide. Centred,
- * the track's half and the "+" must fit in the stage's half.
+ * Each size's width and how far left of centre the switch moves, for this many sizes on a stage this wide. The row
+ * (the track and the "+") is centred, so the switch sits half the "+" and its gap left of centre; a row wider than
+ * the stage moves further left, just enough to keep the "+" on it, never past the stage's left side.
  */
 function fitSwitch(count: number, stageW: number): { segW: number; shift: number } {
-  const centred = Math.floor((stageW - 2 * (MORE_W + SIDE) - 2 * INSET) / count)
-  if (centred >= SEG_MIN) return { segW: Math.min(SEG_W, centred), shift: 0 }
-  const segW = Math.max(SEG_MIN, Math.floor((stageW - MORE_W - 2 * SIDE - 2 * INSET) / count))
+  const segW = Math.max(SEG_MIN, Math.min(SEG_W, Math.floor((stageW - MORE_W - 2 * SIDE - 2 * INSET) / count)))
   const half = (count * segW + 2 * INSET) / 2
   const over = half + MORE_W - (stageW / 2 - SIDE)
-  // Never past the stage's left side.
-  return { segW, shift: Math.max(0, Math.min(over, stageW / 2 - half - SIDE)) }
+  return { segW, shift: Math.max(0, Math.min(Math.max(MORE_W / 2, over), stageW / 2 - half - SIDE)) }
 }
 /** How long a size takes to go (size-switch.css --ss-out), and a little over, before it leaves the page. */
 const OUT_MS = 200
