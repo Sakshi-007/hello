@@ -1,9 +1,11 @@
 import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { Analytics } from '@vercel/analytics/react'
 import { Dashboard } from './pages/Dashboard'
 import { NotFound } from './pages/NotFound'
 import { VideosPage } from './videos/VideosPage'
+import { DesktopPage } from './videos/DesktopOnly'
 import { Editor } from './tool/Editor'
 import { DataSwitch } from './tool/DataSwitch'
 import './styles.css'
@@ -27,9 +29,23 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Dashboard />} />
+        <Route
+          path="/"
+          element={
+            <DesktopPage>
+              <Dashboard />
+            </DesktopPage>
+          }
+        />
         <Route path="/videos" element={<VideosPage />} />
-        <Route path="/p/:id" element={<Editor />} />
+        <Route
+          path="/p/:id"
+          element={
+            <DesktopPage>
+              <Editor />
+            </DesktopPage>
+          }
+        />
         {DEV_PAGES.map(({ path, Page }) => (
           <Route
             key={path}
@@ -44,6 +60,9 @@ createRoot(document.getElementById('root')!).render(
         <Route path="*" element={<NotFound />} />
       </Routes>
       {import.meta.env.DEV && <DataSwitch />}
+      {/* Vercel Web Analytics (her ask, 9 Dec): page views, no cookies; the same "page" on a route change. Sends only on
+          the deployed site; on the dev server it logs to the console instead. */}
+      <Analytics />
     </BrowserRouter>
   </StrictMode>,
 )

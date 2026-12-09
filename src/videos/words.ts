@@ -171,15 +171,16 @@ export const LOGO_WORDS = {
 }
 
 /**
- * The message under a desktop window (DesktopOnly.tsx), her words (7 Dec): "This is an interactive tool built for
- * desktop. Please visit it from a desktop. In the meantime you can see some video examples here", "here" leading to a
- * Google Drive of videos she'll share. Until `href` is set, "here" shows as plain text.
+ * The message on a phone (DesktopOnly.tsx), her words (7 Dec, the link 9 Dec): "This is an interactive tool built for
+ * desktop. Please visit it from a desktop. In the meantime you can see my GitHub repository to read more about this
+ * project", "GitHub repository" a link.
  */
 export const DESKTOP_ONLY = {
   title: 'This is an interactive tool built for desktop.',
-  text: 'Please visit it from a desktop. In the meantime you can see some video examples',
-  link: 'here',
-  href: '',
+  text: 'Please visit it from a desktop. In the meantime you can see my',
+  link: 'GitHub repository',
+  href: 'https://github.com/Sakshi-007/hello',
+  after: ' to read more about this project',
 }
 
 /**

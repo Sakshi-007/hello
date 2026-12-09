@@ -198,8 +198,8 @@ films holding up with any logo. Behind the scenes holds what I didn't choose and
 showing how far it got, from idea to polish.
 
 **D27. Desktop only** (7 Dec)
-The tool is for people at a desk. On a phone the films page says so and points to example videos; an iPad gets the
-full page.
+The tool is for people at a desk. On a phone every page (Home, the editor, the films page) says so and points to
+the GitHub repository; an iPad held sideways gets the full page.
 
 **D28. Design in Figma first, then build to match** (6 to 7 Dec)
 Every screen and state was decided in Figma before code, each round solving one problem:

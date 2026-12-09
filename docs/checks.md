@@ -47,7 +47,7 @@ Every check I ran: what I tested, the worst case, and the result.
 | Reduced motion | Films and cards | Still |
 | Logos and sizes | Every sample on every film | All hold |
 | Slow network | 88 art-direction photos | Load as you scroll |
-| Small window and phones | A small desktop window; a phone; an iPad | Desktop message on phones only; iPads get the full page |
+| Small window and phones | Home, a video and Videos: a small desktop window; a phone; an iPad | Desktop message on phones only; iPads get the full page |
 
 ## Known limits
 

@@ -1,12 +1,12 @@
-import { useSyncExternalStore } from 'react'
+import { type ReactNode, useSyncExternalStore } from 'react'
 import { ToolScope } from '../tool/ToolScope'
 import { DESKTOP_ONLY } from './words'
 
 /**
- * The Videos page is for desktop only (her answer to question 4, 7 Dec): on a phone it shows her message instead, and
- * nothing of the page runs (no films drawing behind it). Her words, in words.ts: the first sentence as a title, the
+ * The whole site is for desktop only (her answer to question 4, 7 Dec; Home and the editor too, her ask, 9 Dec): on a
+ * phone every page shows her message instead, and nothing of the page runs (no films drawing behind it). Her words, in words.ts: the first sentence as a title, the
  * rest as its text, in the page's own type (a film's title over its text: Semibold 16 on 24, Regular 13 on 20),
- * centred on the stage's grey. "here" links to her Google Drive of videos once she shares it.
+ * centred on the stage's grey. Her GitHub repository is a link, to read more about it.
  *
  * Who gets the message is decided by the device, not the window (her call, 8 Dec: the skills review found 200% zoom on
  * a laptop showed it, since a 1440 window zoomed in is 720 wide to the page):
@@ -34,8 +34,13 @@ export function useDesktop(): boolean {
   )
 }
 
+/** A page, or on a phone, her message in its place: Home and the editor (main.tsx); Videos has its own (VideosPage). */
+export function DesktopPage({ children }: { children: ReactNode }) {
+  return useDesktop() ? children : <DesktopOnly />
+}
+
 export function DesktopOnly() {
-  const { title, text, link, href } = DESKTOP_ONLY
+  const { title, text, link, href, after } = DESKTOP_ONLY
   return (
     <ToolScope>
       <main className="grid min-h-dvh place-items-center bg-stage px-6 py-10">
@@ -55,7 +60,7 @@ export function DesktopOnly() {
             ) : (
               link
             )}
-            .
+            {after}.
           </p>
         </div>
       </main>
